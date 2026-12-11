@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.3
+
+### Changed
+
+- **New launcher icon**: a raven with a red eye in a crimson ring, in the window, the taskbar and the sidebar.
+
 ## 0.5.2
 
 ### Changed

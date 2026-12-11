@@ -37,7 +37,7 @@ const RED_TEXT: egui::Color32 = egui::Color32::from_rgb(0xF2, 0x6D, 0x6D);
 const RESOLUTIONS: [(u32, u32); 6] = [(854, 480), (1280, 720), (1366, 768), (1600, 900), (1920, 1080), (2560, 1440)];
 const WORDMARK: &[u8] = include_bytes!("../../mod/resources/pack.png");
 const ART: &[u8] = include_bytes!("../art/background.png");
-const ICON: &[u8] = include_bytes!("../../mod/resources/assets/corvid/textures/gui/icon_64.png");
+const ICON: &[u8] = include_bytes!("../art/icon.png");
 
 /// What the worker threads report to the window.
 #[derive(Default)]
