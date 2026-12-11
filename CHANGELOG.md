@@ -13,7 +13,7 @@
 
 ### Changed
 
-- A new logo on the title screen: CORVID in rounded red letters, with a black crow perched inside the O.
+- A new logo on the title screen: CORVID in rounded red letters, with a shadowy black crow inside the O, backlit in red, its eye glowing.
 
 Ping in milliseconds in the tab list and an inventory that stays centred with potion effects are not added: modern189's
 NineFix already does both (`pingNumbers`, `noPotionShift`).

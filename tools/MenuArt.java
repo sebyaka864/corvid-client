@@ -283,16 +283,37 @@ public class MenuArt {
         g.draw(letters.createTransformedArea(AffineTransform.getTranslateInstance(0, 5)));
         g.setClip(clip);
 
-        g.setPaint(new RadialGradientPaint((float) o.getCenterX(), (float) o.getCenterY() + 10, (float) o.getWidth() * 0.6f,
-                new float[] {0, 1}, new Color[] {new Color(120, 16, 32), new Color(22, 4, 8)}));
+        g.setPaint(new RadialGradientPaint((float) (o.getX() + o.getWidth() * 0.62), (float) (o.getY() + o.getHeight() * 0.36), (float) o.getWidth() * 0.7f,
+                new float[] {0, 0.35f, 0.75f, 1}, new Color[] {new Color(255, 120, 110), new Color(205, 34, 48),
+                new Color(70, 6, 16), new Color(12, 2, 4)}));
         g.fill(hole);
-        g.setColor(new Color(255, 110, 125));
-        g.setStroke(new BasicStroke(5, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        g.draw(crow);
-        g.setPaint(new GradientPaint(0, (float) o.getY(), new Color(30, 16, 22), 0, (float) o.getMaxY(), new Color(8, 3, 5)));
+        Shape outside = g.getClip();
+        g.clip(hole);
+        java.util.Random smoke = new java.util.Random(189);
+        for (int i = 0; i < 14; i++) {
+            float cx = (float) (o.getX() + o.getWidth() * (0.1 + 0.8 * smoke.nextDouble()));
+            float cy = (float) (o.getY() + o.getHeight() * (0.92 + 0.25 * smoke.nextDouble()));
+            float r = (float) (o.getWidth() * (0.12 + 0.18 * smoke.nextDouble()));
+            g.setPaint(new RadialGradientPaint(cx, cy, r, new float[] {0, 1}, new Color[] {new Color(0, 0, 0, 130), new Color(0, 0, 0, 0)}));
+            g.fill(new Ellipse2D.Float(cx - r, cy - r, 2 * r, 2 * r));
+        }
+        for (int i = 4; i >= 1; i--) {
+            g.setColor(new Color(0, 0, 0, 40));
+            g.setStroke(new BasicStroke(i * 3, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.draw(crow);
+        }
+        g.setPaint(new GradientPaint(0, (float) o.getY(), new Color(14, 8, 10), 0, (float) o.getMaxY(), new Color(0, 0, 0)));
         g.fill(crow);
-        g.setColor(new Color(255, 60, 75));
+        Rectangle2D e = eye.getBounds2D();
+        float er = (float) e.getWidth() * 2.4f;
+        g.setPaint(new RadialGradientPaint((float) e.getCenterX(), (float) e.getCenterY(), er,
+                new float[] {0, 1}, new Color[] {new Color(255, 30, 45, 170), new Color(255, 30, 45, 0)}));
+        g.fill(new Ellipse2D.Double(e.getCenterX() - er, e.getCenterY() - er, 2 * er, 2 * er));
+        g.setColor(new Color(255, 70, 80));
         g.fill(eye);
+        g.setColor(new Color(255, 225, 225));
+        g.fill(new Ellipse2D.Double(e.getCenterX() - 1, e.getCenterY() - 1.5, 2.2, 2.2));
+        g.setClip(outside);
         g.dispose();
 
         BufferedImage image = new BufferedImage(256 * unit, 256 * unit, BufferedImage.TYPE_INT_ARGB);
@@ -311,44 +332,39 @@ public class MenuArt {
     }
 
     static Shape crowEye(double x, double y, double w, double h) {
-        return new Ellipse2D.Double(x + 0.67 * w, y + 0.18 * h, 0.07 * w, 0.07 * h);
+        return new Ellipse2D.Double(x + 0.67 * w, y + 0.19 * h, 0.065 * w, 0.055 * h);
     }
 
-    /** A crow perched facing right, in the box x, y, w, h; the line of its wing is cut out. */
+    /** A hunched crow perched facing right, in the box x, y, w, h: hooked beak, ruffled throat, ragged tail. */
     static Area crow(double x, double y, double w, double h) {
-        Path2D p = new Path2D.Double();
-        double[][] body = {
-            {0.84, 0.24}, {0.83, 0.40}, {0.80, 0.58}, {0.66, 0.76}, {0.42, 0.80}, {0.10, 0.98}, {0.03, 0.90},
-            {0.28, 0.66}, {0.42, 0.42}, {0.55, 0.22}, {0.70, 0.11},
+        double[][] outline = {
+            {0.79, 0.19}, {0.70, 0.12}, {0.62, 0.12}, {0.55, 0.18}, {0.48, 0.24}, {0.36, 0.30}, {0.28, 0.40},
+            {0.22, 0.54}, {0.17, 0.64}, {0.02, 0.92}, {0.11, 0.86}, {0.06, 0.99}, {0.17, 0.89}, {0.19, 0.98},
+            {0.27, 0.86}, {0.38, 0.80}, {0.56, 0.80}, {0.70, 0.70}, {0.77, 0.58}, {0.74, 0.52}, {0.81, 0.48},
+            {0.80, 0.42}, {0.84, 0.38},
         };
-        double[] last = body[body.length - 1];
-        p.moveTo(x + (last[0] + body[0][0]) / 2 * w, y + (last[1] + body[0][1]) / 2 * h);
-        for (int i = 0; i < body.length; i++) {
-            double[] a = body[i], b = body[(i + 1) % body.length];
-            p.quadTo(x + a[0] * w, y + a[1] * h, x + (a[0] + b[0]) / 2 * w, y + (a[1] + b[1]) / 2 * h);
+        Path2D p = new Path2D.Double();
+        p.moveTo(x + outline[0][0] * w, y + outline[0][1] * h);
+        for (int i = 1; i < outline.length; i++) {
+            p.lineTo(x + outline[i][0] * w, y + outline[i][1] * h);
         }
+        p.quadTo(x + 0.93 * w, y + 0.37 * h, x + 1.0 * w, y + 0.36 * h);
+        p.quadTo(x + 0.95 * w, y + 0.20 * h, x + 0.79 * w, y + 0.19 * h);
         p.closePath();
         Area crow = new Area(p);
-        Path2D beak = new Path2D.Double();
-        beak.moveTo(x + 0.76 * w, y + 0.17 * h);
-        beak.quadTo(x + 0.92 * w, y + 0.20 * h, x + 1.0 * w, y + 0.31 * h);
-        beak.quadTo(x + 0.90 * w, y + 0.33 * h, x + 0.78 * w, y + 0.37 * h);
-        beak.closePath();
-        crow.add(new Area(beak));
-        BasicStroke leg = new BasicStroke((float) (w * 0.035), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
+        BasicStroke leg = new BasicStroke((float) (w * 0.045), BasicStroke.CAP_ROUND, BasicStroke.JOIN_MITER);
         Path2D legs = new Path2D.Double();
-        legs.moveTo(x + 0.52 * w, y + 0.76 * h);
-        legs.lineTo(x + 0.50 * w, y + 0.93 * h);
-        legs.lineTo(x + 0.56 * w, y + 0.95 * h);
-        legs.moveTo(x + 0.60 * w, y + 0.71 * h);
+        legs.moveTo(x + 0.50 * w, y + 0.78 * h);
+        legs.lineTo(x + 0.47 * w, y + 0.94 * h);
+        legs.lineTo(x + 0.55 * w, y + 0.97 * h);
+        legs.moveTo(x + 0.47 * w, y + 0.94 * h);
+        legs.lineTo(x + 0.41 * w, y + 0.97 * h);
+        legs.moveTo(x + 0.60 * w, y + 0.76 * h);
         legs.lineTo(x + 0.61 * w, y + 0.93 * h);
-        legs.lineTo(x + 0.67 * w, y + 0.95 * h);
+        legs.lineTo(x + 0.69 * w, y + 0.96 * h);
+        legs.moveTo(x + 0.61 * w, y + 0.93 * h);
+        legs.lineTo(x + 0.55 * w, y + 0.96 * h);
         crow.add(new Area(leg.createStrokedShape(legs)));
-        Path2D wing = new Path2D.Double();
-        wing.moveTo(x + 0.72 * w, y + 0.40 * h);
-        wing.quadTo(x + 0.60 * w, y + 0.64 * h, x + 0.30 * w, y + 0.76 * h);
-        crow.subtract(new Area(new BasicStroke((float) (w * 0.03), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
-                .createStrokedShape(wing)));
         return crow;
     }
 }
