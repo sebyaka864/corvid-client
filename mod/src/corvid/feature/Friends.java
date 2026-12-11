@@ -13,7 +13,7 @@ public final class Friends extends Module {
         EnumChatFormatting.BLUE, EnumChatFormatting.DARK_PURPLE, EnumChatFormatting.LIGHT_PURPLE, EnumChatFormatting.GRAY,
         EnumChatFormatting.BLACK};
     private final Setting names = add(Setting.text("names", "Friends (comma separated)", ""));
-    private final Setting color = add(Setting.color("color", "Mark colour", 4));
+    private final Setting color = add(Setting.chatColor("color", "Mark colour", 4));
 
     public Friends() {
         super("friends", "Friends", "Chat messages from or about friends get a mark", false);

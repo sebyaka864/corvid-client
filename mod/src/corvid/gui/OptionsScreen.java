@@ -44,6 +44,7 @@ public class OptionsScreen extends GuiScreen {
     private List<String> saved = new ArrayList<String>();
     private int scroll, contentHeight;
     private Row dragging, binding;
+    private ColorPicker picker;
 
     /** A line of a page: a heading, a module's switch, a setting, or a key. */
     private static final class Row {
@@ -198,10 +199,7 @@ public class OptionsScreen extends GuiScreen {
     public void initGui() {
         Keyboard.enableRepeatEvents(true);
         String old = search == null ? "" : search.getText();
-        search = new GuiTextField(0, fontRendererObj, width - 136, 33, 124, 12);
-        search.setEnableBackgroundDrawing(false);
-        search.setMaxStringLength(32);
-        search.setText(old);
+        search = Header.search(width, old);
         String oldName = name == null ? "" : name.getText();
         name = new GuiTextField(1, fontRendererObj, contentX() + 6, HEADER + 22, 160, 12);
         name.setEnableBackgroundDrawing(false);
@@ -241,32 +239,7 @@ public class OptionsScreen extends GuiScreen {
         GlStateManager.translate(0, a, 0);
         mouseY -= a;
 
-        GlStateManager.enableBlend();
-        GlStateManager.color(1, 1, 1, 1);
-        mc.getTextureManager().bindTexture(EMBLEM);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
-        Gui.drawModalRectWithCustomSizedTexture(10, 6, 0, 0, 20, 20, 20, 20);
-        GlStateManager.pushMatrix();
-        GlStateManager.translate(34, 10, 0);
-        GlStateManager.scale(1.5f, 1.5f, 1);
-        Draw.text("CORVID CLIENT", 0, 0, Draw.TEXT);
-        GlStateManager.popMatrix();
-        boolean closeHover = mouseX >= width - 24 && mouseX < width - 8 && mouseY >= 6 && mouseY < 22;
-        Render.box(width - 24, 6, width - 8, 22, closeHover ? 0x50FFFFFF : 0x30000000, closeHover ? 0x50FFFFFF : 0x30000000, true);
-        Render.outline(width - 24, 6, width - 8, 22, 0x60FFFFFF, true);
-        Draw.centered("×", width - 16, 10, Draw.TEXT);
-
-        tab(12, 30, "Settings", !profiles, mouseX, mouseY);
-        tab(12 + 84, 30, "Profiles", profiles, mouseX, mouseY);
-        if (!profiles) {
-            Render.box(width - 140, 29, width - 10, 46, 0x50000000, 0x50000000, true);
-            Render.outline(width - 140, 29, width - 10, 46, search.isFocused() ? accent : 0x40FFFFFF, true);
-            if (search.getText().isEmpty() && !search.isFocused()) {
-                Draw.text("Search...", width - 136, 33, 0xFF6A6A72);
-            }
-            search.drawTextBox();
-        }
-
+        Header.draw(width, mouseX, mouseY, profiles ? Header.PROFILES : Header.SETTINGS, profiles ? null : search, "Search...", false);
         String[] side = profiles ? PROFILE_PAGES : PAGES;
         int selected = profiles ? profilePage : search.getText().isEmpty() ? page : -1;
         if (!profiles) {
@@ -290,19 +263,10 @@ public class OptionsScreen extends GuiScreen {
         } else {
             drawRows(mouseX, mouseY, accent);
         }
-        GlStateManager.popMatrix();
-    }
-
-    private void tab(int x, int y, String label, boolean active, int mouseX, int mouseY) {
-        int accent = Draw.accent();
-        boolean hover = mouseX >= x && mouseX < x + 80 && mouseY >= y && mouseY < y + 16;
-        if (active) {
-            Render.box(x, y, x + 80, y + 16, accent, Render.mix(accent, 0xFF000000, 0.25f), true);
-        } else {
-            Render.box(x, y, x + 80, y + 16, hover ? 0x40FFFFFF : 0x30000000, hover ? 0x40FFFFFF : 0x30000000, true);
-            Render.outline(x, y, x + 80, y + 16, 0x50FFFFFF, true);
+        if (picker != null) {
+            picker.draw(mouseX, mouseY);
         }
-        Draw.centered(label, x + 40, y + 4, Draw.TEXT);
+        GlStateManager.popMatrix();
     }
 
     private int sideY(int i) {
@@ -350,6 +314,12 @@ public class OptionsScreen extends GuiScreen {
                     int sx = cx + 10 + i * seg;
                     Draw.rect(sx + 1, y + 13, sx + seg - 1, y + 14, i == r.setting.index() ? accent : 0xFF4A4A52);
                 }
+            } else if (r.setting != null && r.setting.kind == Setting.Kind.COLOR) {
+                Draw.text(r.label, x + 4, y + 5, Draw.TEXT);
+                String v = r.setting.effect() == 0 ? r.setting.display() : Setting.EFFECTS[r.setting.effect()];
+                Draw.text(v, x + w - 30 - Draw.width(v), y + 5, Draw.WEAK);
+                Draw.rect(x + w - 24, y + 2, x + w - 6, y + 15, r.setting.color());
+                Draw.outline(x + w - 25, y + 1, x + w - 5, y + 16, picker != null && picker.setting == r.setting ? accent : 0x60FFFFFF);
             } else {
                 boolean on = r.module != null ? r.module.enabled() : r.setting.on();
                 Draw.toggle(x + 4, y + 4, on);
@@ -440,14 +410,25 @@ public class OptionsScreen extends GuiScreen {
     @Override
     protected void mouseClicked(int mouseX, int mouseY, int button) {
         mouseY -= animTop();
+        if (picker != null) {
+            if (picker.click(mouseX, mouseY)) {
+                return;
+            }
+            picker = null;
+        }
         search.mouseClicked(mouseX, mouseY, button);
         name.mouseClicked(mouseX, mouseY, button);
-        if (mouseX >= width - 24 && mouseX < width - 8 && mouseY >= 6 && mouseY < 22) {
+        int h = Header.at(width, mouseX, mouseY);
+        if (h == Header.CLOSE) {
             mc.displayGuiScreen(parent);
             return;
         }
-        if (mouseY >= 30 && mouseY < 46 && (mouseX >= 12 && mouseX < 92 || mouseX >= 96 && mouseX < 176)) {
-            profiles = mouseX >= 96;
+        if (h == Header.MODS) {
+            mc.displayGuiScreen(new MenuScreen(parent));
+            return;
+        }
+        if (h == Header.SETTINGS || h == Header.PROFILES) {
+            profiles = h == Header.PROFILES;
             scroll = 0;
             click();
             return;
@@ -502,6 +483,10 @@ public class OptionsScreen extends GuiScreen {
             } else if (r.setting != null && r.setting.kind == Setting.Kind.CHOICE) {
                 r.setting.cycle(button == 1 || mouseX < x + w - 6 - 55);
                 changed(r.setting);
+            } else if (r.setting != null && r.setting.kind == Setting.Kind.COLOR) {
+                Setting s = r.setting;
+                int[] at = ColorPicker.place(x + w - ColorPicker.W, y, r.h, width, height);
+                picker = new ColorPicker(s, at[0], at[1], () -> changed(s));
             } else if (r.module != null) {
                 r.module.setEnabled(!r.module.enabled());
             } else if (r.setting != null) {
@@ -523,6 +508,9 @@ public class OptionsScreen extends GuiScreen {
 
     @Override
     protected void mouseClickMove(int mouseX, int mouseY, int button, long time) {
+        if (picker != null) {
+            picker.drag(mouseX, mouseY - animTop());
+        }
         if (dragging != null) {
             drag(mouseX);
         }
@@ -530,6 +518,9 @@ public class OptionsScreen extends GuiScreen {
 
     @Override
     protected void mouseReleased(int mouseX, int mouseY, int state) {
+        if (picker != null) {
+            picker.release();
+        }
         dragging = null;
     }
 
@@ -590,12 +581,21 @@ public class OptionsScreen extends GuiScreen {
 
     @Override
     public void updateScreen() {
+        if (picker != null) {
+            picker.tick();
+        }
         search.updateCursorCounter();
         name.updateCursorCounter();
     }
 
     @Override
     protected void keyTyped(char typed, int key) {
+        if (picker != null) {
+            if (!picker.key(typed, key) && key == Keyboard.KEY_ESCAPE) {
+                picker = null;
+            }
+            return;
+        }
         if (binding != null) {
             mc.gameSettings.setOptionKeyBinding(binding.key, key == Keyboard.KEY_ESCAPE ? Keyboard.KEY_NONE : key);
             KeyBinding.resetKeyBindingArrayAndHash();

@@ -3,9 +3,10 @@
 The client mod (`mod/`, `corvid-<version>.jar`) on top of modern189, installed and kept up to date by
 [the launcher](LAUNCHER.md).
 
-**Right Shift** opens the menu: tabs (All, HUD, PvP, Visual, Chat, Utility) on the left, a search box (just start
-typing), every module as a card; a click switches it, the dots (or a right-click) open its options. **Theme** opens
-the look of the client, **Profiles** opens Corvid Options on its Profiles tab. With **Enhanced mod sorting** on,
+**Right Shift** opens the menu: the Mods, Settings and Profiles tabs at the top with a search box (just start
+typing), categories on the left, every module as a square with its name, its letters and its switch. A click on the
+switch turns it on or off, anywhere else on the square opens its options; the lines button beside the search makes
+the squares small. **Theme** opens the look of the client, **Profiles** opens Corvid Options on its Profiles tab. With **Enhanced mod sorting** on,
 switched-on modules come first. The pause menu has a **Corvid** button too.
 
 **Corvid Options** (on the title screen) has two tabs. **Settings**: pages General, Graphics and Menus (switches,
@@ -103,8 +104,12 @@ a background picture instead of dirt in menus outside a world, and a dark weave 
 art is drawn by `tools/MenuArt.java` (`java tools/MenuArt.java mod/resources/assets/corvid/textures/gui`); a resource
 pack can replace it (`assets/corvid/textures/gui/`). With the menu art on, the title screen gets Corvid's layout: the crow emblem,
 the CORVID wordmark and a Corvid splash line under it, Singleplayer, Multiplayer, Corvid Options beside Mods, Options
-beside Quit, a menu button top left and your head and name top right. Buttons other mods add stay where they put
-them. The window is always called Corvid Client 1.8.9, with a crow icon.
+beside Quit, your head and name top right and "Corvid Client 1.8.9" bottom left instead of the version lines and the
+copyright. Buttons and text other mods add stay. Loading a world shows the background picture instead of dirt, and
+buttons lose Minecraft's trailing "...".
+
+Every colour setting opens a **colour picker**: saturation and brightness, hue, opacity, ready colours, a hex field,
+and an effect: Static, Breathing (fades in and out), Rainbow (cycles from the colour you picked) or Chroma. The window is always called Corvid Client 1.8.9, with a crow icon.
 
 Only Minecraft's own buttons and sliders are restyled; buttons other mods draw themselves keep their look. Sliders
 still move the same way (their own code runs, only the drawing is Corvid's). The hooks are a small coremod in the

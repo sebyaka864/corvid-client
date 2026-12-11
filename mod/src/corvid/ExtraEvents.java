@@ -144,6 +144,7 @@ public final class ExtraEvents {
         } else if (event.gui instanceof GuiMainMenu || event.gui instanceof GuiIngameMenu) {
             event.buttonList.add(new GuiButton(CORVID_BUTTON, 6, 6, 70, 20, "Corvid"));
         }
+        corvid.theme.Menus.labels(event.buttonList);
         if (Modules.reconnect.enabled()) {
             try {
                 Modules.reconnect.init(event.gui, event.buttonList);

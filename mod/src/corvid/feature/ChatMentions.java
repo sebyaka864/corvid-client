@@ -15,7 +15,7 @@ public final class ChatMentions extends Module {
         EnumChatFormatting.GOLD, EnumChatFormatting.YELLOW, EnumChatFormatting.GREEN, EnumChatFormatting.AQUA,
         EnumChatFormatting.BLUE, EnumChatFormatting.DARK_PURPLE, EnumChatFormatting.LIGHT_PURPLE, EnumChatFormatting.GRAY,
         EnumChatFormatting.BLACK};
-    private final Setting color = add(Setting.color("color", "Mark colour", 3));
+    private final Setting color = add(Setting.chatColor("color", "Mark colour", 3));
     private final Setting sound = add(Setting.bool("sound", "Sound", true));
 
     public ChatMentions() {

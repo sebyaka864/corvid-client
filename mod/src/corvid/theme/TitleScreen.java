@@ -15,12 +15,12 @@ import net.minecraft.util.ResourceLocation;
 
 /**
  * The title screen's Corvid layout: the crow emblem, the CORVID wordmark and a line under it, Minecraft's own buttons
- * moved into one column (Singleplayer, Multiplayer, Corvid Options beside Mods, Options beside Quit), a menu button
- * top left and your account top right. Buttons other mods add keep their places. Minecraft's logo and splash are
- * blanked (see Menus), so the panorama and everything else stay Minecraft's.
+ * moved into one column (Singleplayer, Multiplayer, Corvid Options beside Mods, Options beside Quit), your account top
+ * right and "Corvid Client 1.8.9" bottom left instead of the version lines and copyright. Buttons and text other mods
+ * add keep their places. Minecraft's logo and splash are blanked (see Menus), so the panorama stays Minecraft's.
  */
 public final class TitleScreen {
-    public static final int MENU = 0x6d1893, OPTIONS = 0x6d1894;
+    public static final int OPTIONS = 0x6d1894;
     private static final ResourceLocation EMBLEM = new ResourceLocation("corvid", "textures/gui/emblem.png");
     private static final ResourceLocation LOGO = new ResourceLocation("corvid", "textures/gui/logo.png");
     private static ResourceLocation skin;
@@ -37,10 +37,14 @@ public final class TitleScreen {
         return Math.max(24, Math.min(64, height / 5));
     }
 
-    /** Where the first button goes: under the emblem, the wordmark and the line, or the middle when there is room. */
+    /** The emblem, the wordmark and the line together. */
+    private static int title(int height) {
+        return emblem(height) + 4 + 20 + 4 + 9;
+    }
+
+    /** Where the first button goes: the middle, or lower when the title needs the room above. */
     private static int column(int height) {
-        int e = emblem(height);
-        return Math.max(10 + e + 4 + 22 + 16, height / 2 - 12);
+        return Math.max(8 + title(height) + 12, height / 2 - 4);
     }
 
     public static void layout(GuiMainMenu menu, List<GuiButton> buttons) {
@@ -74,7 +78,6 @@ public final class TitleScreen {
             }
         }
         buttons.add(new GuiButton(OPTIONS, cx - 100, y + 48, 98, 20, "Corvid Options"));
-        buttons.add(new GuiButton(MENU, 6, 6, 20, 20, ""));
     }
 
     private static void place(GuiButton b, int x, int y, int w) {
@@ -100,7 +103,7 @@ public final class TitleScreen {
 
     public static void draw(GuiMainMenu menu) {
         Minecraft mc = Minecraft.getMinecraft();
-        int cx = menu.width / 2, e = emblem(menu.height), y = 10;
+        int cx = menu.width / 2, e = emblem(menu.height), y = column(menu.height) - 12 - title(menu.height);
         GlStateManager.enableBlend();
         GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
         GlStateManager.color(1, 1, 1, 1);
@@ -117,10 +120,20 @@ public final class TitleScreen {
         y += h + 4;
         String line = Menus.splash == null ? "Fair-play PvP for Minecraft 1.8.9" : Menus.splash;
         mc.fontRendererObj.drawString(line, cx - mc.fontRendererObj.getStringWidth(line) / 2, y, 0xFF9A9AA4);
-        for (int i = 0; i < 3; i++) {
-            Gui.drawRect(11, 11 + i * 4, 21, 12 + i * 4, 0xFFFFFFFF);
-        }
+        mc.fontRendererObj.drawStringWithShadow("Corvid Client 1.8.9", 2, menu.height - 10, 0xFFFFFFFF);
         account(mc, menu.width);
+    }
+
+    /**
+     * GuiMainMenu.drawScreen's drawString calls: the version lines (Minecraft, MCP, Forge, the mod count) and the
+     * copyright are left out with Corvid's title screen; any other text, such as a mod's notice, is drawn.
+     */
+    public static void text(GuiMainMenu menu, net.minecraft.client.gui.FontRenderer font, String text, int x, int y, int color) {
+        if (on() && text != null && (text.startsWith("Copyright Mojang")
+                || net.minecraftforge.fml.common.FMLCommonHandler.instance().getBrandings(true).contains(text))) {
+            return;
+        }
+        menu.drawString(font, text, x, y, color);
     }
 
     /** Your head and name in a card, top right. */

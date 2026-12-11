@@ -160,6 +160,12 @@ public class SettingsScreen extends GuiScreen {
                         Draw.text(shown, cx + 114 - Draw.width(shown), y + 6, hover ? accent : Draw.WEAK);
                     }
                     break;
+                case COLOR:
+                    Draw.rect(cx + 98, y + 4, cx + 114, y + 16, s.color());
+                    Draw.outline(cx + 97, y + 3, cx + 115, y + 17, hover ? accent : 0xFF000000);
+                    String hex = s.effect() == 0 ? s.display() : Setting.EFFECTS[s.effect()];
+                    Draw.text(hex, cx + 94 - Draw.width(hex), y + 6, Draw.WEAK);
+                    break;
                 case TEXT:
                     GuiTextField field = fields.get(s);
                     field.yPosition = y + 5;
@@ -194,7 +200,12 @@ public class SettingsScreen extends GuiScreen {
             Draw.rect(left + panelW - 5, by, left + panelW - 3, by + bar, Render.alpha(accent, 0.7f));
         }
         super.drawScreen(mouseX, mouseY, partialTicks);
+        if (picker != null) {
+            picker.draw(mouseX, mouseY);
+        }
     }
+
+    private ColorPicker picker;
 
     private void slide(Setting s, int mouseX) {
         s.set(s.min + (s.max - s.min) * Math.max(0, Math.min(1, (mouseX - controlX()) / 80.0)));
@@ -205,6 +216,12 @@ public class SettingsScreen extends GuiScreen {
 
     @Override
     protected void mouseClicked(int mouseX, int mouseY, int button) {
+        if (picker != null) {
+            if (!picker.click(mouseX, mouseY)) {
+                picker = null;
+            }
+            return;
+        }
         for (GuiTextField field : fields.values()) {
             field.mouseClicked(mouseX, mouseY, button);
         }
@@ -224,6 +241,9 @@ public class SettingsScreen extends GuiScreen {
                         dragging = s;
                         slide(s, mouseX);
                     }
+                } else if (s.kind == Setting.Kind.COLOR) {
+                    int[] at = ColorPicker.place(controlX() + 115 - ColorPicker.W, y, ROW, width, height);
+                    picker = new ColorPicker(s, at[0], at[1], null);
                 } else if (s.kind != Setting.Kind.TEXT) {
                     s.cycle(button == 1);
                 }
@@ -234,7 +254,17 @@ public class SettingsScreen extends GuiScreen {
     }
 
     @Override
+    protected void mouseClickMove(int mouseX, int mouseY, int button, long time) {
+        if (picker != null) {
+            picker.drag(mouseX, mouseY);
+        }
+    }
+
+    @Override
     protected void mouseReleased(int mouseX, int mouseY, int state) {
+        if (picker != null) {
+            picker.release();
+        }
         dragging = null;
         super.mouseReleased(mouseX, mouseY, state);
     }
@@ -250,6 +280,9 @@ public class SettingsScreen extends GuiScreen {
 
     @Override
     public void updateScreen() {
+        if (picker != null) {
+            picker.tick();
+        }
         for (GuiTextField field : fields.values()) {
             field.updateCursorCounter();
         }
@@ -275,6 +308,12 @@ public class SettingsScreen extends GuiScreen {
 
     @Override
     protected void keyTyped(char typed, int key) {
+        if (picker != null) {
+            if (!picker.key(typed, key) && key == Keyboard.KEY_ESCAPE) {
+                picker = null;
+            }
+            return;
+        }
         for (Map.Entry<Setting, GuiTextField> e : fields.entrySet()) {
             if (e.getValue().isFocused()) {
                 if (key == Keyboard.KEY_ESCAPE || key == Keyboard.KEY_RETURN) {

@@ -53,6 +53,8 @@ public final class HdFont extends Module {
     private static String built, key;
     private static long keyTime;
     private static final int[] widths = new int[256];
+    /** How far right of the middle of its advance each letter's ink is centred, in font units. */
+    private static final float[] inkShift = new float[256];
     private static boolean failed;
     /** Characters drawn so far; the self test checks the hook works. */
     public static int drawn;
@@ -125,6 +127,18 @@ public final class HdFont extends Module {
             return FALLBACK;
         }
         return widths[index];
+    }
+
+    /**
+     * How far right of the middle of its width a text's letters are drawn (letters such as W reach past their width),
+     * so a caller can centre what is seen: 0 with Minecraft's own font.
+     */
+    public static float inkShift(String text) {
+        if (text.isEmpty() || !applies(mc.fontRendererObj) || !ensure()) {
+            return 0;
+        }
+        int first = TABLE.indexOf(text.charAt(0)), last = TABLE.indexOf(text.charAt(text.length() - 1));
+        return first < 0 || last < 0 ? 0 : (inkShift[first] + inkShift[last]) / 2;
     }
 
     /** FontRenderer.renderDefaultChar: draws character index at x, y and returns its width, or -1 for Minecraft's. */
@@ -254,6 +268,8 @@ public final class HdFont extends Module {
             GlyphVector glyph = font.createGlyphVector(context, s);
             float advance = glyph.getGlyphMetrics(0).getAdvance();
             widths[i] = Math.max(1, Math.round(advance / UNIT + 0.4f));
+            java.awt.geom.Rectangle2D ink = glyph.getGlyphVisualBounds(0).getBounds2D();
+            inkShift[i] = ink.isEmpty() ? 0 : (float) ((ink.getCenterX() - widths[i] * UNIT / 2.0) / UNIT);
             g.setClip((i % 16) * CELL, (i / 16) * CELL, CELL, CELL);
             g.drawString(s, (i % 16) * CELL + PAD, (i / 16) * CELL + BASE);
         }

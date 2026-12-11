@@ -48,6 +48,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             return oldAnimations(transformedName, bytes);
         }
         boolean forgeButton = transformedName.equals("net.minecraftforge.fml.client.config.GuiButtonExt");
+        if (transformedName.equals("net.minecraft.client.LoadingScreenRenderer")) {
+            return loadingScreen(bytes);
+        }
         if (!transformedName.startsWith("net.minecraft.client.gui.") && !forgeButton) {
             return bytes;
         }
@@ -122,6 +125,17 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                 if (menu) {
                     changes += redirect(m, new String[] {"field_73978_o", "titlePanoramaPaths"}, "[" + RL, "panorama");
                     changes += redirect(m, new String[] {"field_110352_y", "minecraftTitleTextures"}, RL, "logo");
+                    if (m.name.equals("func_73863_a") || m.name.equals("drawScreen")) {
+                        for (AbstractInsnNode insn : m.instructions.toArray()) {
+                            if (insn instanceof MethodInsnNode && insn.getOpcode() == INVOKEVIRTUAL
+                                    && (((MethodInsnNode) insn).name.equals("func_73731_b") || ((MethodInsnNode) insn).name.equals("drawString"))
+                                    && ((MethodInsnNode) insn).desc.equals("(L" + FONT + ";Ljava/lang/String;III)V")) {
+                                m.instructions.set(insn, new MethodInsnNode(INVOKESTATIC, "corvid/theme/TitleScreen", "text",
+                                        "(Lnet/minecraft/client/gui/GuiMainMenu;L" + FONT + ";Ljava/lang/String;III)V", false));
+                                changes++;
+                            }
+                        }
+                    }
                     for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
                         if (insn instanceof LdcInsnNode && Integer.valueOf(0x80FFFFFF).equals(((LdcInsnNode) insn).cst)) {
                             m.instructions.insert(insn, new MethodInsnNode(INVOKESTATIC, MENUS, "wash", "(I)I", false));
@@ -428,6 +442,43 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             return true;
         }
         return false;
+    }
+
+    /** LoadingScreenRenderer.setLoadingProgress: Menus.loading right after the dirt is drawn (the first Tessellator.draw). */
+    private static byte[] loadingScreen(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, ClassReader.EXPAND_FRAMES);
+            int changes = 0;
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (!(m.name.equals("func_73718_a") || m.name.equals("setLoadingProgress")) || !m.desc.equals("(I)V")) {
+                    continue;
+                }
+                boolean dirt = false;
+                for (AbstractInsnNode insn : m.instructions.toArray()) {
+                    if (insn instanceof FieldInsnNode && (((FieldInsnNode) insn).name.equals("field_110325_k")
+                            || ((FieldInsnNode) insn).name.equals("optionsBackground"))) {
+                        dirt = true;
+                    } else if (dirt && insn instanceof MethodInsnNode
+                            && (((MethodInsnNode) insn).name.equals("func_78381_a") || ((MethodInsnNode) insn).name.equals("draw"))) {
+                        m.instructions.insert(insn, new MethodInsnNode(INVOKESTATIC, MENUS, "loading", "()V", false));
+                        changes++;
+                        break;
+                    }
+                }
+            }
+            if (changes == 0) {
+                return bytes;
+            }
+            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            node.accept(writer);
+            System.out.println("[corvid] LoadingScreenRenderer: Corvid background while loading");
+            return writer.toByteArray();
+        } catch (RuntimeException e) {
+            System.out.println("[corvid] LoadingScreenRenderer left as it is: " + e);
+            return bytes;
+        }
     }
 
     /** Every read of the static field `names` goes through Menus.`method`, which may hand back Corvid's art. */

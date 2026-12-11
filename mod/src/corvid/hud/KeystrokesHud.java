@@ -73,7 +73,7 @@ public final class KeystrokesHud extends HudModule {
             return;
         }
         String name = name(binding.getKeyCode());
-        int tw = mc.fontRendererObj.getStringWidth(name) - 1;
+        float tw = mc.fontRendererObj.getStringWidth(name) - 1 + 2 * corvid.feature.HdFont.inkShift(name);
         if (sub == null) {
             text(name, x + (w - tw) / 2f, y + (h - 7) / 2f, text);
         } else {

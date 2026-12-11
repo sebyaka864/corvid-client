@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.8.0
+
+### Changed
+
+- **The Right Shift menu** looks like Corvid Options: Mods, Settings and Profiles tabs, categories on the left, and
+  modules as squares with a switch; the lines button beside the search makes the squares small.
+- **A colour picker for every colour setting**, with opacity, ready colours, hex, and the Static, Breathing, Rainbow
+  and Chroma effects. Colours you picked before carry over.
+- **Title screen**: no version lines or copyright, just "Corvid Client 1.8.9"; the logo sits closer to the buttons
+  and the top-left button is gone.
+- Loading a world shows Corvid's background instead of dirt; buttons drop Minecraft's trailing "...".
+
+### Fixed
+
+- Keystrokes: W (and other wide letters) sit in the middle of their key.
+
 ## 0.7.0
 
 ### Changed

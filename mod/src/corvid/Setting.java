@@ -2,7 +2,7 @@ package corvid;
 
 /** One option of a module: on/off, a number in a range, one of a few choices (colours included), or text. */
 public final class Setting {
-    public enum Kind { BOOLEAN, NUMBER, CHOICE, TEXT }
+    public enum Kind { BOOLEAN, NUMBER, CHOICE, TEXT, COLOR }
 
     public String id;
     public String name;
@@ -91,8 +91,32 @@ public final class Setting {
     public static final String[] COLOR_NAMES = {"White", "Red", "Orange", "Yellow", "Green", "Aqua", "Blue", "Purple",
         "Pink", "Gray", "Black"};
 
-    public static Setting color(String id, String name, int def) {
+    /** One of Minecraft's chat colours, for text that goes into chat (in the order of COLOR_NAMES). */
+    public static Setting chatColor(String id, String name, int def) {
         return choice(id, name, def, COLOR_NAMES);
+    }
+
+    public static final String[] EFFECTS = {"Static", "Breathing", "Rainbow", "Chroma"};
+    private static final double EFFECT = 4294967296.0;
+
+    /**
+     * Any colour with its alpha, and an effect (EFFECTS), picked in the colour picker. Kept as one number: the effect
+     * times 2^32 plus the colour as an unsigned ARGB. `def` is the index of the colour in COLORS it starts as.
+     */
+    public static Setting color(String id, String name, int def) {
+        return new Setting(id, name, Kind.COLOR, COLORS[def] & 0xFFFFFFFFL, 0, EFFECT * EFFECTS.length - 1, 1, null);
+    }
+
+    public int argb() {
+        return (int) ((long) value & 0xFFFFFFFFL);
+    }
+
+    public int effect() {
+        return (int) ((long) value >>> 32);
+    }
+
+    public void setColor(int argb, int effect) {
+        value = effect * EFFECT + (argb & 0xFFFFFFFFL);
     }
 
     public boolean on() {
@@ -107,11 +131,32 @@ public final class Setting {
         return (int) value;
     }
 
+    /** The colour to draw with now: a colour setting with its effect applied, or a chat colour. */
     public int color() {
-        return COLORS[Math.max(0, Math.min(COLORS.length - 1, index()))];
+        if (kind != Kind.COLOR) {
+            return COLORS[Math.max(0, Math.min(COLORS.length - 1, index()))];
+        }
+        int c = argb(), alpha = c >>> 24;
+        double t = System.currentTimeMillis() / 1000.0;
+        switch (effect()) {
+            case 1:
+                return (int) (alpha * (0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * Math.PI)))) << 24 | c & 0xFFFFFF;
+            case 2: {
+                float[] hsb = java.awt.Color.RGBtoHSB(c >> 16 & 0xFF, c >> 8 & 0xFF, c & 0xFF, null);
+                return alpha << 24 | java.awt.Color.HSBtoRGB((float) (hsb[0] + t / 4 % 1), Math.max(hsb[1], 0.5f),
+                        Math.max(hsb[2], 0.5f)) & 0xFFFFFF;
+            }
+            case 3:
+                return alpha << 24 | java.awt.Color.HSBtoRGB((float) (t / 2 % 1), 0.8f, 1f) & 0xFFFFFF;
+            default:
+                return c;
+        }
     }
 
     public void set(double v) {
+        if (kind == Kind.COLOR && v >= 0 && v < COLORS.length && v == Math.floor(v)) {
+            v = COLORS[(int) v] & 0xFFFFFFFFL;
+        }
         if (kind == Kind.NUMBER) {
             v = Math.round((v - min) / step) * step + min;
         }
@@ -120,7 +165,7 @@ public final class Setting {
 
     /** Next value for a click: on/off flips, a choice moves to the next one. */
     public void cycle(boolean back) {
-        if (kind == Kind.TEXT) {
+        if (kind == Kind.TEXT || kind == Kind.COLOR) {
             return;
         }
         if (kind == Kind.BOOLEAN) {
@@ -139,6 +184,8 @@ public final class Setting {
                 return choices[index()];
             case TEXT:
                 return text;
+            case COLOR:
+                return String.format("#%06X", argb() & 0xFFFFFF);
             default:
                 return step >= 1 ? String.valueOf((long) value) : String.format("%.2f", value);
         }

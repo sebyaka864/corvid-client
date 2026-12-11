@@ -140,6 +140,33 @@ public final class Menus {
         }
     }
 
+    /** LoadingScreenRenderer.setLoadingProgress, after its dirt: the background picture over it while a world loads. */
+    public static void loading() {
+        if (!on()) {
+            return;
+        }
+        try {
+            net.minecraft.client.gui.ScaledResolution r = new net.minecraft.client.gui.ScaledResolution(Minecraft.getMinecraft());
+            draw(r.getScaledWidth(), r.getScaledHeight());
+            GlStateManager.enableTexture2D();
+        } catch (RuntimeException e) {
+            failed = true;
+            System.out.println("[corvid] loading background off: " + e);
+        }
+    }
+
+    /** Button labels without Minecraft's trailing "...", with Corvid's menus. */
+    public static void labels(java.util.List<net.minecraft.client.gui.GuiButton> buttons) {
+        if (!on()) {
+            return;
+        }
+        for (net.minecraft.client.gui.GuiButton b : buttons) {
+            if (b.displayString != null && b.displayString.endsWith("...") && b.displayString.length() > 3) {
+                b.displayString = b.displayString.substring(0, b.displayString.length() - 3);
+            }
+        }
+    }
+
     /** The background picture covering the screen, slowly drifting, darkened towards the bottom. */
     static void draw(int width, int height) {
         Minecraft mc = Minecraft.getMinecraft();
