@@ -1,3 +1,16 @@
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.GradientPaint;
+import java.awt.Graphics2D;
+import java.awt.RadialGradientPaint;
+import java.awt.RenderingHints;
+import java.awt.Shape;
+import java.awt.geom.AffineTransform;
+import java.awt.geom.Arc2D;
+import java.awt.geom.Area;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.Path2D;
+import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
@@ -186,91 +199,156 @@ public class MenuArt {
         return image;
     }
 
-    /** 5x7 pixel letters of CORVID. */
-    static final String[][] GLYPHS = {
-        {".###.", "#...#", "#....", "#....", "#....", "#...#", ".###."},
-        {".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."},
-        {"####.", "#...#", "#...#", "####.", "#.#..", "#..#.", "#...#"},
-        {"#...#", "#...#", "#...#", "#...#", ".#.#.", ".#.#.", "..#.."},
-        {"#####", "..#..", "..#..", "..#..", "..#..", "..#..", "#####"},
-        {"####.", "#...#", "#...#", "#...#", "#...#", "#...#", "####."},
-    };
-
     /**
      * The logo, in the layout of Minecraft's title texture (256 units square, drawn as two 155x44 halves: the left at
-     * 0,0 and the right at 0,45), here at 4 pixels a unit.
+     * 0,0 and the right at 0,45), here at 4 pixels a unit: CORVID in rounded strokes, red to dark red, with a crow
+     * perched inside the O.
      */
     static BufferedImage logo() {
-        int unit = 4, block = 22, depth = 8;
-        int cols = GLYPHS.length * 6 - 1, rows = 7;
-        int width = 310 * unit, height = 44 * unit;
-        int[] full = new int[width * height];
-        int left = (width - cols * block - depth) / 2, top = (height - rows * block - depth) / 2;
-        boolean[][] on = new boolean[rows][cols];
-        for (int g = 0; g < GLYPHS.length; g++) {
-            for (int r = 0; r < rows; r++) {
-                for (int c = 0; c < 5; c++) {
-                    on[r][g * 6 + c] = GLYPHS[g][r].charAt(c) == '#';
-                }
-            }
+        int unit = 4, width = 310 * unit, height = 44 * unit;
+        BufferedImage full = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = full.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+        float s = 30, h = 150, top = (height - h) / 2f, gap = 30;
+        float[] widths = {130, 175, 130, 140, 30, 130};
+        float total = gap * (widths.length - 1);
+        for (float w : widths) {
+            total += w;
         }
-        for (int py = 0; py < height; py++) {
-            for (int px = 0; px < width; px++) {
-                int bx = Math.floorDiv(px - left, block), by = Math.floorDiv(py - top, block);
-                int sx = Math.floorDiv(px - left - depth, block), sy = Math.floorDiv(py - top - depth, block);
-                int color = 0;
-                if (in(on, bx, by)) {
-                    int lx = px - left - bx * block, ly = py - top - by * block;
-                    double t = (py - top) / (double) (rows * block);
-                    double r = mix(255, 150, t), g = mix(70, 14, t), b = mix(84, 28, t);
-                    boolean edgeTop = ly < 3 && !in(on, bx, by - 1), edgeLeft = lx < 3 && !in(on, bx - 1, by);
-                    boolean edgeBottom = ly >= block - 3 && !in(on, bx, by + 1), edgeRight = lx >= block - 3 && !in(on, bx + 1, by);
-                    if (edgeTop || edgeLeft) {
-                        r = Math.min(255, r + 60);
-                        g += 70;
-                        b += 70;
-                    } else if (edgeBottom || edgeRight) {
-                        r *= 0.6;
-                        g *= 0.6;
-                        b *= 0.6;
-                    }
-                    color = 0xFF000000 | rgb(r, g, b);
-                } else if (in(on, sx, sy) || in(on, sx, by) || in(on, bx, sy)) {
-                    color = 0xFF2A0609;
-                } else if (near(on, px - left, py - top, block, 3)) {
-                    color = 0xFF000000;
-                }
-                full[py * width + px] = color;
+        float x = (width - total) / 2f;
+        Area letters = new Area();
+        Shape hole = null;
+        BasicStroke pen = new BasicStroke(s, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
+        for (int i = 0; i < widths.length; i++) {
+            float w = widths[i], l = x + s / 2, r = x + w - s / 2, t = top + s / 2, b = top + h - s / 2, m = top + h / 2;
+            Path2D p = new Path2D.Float();
+            switch (i) {
+                case 0:
+                    p.append(new Arc2D.Float(l, t, r - l, b - t, 40, 280, Arc2D.OPEN), false);
+                    break;
+                case 1:
+                    p.append(new Ellipse2D.Float(l, t, r - l, b - t), false);
+                    hole = new Ellipse2D.Float(l + s / 2, t + s / 2, r - l - s, b - t - s);
+                    break;
+                case 2:
+                    p.moveTo(l, b);
+                    p.lineTo(l, t);
+                    p.lineTo(x + w * 0.55f, t);
+                    p.curveTo(r + 4, t, r + 4, m, x + w * 0.55f, m);
+                    p.lineTo(l, m);
+                    p.moveTo(x + w * 0.5f, m);
+                    p.lineTo(r, b);
+                    break;
+                case 3:
+                    p.moveTo(l, t);
+                    p.lineTo(x + w / 2, b);
+                    p.lineTo(r, t);
+                    break;
+                case 4:
+                    p.moveTo(x + w / 2, t);
+                    p.lineTo(x + w / 2, b);
+                    break;
+                default:
+                    p.moveTo(l, t);
+                    p.lineTo(l, b);
+                    p.lineTo(x + w * 0.4f, b);
+                    p.curveTo(r + 2, b, r + 2, t, x + w * 0.4f, t);
+                    p.closePath();
+                    break;
             }
+            letters.add(new Area(pen.createStrokedShape(p)));
+            x += w + gap;
         }
+        Rectangle2D o = hole.getBounds2D();
+        Shape eye = crowEye(o.getX() + o.getWidth() * 0.06, o.getY() + o.getHeight() * 0.06, o.getWidth() * 0.86, o.getHeight() * 0.86);
+        Area crow = crow(o.getX() + o.getWidth() * 0.06, o.getY() + o.getHeight() * 0.06, o.getWidth() * 0.86, o.getHeight() * 0.86);
+
+        for (int i = 10; i >= 1; i--) {
+            g.setColor(new Color(255, 40, 60, 7));
+            g.setStroke(new BasicStroke(i * 3, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.draw(letters);
+        }
+        g.setColor(new Color(20, 2, 6, 230));
+        g.fill(letters.createTransformedArea(AffineTransform.getTranslateInstance(5, 7)));
+        g.setStroke(new BasicStroke(8, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.setColor(new Color(16, 2, 5));
+        g.draw(letters);
+        g.setPaint(new GradientPaint(0, top, new Color(255, 92, 108), 0, top + h, new Color(130, 12, 30)));
+        g.fill(letters);
+        Shape clip = g.getClip();
+        g.clip(letters);
+        g.setStroke(new BasicStroke(5));
+        g.setColor(new Color(255, 220, 225, 120));
+        g.draw(letters.createTransformedArea(AffineTransform.getTranslateInstance(0, 5)));
+        g.setClip(clip);
+
+        g.setPaint(new RadialGradientPaint((float) o.getCenterX(), (float) o.getCenterY() + 10, (float) o.getWidth() * 0.6f,
+                new float[] {0, 1}, new Color[] {new Color(120, 16, 32), new Color(22, 4, 8)}));
+        g.fill(hole);
+        g.setColor(new Color(255, 110, 125));
+        g.setStroke(new BasicStroke(5, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.draw(crow);
+        g.setPaint(new GradientPaint(0, (float) o.getY(), new Color(30, 16, 22), 0, (float) o.getMaxY(), new Color(8, 3, 5)));
+        g.fill(crow);
+        g.setColor(new Color(255, 60, 75));
+        g.fill(eye);
+        g.dispose();
+
         BufferedImage image = new BufferedImage(256 * unit, 256 * unit, BufferedImage.TYPE_INT_ARGB);
         int half = 155 * unit;
         for (int y = 0; y < height; y++) {
-            for (int x = 0; x < width; x++) {
-                int c = full[y * width + x];
-                if (x < half) {
-                    image.setRGB(x, y, c);
+            for (int px = 0; px < width; px++) {
+                int c = full.getRGB(px, y);
+                if (px < half) {
+                    image.setRGB(px, y, c);
                 } else {
-                    image.setRGB(x - half, y + 45 * unit, c);
+                    image.setRGB(px - half, y + 45 * unit, c);
                 }
             }
         }
         return image;
     }
 
-    static boolean in(boolean[][] on, int x, int y) {
-        return y >= 0 && y < on.length && x >= 0 && x < on[0].length && on[y][x];
+    static Shape crowEye(double x, double y, double w, double h) {
+        return new Ellipse2D.Double(x + 0.67 * w, y + 0.18 * h, 0.07 * w, 0.07 * h);
     }
 
-    /** Within `r` pixels of a block, for the black outline. */
-    static boolean near(boolean[][] on, int px, int py, int block, int r) {
-        for (int dy = -r; dy <= r; dy += r) {
-            for (int dx = -r; dx <= r; dx += r) {
-                if (in(on, Math.floorDiv(px + dx, block), Math.floorDiv(py + dy, block))) {
-                    return true;
-                }
-            }
+    /** A crow perched facing right, in the box x, y, w, h; the line of its wing is cut out. */
+    static Area crow(double x, double y, double w, double h) {
+        Path2D p = new Path2D.Double();
+        double[][] body = {
+            {0.84, 0.24}, {0.83, 0.40}, {0.80, 0.58}, {0.66, 0.76}, {0.42, 0.80}, {0.10, 0.98}, {0.03, 0.90},
+            {0.28, 0.66}, {0.42, 0.42}, {0.55, 0.22}, {0.70, 0.11},
+        };
+        double[] last = body[body.length - 1];
+        p.moveTo(x + (last[0] + body[0][0]) / 2 * w, y + (last[1] + body[0][1]) / 2 * h);
+        for (int i = 0; i < body.length; i++) {
+            double[] a = body[i], b = body[(i + 1) % body.length];
+            p.quadTo(x + a[0] * w, y + a[1] * h, x + (a[0] + b[0]) / 2 * w, y + (a[1] + b[1]) / 2 * h);
         }
-        return false;
+        p.closePath();
+        Area crow = new Area(p);
+        Path2D beak = new Path2D.Double();
+        beak.moveTo(x + 0.76 * w, y + 0.17 * h);
+        beak.quadTo(x + 0.92 * w, y + 0.20 * h, x + 1.0 * w, y + 0.31 * h);
+        beak.quadTo(x + 0.90 * w, y + 0.33 * h, x + 0.78 * w, y + 0.37 * h);
+        beak.closePath();
+        crow.add(new Area(beak));
+        BasicStroke leg = new BasicStroke((float) (w * 0.035), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
+        Path2D legs = new Path2D.Double();
+        legs.moveTo(x + 0.52 * w, y + 0.76 * h);
+        legs.lineTo(x + 0.50 * w, y + 0.93 * h);
+        legs.lineTo(x + 0.56 * w, y + 0.95 * h);
+        legs.moveTo(x + 0.60 * w, y + 0.71 * h);
+        legs.lineTo(x + 0.61 * w, y + 0.93 * h);
+        legs.lineTo(x + 0.67 * w, y + 0.95 * h);
+        crow.add(new Area(leg.createStrokedShape(legs)));
+        Path2D wing = new Path2D.Double();
+        wing.moveTo(x + 0.72 * w, y + 0.40 * h);
+        wing.quadTo(x + 0.60 * w, y + 0.64 * h, x + 0.30 * w, y + 0.76 * h);
+        crow.subtract(new Area(new BasicStroke((float) (w * 0.03), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
+                .createStrokedShape(wing)));
+        return crow;
     }
 }

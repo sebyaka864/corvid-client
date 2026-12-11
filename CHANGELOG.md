@@ -11,6 +11,10 @@
 - **Cape**: a cape on yourself, Corvid's or your own picture; only you see it.
 - **Hide Achievements**: no achievement pop-ups.
 
+### Changed
+
+- A new logo on the title screen: CORVID in rounded red letters, with a black crow perched inside the O.
+
 Ping in milliseconds in the tab list and an inventory that stays centred with potion effects are not added: modern189's
 NineFix already does both (`pingNumbers`, `noPotionShift`).
 
