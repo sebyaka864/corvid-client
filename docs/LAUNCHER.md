@@ -52,9 +52,14 @@ launcher animations, automatic updates for the launcher and for the game, Discor
 
 **Advanced**: Java path, Microsoft app ID, CurseForge API key, Discord application ID, launch options, folders, log.
 
-Discord Rich Presence ("Playing Minecraft 1.8.9", the server) needs a Discord application: create one at
-discord.com/developers, upload an image named `logo` under Rich Presence → Art Assets, and paste its application ID
-in **Advanced** (or build with `CORVID_DISCORD_APP_ID`). It is shown while the game runs and Discord is open.
+**Discord Rich Presence** (General settings, when it is on): the first line, the line in the menus and the line on a
+server (`{server}`, `{name}` and `{version}` are filled in), whether to show the server, the time played and the logo,
+the logo's tooltip, and a button with a link. A preview shows how it looks; **Show in Discord for 15 s** tries it.
+It needs a Discord application: create one at discord.com/developers, upload an image named `logo` under Rich
+Presence → Art Assets, and paste its application ID in **Advanced** (or build with `CORVID_DISCORD_APP_ID`). It is
+shown while the game runs and Discord is open.
+
+The launcher's art (`launcher/art/background.png`) is drawn by `tools/Art.java`: `java tools/Art.java out.png 1600 900`.
 
 ## Launch options
 

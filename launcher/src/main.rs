@@ -36,6 +36,7 @@ const CARD: egui::Color32 = egui::Color32::from_rgb(0x24, 0x24, 0x2C);
 const RED_TEXT: egui::Color32 = egui::Color32::from_rgb(0xF2, 0x6D, 0x6D);
 const RESOLUTIONS: [(u32, u32); 6] = [(854, 480), (1280, 720), (1366, 768), (1600, 900), (1920, 1080), (2560, 1440)];
 const WORDMARK: &[u8] = include_bytes!("../../mod/resources/pack.png");
+const ART: &[u8] = include_bytes!("../art/background.png");
 const ICON: &[u8] = include_bytes!("../../mod/resources/assets/corvid/textures/gui/icon_64.png");
 
 /// What the worker threads report to the window.
@@ -226,6 +227,9 @@ struct App {
     reset_armed: bool,
     wordmark: egui::TextureHandle,
     icon: egui::TextureHandle,
+    art: egui::TextureHandle,
+    /// A test of the Discord presence, shown for a few seconds.
+    presence_test: Option<String>,
 }
 
 static LANGUAGE: AtomicUsize = AtomicUsize::new(0);
@@ -324,6 +328,28 @@ fn card<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
     }).inner
 }
 
+/// Paints `art` over `rect` like a cover image (cropped, never stretched), `focus` the part kept in view (0 to 1),
+/// then a shade from `left` to `right` alpha so text stays readable on it.
+fn paint_art(rect: egui::Rect, art: &egui::TextureHandle, focus: egui::Vec2, radius: f32, left: u8, right: u8)
+        -> egui::Shape {
+    let [w, h] = art.size();
+    let (image, area) = (w as f32 / h as f32, rect.width() / rect.height());
+    let (uw, vh) = if area > image { (1.0, image / area) } else { (area / image, 1.0) };
+    let u0 = ((focus.x - uw / 2.0).max(0.0)).min(1.0 - uw);
+    let v0 = ((focus.y - vh / 2.0).max(0.0)).min(1.0 - vh);
+    let uv = egui::Rect::from_min_size(egui::pos2(u0, v0), egui::vec2(uw, vh));
+    let image = egui::epaint::RectShape::filled(rect, radius, egui::Color32::WHITE).with_texture(art.id(), uv);
+    let mut shade = egui::Mesh::default();
+    let (l, r) = (egui::Color32::from_black_alpha(left), egui::Color32::from_black_alpha(right));
+    shade.colored_vertex(rect.left_top(), l);
+    shade.colored_vertex(rect.right_top(), r);
+    shade.colored_vertex(rect.right_bottom(), r);
+    shade.colored_vertex(rect.left_bottom(), l);
+    shade.add_triangle(0, 1, 2);
+    shade.add_triangle(0, 2, 3);
+    egui::Shape::Vec(vec![image.into(), shade.into()])
+}
+
 fn heading(ui: &mut egui::Ui, text: &str) {
     ui.label(egui::RichText::new(text).size(17.0).strong().color(egui::Color32::WHITE));
 }
@@ -373,7 +399,8 @@ impl App {
             catalog: Arc::new(Mutex::new(Catalog::default())), source: Source::Modrinth, kind: Kind::Mod,
             query: String::new(), sort: Sort::Popularity, category: None, all_categories: false,
             server_name: String::new(), server_address: String::new(), reset_armed: false,
-            wordmark: texture(ctx, "wordmark", WORDMARK), icon: texture(ctx, "icon", ICON), home, settings,
+            wordmark: texture(ctx, "wordmark", WORDMARK), icon: texture(ctx, "icon", ICON),
+            art: texture(ctx, "art", ART), presence_test: None, home, settings,
         };
         app.settings.open_settings = false;
         app.ping_all(ctx);
@@ -455,9 +482,10 @@ impl App {
                 s.hide = settings.hide_on_launch;
             }
             ctx2.request_repaint();
-            let state = server.as_deref().map(|s| format!("On {s}")).unwrap_or_else(|| "In the menus".into());
+            let version = install::client_installed(home).unwrap_or_default();
+            let context = discord::Context { server: server.as_deref(), name: &account.name, version: &version };
             let _presence = settings.discord.then(|| discord::Presence::start(&settings.discord_app_id,
-                "Playing Minecraft 1.8.9", &state).ok()).flatten();
+                &settings.presence, &context).ok()).flatten();
             let exit = child.wait()?;
             if settings.quit_on_close {
                 std::process::exit(0);
@@ -521,6 +549,8 @@ impl App {
 
     fn wizard(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         let full = ui.max_rect();
+        let alpha = if self.step == 0 { 70 } else { 170 };
+        ui.painter().add(paint_art(ui.ctx().content_rect(), &self.art, egui::vec2(0.5, 0.4), 0.0, alpha, alpha));
         let bottom = egui::Rect::from_min_max(egui::pos2(full.left() + 24.0, full.bottom() - 60.0),
                                               egui::pos2(full.right() - 24.0, full.bottom() - 20.0));
         let body = egui::Rect::from_min_max(full.min + egui::vec2(60.0, 40.0), egui::pos2(full.right() - 60.0, bottom.top()));
@@ -692,7 +722,10 @@ impl App {
             ui.allocate_ui(egui::vec2(width - right - 16.0, ui.available_height()), |ui| {
                 ui.vertical(|ui| {
                     let installed = self.status.lock().unwrap().installed.clone();
-                    card(ui, |ui| {
+                    let behind = ui.painter().add(egui::Shape::Noop);
+                    let hero = egui::Frame::new().corner_radius(10.0).inner_margin(14.0).show(ui, |ui| {
+                        ui.set_width(ui.available_width());
+                        ui.add_space(26.0);
                         ui.add(egui::Image::new(&self.wordmark).fit_to_exact_size(egui::vec2(300.0, 300.0 * 176.0 / 1240.0)));
                         ui.label(egui::RichText::new(match &installed {
                             (Some(client), Some(base)) => format!("{TITLE} {client} · modern189 {base} · Forge 1.8.9 · Java 25"),
@@ -733,6 +766,8 @@ impl App {
                             });
                         });
                     });
+                    let rect = hero.response.rect;
+                    ui.painter().set(behind, paint_art(rect, &self.art, egui::vec2(0.72, 0.36), 10.0, 210, 30));
                     ui.add_space(12.0);
                     card(ui, |ui| {
                         heading(ui, tr("news"));
@@ -1274,10 +1309,11 @@ impl App {
             toggle(ui, &mut self.settings.auto_update_launcher, keys[2]);
             toggle(ui, &mut self.settings.auto_update_game, keys[3]);
             toggle(ui, &mut self.settings.discord, keys[4]);
-            if self.settings.discord && self.settings.discord_app_id.trim().is_empty() {
-                ui.label(egui::RichText::new("Needs a Discord application ID: Settings → Advanced.").weak().small());
-            }
         });
+        if self.settings.discord {
+            ui.add_space(10.0);
+            card(ui, |ui| self.presence_settings(ui, ctx));
+        }
         ui.add_space(10.0);
         card(ui, |ui| {
             ui.horizontal(|ui| {
@@ -1316,6 +1352,92 @@ impl App {
                 }
             }
         });
+    }
+
+    /// What Discord shows, a preview of it, and a test that shows it in Discord for a few seconds.
+    fn presence_settings(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        heading(ui, "Discord Rich Presence");
+        ui.label(egui::RichText::new("{server}, {name} and {version} are filled in.").weak().small());
+        ui.add_space(6.0);
+        let p = &mut self.settings.presence;
+        egui::Grid::new("presence").num_columns(2).spacing([12.0, 6.0]).show(ui, |ui| {
+            for (label, value, hint) in [("First line", &mut p.details, "Playing Minecraft 1.8.9"),
+                                         ("In the menus", &mut p.state_menu, "In the menus"),
+                                         ("On a server", &mut p.state_server, "On {server}"),
+                                         ("Logo tooltip", &mut p.logo_text, "Corvid Client {version}"),
+                                         ("Button text", &mut p.button_label, "none"),
+                                         ("Button link", &mut p.button_url, "https://...")] {
+                ui.label(label);
+                ui.add(egui::TextEdit::singleline(value).hint_text(hint).char_limit(128).desired_width(280.0));
+                ui.end_row();
+            }
+        });
+        toggle(ui, &mut p.show_server, "Show the server");
+        toggle(ui, &mut p.show_time, "Show the time played");
+        toggle(ui, &mut p.show_logo, "Show the logo");
+        if ui.small_button("Defaults").clicked() {
+            *p = discord::Activity::default();
+        }
+        ui.add_space(8.0);
+        let name = self.settings.account().map(|a| a.name.clone()).unwrap_or_else(|| "Steve".into());
+        let version = self.status.lock().unwrap().installed.0.clone().unwrap_or_default();
+        let context = discord::Context { server: Some("mc.hypixel.net"), name: &name, version: &version };
+        let (first, second) = self.settings.presence.lines(&context);
+        let p = &self.settings.presence;
+        egui::Frame::new().fill(egui::Color32::from_rgb(0x23, 0x24, 0x28)).corner_radius(8.0).inner_margin(12.0).show(ui, |ui| {
+            ui.label(egui::RichText::new("PLAYING A GAME").small().strong().color(egui::Color32::from_gray(170)));
+            ui.horizontal(|ui| {
+                if p.show_logo {
+                    ui.add(egui::Image::new(&self.icon).fit_to_exact_size(egui::vec2(56.0, 56.0)).corner_radius(8.0));
+                }
+                ui.vertical(|ui| {
+                    ui.label(egui::RichText::new(TITLE).strong().color(egui::Color32::WHITE));
+                    for line in [&first, &second] {
+                        if !line.is_empty() {
+                            ui.label(egui::RichText::new(line.as_str()).small().color(egui::Color32::from_gray(210)));
+                        }
+                    }
+                    if p.show_time {
+                        ui.label(egui::RichText::new("12:34 elapsed").small().color(egui::Color32::from_gray(210)));
+                    }
+                });
+            });
+            if !p.button_label.trim().is_empty() {
+                ui.add_sized([ui.available_width(), 28.0], egui::Button::new(p.button_label.trim()));
+            }
+        });
+        ui.add_space(6.0);
+        ui.horizontal(|ui| {
+            let ready = !self.settings.discord_app_id.trim().is_empty();
+            if ui.add_enabled(ready && self.presence_test.is_none(), egui::Button::new("Show in Discord for 15 s")).clicked() {
+                let (settings, ctx2) = (self.settings.clone(), ctx.clone());
+                let status = self.status.clone();
+                self.presence_test = Some("Connecting to Discord".into());
+                std::thread::spawn(move || {
+                    let version = install::client_installed(&Home::locate()).unwrap_or_default();
+                    let name = settings.account().map(|a| a.name.clone()).unwrap_or_else(|| "Steve".into());
+                    let context = discord::Context { server: Some("mc.hypixel.net"), name: &name, version: &version };
+                    let text = match discord::Presence::start(&settings.discord_app_id, &settings.presence, &context) {
+                        Ok(presence) => {
+                            std::thread::sleep(Duration::from_secs(15));
+                            drop(presence);
+                            "Discord presence test done".to_string()
+                        }
+                        Err(e) => format!("Discord: {e:#}"),
+                    };
+                    status.lock().unwrap().text = text;
+                    ctx2.request_repaint();
+                });
+            }
+            if !ready {
+                ui.label(egui::RichText::new("Needs a Discord application ID: Advanced.").weak().small());
+            } else if self.presence_test.is_some() {
+                ui.label(egui::RichText::new("Look at your Discord profile").weak().small());
+            }
+        });
+        if self.presence_test.is_some() && self.status.lock().unwrap().text.starts_with("Discord") {
+            self.presence_test = None;
+        }
     }
 
     fn advanced_settings(&mut self, ui: &mut egui::Ui) {

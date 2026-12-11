@@ -1,11 +1,90 @@
-//! Discord Rich Presence over Discord's local pipe: "Playing Corvid Client" with the time played, while the game runs.
+//! Discord Rich Presence over Discord's local pipe, while the game runs; what it shows is set in the launcher.
 //! Needs a Discord application ID (discord.com/developers, a "logo" image under Rich Presence → Art Assets).
 
 use std::fs::{File, OpenOptions};
 use std::io::{Read, Write};
 
 use anyhow::{Result, bail};
+use serde::{Deserialize, Serialize};
 use serde_json::json;
+
+/// What the presence shows. `{server}`, `{name}` and `{version}` in the texts are filled in.
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Activity {
+    pub details: String,
+    pub state_menu: String,
+    pub state_server: String,
+    /// Off: the server stays private and the menu text is shown everywhere.
+    pub show_server: bool,
+    pub show_time: bool,
+    pub show_logo: bool,
+    pub logo_text: String,
+    pub button_label: String,
+    pub button_url: String,
+}
+
+impl Default for Activity {
+    fn default() -> Activity {
+        Activity {
+            details: "Playing Minecraft 1.8.9".into(),
+            state_menu: "In the menus".into(),
+            state_server: "On {server}".into(),
+            show_server: true,
+            show_time: true,
+            show_logo: true,
+            logo_text: "Corvid Client {version}".into(),
+            button_label: String::new(),
+            button_url: String::new(),
+        }
+    }
+}
+
+/// The values for the placeholders.
+pub struct Context<'a> {
+    pub server: Option<&'a str>,
+    pub name: &'a str,
+    pub version: &'a str,
+}
+
+fn fill(text: &str, context: &Context) -> String {
+    text.replace("{server}", context.server.unwrap_or("")).replace("{name}", context.name)
+        .replace("{version}", context.version).trim().to_string()
+}
+
+impl Activity {
+    /// The two lines under the game's name, as Discord shows them.
+    pub fn lines(&self, context: &Context) -> (String, String) {
+        let state = match context.server {
+            Some(_) if self.show_server => &self.state_server,
+            _ => &self.state_menu,
+        };
+        (fill(&self.details, context), fill(state, context))
+    }
+
+    fn json(&self, context: &Context) -> serde_json::Value {
+        let (details, state) = self.lines(context);
+        let mut activity = json!({});
+        if !details.is_empty() {
+            activity["details"] = json!(details);
+        }
+        if !state.is_empty() {
+            activity["state"] = json!(state);
+        }
+        if self.show_time {
+            let start = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+            activity["timestamps"] = json!({"start": start});
+        }
+        if self.show_logo {
+            activity["assets"] = json!({"large_image": "logo", "large_text": fill(&self.logo_text, context)});
+        }
+        let url = self.button_url.trim();
+        if !self.button_label.trim().is_empty() && (url.starts_with("https://") || url.starts_with("http://")) {
+            activity["buttons"] = json!([{"label": self.button_label.trim(), "url": url}]);
+        }
+        activity
+    }
+}
 
 pub struct Presence {
     _pipe: File,
@@ -31,7 +110,7 @@ fn read_frame(pipe: &mut File) -> Result<()> {
 
 impl Presence {
     /// Connects and shows the activity; it goes away when the Presence is dropped (the pipe closes).
-    pub fn start(app_id: &str, details: &str, state: &str) -> Result<Presence> {
+    pub fn start(app_id: &str, activity: &Activity, context: &Context) -> Result<Presence> {
         if app_id.trim().is_empty() {
             bail!("no Discord application ID");
         }
@@ -41,12 +120,9 @@ impl Presence {
                 Ok(mut pipe) => {
                     pipe.write_all(&frame(0, &json!({"v": 1, "client_id": app_id.trim()})))?;
                     read_frame(&mut pipe)?;
-                    let start = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_secs();
                     let activity = json!({
                         "cmd": "SET_ACTIVITY", "nonce": "corvid",
-                        "args": {"pid": std::process::id(), "activity": {
-                            "details": details, "state": state, "timestamps": {"start": start},
-                            "assets": {"large_image": "logo", "large_text": "Corvid Client"}}}
+                        "args": {"pid": std::process::id(), "activity": activity.json(context)}
                     });
                     pipe.write_all(&frame(1, &activity))?;
                     read_frame(&mut pipe)?;

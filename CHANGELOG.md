@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.1
+
+### Changed
+
+- **Discord Rich Presence is customizable** in the launcher: both lines (in the menus and on a server, with
+  `{server}`, `{name}`, `{version}`), the server, time played and logo each on or off, the logo's tooltip and a button
+  with a link; a preview and a 15 second test.
+- **Launcher art**: a blood moon over the mountains behind the installer and the Launch game card.
+
 ## 0.5.0
 
 ### Changed

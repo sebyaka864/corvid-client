@@ -152,6 +152,7 @@ pub struct Settings {
     pub auto_update_game: bool,
     pub discord: bool,
     pub discord_app_id: String,
+    pub presence: crate::discord::Activity,
     pub curseforge_api_key: String,
     pub servers: Vec<crate::servers::Server>,
     /// Before accounts: a single offline name, moved into `accounts` on load.
@@ -189,6 +190,7 @@ impl Default for Settings {
             auto_update_game: true,
             discord: true,
             discord_app_id: option_env!("CORVID_DISCORD_APP_ID").unwrap_or_default().into(),
+            presence: crate::discord::Activity::default(),
             curseforge_api_key: option_env!("CORVID_CURSEFORGE_KEY").unwrap_or_default().into(),
             servers: crate::servers::defaults(),
             name: None,
