@@ -6,6 +6,7 @@ import java.util.List;
 
 import corvid.feature.BackgroundFps;
 import corvid.feature.BlockOutline;
+import corvid.feature.ChatCopy;
 import corvid.feature.ChatFilter;
 import corvid.feature.DurabilityWarning;
 import corvid.feature.Fog;
@@ -108,6 +109,7 @@ public final class Modules {
     public static final OwnNametag ownNametag = new OwnNametag();
     public static final FrameGraphHud frameGraph = new FrameGraphHud();
     public static final FoodTooltip foodTooltip = new FoodTooltip();
+    public static final ChatCopy chatCopy = new ChatCopy();
 
     public static final List<Module> all = Collections.unmodifiableList(new ArrayList<Module>(java.util.Arrays.asList(
             style, new FpsHud(), new CpsHud(), new KeystrokesHud(), new ArmorHud(), new PotionHud(), new CoordinatesHud(),
@@ -115,7 +117,7 @@ public final class Modules {
             new MemoryHud(), new ItemCounterHud(), new CompassHud(), new InventoryHud(), new BowHud(), new SaturationHud(),
             new SessionHud(), stopwatch, new DayHud(), new PackHud(), new BlockInfoHud(), new PlayerCountHud(),
             new HealthHud(), new CustomTextHud(), new LightLevelHud(), new EntityCountHud(), frameGraph, hurtCam, hitSounds, fog, ownNametag,
-            soundFilter, friends, reconnect, new DurabilityWarning(), foodTooltip,
+            soundFilter, friends, reconnect, new DurabilityWarning(), foodTooltip, chatCopy,
             toggleSprint, zoom, staticFov, crosshair, outline, particles, theme, menuBlur, motionBlur, fullbright,
             cleanScreen, damageTint, tntTimer, time, weather, timestamps, compactChat, mentions, chatFilter, chatToggle,
             shareCoordinates, nickHider, waypoints, durability, clipboard, new DeathPosition(), new BackgroundFps())));

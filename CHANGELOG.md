@@ -10,7 +10,7 @@ the menu.
 
 ### The client
 
-66 modules (`corvid-0.1.0.jar`, on modern189):
+67 modules (`corvid-0.1.0.jar`, on modern189):
 
 - **HUD**: FPS, CPS, keystrokes, armour status, potion effects, coordinates, ping, clock, server address, combo
   counter, reach display, speed, memory, item counter, compass, inventory, bow charge, hunger, session time,
@@ -28,7 +28,7 @@ the menu.
   changer**, **hit particles**, **nick hider**, **death position**, **background FPS**, **menu blur**, **motion blur**, **damage tint**, **TNT timer**,
   **chat filter**, **toggle chat**, **share coordinates**, **waypoints**, **fog** (less, none or tinted), **hurt
   cam** (less or no shake), **hit sounds**, **sound filter** (rain, thunder, explosions, mobs ...), **friends** (a
-  mark in chat), **own nametag** in third person, **reconnect** button, **durability warning**, **food tooltips**.
+  mark in chat), **own nametag** in third person, **reconnect** button, **durability warning**, **food tooltips**, **chat copy** (Ctrl + click a line).
 - **Profiles**: save every module, HUD place and option under a name and load it back (PvP, Bedwars, building ...).
 - **Toasts**: short notices in the corner (waypoints, profiles, a module that switched itself off).
 - A **Corvid** button in the main menu and the pause menu opens the menu too.

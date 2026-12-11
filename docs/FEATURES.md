@@ -55,7 +55,7 @@ in `config/corvid.json`. The keys are under **Corvid** in Controls.
 | Clean Screen | Hides fire on screen and the pumpkin overlay; optionally the underwater, portal/nausea overlays and the boss bar | |
 | Chat Timestamps | `[HH:mm]` (or with seconds) before chat messages | |
 | Durability Tooltip | Durability left in item tooltips | yes |
-| Screenshot to Clipboard | F2 also copies the picture, ready to paste | |
+| Screenshot to Clipboard | F2 also copies the picture, ready to paste, and says so in a toast | |
 | Compact Chat | The same message again shows as (x2), (x3) instead of new lines | yes |
 | Chat Mentions | Messages with your name get a coloured mark and a sound (not your own) | |
 | Time Changer | Morning, noon, sunset, night or sunrise on your screen only | |
@@ -69,6 +69,7 @@ in `config/corvid.json`. The keys are under **Corvid** in Controls.
 | Motion Blur | A short trail behind what moves on screen | |
 | Damage Tint | Red screen edges when your health is low; where it starts and how strong | |
 | TNT Timer | Seconds until lit TNT explodes, above it, green to red | yes |
+| Chat Copy | With chat open, Ctrl + left click copies a line | yes |
 | Chat Filter | Hides messages with words or phrases you list (comma separated); optionally join and leave messages | |
 | Toggle Chat | A key hides chat on screen and shows it again; open chat still shows it | yes |
 | Share Coordinates | A key opens chat with your coordinates typed in, ready to send | yes |

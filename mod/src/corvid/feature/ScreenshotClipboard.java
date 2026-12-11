@@ -74,6 +74,7 @@ public final class ScreenshotClipboard extends Module {
                 }
             }, null);
             lastCopied = file.getName();
+            corvid.Toasts.show("Screenshot copied", "Ready to paste: " + file.getName());
         } catch (Exception | Error e) {
             System.out.println("[corvid] screenshot not copied: " + e);
         }

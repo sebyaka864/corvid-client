@@ -3,6 +3,7 @@ package corvid;
 import corvid.gui.MenuScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiButton;
+import net.minecraft.client.gui.GuiChat;
 import net.minecraft.client.gui.GuiIngameMenu;
 import net.minecraft.client.gui.GuiMainMenu;
 import net.minecraftforge.client.event.EntityViewRenderEvent;
@@ -114,6 +115,19 @@ public final class ExtraEvents {
                 Toasts.draw();
             } catch (RuntimeException e) {
                 System.out.println("[corvid] toasts: " + e);
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public void onGuiMouse(GuiScreenEvent.MouseInputEvent.Pre event) {
+        if (event.gui instanceof GuiChat && Modules.chatCopy.enabled()) {
+            try {
+                if (Modules.chatCopy.click()) {
+                    event.setCanceled(true);
+                }
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                Failures.report(Modules.chatCopy, e);
             }
         }
     }
