@@ -4,8 +4,8 @@ package corvid;
 public final class Setting {
     public enum Kind { BOOLEAN, NUMBER, CHOICE, TEXT }
 
-    public final String id;
-    public final String name;
+    public String id;
+    public String name;
     public final Kind kind;
     public final double min, max, step;
     public final String[] choices;
@@ -40,6 +40,12 @@ public final class Setting {
 
     public static Setting text(String id, String name, String def) {
         return new Setting(id, name, def);
+    }
+
+    /** Moves this setting into another module's list: its id gets the part's id first, its name the part's label. */
+    public void prefix(String idPrefix, String label) {
+        id = idPrefix + "." + id;
+        name = label + ": " + name;
     }
 
     public String text() {

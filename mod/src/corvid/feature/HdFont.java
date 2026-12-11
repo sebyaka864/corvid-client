@@ -162,7 +162,11 @@ public final class HdFont extends Module {
         }
         try {
             upload(render(key));
+            boolean changed = built != null;
             built = key;
+            if (changed) {
+                rewrapChat();
+            }
             return true;
         } catch (Exception | LinkageError e) {
             failed = true;
@@ -202,6 +206,23 @@ public final class HdFont extends Module {
             }
         }
         return new Font(name, style, 100);
+    }
+
+    /** Chat lines were split to fit the chat with the old letter widths: split them again with the new ones. */
+    private static void rewrapChat() {
+        if (mc.ingameGUI != null) {
+            mc.ingameGUI.getChatGUI().refreshChat();
+        }
+    }
+
+    @Override
+    protected void onEnable() {
+        rewrapChat();
+    }
+
+    @Override
+    protected void onDisable() {
+        rewrapChat();
     }
 
     /** The folder for your own fonts, made at start so it is easy to find. */

@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.4.0
+
+### Changed
+
+- **One Chat module**: Rounded Chat, Chat Timestamps, Compact Chat, Chat Mentions, Chat Filter, Toggle Chat and Chat
+  Copy are now parts of a single **Chat** module, each a switch with its options under it. Their settings start
+  from the defaults again.
+- **Old Animations**: besides the block hit, swinging while eating, drinking and drawing a bow, and armour that
+  turns red when you are hurt, each a switch.
+- **Tab List**: background opacity (0 to 200%), and the server's header and footer can be hidden.
+
+### Fixed
+
+- Chat text no longer runs past the chat: lines are split again when the font or its size changes.
+
 ## 0.3.3
 
 ### Fixed

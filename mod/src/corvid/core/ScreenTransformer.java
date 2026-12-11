@@ -41,6 +41,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (transformedName.equals("net.minecraft.client.renderer.ItemRenderer")) {
             return itemRenderer(bytes);
         }
+        if (transformedName.equals("net.minecraft.client.renderer.entity.layers.LayerArmorBase")) {
+            return armorLayer(bytes);
+        }
         boolean forgeButton = transformedName.equals("net.minecraftforge.fml.client.config.GuiButtonExt");
         if (!transformedName.startsWith("net.minecraft.client.gui.") && !forgeButton) {
             return bytes;
@@ -53,8 +56,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             boolean ingame = transformedName.equals("net.minecraft.client.gui.GuiIngame");
             boolean chat = transformedName.equals("net.minecraft.client.gui.GuiNewChat");
             boolean font = transformedName.equals("net.minecraft.client.gui.FontRenderer");
+            boolean tab = transformedName.equals("net.minecraft.client.gui.GuiPlayerTabOverlay");
             boolean tiled = contains(bytes, "field_110325_k") || contains(bytes, "optionsBackground");
-            if (!button && !screen && !menu && !tiled && !ingame && !chat && !font) {
+            if (!button && !screen && !menu && !tiled && !ingame && !chat && !font && !tab) {
                 return bytes;
             }
             ClassNode node = new ClassNode();
@@ -74,6 +78,15 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                 if (ingame && (m.name.equals("func_180475_a") || m.name.equals("renderScoreboard"))
                         && m.desc.equals("(Lnet/minecraft/scoreboard/ScoreObjective;Lnet/minecraft/client/gui/ScaledResolution;)V")) {
                     changes += scoreboard(m);
+                }
+                if (tab && (m.name.equals("func_175249_a") || m.name.equals("renderPlayerlist"))) {
+                    for (AbstractInsnNode insn : m.instructions.toArray()) {
+                        if (insn instanceof MethodInsnNode && isRect((MethodInsnNode) insn)) {
+                            ((MethodInsnNode) insn).owner = "corvid/feature/TabList";
+                            ((MethodInsnNode) insn).name = "rect";
+                            changes++;
+                        }
+                    }
                 }
                 if (font && m.name.equals("func_78266_a") && m.desc.equals("(IZ)F")) {
                     m.instructions.insert(fontDrawHook());
@@ -129,9 +142,41 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
     }
 
     /**
-     * Blocking draws the sword with transformFirstPersonItem(equip, 0): the 0 becomes OldAnimations.blockSwing(swing),
-     * the player's swing progress, which renderItemInFirstPerson stored in a local after getSwingProgress.
+     * Blocking, eating, drinking and drawing a bow draw the item with transformFirstPersonItem(equip, 0): each 0 becomes
+     * OldAnimations.swing(swing, kind), with the player's swing progress, which renderItemInFirstPerson stored in a local
+     * after getSwingProgress; the call after it tells the kind (doBlockTransformations, doBowTransformations, else eating).
      */
+    /** shouldCombineTextures: {@code if (OldAnimations.redArmor()) return true;} first. */
+    private static byte[] armorLayer(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, ClassReader.EXPAND_FRAMES);
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if ((m.name.equals("func_177142_b") || m.name.equals("shouldCombineTextures")) && m.desc.equals("()Z")) {
+                    InsnList list = new InsnList();
+                    LabelNode vanilla = new LabelNode();
+                    list.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/OldAnimations", "redArmor", "()Z", false));
+                    list.add(new JumpInsnNode(IFEQ, vanilla));
+                    list.add(new InsnNode(ICONST_1));
+                    list.add(new InsnNode(IRETURN));
+                    list.add(vanilla);
+                    list.add(new FrameNode(F_NEW, 1, new Object[] {node.name}, 0, new Object[0]));
+                    m.instructions.insert(list);
+                    ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+                    node.accept(writer);
+                    System.out.println("[corvid] red armour in LayerArmorBase");
+                    return writer.toByteArray();
+                }
+            }
+            System.out.println("[corvid] LayerArmorBase left as it was: no shouldCombineTextures");
+            return bytes;
+        } catch (Throwable t) {
+            System.out.println("[corvid] LayerArmorBase left as it was: " + t);
+            return bytes;
+        }
+    }
+
     private static byte[] itemRenderer(byte[] bytes) {
         try {
             ClassNode node = new ClassNode();
@@ -149,11 +194,17 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                             && insn.getNext() != null && insn.getNext().getOpcode() == FSTORE) {
                         swing = ((VarInsnNode) insn.getNext()).var;
                     }
-                    if (swing >= 0 && insn.getOpcode() == FCONST_0 && isCall(insn.getNext(), "func_178096_b", "transformFirstPersonItem")
-                            && isCall(next(next(insn.getNext())), "func_178103_d", "doBlockTransformations")) {
+                    if (swing >= 0 && insn.getOpcode() == FCONST_0 && isCall(insn.getNext(), "func_178096_b", "transformFirstPersonItem")) {
+                        AbstractInsnNode after = insn.getNext().getNext();
+                        while (after != null && !(after instanceof MethodInsnNode) && !(after instanceof JumpInsnNode)) {
+                            after = after.getNext();
+                        }
+                        int kind = isCall(after, "func_178103_d", "doBlockTransformations") ? 0
+                                : isCall(after, "func_178098_a", "doBowTransformations") ? 2 : 1;
                         InsnList load = new InsnList();
                         load.add(new VarInsnNode(FLOAD, swing));
-                        load.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/OldAnimations", "blockSwing", "(F)F", false));
+                        load.add(new InsnNode(ICONST_0 + kind));
+                        load.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/OldAnimations", "swing", "(FI)F", false));
                         AbstractInsnNode zero = insn, last = load.getLast();
                         m.instructions.insert(zero, load);
                         m.instructions.remove(zero);
@@ -162,13 +213,13 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                     }
                 }
             }
-            if (changes != 1) {
-                System.out.println("[corvid] ItemRenderer left as it was: " + changes + " block sites");
+            if (changes < 1) {
+                System.out.println("[corvid] ItemRenderer left as it was: no item-use sites");
                 return bytes;
             }
             ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
             node.accept(writer);
-            System.out.println("[corvid] old animations in ItemRenderer");
+            System.out.println("[corvid] old animations in ItemRenderer (" + changes + " sites)");
             return writer.toByteArray();
         } catch (Throwable t) {
             System.out.println("[corvid] ItemRenderer left as it was: " + t);

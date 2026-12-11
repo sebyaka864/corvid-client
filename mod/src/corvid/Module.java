@@ -17,6 +17,9 @@ public abstract class Module {
     public String category = "Utility";
     private boolean enabled;
     final boolean enabledByDefault;
+    /** Set when this module is a part of another (the Chat module): it is on when that one is on and its switch is. */
+    private Module parent;
+    private Setting partSwitch;
 
     protected Module(String id, String name, String description, boolean enabledByDefault) {
         this.id = id;
@@ -32,7 +35,29 @@ public abstract class Module {
     }
 
     public boolean enabled() {
-        return enabled;
+        return parent != null ? parent.enabled() && partSwitch.on() : enabled;
+    }
+
+    public boolean enabledByDefault() {
+        return enabledByDefault;
+    }
+
+    public void partOf(Module parent, Setting partSwitch) {
+        this.parent = parent;
+        this.partSwitch = partSwitch;
+    }
+
+    /** A part was switched on or off. */
+    public void partChanged(boolean on) {
+        try {
+            if (on) {
+                onEnable();
+            } else {
+                onDisable();
+            }
+        } catch (RuntimeException e) {
+            Failures.report(this, e);
+        }
     }
 
     public void setEnabled(boolean on) {

@@ -12,6 +12,7 @@ import corvid.feature.HideAchievements;
 import corvid.feature.LowFire;
 import corvid.feature.OldAnimations;
 import corvid.feature.RoundedChat;
+import corvid.feature.Chat;
 import corvid.feature.Scoreboard;
 import corvid.feature.TabList;
 import corvid.feature.BlockOutline;
@@ -123,6 +124,7 @@ public final class Modules {
     public static final TabList tabList = new TabList();
     public static final OldAnimations oldAnimations = new OldAnimations();
     public static final RoundedChat roundedChat = new RoundedChat();
+    public static final Chat chat = new Chat(roundedChat, timestamps, compactChat, mentions, chatFilter, chatToggle, chatCopy);
     public static final HdFont hdFont = new HdFont();
     public static final LowFire lowFire = new LowFire();
     public static final BossBar bossBar = new BossBar();
@@ -133,11 +135,10 @@ public final class Modules {
             new MemoryHud(), new ItemCounterHud(), new CompassHud(), new InventoryHud(), new BowHud(), new SaturationHud(),
             new SessionHud(), stopwatch, new DayHud(), new PackHud(), new BlockInfoHud(), new PlayerCountHud(),
             new HealthHud(), new CustomTextHud(), new LightLevelHud(), new EntityCountHud(), frameGraph, hurtCam, hitSounds, fog, ownNametag,
-            soundFilter, friends, reconnect, new DurabilityWarning(), foodTooltip, chatCopy, scoreboard, tabList, lowFire, bossBar,
+            soundFilter, friends, reconnect, new DurabilityWarning(), foodTooltip, scoreboard, tabList, lowFire, bossBar,
             new Cape(), new HideAchievements(),
             toggleSprint, oldAnimations, hdFont, zoom, staticFov, crosshair, outline, particles, theme, menuBlur, motionBlur, fullbright,
-            cleanScreen, damageTint, tntTimer, time, weather, timestamps, compactChat, roundedChat, mentions, chatFilter,
-            chatToggle,
+            cleanScreen, damageTint, tntTimer, time, weather, chat,
             shareCoordinates, nickHider, waypoints, durability, clipboard, new DeathPosition(), new BackgroundFps())));
 
     static {
@@ -148,7 +149,7 @@ public final class Modules {
         for (Module m : new Module[] {theme, fullbright, cleanScreen, time, weather}) {
             m.category = "Visual";
         }
-        for (Module m : new Module[] {timestamps, compactChat, mentions, nickHider}) {
+        for (Module m : new Module[] {nickHider}) {
             m.category = "Chat";
         }
     }

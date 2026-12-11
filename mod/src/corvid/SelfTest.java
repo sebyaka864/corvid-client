@@ -135,6 +135,11 @@ final class SelfTest {
                 for (Module module : Modules.all) {
                     module.setEnabled(true);
                 }
+                for (Setting s : Modules.chat.settings) {
+                    if (s.kind == Setting.Kind.BOOLEAN && !s.id.contains(".")) {
+                        s.set(1);
+                    }
+                }
                 result("loaded", Modules.all.size() >= 20, Modules.all.size() + " modules, all switched on");
                 break;
             case 20:
@@ -215,7 +220,7 @@ final class SelfTest {
             case 67: {
                 Setting words = null;
                 for (Setting s : Modules.chatFilter.settings) {
-                    if (s.id.equals("words")) {
+                    if (s.id.equals("chatfilter.words")) {
                         words = s;
                     }
                 }

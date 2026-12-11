@@ -53,11 +53,8 @@ in `config/corvid.json`. The keys are under **Corvid** in Controls.
 | Custom Crosshair | Length, gap, thickness, colour, centre dot, outline | |
 | Block Outline | Colour, opacity, width, fill of the selected block's outline | |
 | Clean Screen | Hides fire on screen and the pumpkin overlay; optionally the underwater, portal/nausea overlays and the boss bar | |
-| Chat Timestamps | `[HH:mm]` (or with seconds) before chat messages | |
 | Durability Tooltip | Durability left in item tooltips | yes |
 | Screenshot to Clipboard | F2 also copies the picture, ready to paste, and says so in a toast | |
-| Compact Chat | The same message again shows as (x2), (x3) instead of new lines | yes |
-| Chat Mentions | Messages with your name get a coloured mark and a sound (not your own) | |
 | Time Changer | Any time of day on your screen only: a slider from 0:00 to 24:00, in quarter hours | |
 | Weather Changer | Clear, rain or thunder on your screen only | |
 | Hit Particles | Sharpness and critical particles on every hit, up to 5 times | |
@@ -69,9 +66,6 @@ in `config/corvid.json`. The keys are under **Corvid** in Controls.
 | Motion Blur | A short trail behind what moves on screen | |
 | Damage Tint | Red screen edges when your health is low; where it starts and how strong | |
 | TNT Timer | Seconds until lit TNT explodes, above it, green to red | yes |
-| Chat Copy | With chat open, Ctrl + left click copies a line | yes |
-| Chat Filter | Hides messages with words or phrases you list (comma separated); optionally join and leave messages | |
-| Toggle Chat | A key hides chat on screen and shows it again; open chat still shows it | yes |
 | Share Coordinates | A key opens chat with your coordinates typed in, ready to send | yes |
 | Waypoints | B marks where you stand; a label with the distance, seen through walls; one where you die. Per server or world and dimension, in `config/corvid-waypoints.json`; another key removes the nearest | yes |
 | Fog | Fog starts further away (75 to 200%), or no fog, or in a colour you pick; water, lava and blindness keep theirs | |
@@ -84,14 +78,14 @@ in `config/corvid.json`. The keys are under **Corvid** in Controls.
 | Food Tooltip | Hunger and saturation food gives, in its tooltip | yes |
 | Durability Warning | A warning above the hotbar and a sound when armour or the held item is about to break | yes |
 | Scoreboard | Hide the sidebar, hide its red numbers (hidden by default), size 50 to 150%, background 0 to 200% | |
-| Tab List | The player list 50 to 150% in size, or moved down | |
+| Tab List | The player list 50 to 150% in size, moved down, background opacity 0 to 200%, the server's header and footer hidden | |
 | Boss Bar | Hide the boss bar (servers often use it for adverts), resize it or move it down | |
 | Low Fire | The fire on your screen when you burn sits lower, so it covers less | |
 | Cape | A cape on yourself that only you see: Corvid's, or your own `config/corvid/cape.png` (64x32). Needs Skin Customization → Cape on | |
 | Hide Achievements | No achievement pop-ups in the corner | |
-| Old Animations | 1.7's block hit: a swing in progress keeps moving your sword while it blocks. Only what you see; nothing extra is sent | |
-| Rounded Chat | Chat on one panel with rounded corners: opacity, corner size, padding, an accent line, text shadow | yes |
+| Old Animations | 1.7's animations, each a switch: block hit (a swing keeps moving your sword while it blocks), swinging while eating, drinking or drawing a bow, armour that turns red with you when you are hurt. Only what you see; nothing extra is sent | |
 | Custom Font | Smooth text everywhere Minecraft writes (menus, chat, HUD, nametags, signs, books). By default Corvid's font (Montserrat, a clean rounded sans); or Segoe UI, Arial, Verdana, Tahoma, Calibri, Consolas; or **Custom**: any `.ttf`/`.otf` you put in `config/corvid/fonts` (type its name, or leave the field empty for the first one there) or the name of any font installed on your computer. Bold, size. Off: Minecraft's pixel font. Characters Minecraft draws from its Unicode pages, and the Unicode font option, stay as they were | yes |
+| Chat | Everything for chat in one module, each part a switch with its options under it: **Rounded** (one panel with rounded corners: opacity, corner size, padding, accent line, text shadow; on), **Timestamps** (`[HH:mm]`, optionally seconds), **Compact** (the same message again shows as (x2), (x3); on), **Mentions** (your name gets a coloured mark and a sound), **Filter** (hides messages with words you list; optionally join and leave messages), **Toggle** (a key hides chat and shows it again; on), **Copy** (with chat open, Ctrl + left click copies a line; on) | yes |
 
 ## Theme
 
