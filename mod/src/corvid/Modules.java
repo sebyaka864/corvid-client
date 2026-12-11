@@ -7,6 +7,14 @@ import java.util.List;
 import corvid.feature.BackgroundFps;
 import corvid.feature.BlockOutline;
 import corvid.feature.ChatFilter;
+import corvid.feature.DurabilityWarning;
+import corvid.feature.Fog;
+import corvid.feature.Friends;
+import corvid.feature.HitSounds;
+import corvid.feature.HurtCam;
+import corvid.feature.OwnNametag;
+import corvid.feature.Reconnect;
+import corvid.feature.SoundFilter;
 import corvid.feature.ChatMentions;
 import corvid.feature.ChatTimestamps;
 import corvid.feature.ChatToggle;
@@ -32,6 +40,10 @@ import corvid.feature.WeatherChanger;
 import corvid.feature.Zoom;
 import corvid.hud.ArmorHud;
 import corvid.hud.BlockInfoHud;
+import corvid.hud.CustomTextHud;
+import corvid.hud.EntityCountHud;
+import corvid.hud.FrameGraphHud;
+import corvid.hud.LightLevelHud;
 import corvid.hud.BowHud;
 import corvid.hud.ClockHud;
 import corvid.hud.ComboHud;
@@ -85,12 +97,22 @@ public final class Modules {
     public static final TntTimer tntTimer = new TntTimer();
     public static final DamageTint damageTint = new DamageTint();
     public static final Waypoints waypoints = new Waypoints();
+    public static final Fog fog = new Fog();
+    public static final HurtCam hurtCam = new HurtCam();
+    public static final HitSounds hitSounds = new HitSounds();
+    public static final SoundFilter soundFilter = new SoundFilter();
+    public static final Friends friends = new Friends();
+    public static final Reconnect reconnect = new Reconnect();
+    public static final OwnNametag ownNametag = new OwnNametag();
+    public static final FrameGraphHud frameGraph = new FrameGraphHud();
 
     public static final List<Module> all = Collections.unmodifiableList(new ArrayList<Module>(java.util.Arrays.asList(
             style, new FpsHud(), new CpsHud(), new KeystrokesHud(), new ArmorHud(), new PotionHud(), new CoordinatesHud(),
             new PingHud(), new ClockHud(), new ServerHud(), new ComboHud(), new ReachHud(), new SpeedHud(),
             new MemoryHud(), new ItemCounterHud(), new CompassHud(), new InventoryHud(), new BowHud(), new SaturationHud(),
             new SessionHud(), stopwatch, new DayHud(), new PackHud(), new BlockInfoHud(), new PlayerCountHud(),
+            new CustomTextHud(), new LightLevelHud(), new EntityCountHud(), frameGraph, hurtCam, hitSounds, fog, ownNametag,
+            soundFilter, friends, reconnect, new DurabilityWarning(),
             toggleSprint, zoom, staticFov, crosshair, outline, particles, theme, menuBlur, motionBlur, fullbright,
             cleanScreen, damageTint, tntTimer, time, weather, timestamps, compactChat, mentions, chatFilter, chatToggle,
             shareCoordinates, nickHider, waypoints, durability, clipboard, new DeathPosition(), new BackgroundFps())));

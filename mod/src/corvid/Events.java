@@ -297,6 +297,13 @@ public final class Events {
             Failures.report(Modules.mentions, e);
         }
         try {
+            if (Modules.friends.enabled()) {
+                message = Modules.friends.mark(message);
+            }
+        } catch (RuntimeException e) {
+            Failures.report(Modules.friends, e);
+        }
+        try {
             if (Modules.nickHider.enabled()) {
                 message = Modules.nickHider.hide(message);
             }

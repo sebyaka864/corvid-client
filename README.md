@@ -3,7 +3,7 @@
 A Minecraft 1.8.9 PvP client built on [modern189](https://github.com/sebyaka864/modern189) (Forge 1.8.9 on Java 25),
 with its own launcher. modern189 is the base and stays a plain base for mods; everything a PvP client adds lives here.
 
-- **The client** (`mod/`, `corvid-<version>.jar`): 52 modules. HUD mods you place with a HUD editor (FPS, CPS,
+- **The client** (`mod/`, `corvid-<version>.jar`): 64 modules. HUD mods you place with a HUD editor (FPS, CPS,
   keystrokes, armour, potions, coordinates, ping, combo, reach display, item counter, compass and more), toggle sprint,
   zoom, fullbright, custom crosshair and block outline, chat timestamps, compact chat and more. **Right Shift** in game.
   Visual and client side only. See [docs/FEATURES.md](docs/FEATURES.md).

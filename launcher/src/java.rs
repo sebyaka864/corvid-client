@@ -56,6 +56,11 @@ fn candidates(home: &Home) -> Vec<PathBuf> {
     found
 }
 
+/// The Java the game will use and its major version, if one is installed.
+pub fn found(home: &Home) -> Option<(PathBuf, u32)> {
+    candidates(home).into_iter().find_map(|java| major(&java).filter(|m| *m >= MAJOR).map(|m| (java, m)))
+}
+
 /// A Java 25 or newer: the launcher's own download first, then installed ones, then `java` on the PATH.
 pub fn find(home: &Home) -> Option<PathBuf> {
     candidates(home).into_iter().find(|java| major(java).is_some_and(|m| m >= MAJOR))

@@ -10,11 +10,11 @@ the menu.
 
 ### The client
 
-52 modules (`corvid-0.1.0.jar`, on modern189):
+64 modules (`corvid-0.1.0.jar`, on modern189):
 
 - **HUD**: FPS, CPS, keystrokes, armour status, potion effects, coordinates, ping, clock, server address, combo
   counter, reach display, speed, memory, item counter, compass, inventory, bow charge, hunger, session time,
-  stopwatch, day counter, pack display, block info, player count; shared style (colour, background, shadow,
+  stopwatch, day counter, pack display, block info, player count, custom text, light level, entity count, frame graph; shared style (colour, background, shadow,
   brackets).
 - **Theme**: black with a glowing red outline, a gradient and a pulse by default; accent colour, background,
   gradient, glow, outline, animation (pulse, rainbow, wave) and rounded corners are all settings. Minecraft's own
@@ -26,12 +26,20 @@ the menu.
   crosshair**, **block outline**, **clean screen** (fire, pumpkin and other overlays), **chat timestamps**, **compact
   chat**, **chat mentions**, **durability tooltips**, **screenshots to the clipboard**, **time** and **weather
   changer**, **hit particles**, **nick hider**, **death position**, **background FPS**, **menu blur**, **motion blur**, **damage tint**, **TNT timer**,
-  **chat filter**, **toggle chat**, **share coordinates**, **waypoints**.
+  **chat filter**, **toggle chat**, **share coordinates**, **waypoints**, **fog** (less, none or tinted), **hurt
+  cam** (less or no shake), **hit sounds**, **sound filter** (rain, thunder, explosions, mobs ...), **friends** (a
+  mark in chat), **own nametag** in third person, **reconnect** button, **durability warning**.
+- **Compact chat** lives here now (on by default): modern189's NineFix no longer has it.
 - Visual and client side only; a module that fails switches itself off instead of crashing the game.
 - Self test: `-Dcorvid.selftest=true`.
 
 ### The launcher
 
+- **First-start setup**: shows the computer's memory (total, in use, free), recommends the game's memory (2 to 4 GB
+  for 1.8.9, never more than is free), finds Java 25 or downloads Eclipse Temurin 25 (JRE) on the spot, asks for a
+  name. Run it again from Settings.
+- ZGC and compact object headers; start and maximum memory the same, except on computers with little free memory,
+  where the game starts small and grows.
 - Tabs: Play, Accounts (several offline names and Microsoft accounts), Settings (memory, Java, JVM arguments,
   Microsoft application ID, close on start), News.
 - Installs and updates modern189 from its releases and the client from this project's.

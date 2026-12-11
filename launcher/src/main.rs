@@ -5,6 +5,7 @@ mod install;
 mod java;
 mod launch;
 mod net;
+mod system;
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -36,6 +37,8 @@ struct Status {
     installed: (Option<String>, Option<String>),
     news: Option<String>,
     close: bool,
+    /// The Java the game will use and its version; None while still looking, Some(None) when there is none.
+    java: Option<Option<(PathBuf, u32)>>,
 }
 
 type Shared = Arc<Mutex<Status>>;
@@ -150,6 +153,8 @@ struct App {
     status: Shared,
     tab: Tab,
     new_name: String,
+    /// The first-start setup's page: welcome, memory, Java, account.
+    step: usize,
 }
 
 fn valid_name(name: &str) -> bool {
@@ -176,8 +181,14 @@ impl App {
             news.lock().unwrap().news = Some(text);
             ctx.request_repaint();
         });
+        let mut settings = settings;
+        if !settings.setup_done {
+            settings.memory_mb = system::memory().recommended_mb();
+        }
         let tab = if settings.accounts.is_empty() { Tab::Accounts } else { Tab::Play };
-        App { home, settings, status, tab, new_name: String::new() }
+        let app = App { home, settings, status, tab, new_name: String::new(), step: 0 };
+        app.check_java(&cc.egui_ctx);
+        app
     }
 
     fn spawn(&self, ctx: &egui::Context, work: impl FnOnce(&Home, &Shared, Report) -> Result<()> + Send + 'static) {
@@ -206,6 +217,158 @@ impl App {
             }
             ctx.request_repaint();
         });
+    }
+
+    fn check_java(&self, ctx: &egui::Context) {
+        let (home, status, ctx) = (self.home.clone(), self.status.clone(), ctx.clone());
+        status.lock().unwrap().java = None;
+        std::thread::spawn(move || {
+            let found = java::found(&home);
+            status.lock().unwrap().java = Some(found);
+            ctx.request_repaint();
+        });
+    }
+
+    fn download_java(&mut self, ctx: &egui::Context) {
+        let ctx2 = ctx.clone();
+        self.spawn(ctx, move |home, status, report| {
+            let java = java::download(home, &net::agent(), report)?;
+            let version = java::found(home).map(|(_, v)| v).unwrap_or(java::MAJOR);
+            status.lock().unwrap().java = Some(Some((java, version)));
+            report("Java ready", 1.0);
+            ctx2.request_repaint();
+            Ok(())
+        });
+    }
+
+    fn finish_setup(&mut self) {
+        self.settings.setup_done = true;
+        self.tab = if self.settings.accounts.is_empty() { Tab::Accounts } else { Tab::Play };
+        let _ = self.settings.save(&self.home);
+    }
+
+    /// First start: what the computer has, what the game will take, Java, a name.
+    fn setup(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, busy: bool) {
+        let gb = |mb: u32| format!("{:.1} GB", mb as f32 / 1024.0);
+        ui.label(egui::RichText::new(format!("Setup · {} of 4", self.step + 1)).weak());
+        ui.add_space(6.0);
+        let mut next = false;
+        match self.step {
+            0 => {
+                ui.label(egui::RichText::new("Welcome").size(20.0).strong());
+                ui.add_space(4.0);
+                ui.label("Three quick things before the first game: how much memory the game gets, Java, and your name. \
+                          Everything can be changed later in Settings and Accounts.");
+                ui.add_space(14.0);
+                ui.horizontal(|ui| {
+                    next = ui.add(egui::Button::new(egui::RichText::new("Start").color(egui::Color32::WHITE)).fill(ACCENT)
+                        .min_size(egui::vec2(110.0, 30.0))).clicked();
+                    if ui.button("Skip setup").clicked() {
+                        self.finish_setup();
+                    }
+                });
+            }
+            1 => {
+                let memory = system::memory();
+                ui.label(egui::RichText::new("Memory").size(20.0).strong());
+                ui.add_space(4.0);
+                if memory.total_mb == 0 {
+                    ui.label("Cannot read this computer's memory; 3 GB is a safe choice.");
+                } else {
+                    ui.label(format!("This computer has {}. In use now: {}, free: {}.", gb(memory.total_mb),
+                        gb(memory.used_mb()), gb(memory.available_mb)));
+                    let used = memory.used_mb() as f32 / memory.total_mb as f32;
+                    ui.add(egui::ProgressBar::new(used).text(format!("{:.0}% in use", used * 100.0)).fill(
+                        if used > 0.85 { egui::Color32::from_rgb(0xC0, 0x40, 0x40) } else { egui::Color32::from_rgb(0x50, 0x50, 0x5A) }));
+                }
+                ui.add_space(8.0);
+                let top = if memory.total_mb == 0 { 8192 } else { memory.total_mb.saturating_sub(1024).clamp(1024, 16384) };
+                ui.horizontal(|ui| {
+                    ui.label("Game memory");
+                    ui.add(egui::Slider::new(&mut self.settings.memory_mb, 1024..=top).step_by(256.0).suffix(" MB"));
+                });
+                let recommended = memory.recommended_mb();
+                ui.horizontal(|ui| {
+                    ui.label(egui::RichText::new(format!("Recommended: {}", gb(recommended))).strong());
+                    if self.settings.memory_mb != recommended && ui.small_button("Use it").clicked() {
+                        self.settings.memory_mb = recommended;
+                    }
+                });
+                ui.label(egui::RichText::new("Minecraft 1.8.9 with Corvid runs well with 2 to 4 GB; more does not make it faster.").weak());
+                if memory.total_mb != 0 && self.settings.memory_mb > memory.available_mb {
+                    ui.colored_label(egui::Color32::from_rgb(0xF2, 0x6D, 0x6D),
+                        "More than is free now: close other programs, or the computer will swap and the game will stutter.");
+                } else if memory.constrained(self.settings.memory_mb) {
+                    ui.label(egui::RichText::new("Little free memory: the game starts small and grows up to this limit.").weak());
+                }
+                ctx.request_repaint_after(Duration::from_secs(1));
+                ui.add_space(10.0);
+                next = ui.button("Next").clicked();
+            }
+            2 => {
+                ui.label(egui::RichText::new("Java").size(20.0).strong());
+                ui.add_space(4.0);
+                let java = self.status.lock().unwrap().java.clone();
+                match java {
+                    None => {
+                        ui.horizontal(|ui| {
+                            ui.spinner();
+                            ui.label("Looking for Java 25 ...");
+                        });
+                    }
+                    Some(Some((path, version))) => {
+                        ui.label(egui::RichText::new(format!("Java {version} found")).strong());
+                        ui.label(egui::RichText::new(path.display().to_string()).weak().small());
+                    }
+                    Some(None) => {
+                        ui.label(format!("No Java {} on this computer yet.", java::MAJOR));
+                        ui.label(egui::RichText::new("Corvid downloads Eclipse Temurin 25 (the runtime, about 50 MB) from \
+                            adoptium.net into its own folder: nothing is installed system-wide.").weak());
+                        if ui.add_enabled(!busy, egui::Button::new("Download now")).clicked() {
+                            self.download_java(ctx);
+                        }
+                        ui.label(egui::RichText::new("Or press Next: it is downloaded at the first Play.").weak().small());
+                    }
+                }
+                ui.add_space(6.0);
+                ui.label(egui::RichText::new("The game runs with ZGC and compact object headers, the recommended \
+                    settings for Java 25, with the same start and maximum memory.").weak());
+                ui.add_space(10.0);
+                next = ui.add_enabled(!busy, egui::Button::new("Next")).clicked();
+            }
+            _ => {
+                ui.label(egui::RichText::new("Your name").size(20.0).strong());
+                ui.add_space(4.0);
+                if let Some(account) = self.settings.account() {
+                    ui.label(format!("Playing as {}.", account.name));
+                } else {
+                    ui.label("An offline name for singleplayer and offline servers. A Microsoft account (for Hypixel and \
+                              other online servers) can be added in Accounts.");
+                }
+                ui.horizontal(|ui| {
+                    ui.add(egui::TextEdit::singleline(&mut self.new_name).hint_text("Name").char_limit(16).desired_width(160.0));
+                    let name = self.new_name.trim().to_string();
+                    if ui.add_enabled(valid_name(&name), egui::Button::new("Add")).clicked() {
+                        self.settings.add_account(Account::offline(&name));
+                        self.new_name.clear();
+                    }
+                });
+                if !self.new_name.is_empty() && !valid_name(self.new_name.trim()) {
+                    ui.label(egui::RichText::new("3 to 16 letters, digits or _").weak());
+                }
+                ui.add_space(12.0);
+                if ui.add(egui::Button::new(egui::RichText::new("Finish").color(egui::Color32::WHITE)).fill(ACCENT)
+                    .min_size(egui::vec2(110.0, 30.0))).clicked() {
+                    self.finish_setup();
+                }
+            }
+        }
+        if next {
+            self.step += 1;
+        }
+        if self.step > 0 && !self.settings.setup_done && ui.small_button("Back").clicked() {
+            self.step -= 1;
+        }
     }
 
     fn start_game(&mut self, ctx: &egui::Context) {
@@ -343,7 +506,15 @@ impl App {
         ui.add_enabled_ui(!busy, |ui| {
             egui::Grid::new("settings").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
                 ui.label("Memory");
-                ui.add(egui::Slider::new(&mut self.settings.memory_mb, 2048..=16384).step_by(512.0).suffix(" MB"));
+                ui.vertical(|ui| {
+                    ui.add(egui::Slider::new(&mut self.settings.memory_mb, 1024..=16384).step_by(256.0).suffix(" MB"));
+                    let memory = system::memory();
+                    if memory.total_mb != 0 {
+                        ui.label(egui::RichText::new(format!("{:.1} GB free of {:.1} GB · recommended {:.1} GB",
+                            memory.available_mb as f32 / 1024.0, memory.total_mb as f32 / 1024.0,
+                            memory.recommended_mb() as f32 / 1024.0)).weak().small());
+                    }
+                });
                 ui.end_row();
                 ui.label("Java");
                 ui.add(egui::TextEdit::singleline(&mut self.settings.java_path).hint_text("found automatically")
@@ -358,6 +529,10 @@ impl App {
                 ui.end_row();
             });
             ui.checkbox(&mut self.settings.close_on_start, "Close the launcher when the game starts");
+            if ui.small_button("Run the setup again").clicked() {
+                self.settings.setup_done = false;
+                self.step = 0;
+            }
             if ui.button("Save").clicked() {
                 let _ = self.settings.save(&self.home);
             }
@@ -414,17 +589,22 @@ impl eframe::App for App {
                 ui.heading(egui::RichText::new("Corvid").size(28.0).strong());
                 ui.heading(egui::RichText::new("Client").size(28.0).color(ACCENT));
             });
-            ui.horizontal(|ui| {
-                for (tab, name) in [(Tab::Play, "Play"), (Tab::Accounts, "Accounts"), (Tab::Settings, "Settings"), (Tab::News, "News")] {
-                    ui.selectable_value(&mut self.tab, tab, name);
+            if !self.settings.setup_done {
+                ui.separator();
+                self.setup(ui, ctx, busy);
+            } else {
+                ui.horizontal(|ui| {
+                    for (tab, name) in [(Tab::Play, "Play"), (Tab::Accounts, "Accounts"), (Tab::Settings, "Settings"), (Tab::News, "News")] {
+                        ui.selectable_value(&mut self.tab, tab, name);
+                    }
+                });
+                ui.separator();
+                match self.tab {
+                    Tab::Play => self.play_tab(ui, ctx, busy, running),
+                    Tab::Accounts => self.accounts_tab(ui, ctx, busy),
+                    Tab::Settings => self.settings_tab(ui, busy),
+                    Tab::News => self.news_tab(ui),
                 }
-            });
-            ui.separator();
-            match self.tab {
-                Tab::Play => self.play_tab(ui, ctx, busy, running),
-                Tab::Accounts => self.accounts_tab(ui, ctx, busy),
-                Tab::Settings => self.settings_tab(ui, busy),
-                Tab::News => self.news_tab(ui),
             }
             let s = self.status.lock().unwrap();
             ui.with_layout(egui::Layout::bottom_up(egui::Align::LEFT), |ui| {

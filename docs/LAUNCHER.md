@@ -5,6 +5,19 @@ needed. Tabs: **Play**, **Accounts** (several offline names and Microsoft accoun
 (memory, Java, JVM arguments, Microsoft application ID, close when the game starts, folders) and **News** (the newest
 release's notes).
 
+## First start
+
+A short setup, before the tabs:
+
+1. **Memory**: this computer's memory, how much is in use and free right now, and the memory the game will get. The
+   recommendation is what is free minus room for the rest of the computer, between 1 and 4 GB: Minecraft 1.8.9 with
+   Corvid runs well with 2 to 4 GB, and more does not make it faster. Asking for more than is free shows a warning.
+2. **Java**: the Java 25 it found, or a button to download Eclipse Temurin 25 (the JRE, into the launcher's folder,
+   nothing installed system-wide). Skipped, it is downloaded at the first Play.
+3. **Name**: an offline name; Microsoft accounts are under Accounts.
+
+**Settings → Run the setup again** shows it again.
+
 ## What Play does
 
 1. Asks GitHub for the newest releases of the base, [modern189](https://github.com/sebyaka864/modern189) (its
@@ -15,7 +28,9 @@ release's notes).
    libraries, LWJGL 3, the sounds and languages. Libraries listed twice keep the newer version, as in Prism.
 3. Finds a Java 25 (its own download, `JAVA_HOME`, the usual install folders, `java` on the PATH) or downloads
    Eclipse Temurin 25 from adoptium.net.
-4. Starts the game with the same arguments as the Prism instance: ZGC, compact object headers, the modern189 agent.
+4. Starts the game with the same arguments as the Prism instance: ZGC, compact object headers, the modern189 agent
+   ([why these](https://exa.y2k.diy/newsitetmp/jvm-args)). Start and maximum memory are the same; with under 6 GB in
+   the computer, or less free than asked for, the game starts with 512 MB and grows up to the limit.
    The JVM options go in `instance/launch-args.txt`; the account's token stays on the command line only.
 
 ## Folders

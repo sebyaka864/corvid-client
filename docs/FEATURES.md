@@ -38,6 +38,10 @@ in `config/corvid.json`. The keys are under **Corvid** in Controls.
 | Pack Display | The resource pack you use | |
 | Block Info | The block you look at, with its icon | |
 | Player Count | Players on the server | |
+| Custom Text | Any text you write (`&` colour codes work) | |
+| Light Level | Block and sky light where you stand | |
+| Entity Count | Entities drawn and loaded, as on F3 | |
+| Frame Graph | Recent frame times as bars; spikes are stutters | |
 | Toggle Sprint | Press sprint once to keep sprinting; optionally toggle sneak; status text | yes |
 | Zoom | Hold C; scroll to zoom further; smooth camera and animation. Off by default with OptiFine, which has its own | yes |
 | Static FOV | Speed effects and sprinting no longer change the field of view (the bow's zoom stays, if you want) | |
@@ -48,7 +52,7 @@ in `config/corvid.json`. The keys are under **Corvid** in Controls.
 | Chat Timestamps | `[HH:mm]` (or with seconds) before chat messages | |
 | Durability Tooltip | Durability left in item tooltips | yes |
 | Screenshot to Clipboard | F2 also copies the picture, ready to paste | |
-| Compact Chat | The same message again shows as (x2), (x3) instead of new lines | |
+| Compact Chat | The same message again shows as (x2), (x3) instead of new lines | yes |
 | Chat Mentions | Messages with your name get a coloured mark and a sound (not your own) | |
 | Time Changer | Morning, noon, sunset, night or sunrise on your screen only | |
 | Weather Changer | Clear, rain or thunder on your screen only | |
@@ -65,6 +69,14 @@ in `config/corvid.json`. The keys are under **Corvid** in Controls.
 | Toggle Chat | A key hides chat on screen and shows it again; open chat still shows it | yes |
 | Share Coordinates | A key opens chat with your coordinates typed in, ready to send | yes |
 | Waypoints | B marks where you stand; a label with the distance, seen through walls; one where you die. Per server or world and dimension, in `config/corvid-waypoints.json`; another key removes the nearest | yes |
+| Fog | Fog starts further away (75 to 200%), or no fog, or in a colour you pick; water, lava and blindness keep theirs | |
+| Hurt Cam | Less or no camera shake when you are hit (0 to 100%) | |
+| Hit Sounds | A sound for every hit you land: ding, tick, pling, click or arrow hit, with pitch | |
+| Sound Filter | Mutes rain, thunder, nether portals (on), and if you want explosions, pistons, mobs, note blocks | |
+| Friends | Messages from or about the names you list get a coloured star | |
+| Own Nametag | Your name above your head in third person | |
+| Reconnect | A Reconnect button on the disconnected screen (you press it) | yes |
+| Durability Warning | A warning above the hotbar and a sound when armour or the held item is about to break | yes |
 
 ## Theme
 

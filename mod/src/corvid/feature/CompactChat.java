@@ -11,7 +11,7 @@ public final class CompactChat extends Module {
     private int count, id = FIRST_ID;
 
     public CompactChat() {
-        super("compactchat", "Compact Chat", "Repeated messages stack as (x2), (x3) ...", false);
+        super("compactchat", "Compact Chat", "Repeated messages stack as (x2), (x3) ...", true);
     }
 
     /** Prints the message itself; false leaves it to the game (a message with no text). */

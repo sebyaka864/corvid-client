@@ -33,6 +33,11 @@ public final class CorvidMod {
         if (FMLCommonHandler.instance().bus() != MinecraftForge.EVENT_BUS) {
             FMLCommonHandler.instance().bus().register(events);
         }
+        ExtraEvents extra = new ExtraEvents();
+        MinecraftForge.EVENT_BUS.register(extra);
+        if (FMLCommonHandler.instance().bus() != MinecraftForge.EVENT_BUS) {
+            FMLCommonHandler.instance().bus().register(extra);
+        }
         Display.setTitle("Corvid 1.8.9");
         SelfTest.registerIfAsked();
     }

@@ -21,6 +21,8 @@ pub struct Settings {
     /// A java (or javaw) of the player's choice instead of the one found or downloaded.
     pub java_path: String,
     pub close_on_start: bool,
+    /// The first-start setup (memory, Java, account) was finished or skipped.
+    pub setup_done: bool,
     /// Before accounts: a single offline name, moved into `accounts` on load.
     #[serde(skip_serializing)]
     name: Option<String>,
@@ -38,6 +40,7 @@ impl Default for Settings {
             extra_jvm_args: String::new(),
             java_path: String::new(),
             close_on_start: false,
+            setup_done: false,
             name: None,
             account: None,
         }
@@ -100,9 +103,10 @@ pub fn start(home: &Home, java: &Path, plan: &Plan, settings: &Settings, account
     let game = home.game();
     fs::create_dir_all(&game)?;
     let separator = if cfg!(windows) { ";" } else { ":" };
-    let memory = format!("{}M", settings.memory_mb.max(1024));
+    let heap = settings.memory_mb.max(1024);
+    let start = if crate::system::memory().constrained(heap) { heap.min(512) } else { heap };
     let mut args: Vec<String> = vec![
-        format!("-Xms{memory}"), format!("-Xmx{memory}"),
+        format!("-Xms{start}M"), format!("-Xmx{heap}M"),
         "-XX:+UseZGC".into(), "-XX:+UseCompactObjectHeaders".into(), "-XX:+UseStringDeduplication".into(),
         format!("-Djava.library.path={}", path(&plan.natives)),
         "-Dmodern189.launcher=rust".into(),
