@@ -1,0 +1,72 @@
+# Corvid
+
+The client mod (`mod/`, `corvid-<version>.jar`) on top of modern189, installed and kept up to date by
+[the launcher](LAUNCHER.md).
+
+**Right Shift** opens the menu: every module is a card, a click switches it, the dots (or a right-click) open its
+options. **Edit HUD Layout** shows every HUD module: drag them where you want, scroll over one to resize it,
+right-click for its options; they snap to the screen's edges and centre (hold Shift not to snap). Everything is saved
+in `config/corvid.json`. The keys are under **Corvid** in Controls.
+
+## Modules
+
+| Module | What | On at first start |
+|---|---|---|
+| HUD | Shows the HUD modules; text colour, background, opacity, shadow, brackets, hidden with F3 | yes |
+| FPS | Frames per second | yes |
+| CPS | Left (and right) clicks per second | yes |
+| Keystrokes | W A S D, mouse buttons with their CPS, space bar; pressed keys light up | yes |
+| Armor Status | Armour and held item with durability (number or %), coloured by what is left | yes |
+| Potion Effects | Active effects with icon, level and time; blinks in the last 10 seconds | yes |
+| Coordinates | X Y Z, direction, biome | yes |
+| Ping | Latency to the server (hidden in singleplayer) | yes |
+| Clock | Your computer's time, 24 or 12 hours | |
+| Server Address | The server you are on | |
+| Combo Counter | Hits landed in a row; resets when you are hit | |
+| Reach Display | Distance of your last hit. A display only: reach stays vanilla | |
+| Speed | Blocks per second | |
+| Memory | Memory the game uses | |
+| Item Counter | Healing splash potions, golden apples, ender pearls, arrows | |
+| Compass | A compass strip with degrees | |
+| Inventory | The 27 inventory slots on the HUD | |
+| Bow Charge | How far the bow is drawn, arrows left | |
+| Hunger | Food level and saturation | |
+| Session Time | Time in this world or on this server | |
+| Stopwatch | Started, stopped and reset with its key (Controls → Corvid) | |
+| Day Counter | Days passed in the world | |
+| Pack Display | The resource pack you use | |
+| Toggle Sprint | Press sprint once to keep sprinting; optionally toggle sneak; status text | yes |
+| Zoom | Hold C; scroll to zoom further; smooth camera and animation. Off by default with OptiFine, which has its own | yes |
+| Static FOV | Speed effects and sprinting no longer change the field of view (the bow's zoom stays, if you want) | |
+| Fullbright | Full brightness. options.txt keeps your slider value | |
+| Custom Crosshair | Length, gap, thickness, colour, centre dot, outline | |
+| Block Outline | Colour, opacity, width, fill of the selected block's outline | |
+| Clean Screen | Hides fire on screen and the pumpkin overlay; optionally the underwater, portal/nausea overlays and the boss bar | |
+| Chat Timestamps | `[HH:mm]` (or with seconds) before chat messages | |
+| Durability Tooltip | Durability left in item tooltips | yes |
+| Screenshot to Clipboard | F2 also copies the picture, ready to paste | |
+| Compact Chat | The same message again shows as (x2), (x3) instead of new lines | |
+| Chat Mentions | Messages with your name get a coloured mark and a sound (not your own) | |
+| Time Changer | Morning, noon, sunset, night or sunrise on your screen only | |
+| Weather Changer | Clear, rain or thunder on your screen only | |
+| Hit Particles | Sharpness and critical particles on every hit, up to 5 times | |
+| Nick Hider | Your name in chat shows as You, Player or Me | |
+| Death Position | Where you died, in chat (only you see it) | yes |
+| Background FPS | Lower frame rate while the game window is in the background (15 by default) | yes |
+
+## Fair play
+
+Everything is client side and visual, or does what a player could do by hand (holding the sprint key): no reach,
+no aim help, no automatic clicking, no free look, no health of other players. A server sees a Forge client with one
+more mod that it does not need to have (`acceptableRemoteVersions = *`). Rules differ between servers; check theirs.
+
+## Stability
+
+A module that throws (another mod changed what it draws on, a server sent something unusual) switches itself off with
+one line and stack trace in the log; the game goes on. Removing the jar leaves modern189 exactly as before.
+
+## Self test
+
+`-Dcorvid.selftest=true` opens a flat world, switches every module on, opens the HUD editor, the menu and a settings
+screen (screenshots `corvid-*.png` in `screenshots`), checks toggle sprint, zoom, compact chat, fullbright and the
+config file, prints `[corvid] RESULT name PASS/FAIL` lines and quits.

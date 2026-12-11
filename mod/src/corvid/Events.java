@@ -1,0 +1,286 @@
+package corvid;
+
+import org.lwjgl.input.Keyboard;
+
+import corvid.gui.HudEditorScreen;
+import corvid.gui.MenuScreen;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.util.IChatComponent;
+import net.minecraftforge.client.event.ClientChatReceivedEvent;
+import net.minecraftforge.client.event.DrawBlockHighlightEvent;
+import net.minecraftforge.client.event.EntityViewRenderEvent;
+import net.minecraftforge.client.event.FOVUpdateEvent;
+import net.minecraftforge.client.event.GuiOpenEvent;
+import net.minecraftforge.client.event.MouseEvent;
+import net.minecraftforge.client.event.RenderBlockOverlayEvent;
+import net.minecraftforge.client.event.RenderGameOverlayEvent;
+import net.minecraftforge.event.entity.player.AttackEntityEvent;
+import net.minecraftforge.event.entity.player.ItemTooltipEvent;
+import net.minecraftforge.fml.common.eventhandler.EventPriority;
+import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import net.minecraftforge.fml.common.gameevent.InputEvent;
+import net.minecraftforge.fml.common.gameevent.TickEvent;
+
+/** Where the game's events reach the modules. Registered on both the Forge and the FML bus. */
+public final class Events {
+    private static final Minecraft mc = Minecraft.getMinecraft();
+    /** Frames the HUD was drawn in; tests read it. */
+    public static int hudFrames;
+
+    @SubscribeEvent
+    public void onOverlayPre(RenderGameOverlayEvent.Pre event) {
+        if (Modules.cleanScreen.enabled()) {
+            try {
+                if (Modules.cleanScreen.hides(event.type)) {
+                    event.setCanceled(true);
+                    return;
+                }
+            } catch (RuntimeException e) {
+                Failures.report(Modules.cleanScreen, e);
+            }
+        }
+        if (event.type != RenderGameOverlayEvent.ElementType.CROSSHAIRS || !Modules.crosshair.replaces()) {
+            return;
+        }
+        try {
+            event.setCanceled(true);
+            Modules.crosshair.draw(event.resolution.getScaledWidth(), event.resolution.getScaledHeight());
+        } catch (RuntimeException e) {
+            Failures.report(Modules.crosshair, e);
+        }
+    }
+
+    @SubscribeEvent
+    public void onOverlayPost(RenderGameOverlayEvent.Post event) {
+        if (event.type != RenderGameOverlayEvent.ElementType.ALL || !Modules.style.enabled()
+                || mc.currentScreen instanceof HudEditorScreen
+                || Modules.style.hideInF3.on() && mc.gameSettings.showDebugInfo) {
+            return;
+        }
+        int w = event.resolution.getScaledWidth(), h = event.resolution.getScaledHeight();
+        for (HudModule module : Modules.hud()) {
+            if (!module.enabled()) {
+                continue;
+            }
+            try {
+                if (module.visible()) {
+                    module.render(w, h, false);
+                }
+            } catch (RuntimeException e) {
+                Failures.report(module, e);
+            }
+        }
+        GlStateManager.color(1, 1, 1, 1);
+        hudFrames++;
+    }
+
+    @SubscribeEvent
+    public void onBlockOverlay(RenderBlockOverlayEvent event) {
+        if (!Modules.cleanScreen.enabled()) {
+            return;
+        }
+        try {
+            if (Modules.cleanScreen.hides(event.overlayType)) {
+                event.setCanceled(true);
+            }
+        } catch (RuntimeException e) {
+            Failures.report(Modules.cleanScreen, e);
+        }
+    }
+
+    @SubscribeEvent
+    public void onFovUpdate(FOVUpdateEvent event) {
+        if (!Modules.staticFov.enabled() || event.entity != mc.thePlayer) {
+            return;
+        }
+        try {
+            event.newfov = Modules.staticFov.fov(event.newfov);
+        } catch (RuntimeException e) {
+            Failures.report(Modules.staticFov, e);
+        }
+    }
+
+    @SubscribeEvent
+    public void onHighlight(DrawBlockHighlightEvent event) {
+        if (!Modules.outline.enabled()) {
+            return;
+        }
+        try {
+            if (Modules.outline.draw(event.player, event.target, event.partialTicks)) {
+                event.setCanceled(true);
+            }
+        } catch (RuntimeException e) {
+            Failures.report(Modules.outline, e);
+        }
+    }
+
+    @SubscribeEvent
+    public void onFov(EntityViewRenderEvent.FOVModifier event) {
+        if (!Modules.zoom.enabled()) {
+            return;
+        }
+        try {
+            event.setFOV(Modules.zoom.fov(event.getFOV()));
+        } catch (RuntimeException e) {
+            Failures.report(Modules.zoom, e);
+        }
+    }
+
+    @SubscribeEvent
+    public void onMouse(MouseEvent event) {
+        if (event.buttonstate && (event.button == 0 || event.button == 1)) {
+            Combat.click(event.button);
+        }
+        if (event.buttonstate && event.button >= 0) {
+            Modules.toggleSprint.pressed(event.button - 100);
+        }
+        if (event.dwheel != 0 && Modules.zoom.scroll(event.dwheel)) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public void onKey(InputEvent.KeyInputEvent event) {
+        if (Keyboard.getEventKeyState()) {
+            Modules.toggleSprint.pressed(Keyboard.getEventKey());
+        }
+        if (Keys.menu.isPressed() && mc.currentScreen == null) {
+            mc.displayGuiScreen(new MenuScreen(null));
+        }
+        if (Keys.hudEditor.isPressed() && mc.currentScreen == null) {
+            mc.displayGuiScreen(new HudEditorScreen(null));
+        }
+        if (Keys.stopwatch.isPressed() && mc.currentScreen == null) {
+            Modules.stopwatch.press();
+        }
+        Modules.toggleSprint.apply();
+    }
+
+    @SubscribeEvent
+    public void onMouseInput(InputEvent.MouseInputEvent event) {
+        Modules.toggleSprint.apply();
+    }
+
+    @SubscribeEvent
+    public void onTick(TickEvent.ClientTickEvent event) {
+        if (event.phase == TickEvent.Phase.START) {
+            Modules.toggleSprint.apply();
+            return;
+        }
+        Combat.tick();
+        if (mc.theWorld == null) {
+            return;
+        }
+        for (Module module : Modules.all) {
+            if (!module.enabled()) {
+                continue;
+            }
+            try {
+                module.tick();
+            } catch (RuntimeException e) {
+                Failures.report(module, e);
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public void onRenderTick(TickEvent.RenderTickEvent event) {
+        if (event.phase != TickEvent.Phase.START) {
+            return;
+        }
+        if (Modules.time.enabled()) {
+            try {
+                Modules.time.apply();
+            } catch (RuntimeException e) {
+                Failures.report(Modules.time, e);
+            }
+        }
+        if (Modules.weather.enabled()) {
+            try {
+                Modules.weather.apply();
+            } catch (RuntimeException e) {
+                Failures.report(Modules.weather, e);
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public void onGuiOpen(GuiOpenEvent event) {
+        if (Modules.fullbright.enabled()) {
+            Modules.fullbright.screen(event.gui);
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void onChat(ClientChatReceivedEvent event) {
+        if (event.message == null || event.type == 2) {
+            return;
+        }
+        if (Modules.clipboard.enabled()) {
+            try {
+                Modules.clipboard.chat(event.message);
+            } catch (RuntimeException e) {
+                Failures.report(Modules.clipboard, e);
+            }
+        }
+        IChatComponent message = event.message;
+        try {
+            if (Modules.mentions.enabled()) {
+                message = Modules.mentions.mark(message);
+            }
+        } catch (RuntimeException e) {
+            Failures.report(Modules.mentions, e);
+        }
+        try {
+            if (Modules.nickHider.enabled()) {
+                message = Modules.nickHider.hide(message);
+            }
+        } catch (RuntimeException e) {
+            Failures.report(Modules.nickHider, e);
+        }
+        try {
+            if (Modules.timestamps.enabled()) {
+                message = Modules.timestamps.stamp(message);
+            }
+        } catch (RuntimeException e) {
+            Failures.report(Modules.timestamps, e);
+        }
+        event.message = message;
+        if (Modules.compactChat.enabled()) {
+            try {
+                if (Modules.compactChat.print(message)) {
+                    event.setCanceled(true);
+                }
+            } catch (RuntimeException e) {
+                Failures.report(Modules.compactChat, e);
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public void onTooltip(ItemTooltipEvent event) {
+        if (Modules.durability.enabled()) {
+            try {
+                Modules.durability.add(event.itemStack, event.toolTip, event.showAdvancedItemTooltips);
+            } catch (RuntimeException e) {
+                Failures.report(Modules.durability, e);
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public void onAttack(AttackEntityEvent event) {
+        if (event.entityPlayer != mc.thePlayer || event.target == null) {
+            return;
+        }
+        Combat.attack(event.target);
+        if (Modules.particles.enabled()) {
+            try {
+                Modules.particles.hit(event.target);
+            } catch (RuntimeException e) {
+                Failures.report(Modules.particles, e);
+            }
+        }
+    }
+}

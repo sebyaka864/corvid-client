@@ -1,0 +1,98 @@
+package corvid;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+import corvid.feature.BackgroundFps;
+import corvid.feature.BlockOutline;
+import corvid.feature.ChatMentions;
+import corvid.feature.ChatTimestamps;
+import corvid.feature.CleanScreen;
+import corvid.feature.CompactChat;
+import corvid.feature.Crosshair;
+import corvid.feature.DeathPosition;
+import corvid.feature.DurabilityTooltip;
+import corvid.feature.Fullbright;
+import corvid.feature.HitParticles;
+import corvid.feature.NickHider;
+import corvid.feature.ScreenshotClipboard;
+import corvid.feature.StaticFov;
+import corvid.feature.TimeChanger;
+import corvid.feature.ToggleSprint;
+import corvid.feature.WeatherChanger;
+import corvid.feature.Zoom;
+import corvid.hud.ArmorHud;
+import corvid.hud.BowHud;
+import corvid.hud.ClockHud;
+import corvid.hud.ComboHud;
+import corvid.hud.CompassHud;
+import corvid.hud.CoordinatesHud;
+import corvid.hud.CpsHud;
+import corvid.hud.DayHud;
+import corvid.hud.FpsHud;
+import corvid.hud.InventoryHud;
+import corvid.hud.ItemCounterHud;
+import corvid.hud.KeystrokesHud;
+import corvid.hud.MemoryHud;
+import corvid.hud.PackHud;
+import corvid.hud.PingHud;
+import corvid.hud.PotionHud;
+import corvid.hud.ReachHud;
+import corvid.hud.SaturationHud;
+import corvid.hud.ServerHud;
+import corvid.hud.SessionHud;
+import corvid.hud.SpeedHud;
+import corvid.hud.StopwatchHud;
+
+/** Every module, in the menu's order. */
+public final class Modules {
+    public static final HudStyle style = new HudStyle();
+    public static final ToggleSprint toggleSprint = new ToggleSprint();
+    public static final Zoom zoom = new Zoom();
+    public static final Fullbright fullbright = new Fullbright();
+    public static final Crosshair crosshair = new Crosshair();
+    public static final BlockOutline outline = new BlockOutline();
+    public static final ChatTimestamps timestamps = new ChatTimestamps();
+    public static final DurabilityTooltip durability = new DurabilityTooltip();
+    public static final ScreenshotClipboard clipboard = new ScreenshotClipboard();
+    public static final TimeChanger time = new TimeChanger();
+    public static final HitParticles particles = new HitParticles();
+    public static final NickHider nickHider = new NickHider();
+    public static final CompactChat compactChat = new CompactChat();
+    public static final StopwatchHud stopwatch = new StopwatchHud();
+    public static final StaticFov staticFov = new StaticFov();
+    public static final WeatherChanger weather = new WeatherChanger();
+    public static final CleanScreen cleanScreen = new CleanScreen();
+    public static final ChatMentions mentions = new ChatMentions();
+
+    public static final List<Module> all = Collections.unmodifiableList(new ArrayList<Module>(java.util.Arrays.asList(
+            style, new FpsHud(), new CpsHud(), new KeystrokesHud(), new ArmorHud(), new PotionHud(), new CoordinatesHud(),
+            new PingHud(), new ClockHud(), new ServerHud(), new ComboHud(), new ReachHud(), new SpeedHud(),
+            new MemoryHud(), new ItemCounterHud(), new CompassHud(), new InventoryHud(), new BowHud(), new SaturationHud(),
+            new SessionHud(), stopwatch, new DayHud(), new PackHud(), toggleSprint, zoom, staticFov, fullbright, crosshair,
+            outline, cleanScreen, timestamps, compactChat, mentions, durability, clipboard, time, weather, particles,
+            nickHider, new DeathPosition(), new BackgroundFps())));
+
+    private Modules() {
+    }
+
+    public static List<HudModule> hud() {
+        List<HudModule> list = new ArrayList<HudModule>();
+        for (Module module : all) {
+            if (module instanceof HudModule) {
+                list.add((HudModule) module);
+            }
+        }
+        return list;
+    }
+
+    public static Module get(String id) {
+        for (Module module : all) {
+            if (module.id.equals(id)) {
+                return module;
+            }
+        }
+        return null;
+    }
+}

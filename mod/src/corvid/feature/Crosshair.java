@@ -1,0 +1,48 @@
+package corvid.feature;
+
+import corvid.Module;
+import corvid.Setting;
+import net.minecraft.client.gui.Gui;
+
+/** A crosshair of your own: length, gap, thickness, colour, dot and outline. */
+public final class Crosshair extends Module {
+    private final Setting length = add(Setting.number("length", "Length", 4, 1, 12, 1));
+    private final Setting gap = add(Setting.number("gap", "Gap", 2, 0, 8, 1));
+    private final Setting thickness = add(Setting.number("thickness", "Thickness", 1, 1, 4, 1));
+    private final Setting color = add(Setting.color("color", "Colour", 0));
+    private final Setting dot = add(Setting.bool("dot", "Centre dot", false));
+    private final Setting outline = add(Setting.bool("outline", "Outline", true));
+
+    public Crosshair() {
+        super("crosshair", "Custom Crosshair", "Your own crosshair shape and colour", false);
+    }
+
+    /** False when the vanilla crosshair should be drawn (F3's axes, third person). */
+    public boolean replaces() {
+        return enabled() && !mc.gameSettings.showDebugInfo && mc.gameSettings.thirdPersonView == 0;
+    }
+
+    public void draw(int screenWidth, int screenHeight) {
+        int cx = screenWidth / 2, cy = screenHeight / 2;
+        int len = (int) length.get(), g = (int) gap.get(), t = (int) thickness.get();
+        int lo = -(t / 2), hi = lo + t;
+        int c = color.color();
+        if (outline.on()) {
+            int o = 0xFF000000;
+            Gui.drawRect(cx + lo - 1, cy - g - len - 1, cx + hi + 1, cy - g + 1, o);
+            Gui.drawRect(cx + lo - 1, cy + g, cx + hi + 1, cy + g + len + 1, o);
+            Gui.drawRect(cx - g - len - 1, cy + lo - 1, cx - g + 1, cy + hi + 1, o);
+            Gui.drawRect(cx + g, cy + lo - 1, cx + g + len + 1, cy + hi + 1, o);
+            if (dot.on()) {
+                Gui.drawRect(cx + lo - 1, cy + lo - 1, cx + hi + 1, cy + hi + 1, o);
+            }
+        }
+        Gui.drawRect(cx + lo, cy - g - len, cx + hi, cy - g, c);
+        Gui.drawRect(cx + lo, cy + g + 1, cx + hi, cy + g + len + 1, c);
+        Gui.drawRect(cx - g - len, cy + lo, cx - g, cy + hi, c);
+        Gui.drawRect(cx + g + 1, cy + lo, cx + g + len + 1, cy + hi, c);
+        if (dot.on()) {
+            Gui.drawRect(cx + lo, cy + lo, cx + hi, cy + hi, c);
+        }
+    }
+}

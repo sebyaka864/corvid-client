@@ -1,0 +1,56 @@
+# The launcher
+
+The launcher of Corvid, written in Rust (`launcher/`): one `.exe`, no installer, nothing else
+needed. Tabs: **Play**, **Accounts** (several offline names and Microsoft accounts, one selected), **Settings**
+(memory, Java, JVM arguments, Microsoft application ID, close when the game starts, folders) and **News** (the newest
+release's notes).
+
+## What Play does
+
+1. Asks GitHub for the newest releases of the base, [modern189](https://github.com/sebyaka864/modern189) (its
+   instance zip, the same one Prism Launcher imports), and of the client (`corvid-<version>.jar`, from this project),
+   and installs whichever is newer than the installed one: the base's jars, component files and mods, and the client
+   mod in `mods` in place of its older version. Without a connection the installed versions start.
+2. Fetches what is missing, each file checked against its SHA-1: Minecraft 1.8.9 and its libraries from Mojang, Forge's
+   libraries, LWJGL 3, the sounds and languages. Libraries listed twice keep the newer version, as in Prism.
+3. Finds a Java 25 (its own download, `JAVA_HOME`, the usual install folders, `java` on the PATH) or downloads
+   Eclipse Temurin 25 from adoptium.net.
+4. Starts the game with the same arguments as the Prism instance: ZGC, compact object headers, the modern189 agent.
+   The JVM options go in `instance/launch-args.txt`; the account's token stays on the command line only.
+
+## Folders
+
+Everything is in `%APPDATA%\corvid` (`CORVID_HOME` picks another folder):
+
+| Folder | What |
+|---|---|
+| `minecraft` | The game folder: `mods`, `saves`, `config`, `options.txt`, `screenshots` |
+| `instance` | The installed modern189 release (the base) |
+| `libraries`, `assets`, `versions`, `natives` | Minecraft, its libraries and sounds |
+| `runtime` | Java 25, when the launcher downloaded it |
+| `logs/game.log` | The last game's output |
+| `launcher.json` | Accounts, memory, settings (no access tokens) |
+
+## Accounts
+
+- **Offline name**: singleplayer and offline-mode servers. The UUID is the one vanilla gives the name.
+- **Microsoft**: online servers need a Microsoft sign-in, which needs an Azure application that Mojang has approved
+  for Minecraft. Paste its ID in **Settings → Microsoft app ID** (or build with `M189_MS_CLIENT_ID`); the
+  button then shows a code to enter at microsoft.com/link. The refresh token is saved in `launcher.json` so later
+  starts need no sign-in (Microsoft gives a new one each time, and the launcher saves it). The client has no approved
+  application yet, so the button is off by default. To get one: register an application at portal.azure.com (App
+  registrations → New registration, accounts: personal Microsoft accounts, then Authentication → Allow public client
+  flows: Yes), then ask Mojang to allow it for the Minecraft API with the form linked from
+  https://aka.ms/mce-reviewappid. Approval can take days.
+
+## Command line
+
+`corvid-launcher.exe --play [--name NAME] [--zip modern189-X-prism.zip] [--client corvid-X.jar] [--jvm-args "ARGS"]`
+installs and starts without a window and waits for the game to end. `--zip` and `--client` install local files instead
+of the newest releases (used to test a build before releasing it); `--jvm-args "-Dcorvid.selftest=true"` runs the
+client's self test.
+
+## Building
+
+`cargo build --release --manifest-path launcher/Cargo.toml`. In a folder whose path is long, set `CARGO_TARGET_DIR`
+to a short one: the MSVC linker cannot write past Windows' 260-character limit.

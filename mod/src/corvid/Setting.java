@@ -1,0 +1,92 @@
+package corvid;
+
+/** One option of a module: on/off, a number in a range, or one of a few choices (colours included). */
+public final class Setting {
+    public enum Kind { BOOLEAN, NUMBER, CHOICE }
+
+    public final String id;
+    public final String name;
+    public final Kind kind;
+    public final double min, max, step;
+    public final String[] choices;
+    public final double defaultValue;
+    private double value;
+
+    private Setting(String id, String name, Kind kind, double def, double min, double max, double step, String[] choices) {
+        this.id = id;
+        this.name = name;
+        this.kind = kind;
+        this.defaultValue = def;
+        this.value = def;
+        this.min = min;
+        this.max = max;
+        this.step = step;
+        this.choices = choices;
+    }
+
+    public static Setting bool(String id, String name, boolean def) {
+        return new Setting(id, name, Kind.BOOLEAN, def ? 1 : 0, 0, 1, 1, null);
+    }
+
+    public static Setting number(String id, String name, double def, double min, double max, double step) {
+        return new Setting(id, name, Kind.NUMBER, def, min, max, step, null);
+    }
+
+    public static Setting choice(String id, String name, int def, String... choices) {
+        return new Setting(id, name, Kind.CHOICE, def, 0, choices.length - 1, 1, choices);
+    }
+
+    /** The colours a colour setting offers, as ARGB, and their names. */
+    public static final int[] COLORS = {0xFFFFFFFF, 0xFFFF5555, 0xFFFFAA00, 0xFFFFFF55, 0xFF55FF55, 0xFF55FFFF, 0xFF5599FF,
+        0xFFAA55FF, 0xFFFF55FF, 0xFFAAAAAA, 0xFF000000};
+    public static final String[] COLOR_NAMES = {"White", "Red", "Orange", "Yellow", "Green", "Aqua", "Blue", "Purple",
+        "Pink", "Gray", "Black"};
+
+    public static Setting color(String id, String name, int def) {
+        return choice(id, name, def, COLOR_NAMES);
+    }
+
+    public boolean on() {
+        return value != 0;
+    }
+
+    public double get() {
+        return value;
+    }
+
+    public int index() {
+        return (int) value;
+    }
+
+    public int color() {
+        return COLORS[Math.max(0, Math.min(COLORS.length - 1, index()))];
+    }
+
+    public void set(double v) {
+        if (kind == Kind.NUMBER) {
+            v = Math.round((v - min) / step) * step + min;
+        }
+        value = Math.max(min, Math.min(max, v));
+    }
+
+    /** Next value for a click: on/off flips, a choice moves to the next one. */
+    public void cycle(boolean back) {
+        if (kind == Kind.BOOLEAN) {
+            value = on() ? 0 : 1;
+        } else {
+            int n = (int) (max - min + 1);
+            set(((index() + (back ? -1 : 1)) % n + n) % n);
+        }
+    }
+
+    public String display() {
+        switch (kind) {
+            case BOOLEAN:
+                return on() ? "On" : "Off";
+            case CHOICE:
+                return choices[index()];
+            default:
+                return step >= 1 ? String.valueOf((long) value) : String.format("%.2f", value);
+        }
+    }
+}

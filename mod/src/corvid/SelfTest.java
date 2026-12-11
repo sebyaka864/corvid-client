@@ -1,0 +1,197 @@
+package corvid;
+
+import java.io.File;
+import java.lang.reflect.Field;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.List;
+
+import corvid.feature.ChatMentions;
+import corvid.feature.Zoom;
+import corvid.gui.HudEditorScreen;
+import corvid.gui.MenuScreen;
+import corvid.gui.SettingsScreen;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiNewChat;
+import net.minecraft.client.settings.KeyBinding;
+import net.minecraft.util.ChatComponentText;
+import net.minecraft.util.ScreenShotHelper;
+import net.minecraft.world.WorldSettings;
+import net.minecraft.world.WorldType;
+import net.minecraftforge.fml.common.FMLCommonHandler;
+import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import net.minecraftforge.fml.common.gameevent.TickEvent;
+
+/**
+ * With -Dcorvid.selftest: opens a flat world, switches every module on, opens each screen (with a screenshot to look
+ * at), checks toggle sprint, zoom, compact chat, fullbright and the config file, prints RESULT lines and quits.
+ */
+final class SelfTest {
+    private static final String WORLD = "corvid-selftest";
+    private final Minecraft mc = Minecraft.getMinecraft();
+    private int ticks, step;
+    private boolean started;
+
+    static void registerIfAsked() {
+        if (Boolean.getBoolean("corvid.selftest")) {
+            FMLCommonHandler.instance().bus().register(new SelfTest());
+        }
+    }
+
+    private static void result(String name, boolean pass, String detail) {
+        System.out.println("[corvid] RESULT " + name + " " + (pass ? "PASS" : "FAIL") + " " + detail);
+    }
+
+    private void screenshot(String name) {
+        ScreenShotHelper.saveScreenshot(mc.mcDataDir, name, mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
+    }
+
+    @SubscribeEvent
+    public void tick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
+        try {
+            if (!started) {
+                if (++ticks == 10) {
+                    started = true;
+                    delete(new File(mc.mcDataDir, "saves/" + WORLD));
+                    mc.launchIntegratedServer(WORLD, WORLD, new WorldSettings(189L, WorldSettings.GameType.CREATIVE,
+                            false, false, WorldType.FLAT));
+                }
+                return;
+            }
+            if (mc.thePlayer == null || ++ticks < 60) {
+                return;
+            }
+            if (run(++step)) {
+                FMLCommonHandler.instance().bus().unregister(this);
+                mc.shutdown();
+            }
+        } catch (Throwable t) {
+            FMLCommonHandler.instance().bus().unregister(this);
+            result("selftest", false, t.toString());
+            t.printStackTrace();
+            mc.shutdown();
+        }
+    }
+
+    private boolean run(int step) throws Exception {
+        switch (step) {
+            case 1:
+                for (Module module : Modules.all) {
+                    module.setEnabled(true);
+                }
+                result("loaded", Modules.all.size() >= 20, Modules.all.size() + " modules, all switched on");
+                break;
+            case 20:
+                screenshot("corvid-hud.png");
+                result("hud", Events.hudFrames > 5 && Failures.count == 0, "HUD drawn in " + Events.hudFrames
+                        + " frames with every module on, " + Failures.count + " failures");
+                mc.displayGuiScreen(new HudEditorScreen(null));
+                break;
+            case 30:
+                screenshot("corvid-editor.png");
+                mc.displayGuiScreen(new MenuScreen(null));
+                break;
+            case 38:
+                screenshot("corvid-menu.png");
+                mc.displayGuiScreen(new SettingsScreen(null, Modules.get("keystrokes")));
+                break;
+            case 46:
+                screenshot("corvid-settings.png");
+                mc.displayGuiScreen(null);
+                result("screens", Failures.count == 0, "HUD editor, menu and settings drawn, " + Failures.count + " failures");
+                break;
+            case 50: {
+                KeyBinding sprint = mc.gameSettings.keyBindSprint;
+                Modules.toggleSprint.pressed(sprint.getKeyCode());
+                Modules.toggleSprint.apply();
+                boolean held = sprint.isKeyDown();
+                Modules.toggleSprint.pressed(sprint.getKeyCode());
+                Modules.toggleSprint.apply();
+                boolean released = !sprint.isKeyDown();
+                result("toggle-sprint", held && released, "sprint key held after one press: " + held
+                        + ", released after the second: " + released);
+                Zoom.testZoom = true;
+                break;
+            }
+            case 60: {
+                float fov = Modules.zoom.fov(70f);
+                Zoom.testZoom = false;
+                result("zoom", fov < 30, "field of view 70 -> " + String.format("%.1f", fov) + " while zooming");
+                break;
+            }
+            case 62: {
+                Config.save();
+                File file = new File(mc.mcDataDir, "config/corvid.json");
+                String json = file.isFile() ? new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8) : "";
+                result("config", json.contains("\"keystrokes\""), file.getName() + " " + json.length() + " bytes");
+                break;
+            }
+            case 64: {
+                GuiNewChat chat = mc.ingameGUI.getChatGUI();
+                Field lines = chatLines();
+                int before = ((List<?>) lines.get(chat)).size();
+                for (int i = 0; i < 3; i++) {
+                    Modules.compactChat.print(new ChatComponentText("corvid compact chat"));
+                }
+                int added = ((List<?>) lines.get(chat)).size() - before;
+                result("compact-chat", added == 1, "the same message 3 times added " + added + " line(s)");
+                break;
+            }
+            case 65: {
+                boolean mention = ChatMentions.mentions("gg Tester, nice", "Tester")
+                        && !ChatMentions.mentions("<Tester> hello", "Tester")
+                        && !ChatMentions.mentions("[MVP+] Tester: hello", "Tester")
+                        && !ChatMentions.mentions("Testers unite", "Tester");
+                result("chat-mentions", mention, "your name found in others' messages only, as a whole word");
+                float fov = Modules.staticFov.fov(1.3f);
+                result("static-fov", fov == 1.0f, "a speed effect's field of view 1.3 -> " + fov);
+                Modules.stopwatch.press();
+                boolean running = Modules.stopwatch.visible();
+                Modules.stopwatch.press();
+                Modules.stopwatch.press();
+                result("stopwatch", running, "start, stop and reset with its key");
+                break;
+            }
+            case 66: {
+                float bright = mc.gameSettings.gammaSetting;
+                for (Module module : Modules.all) {
+                    module.setEnabled(false);
+                }
+                float back = mc.gameSettings.gammaSetting;
+                result("fullbright", bright >= 100 && back <= 1, "gamma " + bright + " on, " + back + " off");
+                result("no-failures", Failures.count == 0, Failures.count + " module failures");
+                return true;
+            }
+            default:
+                break;
+        }
+        return false;
+    }
+
+    /** GuiNewChat's private message list, by its runtime or readable name. */
+    private static Field chatLines() throws NoSuchFieldException {
+        for (String name : new String[] {"field_146252_h", "chatLines"}) {
+            try {
+                Field field = GuiNewChat.class.getDeclaredField(name);
+                field.setAccessible(true);
+                return field;
+            } catch (NoSuchFieldException e) {
+                continue;
+            }
+        }
+        throw new NoSuchFieldException("GuiNewChat.chatLines");
+    }
+
+    private static void delete(File file) {
+        File[] children = file.listFiles();
+        if (children != null) {
+            for (File child : children) {
+                delete(child);
+            }
+        }
+        file.delete();
+    }
+}

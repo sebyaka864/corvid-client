@@ -1,0 +1,84 @@
+package corvid;
+
+import java.util.ArrayDeque;
+import java.util.Deque;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.util.MovingObjectPosition;
+import net.minecraft.util.Vec3;
+
+/** Clicks per second, the last hit's reach, and hits landed in a row: what the CPS, reach and combo HUDs show. */
+public final class Combat {
+    private static final Minecraft mc = Minecraft.getMinecraft();
+    private static final Deque<Long> left = new ArrayDeque<Long>(), right = new ArrayDeque<Long>();
+
+    public static double reach = -1;
+    public static long reachTime;
+    public static int combo;
+    private static long lastHit;
+    private static EntityLivingBase target;
+    private static long attackTime;
+    private static int targetHurt, ownHurt;
+
+    private Combat() {
+    }
+
+    public static void click(int button) {
+        long now = System.currentTimeMillis();
+        (button == 0 ? left : right).addLast(now);
+    }
+
+    public static int cps(int button) {
+        Deque<Long> clicks = button == 0 ? left : right;
+        long limit = System.currentTimeMillis() - 1000;
+        while (!clicks.isEmpty() && clicks.peekFirst() < limit) {
+            clicks.removeFirst();
+        }
+        return clicks.size();
+    }
+
+    /** The player swung at an entity; whether it was a hit shows the next ticks, when its hurt animation starts. */
+    public static void attack(Entity entity) {
+        MovingObjectPosition over = mc.objectMouseOver;
+        if (over != null && over.typeOfHit == MovingObjectPosition.MovingObjectType.ENTITY && over.entityHit == entity
+                && over.hitVec != null) {
+            Vec3 eyes = mc.thePlayer.getPositionEyes(1.0F);
+            reach = eyes.distanceTo(over.hitVec);
+            reachTime = System.currentTimeMillis();
+        }
+        if (entity instanceof EntityLivingBase) {
+            target = (EntityLivingBase) entity;
+            targetHurt = target.hurtTime;
+            attackTime = System.currentTimeMillis();
+        }
+    }
+
+    public static void tick() {
+        long now = System.currentTimeMillis();
+        if (mc.thePlayer == null) {
+            combo = 0;
+            return;
+        }
+        int hurt = mc.thePlayer.hurtTime;
+        if (hurt > ownHurt) {
+            combo = 0;
+        }
+        ownHurt = hurt;
+        if (target != null) {
+            if (target.hurtTime > targetHurt && now - attackTime < 600) {
+                combo++;
+                lastHit = now;
+                target = null;
+            } else if (now - attackTime >= 600 || target.isDead) {
+                target = null;
+            } else {
+                targetHurt = target.hurtTime;
+            }
+        }
+        if (combo > 0 && now - lastHit > 2500) {
+            combo = 0;
+        }
+    }
+}
