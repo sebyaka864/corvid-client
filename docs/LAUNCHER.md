@@ -88,8 +88,8 @@ modern189 still update at **Play**.
 ## OptiFine
 
 OptiFine's license does not let other programs include it or download it for you, so Corvid does neither. Settings →
-OptiFine opens OptiFine's download page; download OptiFine for 1.8.9 (HD U M5), then press **Add … from Downloads**
-(the launcher finds the newest one there) or drop the jar on the window. The launcher checks it is OptiFine for 1.8.9
+OptiFine opens OptiFine's download page; download OptiFine for 1.8.9 (HD U M5), and the launcher
+adds it by itself (it watches Downloads for it), or drop the jar on the window. The launcher checks it is OptiFine for 1.8.9
 and copies it to the mods folder in place of any other OptiFine; **Remove** takes it out again. OptiFine is not
 tested with modern189 and Java 25: if the game does not start with it, remove it.
 

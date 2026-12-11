@@ -16,9 +16,9 @@ import net.minecraft.client.gui.GuiSlider;
 import net.minecraft.client.renderer.GlStateManager;
 
 /**
- * Called first thing in GuiButton.drawButton and GuiButtonLanguage.drawButton (see corvid.core.ScreenTransformer).
- * Minecraft's plain buttons, its sliders and the language button are themed; buttons of other kinds (mods' own)
- * keep their look.
+ * Called first thing in GuiButton, GuiButtonLanguage and Forge's GuiButtonExt drawButton (see
+ * corvid.core.ScreenTransformer): every button drawn by those is themed, sliders (Minecraft's and Forge's) with their
+ * knob. Buttons that draw themselves without them keep their look.
  */
 public final class ThemedButtons {
     private static final String SOUND_SLIDER = "net.minecraft.client.gui.GuiScreenOptionsSounds$Button";
@@ -27,6 +27,7 @@ public final class ThemedButtons {
     private static boolean failed;
     /** Buttons drawn in the theme so far; the self test checks the hook works. */
     public static int drawn;
+    private static final String FORGE_SLIDER = "net.minecraftforge.fml.client.config.GuiSlider";
 
     private ThemedButtons() {
     }
@@ -37,12 +38,9 @@ public final class ThemedButtons {
             return 0;
         }
         Class<?> type = button.getClass();
-        boolean plain = type == GuiButton.class || type == GuiOptionButton.class;
         boolean language = type == GuiButtonLanguage.class;
-        boolean slider = type == GuiOptionSlider.class || type == GuiSlider.class || type.getName().equals(SOUND_SLIDER);
-        if (!plain && !language && !slider) {
-            return 0;
-        }
+        boolean slider = type == GuiOptionSlider.class || type == GuiSlider.class || type.getName().equals(SOUND_SLIDER)
+                || type.getName().equals(FORGE_SLIDER);
         try {
             if (!Modules.theme.styleButtons()) {
                 return 0;
@@ -86,13 +84,14 @@ public final class ThemedButtons {
         Field value = VALUES.get(button.getClass());
         if (value == null) {
             Class<?> type = button.getClass();
-            String[] names = type == GuiOptionSlider.class ? new String[] {"field_146134_p", "sliderValue"}
+            String[] names = type == GuiOptionSlider.class || type.getName().equals(FORGE_SLIDER)
+                    ? new String[] {"field_146134_p", "sliderValue"}
                     : type == GuiSlider.class ? new String[] {"field_175227_p", "sliderPosition"}
                     : new String[] {"field_146156_o", "volume"};
             value = field(type, names);
             VALUES.put(type, value);
         }
-        return value.getFloat(button);
+        return ((Number) value.get(button)).floatValue();
     }
 
     private static Method method(Class<?> type, String[] names, Class<?>... args) throws NoSuchMethodException {

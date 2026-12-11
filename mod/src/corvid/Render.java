@@ -138,7 +138,7 @@ public final class Render {
         w.begin(6, DefaultVertexFormats.POSITION_COLOR);
         int red = c >> 16 & 0xFF, green = c >> 8 & 0xFF, blue = c & 0xFF, alpha = c >>> 24;
         w.pos((x1 + x2) / 2, (y1 + y2) / 2, 0).color(red, green, blue, alpha).endVertex();
-        float[][] corners = {{x2 - r, y2 - r}, {x2 - r, y1 + r}, {x1 + r, y1 + r}, {x1 + r, y2 - r}};
+        float[][] corners = {{x2 - r, y1 + r}, {x1 + r, y1 + r}, {x1 + r, y2 - r}, {x2 - r, y2 - r}};
         int steps = 6;
         for (int corner = 0; corner <= 4; corner++) {
             float[] p = corners[corner % 4];

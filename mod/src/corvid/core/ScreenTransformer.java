@@ -41,11 +41,12 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (transformedName.equals("net.minecraft.client.renderer.ItemRenderer")) {
             return itemRenderer(bytes);
         }
-        if (!transformedName.startsWith("net.minecraft.client.gui.")) {
+        boolean forgeButton = transformedName.equals("net.minecraftforge.fml.client.config.GuiButtonExt");
+        if (!transformedName.startsWith("net.minecraft.client.gui.") && !forgeButton) {
             return bytes;
         }
         try {
-            boolean button = transformedName.equals("net.minecraft.client.gui.GuiButton")
+            boolean button = forgeButton || transformedName.equals("net.minecraft.client.gui.GuiButton")
                     || transformedName.equals("net.minecraft.client.gui.GuiButtonLanguage");
             boolean screen = transformedName.equals("net.minecraft.client.gui.GuiScreen");
             boolean menu = transformedName.equals("net.minecraft.client.gui.GuiMainMenu");
@@ -86,7 +87,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                     }
                     InsnList begin = new InsnList();
                     begin.add(new VarInsnNode(ALOAD, 0));
-                    begin.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/HdFont", "begin", "(L" + FONT + ";)V", false));
+                    begin.add(new VarInsnNode(ILOAD, 4));
+                    begin.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/HdFont", "begin", "(L" + FONT + ";I)I", false));
+                    begin.add(new VarInsnNode(ISTORE, 4));
                     m.instructions.insert(begin);
                     changes++;
                 }

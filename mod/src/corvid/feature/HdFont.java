@@ -72,11 +72,13 @@ public final class HdFont extends Module {
     /**
      * FontRenderer.renderString, before: some screens draw text with blending off (the HUD after the tab list, for
      * one), which turns the soft edges of the letters into hard pixels. Blending goes on and the alpha cut-off down
-     * while the string is drawn; {@link #end} puts back what was there.
+     * while the string is drawn; {@link #end} puts back what was there. Returns the colour to draw with: with blending
+     * off Minecraft draws any text that passes the alpha test fully opaque (the scoreboard asks for 0x20 alpha and
+     * relies on that), so such text keeps full alpha here too.
      */
-    public static void begin(FontRenderer renderer) {
+    public static int begin(FontRenderer renderer, int color) {
         if (wrapped || !applies(renderer)) {
-            return;
+            return color;
         }
         wrapped = true;
         blendWas = GL11.glIsEnabled(GL11.GL_BLEND);
@@ -92,6 +94,11 @@ public final class HdFont extends Module {
         GlStateManager.enableBlend();
         GlStateManager.tryBlendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ZERO);
         GlStateManager.alphaFunc(GL11.GL_GREATER, 0.004f);
+        if (!blendWas && (color & 0xFC000000) != 0) {
+            boolean passes = !GL11.glIsEnabled(GL11.GL_ALPHA_TEST) || (color >>> 24) / 255f > alphaRef;
+            return passes ? color | 0xFF000000 : color & 0x00FFFFFF | 0x01000000;
+        }
+        return color;
     }
 
     /** FontRenderer.renderString, after. */

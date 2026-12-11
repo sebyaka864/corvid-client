@@ -25,6 +25,7 @@ public final class Theme extends Module {
     public final Setting panelOpacity = add(Setting.number("panelopacity", "Panel opacity (%)", 94, 10, 100, 2));
     public final Setting buttonOpacity = add(Setting.number("buttonopacity", "Button and slider opacity (%)", 94, 10, 100, 2));
     public final Setting buttons = add(Setting.bool("buttons", "Theme Minecraft's buttons and sliders", true));
+    public final Setting hotbar = add(Setting.bool("hotbar", "Themed hotbar", true));
     public final Setting menus = add(Setting.bool("menus", "Corvid panorama, logo and menu backgrounds", true));
 
     public Theme() {

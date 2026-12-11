@@ -291,6 +291,7 @@ final class SelfTest {
                 mc.fontRendererObj.drawStringWithShadow("state", 0, 0, -1);
                 boolean blend = org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL11.GL_BLEND);
                 result("font-gl-state", !blend, "blending is " + (blend ? "left on" : "off again") + " after text drawn with it off");
+                result("themed-hotbar", corvid.theme.Hotbar.drawn > 0, corvid.theme.Hotbar.drawn + " themed hotbars drawn");
                 result("rounded-chat", corvid.feature.RoundedChat.drawn > 0, corvid.feature.RoundedChat.drawn + " rounded chat panels");
                 break;
             case 100: {

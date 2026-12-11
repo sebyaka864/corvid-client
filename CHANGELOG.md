@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.3.3
+
+### Fixed
+
+- **Rounded Chat** is rounded now: its corners were drawn the wrong way round.
+- **Custom Font**: text Minecraft draws almost transparent and counts on showing solid (the scoreboard's) was faint
+  since 0.3.2; it is solid again.
+- **Scoreboard** is easy to read: a darker background by default (160%, up to 300%) and a text shadow (a new setting).
+  Corvid's HUD is now drawn before the scoreboard, chat and tab list, so a HUD module placed where they are no longer
+  covers them.
+- **Theme**: every button and slider in the settings is themed, Forge's included (mod options, sliders), and any
+  other button drawn the usual way.
+
+### Added
+
+- **Themed hotbar**: the hotbar on a theme panel, the selected slot framed in the accent colour (Theme → Themed
+  hotbar).
+- **The launcher adds OptiFine by itself**: press **Get OptiFine**, download OptiFine for 1.8.9 on its page, and the
+  launcher sees it in Downloads and puts it in the mods folder. It still cannot download it for you (OptiFine's
+  license).
+
 ## 0.3.2
 
 ### Fixed

@@ -65,9 +65,10 @@ public final class Events {
         }
     }
 
+    /** After the F3 text and before the scoreboard, chat and tab list, so those stay on top of the HUD. */
     @SubscribeEvent
     public void onOverlayPost(RenderGameOverlayEvent.Post event) {
-        if (event.type != RenderGameOverlayEvent.ElementType.ALL || !Modules.style.enabled()
+        if (event.type != RenderGameOverlayEvent.ElementType.TEXT || !Modules.style.enabled()
                 || mc.currentScreen instanceof HudEditorScreen
                 || Modules.style.hideInF3.on() && mc.gameSettings.showDebugInfo) {
             return;
@@ -139,6 +140,20 @@ public final class Events {
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void onHotbar(RenderGameOverlayEvent.Pre event) {
+        if (event.type != RenderGameOverlayEvent.ElementType.HOTBAR || !Modules.theme.enabled() || !Modules.theme.hotbar.on()) {
+            return;
+        }
+        try {
+            if (corvid.theme.Hotbar.draw(event.resolution, event.partialTicks)) {
+                event.setCanceled(true);
+            }
+        } catch (RuntimeException e) {
+            Failures.report(Modules.theme, e);
+        }
+    }
+
+    @SubscribeEvent
     public void onBossBar(RenderGameOverlayEvent.Pre event) {
         if (event.type != RenderGameOverlayEvent.ElementType.BOSSHEALTH || !Modules.bossBar.enabled()) {
             return;

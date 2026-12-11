@@ -166,6 +166,9 @@ struct App {
     optifine: Option<String>,
     optifine_download: Option<PathBuf>,
     install_dismissed: bool,
+    optifine_checked: std::time::Instant,
+    /// Off after Remove, so a jar still in Downloads does not come straight back.
+    optifine_auto: bool,
 }
 
 fn valid_name(name: &str) -> bool {
@@ -207,7 +210,8 @@ impl App {
         let tab = if settings.accounts.is_empty() { Tab::Accounts } else { Tab::Play };
         let optifine = optifine::installed(&home);
         let app = App { home, settings, status, tab, new_name: String::new(), step: 0, optifine,
-            optifine_download: optifine::in_downloads(), install_dismissed: false };
+            optifine_download: optifine::in_downloads(), install_dismissed: false,
+            optifine_checked: std::time::Instant::now(), optifine_auto: true };
         app.check_java(&cc.egui_ctx);
         app
     }
@@ -462,8 +466,9 @@ impl App {
                 }
                 None => {
                     ui.label(egui::RichText::new("not added").weak());
-                    if ui.add_enabled(!busy, egui::Button::new("Add OptiFine").small()).clicked() {
-                        self.tab = Tab::Settings;
+                    if ui.add_enabled(!busy, egui::Button::new("Get OptiFine").small()).clicked() {
+                        self.optifine_auto = true;
+                        open(optifine::PAGE);
                     }
                 }
             }
@@ -673,7 +678,9 @@ impl App {
         }
         ui.separator();
         ui.label(egui::RichText::new("OptiFine").strong());
-        ui.label(egui::RichText::new("OptiFine's license does not let Corvid include it or download it for you.             Download OptiFine for 1.8.9 from its page, then add it here or drop the jar on this window.             It is not tested with modern189: if the game does not start, remove it here.").weak().small());
+        ui.label(egui::RichText::new("OptiFine's license does not let Corvid include it or download it for you. Download \
+            OptiFine for 1.8.9 from its page: the launcher sees it in Downloads and adds it by itself (or drop the jar on \
+            this window). It is not tested with modern189: if the game does not start, remove it here.").weak().small());
         ui.horizontal(|ui| {
             match &self.optifine {
                 Some(name) => {
@@ -683,23 +690,15 @@ impl App {
                             self.status.lock().unwrap().error = Some(format!("{e:#}"));
                         }
                         self.optifine = optifine::installed(&self.home);
+                        self.optifine_auto = false;
                     }
                 }
                 None => {
                     if ui.small_button("Open OptiFine downloads").clicked() {
+                        self.optifine_auto = true;
                         open(optifine::PAGE);
                     }
-                    if let Some(jar) = self.optifine_download.clone() {
-                        let name = jar.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
-                        if ui.small_button(format!("Add {name} from Downloads")).clicked() {
-                            self.add_optifine(&jar);
-                        }
-                    } else if ui.small_button("Look in Downloads").clicked() {
-                        self.optifine_download = optifine::in_downloads();
-                        if self.optifine_download.is_none() {
-                            self.status.lock().unwrap().text = "No OptiFine for 1.8.9 in Downloads yet".to_string();
-                        }
-                    }
+                    ui.label(egui::RichText::new("Waiting for it in Downloads: added by itself").weak().small());
                 }
             }
         });
@@ -807,6 +806,16 @@ impl eframe::App for App {
         let dropped: Vec<PathBuf> = ctx.input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).collect());
         for jar in dropped {
             self.add_optifine(&jar);
+        }
+        if self.optifine.is_none() && self.optifine_auto && !running {
+            if self.optifine_checked.elapsed() >= Duration::from_secs(2) {
+                self.optifine_checked = std::time::Instant::now();
+                self.optifine_download = optifine::in_downloads();
+                if let Some(jar) = self.optifine_download.clone() {
+                    self.add_optifine(&jar);
+                }
+            }
+            ctx.request_repaint_after(Duration::from_secs(2));
         }
         egui::CentralPanel::default().show(ui, |ui| {
             ui.horizontal(|ui| {

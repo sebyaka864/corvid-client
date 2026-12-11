@@ -19,7 +19,8 @@ public final class Scoreboard extends Module {
     private final Setting hide = add(Setting.bool("hide", "Hide the scoreboard", false));
     private final Setting numbers = add(Setting.bool("numbers", "Show the red numbers", false));
     private final Setting scale = add(Setting.number("scale", "Size (%)", 100, 50, 150, 5));
-    private final Setting background = add(Setting.number("background", "Background (%)", 100, 0, 200, 10));
+    private final Setting background = add(Setting.number("background", "Background (%)", 160, 0, 300, 10));
+    private final Setting shadow = add(Setting.bool("shadow", "Text shadow", true));
     private static boolean scaled;
     /** Sidebars drawn so far; the self test checks the hook works. */
     public static int drawn;
@@ -66,7 +67,7 @@ public final class Scoreboard extends Module {
         if (active() && !Modules.scoreboard.numbers.on() && text != null && text.startsWith("§c")) {
             return 0;
         }
-        return font.drawString(text, x, y, color);
+        return font.drawString(text, x, y, color, active() && Modules.scoreboard.shadow.on());
     }
 
     public static void rect(int left, int top, int right, int bottom, int color) {
