@@ -65,6 +65,48 @@ public final class HdFont extends Module {
         return Menus.ready && !failed && Modules.hdFont.enabled() && renderer == mc.fontRendererObj;
     }
 
+    private static boolean wrapped, blendWas;
+    private static int srcRgb, dstRgb, srcAlpha, dstAlpha, alphaFunc;
+    private static float alphaRef;
+
+    /**
+     * FontRenderer.renderString, before: some screens draw text with blending off (the HUD after the tab list, for
+     * one), which turns the soft edges of the letters into hard pixels. Blending goes on and the alpha cut-off down
+     * while the string is drawn; {@link #end} puts back what was there.
+     */
+    public static void begin(FontRenderer renderer) {
+        if (wrapped || !applies(renderer)) {
+            return;
+        }
+        wrapped = true;
+        blendWas = GL11.glIsEnabled(GL11.GL_BLEND);
+        srcRgb = GL11.glGetInteger(0x80C9);
+        dstRgb = GL11.glGetInteger(0x80C8);
+        srcAlpha = GL11.glGetInteger(0x80CB);
+        dstAlpha = GL11.glGetInteger(0x80CA);
+        alphaFunc = GL11.glGetInteger(GL11.GL_ALPHA_TEST_FUNC);
+        alphaRef = GL11.glGetFloat(GL11.GL_ALPHA_TEST_REF);
+        if (!blendWas) {
+            GlStateManager.disableBlend();
+        }
+        GlStateManager.enableBlend();
+        GlStateManager.tryBlendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ZERO);
+        GlStateManager.alphaFunc(GL11.GL_GREATER, 0.004f);
+    }
+
+    /** FontRenderer.renderString, after. */
+    public static void end() {
+        if (!wrapped) {
+            return;
+        }
+        wrapped = false;
+        GlStateManager.alphaFunc(alphaFunc, alphaRef);
+        GlStateManager.tryBlendFuncSeparate(srcRgb, dstRgb, srcAlpha, dstAlpha);
+        if (!blendWas) {
+            GlStateManager.disableBlend();
+        }
+    }
+
     /** FontRenderer.getCharWidth: the width in font units, or FALLBACK for Minecraft's own. */
     public static int width(FontRenderer renderer, char c, boolean unicode) {
         if (unicode || c == ' ' || c == '\u00a7' || c == 0 || !applies(renderer)) {

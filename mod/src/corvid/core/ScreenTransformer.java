@@ -78,6 +78,18 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                     m.instructions.insert(fontDrawHook());
                     changes++;
                 }
+                if (font && m.name.equals("func_180455_b") && m.desc.equals("(Ljava/lang/String;FFIZ)I")) {
+                    for (AbstractInsnNode insn : m.instructions.toArray()) {
+                        if (insn.getOpcode() == IRETURN) {
+                            m.instructions.insertBefore(insn, new MethodInsnNode(INVOKESTATIC, "corvid/feature/HdFont", "end", "()V", false));
+                        }
+                    }
+                    InsnList begin = new InsnList();
+                    begin.add(new VarInsnNode(ALOAD, 0));
+                    begin.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/HdFont", "begin", "(L" + FONT + ";)V", false));
+                    m.instructions.insert(begin);
+                    changes++;
+                }
                 if (font && m.name.equals("func_78263_a") && m.desc.equals("(C)I")) {
                     m.instructions.insert(fontWidthHook());
                     changes++;

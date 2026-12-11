@@ -454,6 +454,20 @@ impl App {
             }
         }
         ui.add_space(4.0);
+        ui.horizontal(|ui| {
+            ui.label("OptiFine");
+            match &self.optifine {
+                Some(name) => {
+                    ui.label(egui::RichText::new(name).weak());
+                }
+                None => {
+                    ui.label(egui::RichText::new("not added").weak());
+                    if ui.add_enabled(!busy, egui::Button::new("Add OptiFine").small()).clicked() {
+                        self.tab = Tab::Settings;
+                    }
+                }
+            }
+        });
         ui.label(egui::RichText::new("In game, Right Shift opens the menu.").weak());
         ui.add_space(12.0);
         let label = if running { "Playing" } else if busy { "Please wait" } else { "Play" };

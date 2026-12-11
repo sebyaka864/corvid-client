@@ -287,6 +287,10 @@ final class SelfTest {
             case 98:
                 screenshot("corvid-font-chat.png");
                 result("hd-font", corvid.feature.HdFont.drawn > 0, corvid.feature.HdFont.drawn + " characters drawn in the HD font");
+                net.minecraft.client.renderer.GlStateManager.disableBlend();
+                mc.fontRendererObj.drawStringWithShadow("state", 0, 0, -1);
+                boolean blend = org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL11.GL_BLEND);
+                result("font-gl-state", !blend, "blending is " + (blend ? "left on" : "off again") + " after text drawn with it off");
                 result("rounded-chat", corvid.feature.RoundedChat.drawn > 0, corvid.feature.RoundedChat.drawn + " rounded chat panels");
                 break;
             case 100: {

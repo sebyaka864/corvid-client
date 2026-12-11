@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.2
+
+### Fixed
+
+- **Custom Font**: text drawn by parts of Minecraft that turn blending off (the HUD after the tab list, for one) came
+  out bold and pixelated. The font now draws every string smoothly and puts the game's drawing state back after.
+
+### Changed
+
+- The launcher shows OptiFine on the Play tab: the jar added, or **Add OptiFine**, which leads to Settings → OptiFine.
+
 ## 0.3.1
 
 ### Changed
