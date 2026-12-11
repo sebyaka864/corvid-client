@@ -1,11 +1,15 @@
 package corvid.feature;
 
 import java.awt.Font;
+import java.awt.GraphicsEnvironment;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.font.FontRenderContext;
 import java.awt.font.GlyphVector;
 import java.awt.image.BufferedImage;
+import java.io.File;
+import java.io.InputStream;
+import java.util.Arrays;
 import java.nio.ByteBuffer;
 
 import org.lwjgl.BufferUtils;
@@ -21,15 +25,17 @@ import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.renderer.GlStateManager;
 
 /**
- * Smooth, high resolution text everywhere Minecraft's font is used (menus, chat, HUD, nametags, signs): each character
- * of Minecraft's font is drawn from a sharp picture of a font on your computer, with widths that match it. Called from
+ * Text everywhere Minecraft's font is used (menus, chat, HUD, nametags, signs) in a smooth font: Corvid's own
+ * (Montserrat, SIL Open Font License, assets/corvid/fonts), one installed on the computer, or a .ttf/.otf file in
+ * config/corvid/fonts. Each character of Minecraft's font is drawn from a sharp picture of it, with widths that match. Called from
  * FontRenderer (see corvid.core.ScreenTransformer); off, or for characters outside Minecraft's own font, Minecraft
  * draws as usual. Spaces keep Minecraft's width.
  */
 public final class HdFont extends Module {
     /** Minecraft's font picture, character by character (FontRenderer's own list). */
     private static final String TABLE = "\u00c0\u00c1\u00c2\u00c8\u00ca\u00cb\u00cd\u00d3\u00d4\u00d5\u00da\u00df\u00e3\u00f5\u011f\u0130\u0131\u0152\u0153\u015e\u015f\u0174\u0175\u017e\u0207\u0000\u0000\u0000\u0000\u0000\u0000\u0000 !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~\u0000\u00c7\u00fc\u00e9\u00e2\u00e4\u00e0\u00e5\u00e7\u00ea\u00eb\u00e8\u00ef\u00ee\u00ec\u00c4\u00c5\u00c9\u00e6\u00c6\u00f4\u00f6\u00f2\u00fb\u00f9\u00ff\u00d6\u00dc\u00f8\u00a3\u00d8\u00d7\u0192\u00e1\u00ed\u00f3\u00fa\u00f1\u00d1\u00aa\u00ba\u00bf\u00ae\u00ac\u00bd\u00bc\u00a1\u00ab\u00bb\u2591\u2592\u2593\u2502\u2524\u2561\u2562\u2556\u2555\u2563\u2551\u2557\u255d\u255c\u255b\u2510\u2514\u2534\u252c\u251c\u2500\u253c\u255e\u255f\u255a\u2554\u2569\u2566\u2560\u2550\u256c\u2567\u2568\u2564\u2565\u2559\u2558\u2552\u2553\u256b\u256a\u2518\u250c\u2588\u2584\u258c\u2590\u2580\u03b1\u03b2\u0393\u03c0\u03a3\u03c3\u03bc\u03c4\u03a6\u0398\u03a9\u03b4\u221e\u2205\u2208\u2229\u2261\u00b1\u2265\u2264\u2320\u2321\u00f7\u2248\u00b0\u2219\u00b7\u221a\u207f\u00b2\u25a0\u0000";
-    private static final String[] FONTS = {"Segoe UI", "Arial", "Verdana", "Tahoma", "Calibri", "Consolas", "Dialog"};
+    private static final String CORVID = "Corvid", CUSTOM = "Custom";
+    private static final String[] FONTS = {CORVID, "Segoe UI", "Arial", "Verdana", "Tahoma", "Calibri", "Consolas", CUSTOM};
     /**
      * Texture pixels per Minecraft font unit (its letters are 7 units tall), per character cell, and the baseline in a
      * cell, which leaves room above for accents and below for descenders.
@@ -38,18 +44,20 @@ public final class HdFont extends Module {
     private static final int FALLBACK = Integer.MIN_VALUE;
 
     private final Setting font = add(Setting.choice("font", "Font", 0, FONTS));
+    private final Setting custom = add(Setting.text("custom", "Custom font: a file in config/corvid/fonts or an installed font's name", ""));
     private final Setting bold = add(Setting.bool("bold", "Bold", false));
     private final Setting size = add(Setting.number("size", "Size (%)", 100, 80, 120, 5));
 
     private static int texture = -1;
-    private static String built;
+    private static String built, key;
+    private static long keyTime;
     private static final int[] widths = new int[256];
     private static boolean failed;
     /** Characters drawn so far; the self test checks the hook works. */
     public static int drawn;
 
     public HdFont() {
-        super("hdfont", "HD Font", "Smooth high resolution text across all of Minecraft, in a font you pick", true);
+        super("hdfont", "Custom Font", "Smooth text across all of Minecraft in Corvid's font, or any font you want", true);
         category = "Visual";
     }
 
@@ -95,7 +103,11 @@ public final class HdFont extends Module {
     /** Builds the characters' picture for the chosen font when it changed; false if that failed. */
     private static boolean ensure() {
         HdFont m = Modules.hdFont;
-        String key = FONTS[m.font.index()] + "/" + m.bold.on() + "/" + m.size.get();
+        long now = System.currentTimeMillis();
+        if (key == null || now - keyTime > 250) {
+            key = FONTS[m.font.index()] + "/" + m.custom.text().trim() + "/" + m.bold.on() + "/" + m.size.get();
+            keyTime = now;
+        }
         if (key.equals(built) && texture >= 0) {
             return true;
         }
@@ -103,14 +115,52 @@ public final class HdFont extends Module {
             upload(render(key));
             built = key;
             return true;
-        } catch (RuntimeException | LinkageError e) {
+        } catch (Exception | LinkageError e) {
             failed = true;
             Failures.report(m, e);
             return false;
         }
     }
 
-    private static BufferedImage render(String key) {
+    /** The chosen font at size 100: Custom falls back to Corvid's when the file or font is not there. */
+    private static Font base() throws Exception {
+        HdFont m = Modules.hdFont;
+        String name = FONTS[m.font.index()];
+        int style = m.bold.on() ? Font.BOLD : Font.PLAIN;
+        if (name.equals(CUSTOM)) {
+            File folder = new File(mc.mcDataDir, "config/corvid/fonts");
+            String wanted = m.custom.text().trim();
+            File[] files = folder.listFiles((dir, n) -> n.toLowerCase().endsWith(".ttf") || n.toLowerCase().endsWith(".otf"));
+            if (files != null) {
+                Arrays.sort(files);
+                for (File file : files) {
+                    String n = file.getName();
+                    if (wanted.isEmpty() || n.equalsIgnoreCase(wanted) || n.substring(0, n.length() - 4).equalsIgnoreCase(wanted)) {
+                        return Font.createFont(Font.TRUETYPE_FONT, file).deriveFont(style, 100f);
+                    }
+                }
+            }
+            if (!wanted.isEmpty() && Arrays.asList(GraphicsEnvironment.getLocalGraphicsEnvironment()
+                    .getAvailableFontFamilyNames()).stream().anyMatch(wanted::equalsIgnoreCase)) {
+                return new Font(wanted, style, 100);
+            }
+            name = CORVID;
+        }
+        if (name.equals(CORVID)) {
+            String file = m.bold.on() ? "Montserrat-Bold.ttf" : "Montserrat-Medium.ttf";
+            try (InputStream in = HdFont.class.getResourceAsStream("/assets/corvid/fonts/" + file)) {
+                return Font.createFont(Font.TRUETYPE_FONT, in).deriveFont(100f);
+            }
+        }
+        return new Font(name, style, 100);
+    }
+
+    /** The folder for your own fonts, made at start so it is easy to find. */
+    public static void makeFolder() {
+        new File(mc.mcDataDir, "config/corvid/fonts").mkdirs();
+    }
+
+    private static BufferedImage render(String key) throws Exception {
         HdFont m = Modules.hdFont;
         BufferedImage image = new BufferedImage(SIZE, SIZE, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = image.createGraphics();
@@ -118,7 +168,7 @@ public final class HdFont extends Module {
         g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
         g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
         FontRenderContext context = g.getFontRenderContext();
-        Font base = new Font(FONTS[m.font.index()], m.bold.on() ? Font.BOLD : Font.PLAIN, 100);
+        Font base = base();
         double cap = base.createGlyphVector(context, "H").getVisualBounds().getHeight();
         Font font = base.deriveFont((float) (100 * 7 * UNIT / cap * m.size.get() / 100));
         g.setFont(font);

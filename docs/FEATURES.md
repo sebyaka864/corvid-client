@@ -91,7 +91,7 @@ in `config/corvid.json`. The keys are under **Corvid** in Controls.
 | Hide Achievements | No achievement pop-ups in the corner | |
 | Old Animations | 1.7's block hit: a swing in progress keeps moving your sword while it blocks. Only what you see; nothing extra is sent | |
 | Rounded Chat | Chat on one panel with rounded corners: opacity, corner size, padding, an accent line, text shadow | yes |
-| HD Font | Smooth, sharp text everywhere Minecraft writes (menus, chat, HUD, nametags, signs, books) in a font from your computer: Segoe UI, Arial, Verdana, Tahoma, Calibri, Consolas or Dialog; bold, size. Characters Minecraft draws from its Unicode pages, and the Unicode font option, stay as they were | yes |
+| Custom Font | Smooth text everywhere Minecraft writes (menus, chat, HUD, nametags, signs, books). By default Corvid's font (Montserrat, a clean rounded sans); or Segoe UI, Arial, Verdana, Tahoma, Calibri, Consolas; or **Custom**: any `.ttf`/`.otf` you put in `config/corvid/fonts` (type its name, or leave the field empty for the first one there) or the name of any font installed on your computer. Bold, size. Off: Minecraft's pixel font. Characters Minecraft draws from its Unicode pages, and the Unicode font option, stay as they were | yes |
 
 ## Theme
 

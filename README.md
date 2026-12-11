@@ -5,7 +5,7 @@ with its own launcher. modern189 is the base and stays a plain base for mods; ev
 
 - **The client** (`mod/`, `corvid-<version>.jar`): 76 modules. HUD mods you place with a HUD editor (FPS, CPS,
   keystrokes, armour, potions, coordinates, ping, combo, reach display, item counter, compass and more), toggle sprint,
-  zoom, fullbright, custom crosshair and block outline, chat timestamps, compact and rounded chat, an HD font and more. **Right Shift** in game.
+  zoom, fullbright, custom crosshair and block outline, chat timestamps, compact and rounded chat, a custom font and more. **Right Shift** in game.
   Visual and client side only. See [docs/FEATURES.md](docs/FEATURES.md).
 - **The launcher** (`launcher/`, `corvid-launcher.exe`, Rust): offline names and Microsoft accounts; installs and
   updates modern189, the client, itself, Minecraft, its libraries and Java 25; installs as a Windows program; adds
@@ -37,4 +37,5 @@ provides Minecraft, Forge and the libraries); by default the client looks for it
 
 ## License
 
-MIT, like modern189.
+MIT, like modern189. The bundled Montserrat font (`mod/resources/assets/corvid/fonts`) is under the SIL Open Font
+License 1.1, included next to it.

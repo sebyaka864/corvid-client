@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.1
+
+### Changed
+
+- **HD Font is now Custom Font**: Corvid comes with its own font by default, Montserrat, a clean rounded sans in the
+  style of other PvP clients (SIL Open Font License, included in the jar). Pick **Custom** to use any font: a `.ttf` or
+  `.otf` you put in `config/corvid/fonts` (the folder is made for you), or the name of a font installed on your
+  computer. Turn the module off for Minecraft's pixel font.
+
 ## 0.3.0
 
 ### Install
