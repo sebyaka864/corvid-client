@@ -27,7 +27,8 @@ if (-not (Test-Path $mcpJar) -or (Get-Item $tools).LastWriteTime -gt (Get-Item $
   java -cp $asm $tools mcpjar $forge $srg $mcpDir $forgeMcp
   if ($LASTEXITCODE -ne 0) { throw "forge mcp jar failed" }
 }
-$cp = @($mcpJar, $forgeMcp,
+$launchwrapper = (Get-ChildItem -Recurse $L -Filter "launchwrapper-1.12.jar")[0].FullName
+$cp = @($mcpJar, $forgeMcp, $asm, $launchwrapper,
   "$L\org\lwjgl\lwjgl\lwjgl\2.9.4-nightly-20150209\lwjgl-2.9.4-nightly-20150209.jar",
   "$L\com\google\code\gson\gson\2.2.4\gson-2.2.4.jar",
   "$L\com\google\guava\guava\17.0\guava-17.0.jar",
@@ -50,6 +51,9 @@ $info = Join-Path $out "mcmod.info"
 [IO.File]::WriteAllText((Join-Path $out "corvid.version"), $version, (New-Object Text.UTF8Encoding $false))
 Remove-Item (Join-Path $build "corvid-*.jar") -ErrorAction SilentlyContinue
 $jar = Join-Path $build "corvid-$version.jar"
-jar --create --file $jar -C $out .
+# A coremod too: corvid.core.CorvidPlugin themes Minecraft's buttons; FML still finds the mod in the jar.
+$manifest = Join-Path $build "corvid-manifest.txt"
+[IO.File]::WriteAllText($manifest, "FMLCorePlugin: corvid.core.CorvidPlugin`nFMLCorePluginContainsFMLMod: true`n", (New-Object Text.UTF8Encoding $false))
+jar --create --file $jar --manifest $manifest -C $out .
 if ($LASTEXITCODE -ne 0) { throw "jar failed" }
 "built $jar"

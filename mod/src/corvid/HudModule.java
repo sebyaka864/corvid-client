@@ -20,6 +20,7 @@ public abstract class HudModule extends Module {
 
     protected HudModule(String id, String name, String description, boolean on, float x, float y) {
         super(id, name, description, on);
+        this.category = "HUD";
         this.x = this.defaultX = x;
         this.y = this.defaultY = y;
     }

@@ -48,8 +48,8 @@ public final class CompassHud extends HudModule {
                 Gui.drawRect((int) x, 5, (int) x + 1, 9, 0x90FFFFFF);
             }
         }
-        Gui.drawRect(WIDTH / 2, 0, WIDTH / 2 + 1, 2, 0xFF8B5CF6);
-        Gui.drawRect(WIDTH / 2, 12, WIDTH / 2 + 1, 14, 0xFF8B5CF6);
+        Gui.drawRect(WIDTH / 2, 0, WIDTH / 2 + 1, 2, Modules.theme.accent());
+        Gui.drawRect(WIDTH / 2, 12, WIDTH / 2 + 1, 14, Modules.theme.accent());
         if (degrees.on()) {
             String d = Math.round(heading) % 360 + "°";
             Modules.style.text(d, WIDTH / 2f - mc.fontRendererObj.getStringWidth(d) / 2f, 15, Modules.style.color.color());

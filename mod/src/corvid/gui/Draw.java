@@ -1,26 +1,31 @@
 package corvid.gui;
 
+import corvid.Modules;
+import corvid.Render;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Gui;
 import net.minecraft.client.renderer.GlStateManager;
 
-/** Shapes and text the client's screens share. */
+/** Shapes and text the client's screens share, in the colours of the theme. */
 final class Draw {
-    static final int PANEL = 0xE0141418, CARD_HOVER = 0x40FFFFFF, ACCENT = 0xFF8B5CF6,
-        ON = 0xFF3FBF5F, OFF = 0xFF555560, TEXT = 0xFFFFFFFF, WEAK = 0xFF9A9AA4;
+    static final int CARD = 0x2CFFFFFF, CARD_HOVER = 0x40FFFFFF, OFF = 0xFF4A4A52, TEXT = 0xFFFFFFFF, WEAK = 0xFF9A9AA4;
 
     private Draw() {
     }
 
+    static int accent() {
+        return Modules.theme.accent();
+    }
+
+    static void panel(int x1, int y1, int x2, int y2) {
+        Modules.theme.panel(x1, y1, x2, y2);
+    }
+
     static void rect(int x1, int y1, int x2, int y2, int color) {
-        Gui.drawRect(x1, y1, x2, y2, color);
+        Render.rect(x1, y1, x2, y2, color);
     }
 
     static void outline(int x1, int y1, int x2, int y2, int color) {
-        Gui.drawRect(x1, y1, x2, y1 + 1, color);
-        Gui.drawRect(x1, y2 - 1, x2, y2, color);
-        Gui.drawRect(x1, y1, x1 + 1, y2, color);
-        Gui.drawRect(x2 - 1, y1, x2, y2, color);
+        Render.outline(x1, y1, x2, y2, color, false);
     }
 
     static void text(String s, int x, int y, int color) {
@@ -43,11 +48,15 @@ final class Draw {
         GlStateManager.popMatrix();
     }
 
-    /** An on/off pill. */
+    /** An on/off pill in the accent colour. */
     static void toggle(int x, int y, boolean on) {
-        rect(x, y, x + 20, y + 10, on ? ON : OFF);
+        int accent = accent();
+        if (on && Modules.theme.enabled() && Modules.theme.glow.on()) {
+            Render.glow(x, y, x + 20, y + 10, accent, 2, 0.35f * Modules.theme.pulse());
+        }
+        Render.box(x, y, x + 20, y + 10, on ? accent : OFF, on ? Render.mix(accent, 0xFF000000, 0.3f) : 0xFF3A3A40, true);
         int knob = on ? x + 11 : x + 1;
-        rect(knob, y + 1, knob + 8, y + 9, 0xFFFFFFFF);
+        Render.box(knob, y + 1, knob + 8, y + 9, 0xFFFFFFFF, 0xFFD8D8DE, true);
     }
 
     static String fit(String s, int width) {
@@ -58,5 +67,11 @@ final class Draw {
             s = s.substring(0, s.length() - 1);
         }
         return s + "...";
+    }
+
+    /** 0 to 1 over `ms` since `start`, easing out. */
+    static float ease(long start, float ms) {
+        float t = Math.min(1, (System.currentTimeMillis() - start) / ms);
+        return 1 - (1 - t) * (1 - t) * (1 - t);
     }
 }

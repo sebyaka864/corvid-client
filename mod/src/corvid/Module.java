@@ -13,6 +13,8 @@ public abstract class Module {
     public final String name;
     public final String description;
     public final List<Setting> settings = new ArrayList<Setting>();
+    /** The menu's tab: HUD, PvP, Visual, Chat or Utility. */
+    public String category = "Utility";
     private boolean enabled;
     final boolean enabledByDefault;
 

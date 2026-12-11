@@ -57,10 +57,10 @@ public class HudEditorScreen extends GuiScreen {
             drag(mouseX, mouseY);
         }
         if (guideX >= 0) {
-            Draw.rect(guideX, 0, guideX + 1, height, 0x808B5CF6);
+            Draw.rect(guideX, 0, guideX + 1, height, corvid.Render.alpha(Draw.accent(), 0.5f));
         }
         if (guideY >= 0) {
-            Draw.rect(0, guideY, width, guideY + 1, 0x808B5CF6);
+            Draw.rect(0, guideY, width, guideY + 1, corvid.Render.alpha(Draw.accent(), 0.5f));
         }
         HudModule hovered = dragging != null ? dragging : at(mouseX, mouseY);
         for (HudModule m : shown()) {
@@ -72,7 +72,10 @@ public class HudEditorScreen extends GuiScreen {
             }
             int x = m.left(width), y = m.top(height);
             int w = Math.round(m.width() * m.scale), h = Math.round(m.height() * m.scale);
-            Draw.outline(x - 1, y - 1, x + w + 1, y + h + 1, m == hovered ? 0xFFFFFFFF : 0x60FFFFFF);
+            if (m == hovered) {
+                corvid.Render.glow(x - 1, y - 1, x + w + 1, y + h + 1, Draw.accent(), 3, 0.5f);
+            }
+            Draw.outline(x - 1, y - 1, x + w + 1, y + h + 1, m == hovered ? Draw.accent() : 0x60FFFFFF);
         }
         String help = "Drag to move · Scroll to resize · Right-click for options";
         String line = hovered != null ? hovered.name + String.format(" (%.0f%%)", hovered.scale * 100) : help;

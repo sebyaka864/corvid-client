@@ -1,27 +1,36 @@
 package corvid.gui;
 
-import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.lwjgl.input.Keyboard;
+import org.lwjgl.input.Mouse;
+import org.lwjgl.opengl.GL11;
 
 import corvid.Config;
 import corvid.HudModule;
 import corvid.Module;
+import corvid.Render;
 import corvid.Setting;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.client.gui.GuiTextField;
+import net.minecraft.client.gui.ScaledResolution;
+import net.minecraft.util.MathHelper;
 
-/** One module's options: switches, choices (click, right-click goes back) and sliders. */
+/** One module's options: switches, choices (click, right-click goes back), sliders and text; scrolls when long. */
 public class SettingsScreen extends GuiScreen {
     private static final int ROW = 22;
     private final GuiScreen parent;
     private final Module module;
     private final List<Setting> rows = new ArrayList<Setting>();
+    private final Map<Setting, GuiTextField> fields = new HashMap<Setting, GuiTextField>();
+    private final long opened = System.currentTimeMillis();
     /** HUD modules get a size row: a slider that is not one of the module's own settings. */
     private final Setting scale = Setting.number("scale", "Size", 1, 0.5, 3, 0.05);
-    private int left, top, panelW, panelH;
+    private int left, baseTop, top, panelW, panelH, scroll;
     private Setting dragging;
 
     public SettingsScreen(GuiScreen parent, Module module) {
@@ -36,64 +45,130 @@ public class SettingsScreen extends GuiScreen {
 
     @Override
     public void initGui() {
-        panelW = Math.min(width - 20, 320);
-        panelH = Math.min(height - 20, 46 + rows.size() * ROW + 32);
+        Keyboard.enableRepeatEvents(true);
+        panelW = Math.min(width - 20, 340);
+        panelH = Math.min(height - 16, 40 + rows.size() * ROW + 36);
         left = (width - panelW) / 2;
-        top = (height - panelH) / 2;
+        baseTop = top = (height - panelH) / 2;
         buttonList.clear();
-        buttonList.add(new GuiButton(1, left + 8, top + panelH - 26, 80, 20, "Reset"));
-        buttonList.add(new GuiButton(0, left + panelW - 88, top + panelH - 26, 80, 20, "Done"));
+        buttonList.add(new GuiButton(1, left + 8, top + panelH - 28, 80, 20, "Reset"));
+        buttonList.add(new GuiButton(0, left + panelW - 88, top + panelH - 28, 80, 20, "Done"));
+        for (Setting s : rows) {
+            if (s.kind == Setting.Kind.TEXT) {
+                GuiTextField field = fields.get(s);
+                if (field == null) {
+                    field = new GuiTextField(0, fontRendererObj, 0, 0, 150, 12);
+                    field.setMaxStringLength(200);
+                    field.setText(s.text());
+                    fields.put(s, field);
+                }
+                field.xPosition = controlX() - 40;
+            }
+        }
+        scroll = MathHelper.clamp_int(scroll, 0, maxScroll());
+    }
+
+    private int listTop() {
+        return top + 30;
+    }
+
+    private int listHeight() {
+        return panelH - 30 - 36;
+    }
+
+    private int maxScroll() {
+        return Math.max(0, rows.size() * ROW - listHeight());
     }
 
     private int rowY(int i) {
-        return top + 30 + i * ROW;
+        return listTop() + i * ROW - scroll;
     }
 
     private int controlX() {
-        return left + panelW - 118;
+        return left + panelW - 124;
     }
 
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
-        drawDefaultBackground();
+        float in = Draw.ease(opened, 160);
+        top = baseTop + Math.round((1 - in) * 10);
+        for (Object b : buttonList) {
+            ((GuiButton) b).yPosition = top + panelH - 28;
+        }
+        Render.gradient(0, 0, width, height, Render.alpha(0x90000000, in), Render.alpha(0xB0000000, in));
         if (dragging != null) {
             slide(dragging, mouseX);
         }
-        Draw.rect(left, top, left + panelW, top + panelH, Draw.PANEL);
-        Draw.rect(left, top, left + panelW, top + 2, Draw.ACCENT);
-        Draw.text(module.name, left + 10, top + 10, Draw.TEXT);
-        Draw.toggle(left + panelW - 30, top + 9, module.enabled());
+        Draw.panel(left, top, left + panelW, top + panelH);
+        int accent = Draw.accent();
+        Draw.text(module.name, left + 10, top + 11, Draw.TEXT);
+        Draw.toggle(left + panelW - 30, top + 10, module.enabled());
+        Draw.rect(left + 8, top + 25, left + panelW - 8, top + 26, 0x30FFFFFF);
+        int scaleFactor = new ScaledResolution(mc).getScaleFactor();
+        GL11.glEnable(GL11.GL_SCISSOR_TEST);
+        GL11.glScissor(left * scaleFactor, mc.displayHeight - (listTop() + listHeight()) * scaleFactor,
+                panelW * scaleFactor, listHeight() * scaleFactor);
         for (int i = 0; i < rows.size(); i++) {
             Setting s = rows.get(i);
             int y = rowY(i);
-            boolean hover = mouseY >= y && mouseY < y + ROW - 2 && mouseX >= left && mouseX < left + panelW;
-            if (hover) {
-                Draw.rect(left + 4, y, left + panelW - 4, y + ROW - 2, 0x20FFFFFF);
+            if (y + ROW < listTop() || y > listTop() + listHeight()) {
+                continue;
             }
-            Draw.text(s.name, left + 10, y + 6, Draw.TEXT);
+            boolean hover = mouseY >= y && mouseY < y + ROW - 2 && mouseX >= left && mouseX < left + panelW
+                    && mouseY >= listTop() && mouseY < listTop() + listHeight();
+            if (hover) {
+                Render.box(left + 4, y, left + panelW - 4, y + ROW - 2, 0x20FFFFFF, 0x10FFFFFF, true);
+            }
             int cx = controlX();
+            Draw.text(Draw.fit(s.name, s.kind == Setting.Kind.TEXT ? cx - 50 - left : cx - 14 - left), left + 10, y + 6,
+                    Draw.TEXT);
             switch (s.kind) {
                 case BOOLEAN:
-                    Draw.toggle(cx + 90, y + 5, s.on());
+                    Draw.toggle(cx + 94, y + 5, s.on());
                     break;
                 case CHOICE:
                     String value = s.display();
                     if (s.choices == Setting.COLOR_NAMES) {
-                        Draw.rect(cx + 98, y + 4, cx + 110, y + 16, s.color());
-                        Draw.outline(cx + 97, y + 3, cx + 111, y + 17, 0xFF000000);
-                        Draw.text(value, cx + 94 - Draw.width(value), y + 6, Draw.WEAK);
+                        Draw.rect(cx + 102, y + 4, cx + 114, y + 16, s.color());
+                        Draw.outline(cx + 101, y + 3, cx + 115, y + 17, 0xFF000000);
+                        Draw.text(value, cx + 98 - Draw.width(value), y + 6, Draw.WEAK);
                     } else {
-                        Draw.text("< " + value + " >", cx + 110 - Draw.width("< " + value + " >"), y + 6, Draw.WEAK);
+                        String shown = "< " + value + " >";
+                        Draw.text(shown, cx + 114 - Draw.width(shown), y + 6, hover ? accent : Draw.WEAK);
                     }
+                    break;
+                case TEXT:
+                    GuiTextField field = fields.get(s);
+                    field.yPosition = y + 5;
+                    Render.box(field.xPosition - 3, y + 2, field.xPosition + field.getWidth() + 2, y + 18, 0x60000000,
+                            0x60000000, true);
+                    Render.outline(field.xPosition - 3, y + 2, field.xPosition + field.getWidth() + 2, y + 18,
+                            field.isFocused() ? accent : 0x40FFFFFF, true);
+                    field.setEnableBackgroundDrawing(false);
+                    field.drawTextBox();
                     break;
                 default:
                     int w = 80;
                     float f = (float) ((s.get() - s.min) / (s.max - s.min));
-                    Draw.rect(cx, y + 9, cx + w, y + 11, Draw.OFF);
-                    Draw.rect(cx, y + 9, cx + (int) (w * f), y + 11, Draw.ACCENT);
-                    Draw.rect(cx + (int) (w * f) - 2, y + 5, cx + (int) (w * f) + 2, y + 15, 0xFFFFFFFF);
-                    Draw.text(s.display(), cx + w + 6, y + 6, Draw.WEAK);
+                    Render.box(cx, y + 9, cx + w, y + 12, Draw.OFF, Draw.OFF, true);
+                    Render.gradientH(cx, y + 9, cx + (int) (w * f), y + 12, Render.mix(accent, 0xFF000000, 0.4f), accent);
+                    int knob = cx + (int) (w * f);
+                    if (s == dragging) {
+                        Render.glow(knob - 3, y + 5, knob + 3, y + 16, accent, 3, 0.5f);
+                    }
+                    Render.box(knob - 3, y + 5, knob + 3, y + 16, 0xFFFFFFFF, 0xFFD0D0D8, true);
+                    Draw.text(s.display(), cx + w + 7, y + 6, Draw.WEAK);
+                    if (s.id.equals("hue")) {
+                        Render.box(cx + w + 7 + Draw.width(s.display()) + 4, y + 5, cx + w + 7 + Draw.width(s.display()) + 14,
+                                y + 15, accent, accent, true);
+                    }
             }
+        }
+        GL11.glDisable(GL11.GL_SCISSOR_TEST);
+        if (maxScroll() > 0) {
+            int track = listHeight(), bar = Math.max(14, track * track / (track + maxScroll()));
+            int by = listTop() + (track - bar) * scroll / maxScroll();
+            Draw.rect(left + panelW - 5, by, left + panelW - 3, by + bar, Render.alpha(accent, 0.7f));
         }
         super.drawScreen(mouseX, mouseY, partialTicks);
     }
@@ -107,25 +182,30 @@ public class SettingsScreen extends GuiScreen {
 
     @Override
     protected void mouseClicked(int mouseX, int mouseY, int button) {
+        for (GuiTextField field : fields.values()) {
+            field.mouseClicked(mouseX, mouseY, button);
+        }
         if (mouseY >= top + 6 && mouseY < top + 22 && mouseX >= left + panelW - 34) {
             module.setEnabled(!module.enabled());
             return;
         }
-        for (int i = 0; i < rows.size(); i++) {
-            int y = rowY(i);
-            if (mouseY < y || mouseY >= y + ROW - 2 || mouseX < left || mouseX >= left + panelW) {
-                continue;
-            }
-            Setting s = rows.get(i);
-            if (s.kind == Setting.Kind.NUMBER) {
-                if (mouseX >= controlX() - 4) {
-                    dragging = s;
-                    slide(s, mouseX);
+        if (mouseY >= listTop() && mouseY < listTop() + listHeight()) {
+            for (int i = 0; i < rows.size(); i++) {
+                int y = rowY(i);
+                if (mouseY < y || mouseY >= y + ROW - 2 || mouseX < left || mouseX >= left + panelW) {
+                    continue;
                 }
-            } else {
-                s.cycle(button == 1);
+                Setting s = rows.get(i);
+                if (s.kind == Setting.Kind.NUMBER) {
+                    if (mouseX >= controlX() - 4) {
+                        dragging = s;
+                        slide(s, mouseX);
+                    }
+                } else if (s.kind != Setting.Kind.TEXT) {
+                    s.cycle(button == 1);
+                }
+                return;
             }
-            return;
         }
         super.mouseClicked(mouseX, mouseY, button);
     }
@@ -137,12 +217,31 @@ public class SettingsScreen extends GuiScreen {
     }
 
     @Override
+    public void handleMouseInput() {
+        super.handleMouseInput();
+        int wheel = Mouse.getEventDWheel();
+        if (wheel != 0) {
+            scroll = MathHelper.clamp_int(scroll - Integer.signum(wheel) * ROW, 0, maxScroll());
+        }
+    }
+
+    @Override
+    public void updateScreen() {
+        for (GuiTextField field : fields.values()) {
+            field.updateCursorCounter();
+        }
+    }
+
+    @Override
     protected void actionPerformed(GuiButton button) {
         if (button.id == 0) {
             mc.displayGuiScreen(parent);
         } else if (button.id == 1) {
             for (Setting s : module.settings) {
-                s.set(s.defaultValue);
+                s.reset();
+            }
+            for (Map.Entry<Setting, GuiTextField> e : fields.entrySet()) {
+                e.getValue().setText(e.getKey().text());
             }
             scale.set(1);
             if (module instanceof HudModule) {
@@ -153,15 +252,24 @@ public class SettingsScreen extends GuiScreen {
 
     @Override
     protected void keyTyped(char typed, int key) {
+        for (Map.Entry<Setting, GuiTextField> e : fields.entrySet()) {
+            if (e.getValue().isFocused()) {
+                if (key == Keyboard.KEY_ESCAPE || key == Keyboard.KEY_RETURN) {
+                    e.getValue().setFocused(false);
+                } else if (e.getValue().textboxKeyTyped(typed, key)) {
+                    e.getKey().setText(e.getValue().getText());
+                }
+                return;
+            }
+        }
         if (key == Keyboard.KEY_ESCAPE) {
             mc.displayGuiScreen(parent);
-            return;
         }
-        super.keyTyped(typed, key);
     }
 
     @Override
     public void onGuiClosed() {
+        Keyboard.enableRepeatEvents(false);
         Config.save();
     }
 

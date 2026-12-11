@@ -15,6 +15,8 @@ import net.minecraftforge.client.event.GuiOpenEvent;
 import net.minecraftforge.client.event.MouseEvent;
 import net.minecraftforge.client.event.RenderBlockOverlayEvent;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
+import net.minecraftforge.client.event.RenderWorldLastEvent;
+import corvid.feature.Shaders;
 import net.minecraftforge.event.entity.player.AttackEntityEvent;
 import net.minecraftforge.event.entity.player.ItemTooltipEvent;
 import net.minecraftforge.fml.common.eventhandler.EventPriority;
@@ -30,6 +32,18 @@ public final class Events {
 
     @SubscribeEvent
     public void onOverlayPre(RenderGameOverlayEvent.Pre event) {
+        if (event.type == RenderGameOverlayEvent.ElementType.ALL && Modules.damageTint.enabled()) {
+            try {
+                Modules.damageTint.draw(event.resolution.getScaledWidth(), event.resolution.getScaledHeight());
+            } catch (RuntimeException e) {
+                Failures.report(Modules.damageTint, e);
+            }
+        }
+        if (event.type == RenderGameOverlayEvent.ElementType.CHAT && Modules.chatToggle.enabled()
+                && Modules.chatToggle.hides()) {
+            event.setCanceled(true);
+            return;
+        }
         if (Modules.cleanScreen.enabled()) {
             try {
                 if (Modules.cleanScreen.hides(event.type)) {
@@ -73,6 +87,27 @@ public final class Events {
         }
         GlStateManager.color(1, 1, 1, 1);
         hudFrames++;
+    }
+
+    @SubscribeEvent
+    public void onWorldLast(RenderWorldLastEvent event) {
+        if (mc.theWorld == null || mc.thePlayer == null) {
+            return;
+        }
+        if (Modules.tntTimer.enabled()) {
+            try {
+                Modules.tntTimer.render(event.partialTicks);
+            } catch (RuntimeException e) {
+                Failures.report(Modules.tntTimer, e);
+            }
+        }
+        if (Modules.waypoints.enabled()) {
+            try {
+                Modules.waypoints.render();
+            } catch (RuntimeException e) {
+                Failures.report(Modules.waypoints, e);
+            }
+        }
     }
 
     @SubscribeEvent
@@ -154,6 +189,22 @@ public final class Events {
         if (Keys.stopwatch.isPressed() && mc.currentScreen == null) {
             Modules.stopwatch.press();
         }
+        try {
+            if (Keys.addWaypoint.isPressed() && mc.currentScreen == null && Modules.waypoints.enabled()) {
+                Modules.waypoints.addHere(null);
+            }
+            if (Keys.removeWaypoint.isPressed() && mc.currentScreen == null && Modules.waypoints.enabled()) {
+                Modules.waypoints.removeNearest();
+            }
+        } catch (RuntimeException e) {
+            Failures.report(Modules.waypoints, e);
+        }
+        if (Keys.toggleChat.isPressed() && Modules.chatToggle.enabled()) {
+            Modules.chatToggle.press();
+        }
+        if (Keys.shareCoordinates.isPressed() && Modules.shareCoordinates.enabled()) {
+            Modules.shareCoordinates.press();
+        }
         Modules.toggleSprint.apply();
     }
 
@@ -189,6 +240,11 @@ public final class Events {
         if (event.phase != TickEvent.Phase.START) {
             return;
         }
+        try {
+            Shaders.update();
+        } catch (RuntimeException e) {
+            Failures.report(Modules.menuBlur, e);
+        }
         if (Modules.time.enabled()) {
             try {
                 Modules.time.apply();
@@ -223,6 +279,14 @@ public final class Events {
             } catch (RuntimeException e) {
                 Failures.report(Modules.clipboard, e);
             }
+        }
+        try {
+            if (Modules.chatFilter.enabled() && Modules.chatFilter.hides(event.message)) {
+                event.setCanceled(true);
+                return;
+            }
+        } catch (RuntimeException e) {
+            Failures.report(Modules.chatFilter, e);
         }
         IChatComponent message = event.message;
         try {

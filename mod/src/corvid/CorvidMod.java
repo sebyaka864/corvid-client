@@ -22,6 +22,7 @@ public final class CorvidMod {
             Modules.zoom.setEnabled(false);
         }
         Config.load(event.getModConfigurationDirectory());
+        Modules.waypoints.load(event.getModConfigurationDirectory());
     }
 
     @Mod.EventHandler

@@ -96,6 +96,9 @@ final class SelfTest {
                 break;
             case 38:
                 screenshot("corvid-menu.png");
+                String shader = mc.entityRenderer.getShaderGroup() == null ? "none"
+                        : mc.entityRenderer.getShaderGroup().getShaderGroupName();
+                result("menu-blur", shader.contains("blur"), "shader behind the menu: " + shader);
                 mc.displayGuiScreen(new SettingsScreen(null, Modules.get("keystrokes")));
                 break;
             case 46:
@@ -155,7 +158,39 @@ final class SelfTest {
                 result("stopwatch", running, "start, stop and reset with its key");
                 break;
             }
-            case 66: {
+            case 67: {
+                Setting words = null;
+                for (Setting s : Modules.chatFilter.settings) {
+                    if (s.id.equals("words")) {
+                        words = s;
+                    }
+                }
+                words.setText("spam, Buy Now");
+                boolean hides = Modules.chatFilter.hides(new ChatComponentText("<x> BUY NOW cheap"));
+                boolean keeps = !Modules.chatFilter.hides(new ChatComponentText("<x> good fight"));
+                words.reset();
+                result("chat-filter", hides && keeps, "a listed phrase hidden: " + hides + ", other messages kept: " + keeps);
+                int before = Modules.waypoints.list().size();
+                Modules.waypoints.addHere("Self test");
+                int added = Modules.waypoints.list().size();
+                Modules.waypoints.removeNearest();
+                int after = Modules.waypoints.list().size();
+                result("waypoints", added == before + 1 && after == before,
+                        "count " + before + " -> " + added + " -> " + after + ", saved per world");
+                mc.displayGuiScreen(new net.minecraft.client.gui.GuiIngameMenu());
+                break;
+            }
+            case 75:
+                screenshot("corvid-buttons.png");
+                result("themed-buttons", corvid.theme.ThemedButtons.drawn > 0 && Failures.count == 0,
+                        corvid.theme.ThemedButtons.drawn + " Minecraft buttons drawn in the theme");
+                mc.displayGuiScreen(new SettingsScreen(null, Modules.theme));
+                break;
+            case 83:
+                screenshot("corvid-theme.png");
+                mc.displayGuiScreen(null);
+                break;
+            case 90: {
                 float bright = mc.gameSettings.gammaSetting;
                 for (Module module : Modules.all) {
                     module.setEnabled(false);

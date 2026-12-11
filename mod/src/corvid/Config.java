@@ -52,7 +52,12 @@ public final class Config {
                 if (settings != null && settings.isJsonObject()) {
                     for (Map.Entry<String, JsonElement> s : settings.getAsJsonObject().entrySet()) {
                         for (Setting setting : module.settings) {
-                            if (setting.id.equals(s.getKey())) {
+                            if (!setting.id.equals(s.getKey())) {
+                                continue;
+                            }
+                            if (setting.kind == Setting.Kind.TEXT) {
+                                setting.setText(s.getValue().getAsString());
+                            } else {
                                 setting.set(s.getValue().getAsDouble());
                             }
                         }
@@ -80,7 +85,11 @@ public final class Config {
             }
             JsonObject settings = new JsonObject();
             for (Setting setting : module.settings) {
-                settings.addProperty(setting.id, setting.get());
+                if (setting.kind == Setting.Kind.TEXT) {
+                    settings.addProperty(setting.id, setting.text());
+                } else {
+                    settings.addProperty(setting.id, setting.get());
+                }
             }
             o.add("settings", settings);
             root.add(module.id, o);

@@ -1,0 +1,107 @@
+package corvid;
+
+import java.awt.Color;
+
+import net.minecraft.client.gui.Gui;
+import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.client.renderer.Tessellator;
+import net.minecraft.client.renderer.WorldRenderer;
+import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
+
+/** Flat shapes for the HUD and the screens: gradients, outlines, glow, colour maths. */
+public final class Render {
+    private Render() {
+    }
+
+    public static int alpha(int color, float alpha) {
+        int a = Math.max(0, Math.min(255, Math.round(((color >>> 24) & 0xFF) * alpha)));
+        return a << 24 | color & 0xFFFFFF;
+    }
+
+    public static int withAlpha(int color, int alpha) {
+        return Math.max(0, Math.min(255, alpha)) << 24 | color & 0xFFFFFF;
+    }
+
+    /** `t` of the way from a to b, alpha included. */
+    public static int mix(int a, int b, float t) {
+        t = Math.max(0, Math.min(1, t));
+        int r = 0;
+        for (int shift = 0; shift < 32; shift += 8) {
+            int ca = a >>> shift & 0xFF, cb = b >>> shift & 0xFF;
+            r |= Math.round(ca + (cb - ca) * t) << shift;
+        }
+        return r;
+    }
+
+    public static int hsb(float hueDegrees, float saturation, float brightness) {
+        return 0xFF000000 | Color.HSBtoRGB(((hueDegrees % 360) + 360) % 360 / 360f, saturation, brightness);
+    }
+
+    public static void rect(int x1, int y1, int x2, int y2, int color) {
+        Gui.drawRect(x1, y1, x2, y2, color);
+    }
+
+    /** A vertical gradient, top colour to bottom colour. */
+    public static void gradient(int x1, int y1, int x2, int y2, int top, int bottom) {
+        quad(x1, y1, x2, y2, top, top, bottom, bottom);
+    }
+
+    /** A horizontal gradient, left colour to right colour. */
+    public static void gradientH(int x1, int y1, int x2, int y2, int left, int right) {
+        quad(x1, y1, x2, y2, left, right, right, left);
+    }
+
+    private static void quad(int x1, int y1, int x2, int y2, int topLeft, int topRight, int bottomRight, int bottomLeft) {
+        GlStateManager.disableTexture2D();
+        GlStateManager.enableBlend();
+        GlStateManager.disableAlpha();
+        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+        GlStateManager.shadeModel(7425);
+        Tessellator tessellator = Tessellator.getInstance();
+        WorldRenderer w = tessellator.getWorldRenderer();
+        w.begin(7, DefaultVertexFormats.POSITION_COLOR);
+        vertex(w, x2, y1, topRight);
+        vertex(w, x1, y1, topLeft);
+        vertex(w, x1, y2, bottomLeft);
+        vertex(w, x2, y2, bottomRight);
+        tessellator.draw();
+        GlStateManager.shadeModel(7424);
+        GlStateManager.disableBlend();
+        GlStateManager.enableAlpha();
+        GlStateManager.enableTexture2D();
+    }
+
+    private static void vertex(WorldRenderer w, int x, int y, int c) {
+        w.pos(x, y, 0).color(c >> 16 & 0xFF, c >> 8 & 0xFF, c & 0xFF, c >>> 24).endVertex();
+    }
+
+    /** A one-pixel frame; `rounded` leaves the corner pixels out. */
+    public static void outline(int x1, int y1, int x2, int y2, int color, boolean rounded) {
+        int r = rounded ? 1 : 0;
+        Gui.drawRect(x1 + r, y1, x2 - r, y1 + 1, color);
+        Gui.drawRect(x1 + r, y2 - 1, x2 - r, y2, color);
+        Gui.drawRect(x1, y1 + 1, x1 + 1, y2 - 1, color);
+        Gui.drawRect(x2 - 1, y1 + 1, x2, y2 - 1, color);
+    }
+
+    /** A soft halo around a box: frames that fade out as they go. */
+    public static void glow(int x1, int y1, int x2, int y2, int color, int size, float strength) {
+        for (int i = 1; i <= size; i++) {
+            float f = 1 - (i - 1) / (float) size;
+            outline(x1 - i, y1 - i, x2 + i, y2 + i, alpha(color, strength * f * f), true);
+        }
+    }
+
+    /** A box filled with a vertical gradient; `rounded` cuts its corners. */
+    public static void box(int x1, int y1, int x2, int y2, int top, int bottom, boolean rounded) {
+        if (!rounded) {
+            gradient(x1, y1, x2, y2, top, bottom);
+            return;
+        }
+        gradient(x1 + 1, y1, x2 - 1, y2, top, bottom);
+        int span = y2 - y1;
+        int t2 = mix(top, bottom, 1f / span), b2 = mix(top, bottom, (span - 1f) / span);
+        gradient(x1, y1 + 1, x1 + 1, y2 - 1, t2, b2);
+        gradient(x2 - 1, y1 + 1, x2, y2 - 1, t2, b2);
+    }
+}

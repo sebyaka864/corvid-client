@@ -3,8 +3,9 @@
 The client mod (`mod/`, `corvid-<version>.jar`) on top of modern189, installed and kept up to date by
 [the launcher](LAUNCHER.md).
 
-**Right Shift** opens the menu: every module is a card, a click switches it, the dots (or a right-click) open its
-options. **Edit HUD Layout** shows every HUD module: drag them where you want, scroll over one to resize it,
+**Right Shift** opens the menu: tabs (All, HUD, PvP, Visual, Chat, Utility) on the left, a search box (just start
+typing), every module as a card; a click switches it, the dots (or a right-click) open its options. **Theme** opens
+the look of the client. **Edit HUD Layout** shows every HUD module: drag them where you want, scroll over one to resize it,
 right-click for its options; they snap to the screen's edges and centre (hold Shift not to snap). Everything is saved
 in `config/corvid.json`. The keys are under **Corvid** in Controls.
 
@@ -35,6 +36,8 @@ in `config/corvid.json`. The keys are under **Corvid** in Controls.
 | Stopwatch | Started, stopped and reset with its key (Controls → Corvid) | |
 | Day Counter | Days passed in the world | |
 | Pack Display | The resource pack you use | |
+| Block Info | The block you look at, with its icon | |
+| Player Count | Players on the server | |
 | Toggle Sprint | Press sprint once to keep sprinting; optionally toggle sneak; status text | yes |
 | Zoom | Hold C; scroll to zoom further; smooth camera and animation. Off by default with OptiFine, which has its own | yes |
 | Static FOV | Speed effects and sprinting no longer change the field of view (the bow's zoom stays, if you want) | |
@@ -53,6 +56,26 @@ in `config/corvid.json`. The keys are under **Corvid** in Controls.
 | Nick Hider | Your name in chat shows as You, Player or Me | |
 | Death Position | Where you died, in chat (only you see it) | yes |
 | Background FPS | Lower frame rate while the game window is in the background (15 by default) | yes |
+| Theme | The look of the menus and of Minecraft's buttons; see below | yes |
+| Menu Blur | Blurs the world behind menus and the inventory (not chat) | |
+| Motion Blur | A short trail behind what moves on screen | |
+| Damage Tint | Red screen edges when your health is low; where it starts and how strong | |
+| TNT Timer | Seconds until lit TNT explodes, above it, green to red | yes |
+| Chat Filter | Hides messages with words or phrases you list (comma separated); optionally join and leave messages | |
+| Toggle Chat | A key hides chat on screen and shows it again; open chat still shows it | yes |
+| Share Coordinates | A key opens chat with your coordinates typed in, ready to send | yes |
+| Waypoints | B marks where you stand; a label with the distance, seen through walls; one where you die. Per server or world and dimension, in `config/corvid-waypoints.json`; another key removes the nearest | yes |
+
+## Theme
+
+By default: black buttons and panels, a red outline with a soft glow, a gradient towards red at the bottom, a slow
+pulse. Everything is a setting: accent colour (any hue) and saturation, background brightness, gradient on/off and
+strength, glow on/off and size, outline opacity, animation (none, pulse, rainbow, wave) and its speed, rounded
+corners, and whether Minecraft's own buttons (title screen, pause menu, options) use it too.
+
+Only plain Minecraft buttons are restyled; sliders and buttons other mods draw themselves keep their look. The hook
+is a small coremod in the same jar (`corvid.core`), and if Minecraft's button code is not what it expects it leaves
+it alone.
 
 ## Fair play
 
@@ -67,6 +90,7 @@ one line and stack trace in the log; the game goes on. Removing the jar leaves m
 
 ## Self test
 
-`-Dcorvid.selftest=true` opens a flat world, switches every module on, opens the HUD editor, the menu and a settings
-screen (screenshots `corvid-*.png` in `screenshots`), checks toggle sprint, zoom, compact chat, fullbright and the
-config file, prints `[corvid] RESULT name PASS/FAIL` lines and quits.
+`-Dcorvid.selftest=true` opens a flat world, switches every module on, opens the HUD editor, the menu, a settings
+screen, the pause menu and the theme (screenshots `corvid-*.png` in `screenshots`), checks the menu blur, themed
+buttons, toggle sprint, zoom, compact chat, mentions, static FOV, stopwatch, chat filter, waypoints, fullbright and
+the config file, prints `[corvid] RESULT name PASS/FAIL` lines and quits.

@@ -6,23 +6,32 @@ import java.util.List;
 
 import corvid.feature.BackgroundFps;
 import corvid.feature.BlockOutline;
+import corvid.feature.ChatFilter;
 import corvid.feature.ChatMentions;
 import corvid.feature.ChatTimestamps;
+import corvid.feature.ChatToggle;
 import corvid.feature.CleanScreen;
 import corvid.feature.CompactChat;
 import corvid.feature.Crosshair;
+import corvid.feature.DamageTint;
 import corvid.feature.DeathPosition;
 import corvid.feature.DurabilityTooltip;
 import corvid.feature.Fullbright;
 import corvid.feature.HitParticles;
+import corvid.feature.MenuBlur;
+import corvid.feature.MotionBlur;
 import corvid.feature.NickHider;
 import corvid.feature.ScreenshotClipboard;
+import corvid.feature.ShareCoordinates;
 import corvid.feature.StaticFov;
 import corvid.feature.TimeChanger;
+import corvid.feature.TntTimer;
 import corvid.feature.ToggleSprint;
+import corvid.feature.Waypoints;
 import corvid.feature.WeatherChanger;
 import corvid.feature.Zoom;
 import corvid.hud.ArmorHud;
+import corvid.hud.BlockInfoHud;
 import corvid.hud.BowHud;
 import corvid.hud.ClockHud;
 import corvid.hud.ComboHud;
@@ -37,6 +46,7 @@ import corvid.hud.KeystrokesHud;
 import corvid.hud.MemoryHud;
 import corvid.hud.PackHud;
 import corvid.hud.PingHud;
+import corvid.hud.PlayerCountHud;
 import corvid.hud.PotionHud;
 import corvid.hud.ReachHud;
 import corvid.hud.SaturationHud;
@@ -44,9 +54,11 @@ import corvid.hud.ServerHud;
 import corvid.hud.SessionHud;
 import corvid.hud.SpeedHud;
 import corvid.hud.StopwatchHud;
+import corvid.theme.Theme;
 
 /** Every module, in the menu's order. */
 public final class Modules {
+    public static final Theme theme = new Theme();
     public static final HudStyle style = new HudStyle();
     public static final ToggleSprint toggleSprint = new ToggleSprint();
     public static final Zoom zoom = new Zoom();
@@ -65,14 +77,36 @@ public final class Modules {
     public static final WeatherChanger weather = new WeatherChanger();
     public static final CleanScreen cleanScreen = new CleanScreen();
     public static final ChatMentions mentions = new ChatMentions();
+    public static final MenuBlur menuBlur = new MenuBlur();
+    public static final MotionBlur motionBlur = new MotionBlur();
+    public static final ChatFilter chatFilter = new ChatFilter();
+    public static final ChatToggle chatToggle = new ChatToggle();
+    public static final ShareCoordinates shareCoordinates = new ShareCoordinates();
+    public static final TntTimer tntTimer = new TntTimer();
+    public static final DamageTint damageTint = new DamageTint();
+    public static final Waypoints waypoints = new Waypoints();
 
     public static final List<Module> all = Collections.unmodifiableList(new ArrayList<Module>(java.util.Arrays.asList(
             style, new FpsHud(), new CpsHud(), new KeystrokesHud(), new ArmorHud(), new PotionHud(), new CoordinatesHud(),
             new PingHud(), new ClockHud(), new ServerHud(), new ComboHud(), new ReachHud(), new SpeedHud(),
             new MemoryHud(), new ItemCounterHud(), new CompassHud(), new InventoryHud(), new BowHud(), new SaturationHud(),
-            new SessionHud(), stopwatch, new DayHud(), new PackHud(), toggleSprint, zoom, staticFov, fullbright, crosshair,
-            outline, cleanScreen, timestamps, compactChat, mentions, durability, clipboard, time, weather, particles,
-            nickHider, new DeathPosition(), new BackgroundFps())));
+            new SessionHud(), stopwatch, new DayHud(), new PackHud(), new BlockInfoHud(), new PlayerCountHud(),
+            toggleSprint, zoom, staticFov, crosshair, outline, particles, theme, menuBlur, motionBlur, fullbright,
+            cleanScreen, damageTint, tntTimer, time, weather, timestamps, compactChat, mentions, chatFilter, chatToggle,
+            shareCoordinates, nickHider, waypoints, durability, clipboard, new DeathPosition(), new BackgroundFps())));
+
+    static {
+        style.category = "HUD";
+        for (Module m : new Module[] {toggleSprint, zoom, staticFov, crosshair, outline, particles}) {
+            m.category = "PvP";
+        }
+        for (Module m : new Module[] {theme, fullbright, cleanScreen, time, weather}) {
+            m.category = "Visual";
+        }
+        for (Module m : new Module[] {timestamps, compactChat, mentions, nickHider}) {
+            m.category = "Chat";
+        }
+    }
 
     private Modules() {
     }

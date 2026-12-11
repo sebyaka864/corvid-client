@@ -1,8 +1,8 @@
 package corvid;
 
-/** One option of a module: on/off, a number in a range, or one of a few choices (colours included). */
+/** One option of a module: on/off, a number in a range, one of a few choices (colours included), or text. */
 public final class Setting {
-    public enum Kind { BOOLEAN, NUMBER, CHOICE }
+    public enum Kind { BOOLEAN, NUMBER, CHOICE, TEXT }
 
     public final String id;
     public final String name;
@@ -11,6 +11,8 @@ public final class Setting {
     public final String[] choices;
     public final double defaultValue;
     private double value;
+    private final String defaultText;
+    private String text;
 
     private Setting(String id, String name, Kind kind, double def, double min, double max, double step, String[] choices) {
         this.id = id;
@@ -22,6 +24,36 @@ public final class Setting {
         this.max = max;
         this.step = step;
         this.choices = choices;
+        this.defaultText = this.text = "";
+    }
+
+    private Setting(String id, String name, String def) {
+        this.id = id;
+        this.name = name;
+        this.kind = Kind.TEXT;
+        this.defaultValue = this.value = 0;
+        this.min = this.max = 0;
+        this.step = 1;
+        this.choices = null;
+        this.defaultText = this.text = def;
+    }
+
+    public static Setting text(String id, String name, String def) {
+        return new Setting(id, name, def);
+    }
+
+    public String text() {
+        return text;
+    }
+
+    public void setText(String text) {
+        this.text = text == null ? "" : text;
+    }
+
+    /** Back to the default value (or text). */
+    public void reset() {
+        value = defaultValue;
+        text = defaultText;
     }
 
     public static Setting bool(String id, String name, boolean def) {
@@ -71,6 +103,9 @@ public final class Setting {
 
     /** Next value for a click: on/off flips, a choice moves to the next one. */
     public void cycle(boolean back) {
+        if (kind == Kind.TEXT) {
+            return;
+        }
         if (kind == Kind.BOOLEAN) {
             value = on() ? 0 : 1;
         } else {
@@ -85,6 +120,8 @@ public final class Setting {
                 return on() ? "On" : "Off";
             case CHOICE:
                 return choices[index()];
+            case TEXT:
+                return text;
             default:
                 return step >= 1 ? String.valueOf((long) value) : String.format("%.2f", value);
         }

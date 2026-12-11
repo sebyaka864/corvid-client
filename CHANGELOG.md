@@ -10,17 +10,23 @@ the menu.
 
 ### The client
 
-41 modules (`corvid-0.1.0.jar`, on modern189):
+52 modules (`corvid-0.1.0.jar`, on modern189):
 
 - **HUD**: FPS, CPS, keystrokes, armour status, potion effects, coordinates, ping, clock, server address, combo
   counter, reach display, speed, memory, item counter, compass, inventory, bow charge, hunger, session time,
-  stopwatch, day counter, pack display; shared style (colour, background, shadow, brackets).
+  stopwatch, day counter, pack display, block info, player count; shared style (colour, background, shadow,
+  brackets).
+- **Theme**: black with a glowing red outline, a gradient and a pulse by default; accent colour, background,
+  gradient, glow, outline, animation (pulse, rainbow, wave) and rounded corners are all settings. Minecraft's own
+  buttons can use it too.
 - **HUD editor**: drag, snap to edges and centre, scroll to resize, right-click for options.
-- **Menu** (Right Shift) with every module and its options: switches, choices, colours, sliders.
+- **Menu** (Right Shift): tabs by category, search, every module and its options (switches, choices, colours,
+  sliders, text), scrolling, an opening animation.
 - **Toggle sprint** (and sneak), **zoom** (scroll to zoom further), **static FOV**, **fullbright**, **custom
   crosshair**, **block outline**, **clean screen** (fire, pumpkin and other overlays), **chat timestamps**, **compact
   chat**, **chat mentions**, **durability tooltips**, **screenshots to the clipboard**, **time** and **weather
-  changer**, **hit particles**, **nick hider**, **death position**, **background FPS**.
+  changer**, **hit particles**, **nick hider**, **death position**, **background FPS**, **menu blur**, **motion blur**, **damage tint**, **TNT timer**,
+  **chat filter**, **toggle chat**, **share coordinates**, **waypoints**.
 - Visual and client side only; a module that fails switches itself off instead of crashing the game.
 - Self test: `-Dcorvid.selftest=true`.
 
