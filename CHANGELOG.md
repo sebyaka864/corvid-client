@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.1
+
+### Fixed
+
+- The Breathing colour effect did nothing in most places: it faded only the colour's opacity, which text and HUD
+  backgrounds leave out. It now fades the colour itself (towards black, or towards white for a dark colour).
+
 ## 0.9.0
 
 ### Added

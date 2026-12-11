@@ -148,8 +148,17 @@ public final class Setting {
         int c = argb(), alpha = c >>> 24;
         double t = System.currentTimeMillis() / 1000.0 * speed() * 2;
         switch (effect()) {
-            case 1:
-                return (int) (alpha * (0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * Math.PI)))) << 24 | c & 0xFFFFFF;
+            case 1: {
+                // Most places draw a colour without its alpha (text, HUD backgrounds take their own opacity), so
+                // breathing fades the colour itself: towards black, or towards white for a dark colour.
+                double f = 0.65 * (0.5 - 0.5 * Math.sin(t * Math.PI));
+                int r = c >> 16 & 0xFF, g = c >> 8 & 0xFF, b = c & 0xFF;
+                int to = r * 3 + g * 6 + b < 400 ? 255 : 0;
+                r += (int) ((to - r) * f);
+                g += (int) ((to - g) * f);
+                b += (int) ((to - b) * f);
+                return alpha << 24 | r << 16 | g << 8 | b;
+            }
             case 2: {
                 float[] hsb = java.awt.Color.RGBtoHSB(c >> 16 & 0xFF, c >> 8 & 0xFF, c & 0xFF, null);
                 return alpha << 24 | java.awt.Color.HSBtoRGB((float) (hsb[0] + t / 4 % 1), Math.max(hsb[1], 0.5f),
