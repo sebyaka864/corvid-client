@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.2
+
+### Changed
+
+- **Discord Rich Presence works out of the box**: the launcher comes with Corvid's Discord application, and its logo
+  (`launcher/art/discord-logo.png`, drawn by `tools/DiscordLogo.java`).
+- Keys left empty in the settings (Discord, CurseForge, Microsoft) take the ones built into the launcher.
+
 ## 0.5.1
 
 ### Changed

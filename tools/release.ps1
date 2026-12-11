@@ -24,6 +24,13 @@ $cargo = Join-Path $root "launcher/Cargo.toml"
 $jar = Join-Path $root "build/corvid-$Version.jar"
 if (-not (Test-Path $jar)) { throw "mod build failed" }
 
+# Keys built into the launcher (CurseForge, Discord, Microsoft), kept out of git.
+$secrets = Join-Path $root "secrets.env"
+if (Test-Path $secrets) {
+    foreach ($line in Get-Content $secrets) {
+        if ($line -match '^\s*([A-Z0-9_]+)\s*=\s*(.+?)\s*$') { Set-Item "env:$($Matches[1])" $Matches[2] }
+    }
+}
 # A short target folder: the MSVC linker cannot write past Windows' 260 characters.
 $env:CARGO_TARGET_DIR = Join-Path $env:TEMP "corvid-launcher"
 cargo build --release --quiet --manifest-path launcher/Cargo.toml

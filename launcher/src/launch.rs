@@ -208,6 +208,14 @@ impl Settings {
         } else if let Some(name) = settings.name.take().filter(|n| !n.trim().is_empty()) {
             settings.accounts.push(Account::offline(name.trim()));
         }
+        let built = Settings::default();
+        for (value, default) in [(&mut settings.microsoft_client_id, built.microsoft_client_id),
+                                 (&mut settings.discord_app_id, built.discord_app_id),
+                                 (&mut settings.curseforge_api_key, built.curseforge_api_key)] {
+            if value.trim().is_empty() {
+                *value = default;
+            }
+        }
         settings
     }
 
