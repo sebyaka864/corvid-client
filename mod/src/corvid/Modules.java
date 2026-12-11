@@ -5,6 +5,12 @@ import java.util.Collections;
 import java.util.List;
 
 import corvid.feature.BackgroundFps;
+import corvid.feature.BossBar;
+import corvid.feature.Cape;
+import corvid.feature.HideAchievements;
+import corvid.feature.LowFire;
+import corvid.feature.Scoreboard;
+import corvid.feature.TabList;
 import corvid.feature.BlockOutline;
 import corvid.feature.ChatCopy;
 import corvid.feature.ChatFilter;
@@ -110,6 +116,10 @@ public final class Modules {
     public static final FrameGraphHud frameGraph = new FrameGraphHud();
     public static final FoodTooltip foodTooltip = new FoodTooltip();
     public static final ChatCopy chatCopy = new ChatCopy();
+    public static final Scoreboard scoreboard = new Scoreboard();
+    public static final TabList tabList = new TabList();
+    public static final LowFire lowFire = new LowFire();
+    public static final BossBar bossBar = new BossBar();
 
     public static final List<Module> all = Collections.unmodifiableList(new ArrayList<Module>(java.util.Arrays.asList(
             style, new FpsHud(), new CpsHud(), new KeystrokesHud(), new ArmorHud(), new PotionHud(), new CoordinatesHud(),
@@ -117,7 +127,8 @@ public final class Modules {
             new MemoryHud(), new ItemCounterHud(), new CompassHud(), new InventoryHud(), new BowHud(), new SaturationHud(),
             new SessionHud(), stopwatch, new DayHud(), new PackHud(), new BlockInfoHud(), new PlayerCountHud(),
             new HealthHud(), new CustomTextHud(), new LightLevelHud(), new EntityCountHud(), frameGraph, hurtCam, hitSounds, fog, ownNametag,
-            soundFilter, friends, reconnect, new DurabilityWarning(), foodTooltip, chatCopy,
+            soundFilter, friends, reconnect, new DurabilityWarning(), foodTooltip, chatCopy, scoreboard, tabList, lowFire, bossBar,
+            new Cape(), new HideAchievements(),
             toggleSprint, zoom, staticFov, crosshair, outline, particles, theme, menuBlur, motionBlur, fullbright,
             cleanScreen, damageTint, tntTimer, time, weather, timestamps, compactChat, mentions, chatFilter, chatToggle,
             shareCoordinates, nickHider, waypoints, durability, clipboard, new DeathPosition(), new BackgroundFps())));

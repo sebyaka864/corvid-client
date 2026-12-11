@@ -246,7 +246,32 @@ final class SelfTest {
                 screenshot("corvid-theme.png");
                 mc.displayGuiScreen(null);
                 break;
-            case 90: {
+            case 84: {
+                net.minecraft.scoreboard.Scoreboard board = mc.theWorld.getScoreboard();
+                net.minecraft.scoreboard.ScoreObjective objective = board.addScoreObjective("corvid",
+                        net.minecraft.scoreboard.IScoreObjectiveCriteria.DUMMY);
+                board.setObjectiveInDisplaySlot(0, objective);
+                board.setObjectiveInDisplaySlot(1, objective);
+                board.getValueFromObjective("SelfTest", objective).setScorePoints(7);
+                mc.thePlayer.addPotionEffect(new net.minecraft.potion.PotionEffect(net.minecraft.potion.Potion.moveSpeed.id, 1200));
+                net.minecraft.client.settings.KeyBinding.setKeyBindState(mc.gameSettings.keyBindPlayerList.getKeyCode(), true);
+                mc.gameSettings.thirdPersonView = 1;
+                break;
+            }
+            case 89:
+                screenshot("corvid-sidebar.png");
+                net.minecraft.client.settings.KeyBinding.setKeyBindState(mc.gameSettings.keyBindPlayerList.getKeyCode(), false);
+                result("scoreboard-tab", corvid.feature.Scoreboard.drawn > 0 && corvid.feature.TabList.drawn > 0,
+                        "sidebar drawn " + corvid.feature.Scoreboard.drawn + " times, tab list " + corvid.feature.TabList.drawn);
+                break;
+            case 93: {
+                net.minecraft.client.network.NetworkPlayerInfo info = mc.getNetHandler().getPlayerInfo(mc.thePlayer.getUniqueID());
+                result("cape", info != null && info.getLocationCape() != null
+                        && info.getLocationCape().getResourcePath().contains("corvid_cape"), "own cape " + (info == null ? null : info.getLocationCape()));
+                mc.gameSettings.thirdPersonView = 0;
+                break;
+            }
+            case 100: {
                 float bright = mc.gameSettings.gammaSetting;
                 for (Module module : Modules.all) {
                     module.setEnabled(false);

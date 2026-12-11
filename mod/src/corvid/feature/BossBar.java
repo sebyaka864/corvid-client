@@ -1,0 +1,40 @@
+package corvid.feature;
+
+import corvid.Module;
+import corvid.Setting;
+import net.minecraft.client.gui.ScaledResolution;
+import net.minecraft.client.renderer.GlStateManager;
+
+/** The boss bar at the top of the screen: hide it, make it smaller or move it down. */
+public final class BossBar extends Module {
+    private final Setting hide = add(Setting.bool("hide", "Hide the boss bar", false));
+    private final Setting scale = add(Setting.number("scale", "Size (%)", 100, 50, 150, 5));
+    private final Setting down = add(Setting.number("down", "Move down (pixels)", 0, 0, 100, 2));
+    private boolean pushed;
+
+    public BossBar() {
+        super("bossbar", "Boss Bar", "Hide, resize or move the boss bar (servers use it for messages)", false);
+        category = "Visual";
+    }
+
+    /** Before the bar is drawn: true to skip it. */
+    public boolean begin(ScaledResolution res) {
+        if (hide.on()) {
+            return true;
+        }
+        float f = (float) scale.get() / 100;
+        GlStateManager.pushMatrix();
+        GlStateManager.translate(res.getScaledWidth() / 2f, (float) down.get(), 0);
+        GlStateManager.scale(f, f, 1);
+        GlStateManager.translate(-res.getScaledWidth() / 2f, 0, 0);
+        pushed = true;
+        return false;
+    }
+
+    public void end() {
+        if (pushed) {
+            pushed = false;
+            GlStateManager.popMatrix();
+        }
+    }
+}

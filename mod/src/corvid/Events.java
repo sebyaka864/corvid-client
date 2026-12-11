@@ -124,6 +124,55 @@ public final class Events {
         }
     }
 
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void onFireOverlay(RenderBlockOverlayEvent event) {
+        if (event.overlayType != RenderBlockOverlayEvent.OverlayType.FIRE || !Modules.lowFire.enabled()) {
+            return;
+        }
+        try {
+            if (Modules.lowFire.draw(event.renderPartialTicks)) {
+                event.setCanceled(true);
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            Failures.report(Modules.lowFire, e);
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void onBossBar(RenderGameOverlayEvent.Pre event) {
+        if (event.type != RenderGameOverlayEvent.ElementType.BOSSHEALTH || !Modules.bossBar.enabled()) {
+            return;
+        }
+        try {
+            if (Modules.bossBar.begin(event.resolution)) {
+                event.setCanceled(true);
+            }
+        } catch (RuntimeException e) {
+            Failures.report(Modules.bossBar, e);
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void onTabList(RenderGameOverlayEvent.Pre event) {
+        if (event.type != RenderGameOverlayEvent.ElementType.PLAYER_LIST || !Modules.tabList.enabled()) {
+            return;
+        }
+        try {
+            Modules.tabList.begin(event.resolution);
+        } catch (RuntimeException e) {
+            Failures.report(Modules.tabList, e);
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public void onOverlayDone(RenderGameOverlayEvent.Post event) {
+        if (event.type == RenderGameOverlayEvent.ElementType.BOSSHEALTH) {
+            Modules.bossBar.end();
+        } else if (event.type == RenderGameOverlayEvent.ElementType.PLAYER_LIST) {
+            Modules.tabList.end();
+        }
+    }
+
     @SubscribeEvent
     public void onFovUpdate(FOVUpdateEvent event) {
         if (!Modules.staticFov.enabled() || event.entity != mc.thePlayer) {

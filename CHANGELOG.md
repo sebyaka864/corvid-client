@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.2.0 (not released yet)
+
+### Added
+
+- **Scoreboard**: hide the sidebar or only its red numbers, change its size and background.
+- **Tab List**: change the player list's size or move it down.
+- **Boss Bar**: hide, resize or move the boss bar.
+- **Low Fire**: the fire on your screen sits lower when you burn.
+- **Cape**: a cape on yourself, Corvid's or your own picture; only you see it.
+- **Hide Achievements**: no achievement pop-ups.
+
+Ping in milliseconds in the tab list and an inventory that stays centred with potion effects are not added: modern189's
+NineFix already does both (`pingNumbers`, `noPotionShift`).
+
 ## 0.1.1
 
 ### Install

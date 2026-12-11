@@ -43,8 +43,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                     || transformedName.equals("net.minecraft.client.gui.GuiButtonLanguage");
             boolean screen = transformedName.equals("net.minecraft.client.gui.GuiScreen");
             boolean menu = transformedName.equals("net.minecraft.client.gui.GuiMainMenu");
+            boolean ingame = transformedName.equals("net.minecraft.client.gui.GuiIngame");
             boolean tiled = contains(bytes, "field_110325_k") || contains(bytes, "optionsBackground");
-            if (!button && !screen && !menu && !tiled) {
+            if (!button && !screen && !menu && !tiled && !ingame) {
                 return bytes;
             }
             ClassNode node = new ClassNode();
@@ -60,6 +61,10 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                 if (screen && (m.name.equals("func_146278_c") || m.name.equals("drawBackground")) && m.desc.equals("(I)V")) {
                     m.instructions.insert(backgroundHook());
                     changes++;
+                }
+                if (ingame && (m.name.equals("func_180475_a") || m.name.equals("renderScoreboard"))
+                        && m.desc.equals("(Lnet/minecraft/scoreboard/ScoreObjective;Lnet/minecraft/client/gui/ScaledResolution;)V")) {
+                    changes += scoreboard(m);
                 }
                 if (tiled && !screen) {
                     changes += redirect(m, new String[] {"field_110325_k", "optionsBackground"}, RL, "tile");
@@ -114,6 +119,48 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             }
         }
         return count;
+    }
+
+    /**
+     * The sidebar: Scoreboard.begin may skip it or scale it (Scoreboard.end before every return undoes that); its
+     * strings and backgrounds go through Scoreboard.text and Scoreboard.rect.
+     */
+    private static int scoreboard(MethodNode m) {
+        String sb = "corvid/feature/Scoreboard";
+        int count = 0;
+        for (AbstractInsnNode insn = m.instructions.getFirst(), next; insn != null; insn = next) {
+            next = insn.getNext();
+            if (insn.getOpcode() == RETURN) {
+                m.instructions.insertBefore(insn, new MethodInsnNode(INVOKESTATIC, sb, "end", "()V", false));
+            } else if (insn instanceof MethodInsnNode) {
+                MethodInsnNode call = (MethodInsnNode) insn;
+                if (call.getOpcode() == INVOKEVIRTUAL && call.owner.equals("net/minecraft/client/gui/FontRenderer")
+                        && (call.name.equals("func_78276_b") || call.name.equals("drawString"))
+                        && call.desc.equals("(Ljava/lang/String;III)I")) {
+                    m.instructions.set(call, new MethodInsnNode(INVOKESTATIC, sb, "text",
+                            "(Lnet/minecraft/client/gui/FontRenderer;Ljava/lang/String;III)I", false));
+                    count++;
+                } else if (call.getOpcode() == INVOKESTATIC && (call.name.equals("func_73734_a") || call.name.equals("drawRect"))
+                        && call.desc.equals("(IIIII)V")) {
+                    m.instructions.set(call, new MethodInsnNode(INVOKESTATIC, sb, "rect", "(IIIII)V", false));
+                    count++;
+                }
+            }
+        }
+        if (count == 0) {
+            return 0;
+        }
+        InsnList head = new InsnList();
+        LabelNode vanilla = new LabelNode();
+        head.add(new VarInsnNode(ALOAD, 2));
+        head.add(new MethodInsnNode(INVOKESTATIC, sb, "begin", "(Lnet/minecraft/client/gui/ScaledResolution;)Z", false));
+        head.add(new JumpInsnNode(IFEQ, vanilla));
+        head.add(new InsnNode(RETURN));
+        head.add(vanilla);
+        head.add(new FrameNode(F_NEW, 3, new Object[] {"net/minecraft/client/gui/GuiIngame",
+                "net/minecraft/scoreboard/ScoreObjective", "net/minecraft/client/gui/ScaledResolution"}, 0, new Object[0]));
+        m.instructions.insert(head);
+        return count + 1;
     }
 
     private static InsnList buttonHook(boolean readable) {
