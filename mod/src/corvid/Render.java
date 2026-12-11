@@ -127,6 +127,31 @@ public final class Render {
     }
 
     /** A box filled with a vertical gradient; `rounded` cuts its corners. */
+    /** A filled rectangle with round corners of radius r, as one fan of triangles. */
+    public static void roundRect(float x1, float y1, float x2, float y2, float r, int c) {
+        r = Math.max(0, Math.min(r, Math.min(x2 - x1, y2 - y1) / 2));
+        GlStateManager.disableTexture2D();
+        GlStateManager.enableBlend();
+        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+        Tessellator tessellator = Tessellator.getInstance();
+        WorldRenderer w = tessellator.getWorldRenderer();
+        w.begin(6, DefaultVertexFormats.POSITION_COLOR);
+        int red = c >> 16 & 0xFF, green = c >> 8 & 0xFF, blue = c & 0xFF, alpha = c >>> 24;
+        w.pos((x1 + x2) / 2, (y1 + y2) / 2, 0).color(red, green, blue, alpha).endVertex();
+        float[][] corners = {{x2 - r, y2 - r}, {x2 - r, y1 + r}, {x1 + r, y1 + r}, {x1 + r, y2 - r}};
+        int steps = 6;
+        for (int corner = 0; corner <= 4; corner++) {
+            float[] p = corners[corner % 4];
+            for (int i = 0; i <= (corner == 4 ? 0 : steps); i++) {
+                double a = Math.PI / 2 * (corner % 4) + Math.PI / 2 * i / steps;
+                w.pos(p[0] + Math.cos(a) * r, p[1] - Math.sin(a) * r, 0).color(red, green, blue, alpha).endVertex();
+            }
+        }
+        tessellator.draw();
+        GlStateManager.disableBlend();
+        GlStateManager.enableTexture2D();
+    }
+
     public static void box(int x1, int y1, int x2, int y2, int top, int bottom, boolean rounded) {
         if (!rounded) {
             gradient(x1, y1, x2, y2, top, bottom);

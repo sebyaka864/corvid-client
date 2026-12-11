@@ -1,7 +1,6 @@
 # The launcher
 
-The launcher of Corvid, written in Rust (`launcher/`): one `.exe`, no installer, nothing else
-needed. Tabs: **Play**, **Accounts** (several offline names and Microsoft accounts, one selected), **Settings**
+The launcher of Corvid, written in Rust (`launcher/`): one `.exe`, nothing else needed; it installs itself. Tabs: **Play**, **Accounts** (several offline names and Microsoft accounts, one selected), **Settings**
 (memory, Java, JVM arguments, Microsoft application ID, close when the game starts, folders) and **News** (the newest
 release's notes).
 
@@ -75,12 +74,31 @@ Everything is in `%APPDATA%\corvid` (`CORVID_HOME` picks another folder):
   flows: Yes), then ask Mojang to allow it for the Minecraft API with the form linked from
   https://aka.ms/mce-reviewappid. Approval can take days.
 
+## Install and updates
+
+The bar at the top offers **Install** (also in Settings → Launcher): the launcher copies itself to
+`%LOCALAPPDATA%\Programs\Corvid`, adds Corvid Client to the Start menu and the desktop and to Windows Settings → Apps,
+for this user only (no administrator), then starts from there. Removing it there asks first and keeps
+`%APPDATA%\corvid` (worlds, settings, accounts).
+
+At every start the launcher looks for a newer `corvid-launcher.exe` in the client's releases; **Update now** downloads
+it, puts it in place of the running one and restarts. The launcher's version is the release's. The client mod and
+modern189 still update at **Play**.
+
+## OptiFine
+
+OptiFine's license does not let other programs include it or download it for you, so Corvid does neither. Settings →
+OptiFine opens OptiFine's download page; download OptiFine for 1.8.9 (HD U M5), then press **Add … from Downloads**
+(the launcher finds the newest one there) or drop the jar on the window. The launcher checks it is OptiFine for 1.8.9
+and copies it to the mods folder in place of any other OptiFine; **Remove** takes it out again. OptiFine is not
+tested with modern189 and Java 25: if the game does not start with it, remove it.
+
 ## Command line
 
 `corvid-launcher.exe --play [--name NAME] [--zip modern189-X-prism.zip] [--client corvid-X.jar] [--jvm-args "ARGS"]`
 installs and starts without a window and waits for the game to end. `--zip` and `--client` install local files instead
 of the newest releases (used to test a build before releasing it); `--jvm-args "-Dcorvid.selftest=true"` runs the
-client's self test.
+client's self test. `--uninstall` removes the installed launcher (what Settings → Apps runs).
 
 ## Building
 

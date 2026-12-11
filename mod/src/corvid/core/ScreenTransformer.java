@@ -50,8 +50,10 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             boolean screen = transformedName.equals("net.minecraft.client.gui.GuiScreen");
             boolean menu = transformedName.equals("net.minecraft.client.gui.GuiMainMenu");
             boolean ingame = transformedName.equals("net.minecraft.client.gui.GuiIngame");
+            boolean chat = transformedName.equals("net.minecraft.client.gui.GuiNewChat");
+            boolean font = transformedName.equals("net.minecraft.client.gui.FontRenderer");
             boolean tiled = contains(bytes, "field_110325_k") || contains(bytes, "optionsBackground");
-            if (!button && !screen && !menu && !tiled && !ingame) {
+            if (!button && !screen && !menu && !tiled && !ingame && !chat && !font) {
                 return bytes;
             }
             ClassNode node = new ClassNode();
@@ -71,6 +73,17 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                 if (ingame && (m.name.equals("func_180475_a") || m.name.equals("renderScoreboard"))
                         && m.desc.equals("(Lnet/minecraft/scoreboard/ScoreObjective;Lnet/minecraft/client/gui/ScaledResolution;)V")) {
                     changes += scoreboard(m);
+                }
+                if (font && m.name.equals("func_78266_a") && m.desc.equals("(IZ)F")) {
+                    m.instructions.insert(fontDrawHook());
+                    changes++;
+                }
+                if (font && m.name.equals("func_78263_a") && m.desc.equals("(C)I")) {
+                    m.instructions.insert(fontWidthHook());
+                    changes++;
+                }
+                if (chat && (m.name.equals("func_146230_a") || m.name.equals("drawChat")) && m.desc.equals("(I)V")) {
+                    changes += chat(m);
                 }
                 if (tiled && !screen) {
                     changes += redirect(m, new String[] {"field_110325_k", "optionsBackground"}, RL, "tile");
@@ -228,6 +241,96 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                 "net/minecraft/scoreboard/ScoreObjective", "net/minecraft/client/gui/ScaledResolution"}, 0, new Object[0]));
         m.instructions.insert(head);
         return count + 1;
+    }
+
+    private static final String FONT = "net/minecraft/client/gui/FontRenderer";
+
+    /** renderDefaultChar: {@code float w = HdFont.draw(this, posX, posY, ch, italic); if (w >= 0) return w;} */
+    private static InsnList fontDrawHook() {
+        InsnList list = new InsnList();
+        LabelNode vanilla = new LabelNode();
+        list.add(new VarInsnNode(ALOAD, 0));
+        list.add(new VarInsnNode(ALOAD, 0));
+        list.add(new FieldInsnNode(GETFIELD, FONT, "field_78295_j", "F"));
+        list.add(new VarInsnNode(ALOAD, 0));
+        list.add(new FieldInsnNode(GETFIELD, FONT, "field_78296_k", "F"));
+        list.add(new VarInsnNode(ILOAD, 1));
+        list.add(new VarInsnNode(ILOAD, 2));
+        list.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/HdFont", "draw", "(L" + FONT + ";FFIZ)F", false));
+        list.add(new InsnNode(DUP));
+        list.add(new InsnNode(FCONST_0));
+        list.add(new InsnNode(FCMPL));
+        list.add(new JumpInsnNode(IFLT, vanilla));
+        list.add(new InsnNode(FRETURN));
+        list.add(vanilla);
+        list.add(new FrameNode(F_NEW, 3, new Object[] {FONT, INTEGER, INTEGER}, 1, new Object[] {FLOAT}));
+        list.add(new InsnNode(POP));
+        return list;
+    }
+
+    /** getCharWidth: {@code int w = HdFont.width(this, c, unicodeFlag); if (w != MIN_VALUE) return w;} */
+    private static InsnList fontWidthHook() {
+        InsnList list = new InsnList();
+        LabelNode vanilla = new LabelNode();
+        list.add(new VarInsnNode(ALOAD, 0));
+        list.add(new VarInsnNode(ILOAD, 1));
+        list.add(new VarInsnNode(ALOAD, 0));
+        list.add(new FieldInsnNode(GETFIELD, FONT, "field_78293_l", "Z"));
+        list.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/HdFont", "width", "(L" + FONT + ";CZ)I", false));
+        list.add(new InsnNode(DUP));
+        list.add(new LdcInsnNode(Integer.MIN_VALUE));
+        list.add(new JumpInsnNode(IF_ICMPEQ, vanilla));
+        list.add(new InsnNode(IRETURN));
+        list.add(vanilla);
+        list.add(new FrameNode(F_NEW, 2, new Object[] {FONT, INTEGER}, 1, new Object[] {INTEGER}));
+        list.add(new InsnNode(POP));
+        return list;
+    }
+
+    private static boolean isRect(MethodInsnNode call) {
+        return call.getOpcode() == INVOKESTATIC && (call.name.equals("func_73734_a") || call.name.equals("drawRect"))
+                && call.desc.equals("(IIIII)V");
+    }
+
+    private static boolean isShadowText(MethodInsnNode call) {
+        return call.getOpcode() == INVOKEVIRTUAL && (call.name.equals("func_175063_a") || call.name.equals("drawStringWithShadow"))
+                && call.desc.equals("(Ljava/lang/String;FFI)I");
+    }
+
+    /**
+     * Chat: its rectangles and text go through RoundedChat.rect and RoundedChat.text, and RoundedChat.flush draws them
+     * before the method's last popMatrix. Without all three kinds of site the chat is left alone.
+     */
+    private static int chat(MethodNode m) {
+        String rc = "corvid/feature/RoundedChat";
+        int rects = 0, texts = 0;
+        AbstractInsnNode pop = null;
+        for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+            if (insn instanceof MethodInsnNode) {
+                MethodInsnNode call = (MethodInsnNode) insn;
+                if (isRect(call)) {
+                    rects++;
+                } else if (isShadowText(call)) {
+                    texts++;
+                } else if (call.getOpcode() == INVOKESTATIC && (call.name.equals("func_179121_F") || call.name.equals("popMatrix"))) {
+                    pop = call;
+                }
+            }
+        }
+        if (rects < 1 || texts < 1 || pop == null) {
+            return 0;
+        }
+        for (AbstractInsnNode insn = m.instructions.getFirst(), next; insn != null; insn = next) {
+            next = insn.getNext();
+            if (insn instanceof MethodInsnNode && isRect((MethodInsnNode) insn)) {
+                m.instructions.set(insn, new MethodInsnNode(INVOKESTATIC, rc, "rect", "(IIIII)V", false));
+            } else if (insn instanceof MethodInsnNode && isShadowText((MethodInsnNode) insn)) {
+                m.instructions.set(insn, new MethodInsnNode(INVOKESTATIC, rc, "text",
+                        "(Lnet/minecraft/client/gui/FontRenderer;Ljava/lang/String;FFI)I", false));
+            }
+        }
+        m.instructions.insertBefore(pop, new MethodInsnNode(INVOKESTATIC, rc, "flush", "()V", false));
+        return rects + texts + 1;
     }
 
     private static InsnList buttonHook(boolean readable) {

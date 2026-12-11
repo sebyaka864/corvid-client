@@ -2,9 +2,12 @@
 
 mod auth;
 mod install;
+mod installer;
 mod java;
 mod launch;
 mod net;
+mod optifine;
+mod selfupdate;
 mod system;
 
 use std::path::{Path, PathBuf};
@@ -39,6 +42,10 @@ struct Status {
     close: bool,
     /// The Java the game will use and its version; None while still looking, Some(None) when there is none.
     java: Option<Option<(PathBuf, u32)>>,
+    /// A newer launcher than this one.
+    launcher_update: Option<install::Release>,
+    /// Close the window: a new launcher has started in this one's place.
+    exit: bool,
 }
 
 type Shared = Arc<Mutex<Status>>;
@@ -155,6 +162,10 @@ struct App {
     new_name: String,
     /// The first-start setup's page: welcome, memory, Java, account.
     step: usize,
+    /// The OptiFine jar in the mods folder, and one in Downloads ready to add.
+    optifine: Option<String>,
+    optifine_download: Option<PathBuf>,
+    install_dismissed: bool,
 }
 
 fn valid_name(name: &str) -> bool {
@@ -185,8 +196,18 @@ impl App {
         if !settings.setup_done {
             settings.memory_mb = system::memory().recommended_mb();
         }
+        selfupdate::cleanup();
+        let (updates, ctx) = (status.clone(), cc.egui_ctx.clone());
+        std::thread::spawn(move || {
+            if let Ok(Some(release)) = selfupdate::check(&net::agent()) {
+                updates.lock().unwrap().launcher_update = Some(release);
+                ctx.request_repaint();
+            }
+        });
         let tab = if settings.accounts.is_empty() { Tab::Accounts } else { Tab::Play };
-        let app = App { home, settings, status, tab, new_name: String::new(), step: 0 };
+        let optifine = optifine::installed(&home);
+        let app = App { home, settings, status, tab, new_name: String::new(), step: 0, optifine,
+            optifine_download: optifine::in_downloads(), install_dismissed: false };
         app.check_java(&cc.egui_ctx);
         app
     }
@@ -502,12 +523,14 @@ impl App {
         }
     }
 
-    fn settings_tab(&mut self, ui: &mut egui::Ui, busy: bool) {
+    fn settings_tab(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, busy: bool) {
         egui::ScrollArea::vertical().max_height(ui.available_height() - 24.0).show(ui, |ui| {
             ui.add_enabled_ui(!busy, |ui| {
                 self.general_settings(ui);
                 ui.add_space(6.0);
                 self.launch_options(ui);
+                ui.add_space(6.0);
+                self.launcher_settings(ui, ctx);
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
                     if ui.button("Save").clicked() {
@@ -532,6 +555,139 @@ impl App {
                     open(&self.home.0.display().to_string());
                 }
             });
+        });
+    }
+
+    /// Updates the launcher itself, then closes this window: the new one has started.
+    fn update_launcher(&self, ctx: &egui::Context, release: install::Release) {
+        self.spawn(ctx, move |_, status, report| {
+            report(&format!("Downloading launcher {}", release.version), 0.3);
+            selfupdate::apply(&net::agent(), &release)?;
+            status.lock().unwrap().exit = true;
+            Ok(())
+        });
+    }
+
+    /// Installs the launcher as a program, starts the installed one and closes this one.
+    fn install_launcher(&self) {
+        let result = installer::install().and_then(|exe| {
+            std::process::Command::new(exe).spawn()?;
+            Ok(())
+        });
+        let mut s = self.status.lock().unwrap();
+        match result {
+            Ok(()) => s.exit = true,
+            Err(e) => s.error = Some(format!("Install failed: {e:#}")),
+        }
+    }
+
+    fn add_optifine(&mut self, jar: &Path) {
+        let result = optifine::add(&self.home, jar);
+        let mut s = self.status.lock().unwrap();
+        match result {
+            Ok(name) => {
+                s.error = None;
+                s.text = format!("{name} added to the mods folder");
+            }
+            Err(e) => s.error = Some(format!("{e:#}")),
+        }
+        drop(s);
+        self.optifine = optifine::installed(&self.home);
+    }
+
+    /// Banners above the tabs: a newer launcher, or this one not installed yet.
+    fn banners(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, busy: bool) {
+        let update = self.status.lock().unwrap().launcher_update.clone();
+        if let Some(release) = update {
+            ui.horizontal(|ui| {
+                ui.colored_label(ACCENT, format!("Launcher {} is out (you have {}).", release.version, selfupdate::VERSION));
+                if ui.add_enabled(!busy, egui::Button::new("Update now")).clicked() {
+                    self.update_launcher(ctx, release);
+                }
+            });
+        }
+        if !self.install_dismissed && !installer::running_installed() {
+            ui.horizontal(|ui| {
+                if installer::is_installed() {
+                    ui.label(egui::RichText::new("Corvid is installed; this is another copy.").small());
+                    if ui.small_button("Open the installed one").clicked() {
+                        if let Some(dir) = installer::dir() {
+                            let _ = std::process::Command::new(dir.join("corvid-launcher.exe")).spawn();
+                            self.status.lock().unwrap().exit = true;
+                        }
+                    }
+                } else {
+                    ui.label(egui::RichText::new("Install it: Start menu, desktop shortcut, removable from Settings → Apps.").small());
+                    if ui.small_button("Install").clicked() {
+                        self.install_launcher();
+                    }
+                }
+                if ui.small_button("Not now").clicked() {
+                    self.install_dismissed = true;
+                }
+            });
+        }
+    }
+
+    /// The launcher's version, updates and install; OptiFine.
+    fn launcher_settings(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        ui.separator();
+        ui.label(egui::RichText::new("Launcher").strong());
+        ui.horizontal(|ui| {
+            ui.label(format!("Version {}", selfupdate::VERSION));
+            if ui.small_button("Check for updates").clicked() {
+                let (status, ctx) = (self.status.clone(), ctx.clone());
+                std::thread::spawn(move || {
+                    let text = match selfupdate::check(&net::agent()) {
+                        Ok(Some(release)) => {
+                            let version = release.version.clone();
+                            status.lock().unwrap().launcher_update = Some(release);
+                            format!("Launcher {version} is out")
+                        }
+                        Ok(None) => "The launcher is up to date".to_string(),
+                        Err(e) => format!("Could not check: {e}"),
+                    };
+                    status.lock().unwrap().text = text;
+                    ctx.request_repaint();
+                });
+            }
+        });
+        if installer::running_installed() {
+            ui.label(egui::RichText::new("Installed. Remove it from Windows Settings → Apps → Corvid Client                                           (your worlds and settings stay).").weak().small());
+        } else if ui.small_button("Install as a program").clicked() {
+            self.install_launcher();
+        }
+        ui.separator();
+        ui.label(egui::RichText::new("OptiFine").strong());
+        ui.label(egui::RichText::new("OptiFine's license does not let Corvid include it or download it for you.             Download OptiFine for 1.8.9 from its page, then add it here or drop the jar on this window.             It is not tested with modern189: if the game does not start, remove it here.").weak().small());
+        ui.horizontal(|ui| {
+            match &self.optifine {
+                Some(name) => {
+                    ui.label(format!("Installed: {name}"));
+                    if ui.small_button("Remove").clicked() {
+                        if let Err(e) = optifine::remove(&self.home) {
+                            self.status.lock().unwrap().error = Some(format!("{e:#}"));
+                        }
+                        self.optifine = optifine::installed(&self.home);
+                    }
+                }
+                None => {
+                    if ui.small_button("Open OptiFine downloads").clicked() {
+                        open(optifine::PAGE);
+                    }
+                    if let Some(jar) = self.optifine_download.clone() {
+                        let name = jar.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+                        if ui.small_button(format!("Add {name} from Downloads")).clicked() {
+                            self.add_optifine(&jar);
+                        }
+                    } else if ui.small_button("Look in Downloads").clicked() {
+                        self.optifine_download = optifine::in_downloads();
+                        if self.optifine_download.is_none() {
+                            self.status.lock().unwrap().text = "No OptiFine for 1.8.9 in Downloads yet".to_string();
+                        }
+                    }
+                }
+            }
         });
     }
 
@@ -631,14 +787,19 @@ impl eframe::App for App {
             }
             (s.busy, s.running, s.close && s.running)
         };
-        if close {
+        if close || self.status.lock().unwrap().exit {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        }
+        let dropped: Vec<PathBuf> = ctx.input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).collect());
+        for jar in dropped {
+            self.add_optifine(&jar);
         }
         egui::CentralPanel::default().show(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.heading(egui::RichText::new("Corvid").size(28.0).strong());
                 ui.heading(egui::RichText::new("Client").size(28.0).color(ACCENT));
             });
+            self.banners(ui, ctx, busy);
             if !self.settings.setup_done {
                 ui.separator();
                 self.setup(ui, ctx, busy);
@@ -652,7 +813,7 @@ impl eframe::App for App {
                 match self.tab {
                     Tab::Play => self.play_tab(ui, ctx, busy, running),
                     Tab::Accounts => self.accounts_tab(ui, ctx, busy),
-                    Tab::Settings => self.settings_tab(ui, busy),
+                    Tab::Settings => self.settings_tab(ui, ctx, busy),
                     Tab::News => self.news_tab(ui),
                 }
             }
@@ -680,6 +841,9 @@ impl eframe::App for App {
 
 fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().collect();
+    if args.iter().any(|a| a == "--uninstall") {
+        return installer::uninstall();
+    }
     if args.iter().any(|a| a == "--play") {
         std::process::exit(headless(&args)?);
     }

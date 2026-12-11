@@ -16,6 +16,9 @@ $changelog = [IO.File]::ReadAllText((Join-Path $root "CHANGELOG.md"))
 if ($changelog -notmatch "(?m)^## $([regex]::Escape($Version))\s*$") { throw "CHANGELOG.md has no '## $Version' section" }
 if (git tag --list "v$Version") { throw "tag v$Version exists" }
 [IO.File]::WriteAllText((Join-Path $root "VERSION"), $Version, $utf8)
+# The launcher carries the release's version: it compares it with the newest release to update itself.
+$cargo = Join-Path $root "launcher/Cargo.toml"
+[IO.File]::WriteAllText($cargo, ([IO.File]::ReadAllText($cargo) -replace '(?m)^version = ".*"', "version = `"$Version`""), $utf8)
 
 ./tools/build.ps1 -Modern189 $Modern189 | Out-Null
 $jar = Join-Path $root "build/corvid-$Version.jar"

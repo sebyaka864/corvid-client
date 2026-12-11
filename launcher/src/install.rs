@@ -47,6 +47,7 @@ impl Home {
 }
 
 /// A release and the one asset of it that the launcher wants.
+#[derive(Clone)]
 pub struct Release {
     pub version: String,
     pub file: String,
@@ -55,7 +56,7 @@ pub struct Release {
 }
 
 /// The newest release of `repo` (prereleases included: every release so far is an alpha) with an asset `wanted`.
-fn latest(agent: &ureq::Agent, repo: &str, wanted: impl Fn(&str) -> bool) -> Result<Release> {
+pub fn latest(agent: &ureq::Agent, repo: &str, wanted: impl Fn(&str) -> bool) -> Result<Release> {
     let releases = net::get_json(agent, &format!("https://api.github.com/repos/{repo}/releases?per_page=10"))?;
     for release in releases.as_array().into_iter().flatten() {
         if release["draft"].as_bool() == Some(true) {
@@ -230,7 +231,7 @@ fn library(home: &Home, lib: &Value) -> Result<Option<Library>> {
 }
 
 /// Numeric parts first, so 2.11.12 is newer than 2.11.1 and 33.4.0-jre than 17.0.
-fn newer(a: &str, b: &str) -> bool {
+pub fn newer(a: &str, b: &str) -> bool {
     let parts = |v: &str| v.split(|c: char| !c.is_ascii_digit()).filter(|p| !p.is_empty())
         .map(|p| p.parse::<u64>().unwrap_or(0)).collect::<Vec<_>>();
     parts(a) > parts(b)

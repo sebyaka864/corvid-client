@@ -278,6 +278,17 @@ final class SelfTest {
                 mc.gameSettings.thirdPersonView = 0;
                 break;
             }
+            case 96: {
+                mc.ingameGUI.getChatGUI().printChatMessage(new net.minecraft.util.ChatComponentText("Rounded chat, HD font: \u00e9\u00df\u00c7 Wj"));
+                Modules.time.apply();
+                result("time-slider", mc.theWorld.getWorldTime() % 24000 == 6000, "noon is tick " + mc.theWorld.getWorldTime() % 24000);
+                break;
+            }
+            case 98:
+                screenshot("corvid-font-chat.png");
+                result("hd-font", corvid.feature.HdFont.drawn > 0, corvid.feature.HdFont.drawn + " characters drawn in the HD font");
+                result("rounded-chat", corvid.feature.RoundedChat.drawn > 0, corvid.feature.RoundedChat.drawn + " rounded chat panels");
+                break;
             case 100: {
                 mc.displayGuiScreen(null);
                 Modules.fullbright.tick();

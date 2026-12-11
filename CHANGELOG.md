@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.3.0
+
+### Install
+
+Already have Corvid: the client updates at the next **Play**. The launcher does not update itself before this
+release: download `corvid-launcher.exe` below once, start it and press **Install** in the bar at the top. From now on
+it updates itself.
+
+### Added
+
+- **HD Font**: smooth, sharp text everywhere Minecraft writes, in a font from your computer (Segoe UI by default;
+  Arial, Verdana, Tahoma, Calibri, Consolas, Dialog), bold and size settings. On by default; turn it off for
+  Minecraft's pixel font.
+- **Rounded Chat**: chat sits on one panel with rounded corners; opacity, corner size, padding, an accent line, text
+  shadow. On by default.
+- **Theme**: panel opacity, and button and slider opacity.
+- **The launcher installs as a program**: Start menu and desktop shortcuts, an entry in Windows Settings → Apps to
+  remove it (your worlds and settings stay). No administrator needed.
+- **The launcher updates itself**: it says when a new one is out, and **Update now** swaps it and restarts.
+- **OptiFine in the launcher**: Settings → OptiFine opens OptiFine's page; the jar you download is added to the mods
+  folder with one click (or by dropping it on the window) and removed the same way. OptiFine's license does not let
+  Corvid include it or download it for you. Not tested with modern189 and Java 25.
+
+### Changed
+
+- **Time Changer** is a slider: any time of day, in quarter hours, instead of five choices. A time picked before
+  goes back to noon.
+
 ## 0.2.0
 
 ### Install

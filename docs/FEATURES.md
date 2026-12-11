@@ -58,7 +58,7 @@ in `config/corvid.json`. The keys are under **Corvid** in Controls.
 | Screenshot to Clipboard | F2 also copies the picture, ready to paste, and says so in a toast | |
 | Compact Chat | The same message again shows as (x2), (x3) instead of new lines | yes |
 | Chat Mentions | Messages with your name get a coloured mark and a sound (not your own) | |
-| Time Changer | Morning, noon, sunset, night or sunrise on your screen only | |
+| Time Changer | Any time of day on your screen only: a slider from 0:00 to 24:00, in quarter hours | |
 | Weather Changer | Clear, rain or thunder on your screen only | |
 | Hit Particles | Sharpness and critical particles on every hit, up to 5 times | |
 | Nick Hider | Your name in chat shows as You, Player or Me | |
@@ -90,12 +90,14 @@ in `config/corvid.json`. The keys are under **Corvid** in Controls.
 | Cape | A cape on yourself that only you see: Corvid's, or your own `config/corvid/cape.png` (64x32). Needs Skin Customization → Cape on | |
 | Hide Achievements | No achievement pop-ups in the corner | |
 | Old Animations | 1.7's block hit: a swing in progress keeps moving your sword while it blocks. Only what you see; nothing extra is sent | |
+| Rounded Chat | Chat on one panel with rounded corners: opacity, corner size, padding, an accent line, text shadow | yes |
+| HD Font | Smooth, sharp text everywhere Minecraft writes (menus, chat, HUD, nametags, signs, books) in a font from your computer: Segoe UI, Arial, Verdana, Tahoma, Calibri, Consolas or Dialog; bold, size. Characters Minecraft draws from its Unicode pages, and the Unicode font option, stay as they were | yes |
 
 ## Theme
 
 By default: black buttons and panels, a red outline with a soft glow, a gradient towards red at the bottom, a slow
 pulse. Everything is a setting: accent colour (any hue) and saturation, background brightness, gradient on/off and
-strength, glow on/off and size, outline opacity, animation (none, pulse, rainbow, wave) and its speed, rounded
+strength, glow on/off and size, outline opacity, panel opacity and button and slider opacity, animation (none, pulse, rainbow, wave) and its speed, rounded
 corners, whether Minecraft's own buttons and sliders (title screen, pause menu, options, the language button) use it
 too, and whether the menus get Corvid's art: a night panorama with a red moon on the title screen, the CORVID logo,
 a background picture instead of dirt in menus outside a world, and a dark weave instead of dirt behind lists. The

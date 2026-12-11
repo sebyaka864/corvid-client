@@ -22,6 +22,8 @@ public final class Theme extends Module {
     public final Setting animation = add(Setting.choice("animation", "Animation", 1, "None", "Pulse", "Rainbow", "Wave"));
     public final Setting speed = add(Setting.number("speed", "Animation speed", 1, 0.25, 3, 0.25));
     public final Setting rounded = add(Setting.bool("rounded", "Rounded corners", true));
+    public final Setting panelOpacity = add(Setting.number("panelopacity", "Panel opacity (%)", 94, 10, 100, 2));
+    public final Setting buttonOpacity = add(Setting.number("buttonopacity", "Button and slider opacity (%)", 94, 10, 100, 2));
     public final Setting buttons = add(Setting.bool("buttons", "Theme Minecraft's buttons and sliders", true));
     public final Setting menus = add(Setting.bool("menus", "Corvid panorama, logo and menu backgrounds", true));
 
@@ -66,6 +68,11 @@ public final class Theme extends Module {
         return Render.mix(backgroundTop(), Render.withAlpha(accent(), 0xF0), strength);
     }
 
+    /** The colour with the chosen opacity (panels or buttons); Minecraft's own when the theme is off. */
+    private int opacity(int color, Setting setting) {
+        return enabled() ? Render.withAlpha(color, (int) Math.round(setting.get() * 2.55)) : color;
+    }
+
     public boolean round() {
         return !enabled() || rounded.on();
     }
@@ -85,7 +92,7 @@ public final class Theme extends Module {
         if (enabled() && glow.on() && active && hover) {
             Render.glow(x, y, x + w, y + h, accent, (int) glowSize.get(), 0.4f * pulse());
         }
-        Render.box(x, y, x + w, y + h, backgroundTop(), backgroundBottom(), round());
+        Render.box(x, y, x + w, y + h, opacity(backgroundTop(), buttonOpacity), opacity(backgroundBottom(), buttonOpacity), round());
         int fill = x + 1 + Math.round((w - 2) * Math.max(0, Math.min(1, value)));
         Render.gradientH(x + 1, y + 1, fill, y + h - 1, Render.alpha(accent, 0.15f), Render.alpha(accent, 0.55f));
         Render.outline(x, y, x + w, y + h, Render.alpha(accent, hover ? 1 : (float) (enabled() ? outline.get() / 100 : 0.85)), round());
@@ -113,7 +120,7 @@ public final class Theme extends Module {
         if (enabled() && glow.on()) {
             Render.glow(x1, y1, x2, y2, accent(), (int) glowSize.get() + 2, 0.35f * pulse());
         }
-        Render.box(x1, y1, x2, y2, backgroundTop(), backgroundBottom(), round());
+        Render.box(x1, y1, x2, y2, opacity(backgroundTop(), panelOpacity), opacity(backgroundBottom(), panelOpacity), round());
         Render.outline(x1, y1, x2, y2, Render.alpha(accent(), (float) outline.get() / 100), round());
     }
 
@@ -128,7 +135,7 @@ public final class Theme extends Module {
         if (enabled() && glow.on() && active) {
             Render.glow(x, y, x + w, y + h, accent, (int) glowSize.get(), (hover ? 0.55f : 0.3f) * pulse());
         }
-        Render.box(x, y, x + w, y + h, top, bottom, round());
+        Render.box(x, y, x + w, y + h, opacity(top, buttonOpacity), opacity(bottom, buttonOpacity), round());
         float edge = (float) (enabled() ? outline.get() / 100 : 0.85);
         Render.outline(x, y, x + w, y + h, Render.alpha(accent, hover ? 1 : edge), round());
         int color = !active ? 0xFF8A8A92 : hover ? Render.mix(0xFFFFFFFF, accent, 0.25f) : 0xFFF2F2F2;
