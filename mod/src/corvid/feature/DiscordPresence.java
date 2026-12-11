@@ -30,8 +30,11 @@ public final class DiscordPresence extends Module {
         category = "Utility";
     }
 
-    @Override
-    public void tick() {
+    /** Every client tick, in a world or not (modules only tick in a world), from corvid.Events. */
+    public void update() {
+        if (!enabled() && (thread == null || !thread.isAlive())) {
+            return;
+        }
         String now;
         if (mc.theWorld == null) {
             now = "";
@@ -106,9 +109,8 @@ public final class DiscordPresence extends Module {
                         command.add("args", args);
                         write(pipe, 1, command.toString());
                         String reply = read(pipe);
-                        if (reply.contains("\"evt\":\"ERROR\"")) {
-                            System.out.println("[corvid] Discord presence refused: " + reply);
-                        }
+                        System.out.println(reply.contains("\"evt\":\"ERROR\"") ? "[corvid] Discord presence refused: " + reply
+                                : "[corvid] Discord presence shown: " + (place.isEmpty() ? "menus" : place));
                         sent = key;
                     }
                 }

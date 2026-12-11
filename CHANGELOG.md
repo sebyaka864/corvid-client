@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.2
+
+### Fixed
+
+- Discord presence only started once you were in a world, and stayed on the last server after you left: it now shows
+  from the menus on and follows you back to them. The game log says what it showed ("Discord presence shown").
+
 ## 0.9.1
 
 ### Fixed

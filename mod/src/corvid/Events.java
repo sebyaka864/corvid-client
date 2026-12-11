@@ -284,6 +284,7 @@ public final class Events {
             return;
         }
         Combat.tick();
+        Modules.discord.update();
         if (mc.theWorld == null) {
             return;
         }
