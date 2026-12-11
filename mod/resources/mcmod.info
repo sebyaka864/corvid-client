@@ -1,9 +1,10 @@
 [{
   "modid": "corvid",
   "name": "Corvid",
-  "description": "HUD mods (FPS, CPS, keystrokes, armor, potions, coordinates and more) you place with the HUD editor, toggle sprint and sneak, zoom, fullbright, a custom crosshair and block outline. Right Shift opens the menu. Client only: servers see a normal Forge client.",
+  "description": "A PvP client on modern189: HUD mods you place with the HUD editor, toggle sprint and sneak, zoom, 1.7 block hits, a themed menu with its own panorama and logo, scoreboard and chat tools, waypoints, profiles. Fair play only. Right Shift opens the menu. Client only: servers see a normal Forge client.",
   "version": "${version}",
   "mcversion": "1.8.9",
   "url": "https://github.com/sebyaka864/corvid-client",
+  "logoFile": "/pack.png",
   "authorList": ["modern189"]
 }]

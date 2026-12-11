@@ -30,7 +30,64 @@ public final class Menus {
         }
     }
 
+    private static final String[] SPLASHES = {
+        "Caw!", "Built on modern189!", "Java 25 inside!", "Fair play only!", "Now with crows!", "No reach, just skill!",
+        "Right Shift!", "Fly with the flock!", "Shadows and feathers!", "Sharp beak, clean hits!", "Block hits like 1.7!",
+        "Seventy-odd modules!", "Ad-free, always!", "The red moon rises!", "Keep your combo!", "Nevermore lag!",
+        "Feathers, not cheats!", "Watch the sky!", "Clever as a crow!", "One click, one hit!",
+    };
+    private static final java.util.Random RANDOM = new java.util.Random();
+    private static Object splashed;
+
     private Menus() {
+    }
+
+    /** A Corvid splash under the logo, chosen once per title screen. */
+    public static void splash(GuiScreen menu) {
+        if (!on() || menu == splashed) {
+            return;
+        }
+        splashed = menu;
+        for (String name : new String[] {"field_73975_c", "splashText"}) {
+            try {
+                java.lang.reflect.Field f = net.minecraft.client.gui.GuiMainMenu.class.getDeclaredField(name);
+                f.setAccessible(true);
+                f.set(menu, SPLASHES[RANDOM.nextInt(SPLASHES.length)]);
+                return;
+            } catch (NoSuchFieldException e) {
+                continue;
+            } catch (IllegalAccessException e) {
+                return;
+            }
+        }
+    }
+
+    /** The window's title and the crow icon. */
+    public static void window() {
+        org.lwjgl.opengl.Display.setTitle("Corvid Client 1.8.9");
+        java.util.List<java.nio.ByteBuffer> icons = new java.util.ArrayList<java.nio.ByteBuffer>();
+        for (int size : new int[] {16, 32, 64}) {
+            try (java.io.InputStream in = Menus.class.getResourceAsStream("/assets/corvid/textures/gui/icon_" + size + ".png")) {
+                if (in == null) {
+                    continue;
+                }
+                java.awt.image.BufferedImage image = javax.imageio.ImageIO.read(in);
+                java.nio.ByteBuffer pixels = java.nio.ByteBuffer.allocateDirect(size * size * 4);
+                for (int y = 0; y < size; y++) {
+                    for (int x = 0; x < size; x++) {
+                        int c = image.getRGB(x, y);
+                        pixels.put((byte) (c >> 16)).put((byte) (c >> 8)).put((byte) c).put((byte) (c >>> 24));
+                    }
+                }
+                pixels.flip();
+                icons.add(pixels);
+            } catch (java.io.IOException e) {
+                System.out.println("[corvid] icon " + size + ": " + e);
+            }
+        }
+        if (!icons.isEmpty()) {
+            org.lwjgl.opengl.Display.setIcon(icons.toArray(new java.nio.ByteBuffer[0]));
+        }
     }
 
     private static boolean on() {

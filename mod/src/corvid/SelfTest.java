@@ -66,6 +66,11 @@ final class SelfTest {
                     mc.displayGuiScreen(menu);
                 } else if (ticks == 55) {
                     screenshot("corvid-mainmenu.png");
+                    Field splash = net.minecraft.client.gui.GuiMainMenu.class.getDeclaredField("field_73975_c");
+                    splash.setAccessible(true);
+                    String text = (String) splash.get(mc.currentScreen), title = org.lwjgl.opengl.Display.getTitle();
+                    result("branding", "Corvid Client 1.8.9".equals(title) && text != null && !text.isEmpty(),
+                            "window \"" + title + "\", splash \"" + text + "\"");
                     result("menu-art", corvid.theme.ThemedButtons.drawn > 0 && Failures.count == 0,
                             "main menu, options and controls drawn without a world, " + corvid.theme.ThemedButtons.drawn
                             + " themed buttons and sliders");
@@ -126,6 +131,7 @@ final class SelfTest {
     private boolean run(int step) throws Exception {
         switch (step) {
             case 1:
+                mc.gameSettings.pauseOnLostFocus = false;
                 for (Module module : Modules.all) {
                     module.setEnabled(true);
                 }
@@ -154,6 +160,7 @@ final class SelfTest {
                 result("screens", Failures.count == 0, "HUD editor, menu and settings drawn, " + Failures.count + " failures");
                 break;
             case 50: {
+                mc.displayGuiScreen(null);
                 KeyBinding sprint = mc.gameSettings.keyBindSprint;
                 Modules.toggleSprint.pressed(sprint.getKeyCode());
                 Modules.toggleSprint.apply();
@@ -272,6 +279,8 @@ final class SelfTest {
                 break;
             }
             case 100: {
+                mc.displayGuiScreen(null);
+                Modules.fullbright.tick();
                 float bright = mc.gameSettings.gammaSetting;
                 for (Module module : Modules.all) {
                     module.setEnabled(false);

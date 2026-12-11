@@ -19,8 +19,9 @@ import javax.imageio.ImageIO;
 
 /**
  * Draws the client's menu art into mod/resources/assets/corvid/textures/gui: the six panorama faces (a night sky with
- * a red moon over dark mountains), the logo in the layout of Minecraft's title texture, the menu background and the
- * list tile. Everything is computed, so it can be changed here and drawn again:
+ * a red moon over dark mountains), the logo in the layout of Minecraft's title texture, the menu background, the
+ * list tile, the window icons and the Mods list's picture (pack.png at the root of the resources). Everything is
+ * computed, so it can be changed here and drawn again:
  * java tools/MenuArt.java mod/resources/assets/corvid/textures/gui
  */
 public class MenuArt {
@@ -43,6 +44,11 @@ public class MenuArt {
         ImageIO.write(background(), "png", new File(out, "background.png"));
         ImageIO.write(tile(), "png", new File(out, "tile.png"));
         ImageIO.write(logo(), "png", new File(out, "logo.png"));
+        for (int size : new int[] {16, 32, 64}) {
+            ImageIO.write(icon(size), "png", new File(out, "icon_" + size + ".png"));
+        }
+        File resources = out.getAbsoluteFile().getParentFile().getParentFile().getParentFile().getParentFile();
+        ImageIO.write(wordmark(), "png", new File(resources, "pack.png"));
     }
 
     /** Faces as Minecraft draws them: 0 ahead, 1 right, 2 behind, 3 left, 4 up, 5 down. */
@@ -260,9 +266,6 @@ public class MenuArt {
             letters.add(new Area(pen.createStrokedShape(p)));
             x += w + gap;
         }
-        Rectangle2D o = hole.getBounds2D();
-        Shape eye = crowEye(o.getX() + o.getWidth() * 0.06, o.getY() + o.getHeight() * 0.06, o.getWidth() * 0.86, o.getHeight() * 0.86);
-        Area crow = crow(o.getX() + o.getWidth() * 0.06, o.getY() + o.getHeight() * 0.06, o.getWidth() * 0.86, o.getHeight() * 0.86);
 
         for (int i = 10; i >= 1; i--) {
             g.setColor(new Color(255, 40, 60, 7));
@@ -283,6 +286,29 @@ public class MenuArt {
         g.draw(letters.createTransformedArea(AffineTransform.getTranslateInstance(0, 5)));
         g.setClip(clip);
 
+        crowDisc(g, hole);
+        g.dispose();
+
+        BufferedImage image = new BufferedImage(256 * unit, 256 * unit, BufferedImage.TYPE_INT_ARGB);
+        int half = 155 * unit;
+        for (int y = 0; y < height; y++) {
+            for (int px = 0; px < width; px++) {
+                int c = full.getRGB(px, y);
+                if (px < half) {
+                    image.setRGB(px, y, c);
+                } else {
+                    image.setRGB(px - half, y + 45 * unit, c);
+                }
+            }
+        }
+        return image;
+    }
+
+    /** The crow in a disc: black, backlit by a red glow behind its head, its eye glowing, smoke at its feet. */
+    static void crowDisc(Graphics2D g, Shape hole) {
+        Rectangle2D o = hole.getBounds2D();
+        Shape eye = crowEye(o.getX() + o.getWidth() * 0.06, o.getY() + o.getHeight() * 0.06, o.getWidth() * 0.86, o.getHeight() * 0.86);
+        Area crow = crow(o.getX() + o.getWidth() * 0.06, o.getY() + o.getHeight() * 0.06, o.getWidth() * 0.86, o.getHeight() * 0.86);
         g.setPaint(new RadialGradientPaint((float) (o.getX() + o.getWidth() * 0.62), (float) (o.getY() + o.getHeight() * 0.36), (float) o.getWidth() * 0.7f,
                 new float[] {0, 0.35f, 0.75f, 1}, new Color[] {new Color(255, 120, 110), new Color(205, 34, 48),
                 new Color(70, 6, 16), new Color(12, 2, 4)}));
@@ -314,20 +340,31 @@ public class MenuArt {
         g.setColor(new Color(255, 225, 225));
         g.fill(new Ellipse2D.Double(e.getCenterX() - 1, e.getCenterY() - 1.5, 2.2, 2.2));
         g.setClip(outside);
-        g.dispose();
+    }
 
-        BufferedImage image = new BufferedImage(256 * unit, 256 * unit, BufferedImage.TYPE_INT_ARGB);
-        int half = 155 * unit;
-        for (int y = 0; y < height; y++) {
-            for (int px = 0; px < width; px++) {
-                int c = full.getRGB(px, y);
-                if (px < half) {
-                    image.setRGB(px, y, c);
-                } else {
-                    image.setRGB(px - half, y + 45 * unit, c);
-                }
-            }
-        }
+    /** The window icon: the crow disc, size pixels square. */
+    static BufferedImage icon(int size) {
+        BufferedImage image = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = image.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        float edge = Math.max(1, size / 16f);
+        Ellipse2D disc = new Ellipse2D.Float(edge, edge, size - 2 * edge, size - 2 * edge);
+        g.setColor(new Color(130, 12, 30));
+        g.fill(new Ellipse2D.Float(0, 0, size, size));
+        crowDisc(g, disc);
+        g.dispose();
+        return image;
+    }
+
+    /** The logo's wide picture, without the title texture's layout, for the Mods list. */
+    static BufferedImage wordmark() {
+        BufferedImage logo = logo();
+        int unit = 4, half = 155 * unit, height = 44 * unit;
+        BufferedImage image = new BufferedImage(2 * half, height, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = image.createGraphics();
+        g.drawImage(logo, 0, 0, half, height, 0, 0, half, height, null);
+        g.drawImage(logo, half, 0, 2 * half, height, 0, 45 * unit, half, 45 * unit + height, null);
+        g.dispose();
         return image;
     }
 

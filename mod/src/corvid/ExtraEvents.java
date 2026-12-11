@@ -147,6 +147,9 @@ public final class ExtraEvents {
 
     @SubscribeEvent
     public void onGuiInit(GuiScreenEvent.InitGuiEvent.Post event) {
+        if (event.gui instanceof GuiMainMenu) {
+            corvid.theme.Menus.splash(event.gui);
+        }
         if (event.gui instanceof GuiMainMenu || event.gui instanceof GuiIngameMenu) {
             event.buttonList.add(new GuiButton(CORVID_BUTTON, 6, 6, 70, 20, "Corvid"));
         }

@@ -1,8 +1,16 @@
 # Changelog
 
-## 0.2.0 (not released yet)
+## 0.2.0
+
+### Install
+
+Already have Corvid: the launcher updates it at the next **Play**. New: download `corvid-launcher.exe` below and start
+it. It uses modern189 1.0.0, the base's first stable release.
 
 ### Added
+
+- **Old Animations**: 1.7's block hit, your sword keeps swinging while you block. Only the look changes; nothing more
+  is sent to the server.
 
 - **Scoreboard**: hide the sidebar or only its red numbers, change its size and background.
 - **Tab List**: change the player list's size or move it down.
@@ -13,7 +21,9 @@
 
 ### Changed
 
-- A new logo on the title screen: CORVID in rounded red letters, with a shadowy black crow inside the O, backlit in red, its eye glowing.
+- A new logo on the title screen: CORVID in rounded red letters, with a shadowy black crow inside the O, backlit in
+  red, its eye glowing. The Mods list shows it too.
+- The window is called Corvid Client 1.8.9 and has a crow icon; the title screen has Corvid's own splash texts.
 
 Ping in milliseconds in the tab list and an inventory that stays centred with potion effects are not added: modern189's
 NineFix already does both (`pingNumbers`, `noPotionShift`).

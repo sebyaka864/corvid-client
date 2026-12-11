@@ -40,6 +40,11 @@ public final class CorvidMod {
         }
         Display.setTitle("Corvid 1.8.9");
         corvid.theme.Menus.ready = true;
+        try {
+            corvid.theme.Menus.window();
+        } catch (RuntimeException | LinkageError e) {
+            System.out.println("[corvid] window title and icon: " + e);
+        }
         SelfTest.registerIfAsked();
     }
 }

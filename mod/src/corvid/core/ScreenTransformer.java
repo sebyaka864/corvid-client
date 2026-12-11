@@ -35,7 +35,13 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
 
     @Override
     public byte[] transform(String name, String transformedName, byte[] bytes) {
-        if (bytes == null || transformedName == null || !transformedName.startsWith("net.minecraft.client.gui.")) {
+        if (bytes == null || transformedName == null) {
+            return bytes;
+        }
+        if (transformedName.equals("net.minecraft.client.renderer.ItemRenderer")) {
+            return itemRenderer(bytes);
+        }
+        if (!transformedName.startsWith("net.minecraft.client.gui.")) {
             return bytes;
         }
         try {
@@ -92,6 +98,67 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             System.out.println("[corvid] " + transformedName + " left as it was: " + t);
             return bytes;
         }
+    }
+
+    /**
+     * Blocking draws the sword with transformFirstPersonItem(equip, 0): the 0 becomes OldAnimations.blockSwing(swing),
+     * the player's swing progress, which renderItemInFirstPerson stored in a local after getSwingProgress.
+     */
+    private static byte[] itemRenderer(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, ClassReader.EXPAND_FRAMES);
+            int changes = 0;
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (!(m.name.equals("func_78440_a") || m.name.equals("renderItemInFirstPerson")) || !m.desc.equals("(F)V")) {
+                    continue;
+                }
+                int swing = -1;
+                for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+                    if (swing < 0 && insn instanceof MethodInsnNode
+                            && (((MethodInsnNode) insn).name.equals("func_70678_g") || ((MethodInsnNode) insn).name.equals("getSwingProgress"))
+                            && insn.getNext() != null && insn.getNext().getOpcode() == FSTORE) {
+                        swing = ((VarInsnNode) insn.getNext()).var;
+                    }
+                    if (swing >= 0 && insn.getOpcode() == FCONST_0 && isCall(insn.getNext(), "func_178096_b", "transformFirstPersonItem")
+                            && isCall(next(next(insn.getNext())), "func_178103_d", "doBlockTransformations")) {
+                        InsnList load = new InsnList();
+                        load.add(new VarInsnNode(FLOAD, swing));
+                        load.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/OldAnimations", "blockSwing", "(F)F", false));
+                        AbstractInsnNode zero = insn, last = load.getLast();
+                        m.instructions.insert(zero, load);
+                        m.instructions.remove(zero);
+                        insn = last;
+                        changes++;
+                    }
+                }
+            }
+            if (changes != 1) {
+                System.out.println("[corvid] ItemRenderer left as it was: " + changes + " block sites");
+                return bytes;
+            }
+            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            node.accept(writer);
+            System.out.println("[corvid] old animations in ItemRenderer");
+            return writer.toByteArray();
+        } catch (Throwable t) {
+            System.out.println("[corvid] ItemRenderer left as it was: " + t);
+            return bytes;
+        }
+    }
+
+    /** The next instruction that is code, skipping labels and line numbers. */
+    private static AbstractInsnNode next(AbstractInsnNode insn) {
+        AbstractInsnNode n = insn == null ? null : insn.getNext();
+        while (n != null && n.getOpcode() < 0) {
+            n = n.getNext();
+        }
+        return n;
+    }
+
+    private static boolean isCall(AbstractInsnNode insn, String srg, String name) {
+        return insn instanceof MethodInsnNode && (((MethodInsnNode) insn).name.equals(srg) || ((MethodInsnNode) insn).name.equals(name));
     }
 
     private static boolean contains(byte[] bytes, String text) {

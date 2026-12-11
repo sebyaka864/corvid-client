@@ -89,6 +89,7 @@ in `config/corvid.json`. The keys are under **Corvid** in Controls.
 | Low Fire | The fire on your screen when you burn sits lower, so it covers less | |
 | Cape | A cape on yourself that only you see: Corvid's, or your own `config/corvid/cape.png` (64x32). Needs Skin Customization → Cape on | |
 | Hide Achievements | No achievement pop-ups in the corner | |
+| Old Animations | 1.7's block hit: a swing in progress keeps moving your sword while it blocks. Only what you see; nothing extra is sent | |
 
 ## Theme
 
@@ -99,7 +100,8 @@ corners, whether Minecraft's own buttons and sliders (title screen, pause menu, 
 too, and whether the menus get Corvid's art: a night panorama with a red moon on the title screen, the CORVID logo,
 a background picture instead of dirt in menus outside a world, and a dark weave instead of dirt behind lists. The
 art is drawn by `tools/MenuArt.java` (`java tools/MenuArt.java mod/resources/assets/corvid/textures/gui`); a resource
-pack can replace it (`assets/corvid/textures/gui/`).
+pack can replace it (`assets/corvid/textures/gui/`). With the menu art on, the title screen also shows Corvid's own
+splash texts. The window is always called Corvid Client 1.8.9, with a crow icon.
 
 Only Minecraft's own buttons and sliders are restyled; buttons other mods draw themselves keep their look. Sliders
 still move the same way (their own code runs, only the drawing is Corvid's). The hooks are a small coremod in the

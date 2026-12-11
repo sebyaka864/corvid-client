@@ -9,6 +9,7 @@ import corvid.feature.BossBar;
 import corvid.feature.Cape;
 import corvid.feature.HideAchievements;
 import corvid.feature.LowFire;
+import corvid.feature.OldAnimations;
 import corvid.feature.Scoreboard;
 import corvid.feature.TabList;
 import corvid.feature.BlockOutline;
@@ -118,6 +119,7 @@ public final class Modules {
     public static final ChatCopy chatCopy = new ChatCopy();
     public static final Scoreboard scoreboard = new Scoreboard();
     public static final TabList tabList = new TabList();
+    public static final OldAnimations oldAnimations = new OldAnimations();
     public static final LowFire lowFire = new LowFire();
     public static final BossBar bossBar = new BossBar();
 
@@ -129,7 +131,7 @@ public final class Modules {
             new HealthHud(), new CustomTextHud(), new LightLevelHud(), new EntityCountHud(), frameGraph, hurtCam, hitSounds, fog, ownNametag,
             soundFilter, friends, reconnect, new DurabilityWarning(), foodTooltip, chatCopy, scoreboard, tabList, lowFire, bossBar,
             new Cape(), new HideAchievements(),
-            toggleSprint, zoom, staticFov, crosshair, outline, particles, theme, menuBlur, motionBlur, fullbright,
+            toggleSprint, oldAnimations, zoom, staticFov, crosshair, outline, particles, theme, menuBlur, motionBlur, fullbright,
             cleanScreen, damageTint, tntTimer, time, weather, timestamps, compactChat, mentions, chatFilter, chatToggle,
             shareCoordinates, nickHider, waypoints, durability, clipboard, new DeathPosition(), new BackgroundFps())));
 
