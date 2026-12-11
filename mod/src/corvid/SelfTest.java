@@ -66,9 +66,7 @@ final class SelfTest {
                     mc.displayGuiScreen(menu);
                 } else if (ticks == 55) {
                     screenshot("corvid-mainmenu.png");
-                    Field splash = net.minecraft.client.gui.GuiMainMenu.class.getDeclaredField("field_73975_c");
-                    splash.setAccessible(true);
-                    String text = (String) splash.get(mc.currentScreen), title = org.lwjgl.opengl.Display.getTitle();
+                    String text = corvid.theme.Menus.splash, title = org.lwjgl.opengl.Display.getTitle();
                     result("branding", "Corvid Client 1.8.9".equals(title) && text != null && !text.isEmpty(),
                             "window \"" + title + "\", splash \"" + text + "\"");
                     result("menu-art", corvid.theme.ThemedButtons.drawn > 0 && Failures.count == 0,
@@ -163,6 +161,10 @@ final class SelfTest {
                 break;
             case 46:
                 screenshot("corvid-settings.png");
+                mc.displayGuiScreen(new corvid.gui.OptionsScreen(null, false));
+                break;
+            case 48:
+                screenshot("corvid-client-options.png");
                 mc.displayGuiScreen(null);
                 result("screens", Failures.count == 0, "HUD editor, menu and settings drawn, " + Failures.count + " failures");
                 break;

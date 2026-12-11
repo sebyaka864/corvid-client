@@ -5,8 +5,14 @@ The client mod (`mod/`, `corvid-<version>.jar`) on top of modern189, installed a
 
 **Right Shift** opens the menu: tabs (All, HUD, PvP, Visual, Chat, Utility) on the left, a search box (just start
 typing), every module as a card; a click switches it, the dots (or a right-click) open its options. **Theme** opens
-the look of the client, **Profiles** saves whole setups (every module, HUD place and option) under a name to load
-back later, in `config/corvid-profiles`. The main menu and the pause menu have a **Corvid** button too. Short
+the look of the client, **Profiles** opens Corvid Options on its Profiles tab. With **Enhanced mod sorting** on,
+switched-on modules come first. The pause menu has a **Corvid** button too.
+
+**Corvid Options** (on the title screen) has two tabs. **Settings**: pages General, Graphics and Menus (switches,
+sliders, choices and keys for the client's own options, such as the menu key, the font, menu blur, menu animations and
+their speed) with a search box. **Profiles**: your saved setups as cards (load, copy, delete), New Profile saves every
+module, HUD place and option under a name, Open Folder opens `config/corvid-profiles`, and Profile Settings sets the
+look of every HUD module at once (text colour and shadow, background, its colour, opacity, corners, border). Short
 notices (a waypoint added, a profile loaded, a module that switched itself off) show as toasts in the bottom-right
 corner. **Edit HUD Layout** shows every HUD module: drag them where you want, scroll over one to resize it,
 right-click for its options; they snap to the screen's edges and centre (hold Shift not to snap). Everything is saved
@@ -95,8 +101,10 @@ corners, whether Minecraft's own buttons and sliders (title screen, pause menu, 
 too, and whether the menus get Corvid's art: a night panorama with a red moon on the title screen, the CORVID logo,
 a background picture instead of dirt in menus outside a world, and a dark weave instead of dirt behind lists. The
 art is drawn by `tools/MenuArt.java` (`java tools/MenuArt.java mod/resources/assets/corvid/textures/gui`); a resource
-pack can replace it (`assets/corvid/textures/gui/`). With the menu art on, the title screen also shows Corvid's own
-splash texts. The window is always called Corvid Client 1.8.9, with a crow icon.
+pack can replace it (`assets/corvid/textures/gui/`). With the menu art on, the title screen gets Corvid's layout: the crow emblem,
+the CORVID wordmark and a Corvid splash line under it, Singleplayer, Multiplayer, Corvid Options beside Mods, Options
+beside Quit, a menu button top left and your head and name top right. Buttons other mods add stay where they put
+them. The window is always called Corvid Client 1.8.9, with a crow icon.
 
 Only Minecraft's own buttons and sliders are restyled; buttons other mods draw themselves keep their look. Sliders
 still move the same way (their own code runs, only the drawing is Corvid's). The hooks are a small coremod in the

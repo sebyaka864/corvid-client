@@ -51,7 +51,7 @@ public final class Config {
     private static void shareOldLook(JsonObject root) {
         JsonElement hud = root.get("hud");
         JsonElement old = hud != null && hud.isJsonObject() ? hud.getAsJsonObject().get("settings") : null;
-        if (old == null || !old.isJsonObject() || !old.getAsJsonObject().has("background")) {
+        if (old == null || !old.isJsonObject() || !old.getAsJsonObject().has("color")) {
             return;
         }
         for (HudModule module : Modules.hud()) {
@@ -193,6 +193,20 @@ public final class Config {
             return true;
         } catch (IOException | RuntimeException e) {
             System.out.println("[corvid] profile " + name + " unreadable: " + e);
+            return false;
+        }
+    }
+
+    public static File profilesFolder() {
+        return profiles;
+    }
+
+    public static boolean copyProfile(String from, String to) {
+        try {
+            java.nio.file.Files.copy(new File(profiles, profileName(from) + ".json").toPath(),
+                    new File(profiles, profileName(to) + ".json").toPath());
+            return true;
+        } catch (IOException | RuntimeException e) {
             return false;
         }
     }

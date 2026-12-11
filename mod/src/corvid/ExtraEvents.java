@@ -139,7 +139,9 @@ public final class ExtraEvents {
         if (event.gui instanceof GuiMainMenu) {
             corvid.theme.Menus.splash(event.gui);
         }
-        if (event.gui instanceof GuiMainMenu || event.gui instanceof GuiIngameMenu) {
+        if (event.gui instanceof GuiMainMenu && corvid.theme.TitleScreen.on()) {
+            corvid.theme.TitleScreen.layout((GuiMainMenu) event.gui, event.buttonList);
+        } else if (event.gui instanceof GuiMainMenu || event.gui instanceof GuiIngameMenu) {
             event.buttonList.add(new GuiButton(CORVID_BUTTON, 6, 6, 70, 20, "Corvid"));
         }
         if (Modules.reconnect.enabled()) {
@@ -152,7 +154,19 @@ public final class ExtraEvents {
     }
 
     @SubscribeEvent
+    public void onGuiDraw(GuiScreenEvent.DrawScreenEvent.Post event) {
+        if (event.gui instanceof GuiMainMenu && corvid.theme.TitleScreen.on()) {
+            corvid.theme.TitleScreen.draw((GuiMainMenu) event.gui);
+        }
+    }
+
+    @SubscribeEvent
     public void onGuiAction(GuiScreenEvent.ActionPerformedEvent.Pre event) {
+        if (event.button.id == corvid.theme.TitleScreen.OPTIONS && event.gui instanceof GuiMainMenu) {
+            mc.displayGuiScreen(new corvid.gui.OptionsScreen(event.gui, false));
+            event.setCanceled(true);
+            return;
+        }
         if (event.button.id == CORVID_BUTTON && (event.gui instanceof GuiMainMenu || event.gui instanceof GuiIngameMenu)) {
             mc.displayGuiScreen(new MenuScreen(event.gui));
             event.setCanceled(true);

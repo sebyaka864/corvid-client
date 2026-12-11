@@ -222,7 +222,7 @@ public class MenuArt {
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
         float s = 30, h = 150, top = (height - h) / 2f, gap = 30;
-        float[] widths = {130, 175, 130, 140, 30, 130};
+        float[] widths = {130, 140, 130, 140, 30, 130};
         float total = gap * (widths.length - 1);
         for (float w : widths) {
             total += w;

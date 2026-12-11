@@ -71,6 +71,10 @@ final class Draw {
 
     /** 0 to 1 over `ms` since `start`, easing out. */
     static float ease(long start, float ms) {
+        if (!Modules.theme.menuAnimations.on()) {
+            return 1;
+        }
+        ms /= (float) Modules.theme.menuSpeed.get();
         float t = Math.min(1, (System.currentTimeMillis() - start) / ms);
         return 1 - (1 - t) * (1 - t) * (1 - t);
     }

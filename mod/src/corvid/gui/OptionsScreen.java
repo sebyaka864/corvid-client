@@ -1,0 +1,638 @@
+package corvid.gui;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import org.lwjgl.input.Keyboard;
+import org.lwjgl.input.Mouse;
+import org.lwjgl.opengl.GL11;
+
+import corvid.Config;
+import corvid.Keys;
+import corvid.Module;
+import corvid.Modules;
+import corvid.Render;
+import corvid.Setting;
+import corvid.Toasts;
+import net.minecraft.client.audio.PositionedSoundRecord;
+import net.minecraft.client.gui.Gui;
+import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.client.gui.GuiTextField;
+import net.minecraft.client.gui.ScaledResolution;
+import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.client.settings.KeyBinding;
+import net.minecraft.util.MathHelper;
+import net.minecraft.util.ResourceLocation;
+
+/**
+ * Corvid Options, from the title screen: the client's own settings in pages (General, Graphics, Menus) with a search,
+ * and saved profiles with the HUD look every module gets. Each row is a module's switch, one of its settings or a key.
+ */
+public class OptionsScreen extends GuiScreen {
+    private static final ResourceLocation EMBLEM = new ResourceLocation("corvid", "textures/gui/emblem.png");
+    private static final String[] PAGES = {"General", "Graphics", "Menus"};
+    private static final String[] PROFILE_PAGES = {"Profiles", "New Profile", "Profile Settings", "Open Folder"};
+    private static final int SIDE = 84, HEADER = 50;
+    private static int page;
+    private static int profilePage;
+
+    private final GuiScreen parent;
+    private final long opened = System.currentTimeMillis();
+    private boolean profiles;
+    private GuiTextField search, name;
+    private final List<Row> rows = new ArrayList<Row>();
+    private List<String> saved = new ArrayList<String>();
+    private int scroll, contentHeight;
+    private Row dragging, binding;
+
+    /** A line of a page: a heading, a module's switch, a setting, or a key. */
+    private static final class Row {
+        final String label, note;
+        final Module module;
+        final Setting setting;
+        final KeyBinding key;
+        int y, h;
+
+        Row(String label, String note, Module module, Setting setting, KeyBinding key) {
+            this.label = label;
+            this.note = note;
+            this.module = module;
+            this.setting = setting;
+            this.key = key;
+        }
+
+        boolean heading() {
+            return module == null && setting == null && key == null;
+        }
+
+        boolean slider() {
+            return setting != null && setting.kind == Setting.Kind.NUMBER;
+        }
+
+        boolean shown() {
+            return setting == null || setting.shown();
+        }
+    }
+
+    public OptionsScreen(GuiScreen parent, boolean profiles) {
+        this.parent = parent;
+        this.profiles = profiles;
+    }
+
+    private static Row heading(String label) {
+        return new Row(label, null, null, null, null);
+    }
+
+    private static Row module(String label, String id) {
+        Module m = Modules.get(id);
+        return m == null ? null : new Row(label, null, m, null, null);
+    }
+
+    private static Row setting(String label, String moduleId, String settingId) {
+        return setting(label, null, moduleId, settingId);
+    }
+
+    private static Row setting(String label, String note, String moduleId, String settingId) {
+        Module m = Modules.get(moduleId);
+        if (m != null) {
+            for (Setting s : m.settings) {
+                if (s.id.equals(settingId)) {
+                    return new Row(label, note, null, s, null);
+                }
+            }
+        }
+        return null;
+    }
+
+    private static Row key(String label, KeyBinding key) {
+        return new Row(label, null, null, null, key);
+    }
+
+    private static List<Row> page(int i) {
+        List<Row> list = new ArrayList<Row>();
+        switch (i) {
+            case 0:
+                add(list, heading("General"), module("Reconnect Button", "reconnect"),
+                        setting("Hide Mods in F3", "hud", "hideInF3"), module("Copy Screenshots to Clipboard", "clipboard"),
+                        module("Toggle Sprint", "togglesprint"));
+                add(list, heading("Font"), module("Corvid Font", "hdfont"), setting("Font", "hdfont", "font"),
+                        setting("Bold", "hdfont", "bold"), setting("Font Size", "hdfont", "size"));
+                break;
+            case 1:
+                add(list, heading("Render Options"), module("Fullbright", "fullbright"), module("Low Fire", "lowfire"),
+                        module("Hide Achievements", "hideachievements"), module("Weather Changer", "weather"),
+                        module("Time Changer", "time"), module("Fog", "fog"), module("Motion Blur", "motionblur"),
+                        module("Old Animations", "oldanimations"));
+                add(list, heading("Unfocused FPS"), module("Limit Unfocused FPS", "backgroundfps"),
+                        setting("Unfocused FPS Limit", "backgroundfps", "limit"));
+                break;
+            default:
+                add(list, heading("Menus"), setting("Corvid Title Screen and Backgrounds", "theme", "menus"),
+                        module("Menu Background Blur", "menublur"), key("Mod Menu Keybind", Keys.menu),
+                        key("HUD Editor Keybind", Keys.hudEditor),
+                        setting("Enhanced Mod Sorting", "enabled modules first", "theme", "sorting"),
+                        setting("Themed Buttons", "theme", "buttons"), setting("Accent Colour", "theme", "hue"),
+                        setting("Rounded Corners", "theme", "rounded"));
+                add(list, heading("Animations"), setting("Menu Animations", "theme", "menuanimations"),
+                        setting("Menu Animation Speed", "theme", "menuspeed"));
+                break;
+        }
+        return list;
+    }
+
+    private static List<Row> profileLook() {
+        List<Row> list = new ArrayList<Row>();
+        add(list, heading("Text (every HUD module)"), setting("Text Shadow", "hud", "textshadow"),
+                setting("Text Colour", "hud", "textcolor"));
+        add(list, heading("Background (every HUD module)"), setting("Background", "hud", "background"),
+                setting("Background Colour", "hud", "bgcolor"), setting("Background Opacity", "hud", "bgopacity"),
+                setting("Rounded Corners", "hud", "radius"), setting("Accent Border", "hud", "border"));
+        return list;
+    }
+
+    private static void add(List<Row> list, Row... rows) {
+        for (Row r : rows) {
+            if (r != null) {
+                list.add(r);
+            }
+        }
+    }
+
+    private boolean profileLookShown() {
+        return profiles && profilePage == 2;
+    }
+
+    private void build() {
+        rows.clear();
+        String query = search == null ? "" : search.getText().trim().toLowerCase();
+        if (profiles) {
+            if (profileLookShown()) {
+                rows.addAll(profileLook());
+            }
+        } else if (!query.isEmpty()) {
+            for (int i = 0; i < PAGES.length; i++) {
+                for (Row r : page(i)) {
+                    if (!r.heading() && r.label.toLowerCase().contains(query)) {
+                        rows.add(r);
+                    }
+                }
+            }
+        } else {
+            rows.addAll(page(page));
+        }
+        int y = 0;
+        for (Row r : rows) {
+            if (!r.shown()) {
+                r.h = 0;
+                continue;
+            }
+            r.y = y;
+            r.h = r.heading() ? (y == 0 ? 14 : 20) : r.slider() ? 26 : 18;
+            y += r.h;
+        }
+        contentHeight = y;
+        scroll = MathHelper.clamp_int(scroll, 0, maxScroll());
+    }
+
+    @Override
+    public void initGui() {
+        Keyboard.enableRepeatEvents(true);
+        String old = search == null ? "" : search.getText();
+        search = new GuiTextField(0, fontRendererObj, width - 136, 33, 124, 12);
+        search.setEnableBackgroundDrawing(false);
+        search.setMaxStringLength(32);
+        search.setText(old);
+        String oldName = name == null ? "" : name.getText();
+        name = new GuiTextField(1, fontRendererObj, contentX() + 6, HEADER + 22, 160, 12);
+        name.setEnableBackgroundDrawing(false);
+        name.setMaxStringLength(32);
+        name.setText(oldName);
+        saved = Config.profiles();
+        build();
+    }
+
+    private int contentX() {
+        return 12 + SIDE + 10;
+    }
+
+    private int contentW() {
+        return width - contentX() - 14;
+    }
+
+    private int contentH() {
+        return height - HEADER - 8;
+    }
+
+    private int maxScroll() {
+        return Math.max(0, contentHeight - contentH());
+    }
+
+    private int animTop() {
+        return Math.round((1 - Draw.ease(opened, 200)) * 10);
+    }
+
+    @Override
+    public void drawScreen(int mouseX, int mouseY, float partialTicks) {
+        build();
+        drawDefaultBackground();
+        Render.gradient(0, 0, width, height, mc.theWorld != null ? 0xC0000000 : 0x70000000, mc.theWorld != null ? 0xE0000000 : 0xA0000000);
+        int accent = Draw.accent(), a = animTop();
+        GlStateManager.pushMatrix();
+        GlStateManager.translate(0, a, 0);
+        mouseY -= a;
+
+        GlStateManager.enableBlend();
+        GlStateManager.color(1, 1, 1, 1);
+        mc.getTextureManager().bindTexture(EMBLEM);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
+        Gui.drawModalRectWithCustomSizedTexture(10, 6, 0, 0, 20, 20, 20, 20);
+        GlStateManager.pushMatrix();
+        GlStateManager.translate(34, 10, 0);
+        GlStateManager.scale(1.5f, 1.5f, 1);
+        Draw.text("CORVID CLIENT", 0, 0, Draw.TEXT);
+        GlStateManager.popMatrix();
+        boolean closeHover = mouseX >= width - 24 && mouseX < width - 8 && mouseY >= 6 && mouseY < 22;
+        Render.box(width - 24, 6, width - 8, 22, closeHover ? 0x50FFFFFF : 0x30000000, closeHover ? 0x50FFFFFF : 0x30000000, true);
+        Render.outline(width - 24, 6, width - 8, 22, 0x60FFFFFF, true);
+        Draw.centered("×", width - 16, 10, Draw.TEXT);
+
+        tab(12, 30, "Settings", !profiles, mouseX, mouseY);
+        tab(12 + 84, 30, "Profiles", profiles, mouseX, mouseY);
+        if (!profiles) {
+            Render.box(width - 140, 29, width - 10, 46, 0x50000000, 0x50000000, true);
+            Render.outline(width - 140, 29, width - 10, 46, search.isFocused() ? accent : 0x40FFFFFF, true);
+            if (search.getText().isEmpty() && !search.isFocused()) {
+                Draw.text("Search...", width - 136, 33, 0xFF6A6A72);
+            }
+            search.drawTextBox();
+        }
+
+        String[] side = profiles ? PROFILE_PAGES : PAGES;
+        int selected = profiles ? profilePage : search.getText().isEmpty() ? page : -1;
+        if (!profiles) {
+            Draw.centered("Overview", 12 + SIDE / 2, HEADER + 2, Draw.WEAK);
+        }
+        for (int i = 0; i < side.length; i++) {
+            int y = sideY(i);
+            boolean hover = mouseX >= 12 && mouseX < 12 + SIDE && mouseY >= y && mouseY < y + 16;
+            if (i == selected) {
+                Render.box(12, y, 12 + SIDE, y + 16, accent, Render.mix(accent, 0xFF000000, 0.25f), true);
+            } else if (hover) {
+                Render.box(12, y, 12 + SIDE, y + 16, 0x30FFFFFF, 0x30FFFFFF, true);
+            }
+            Draw.text(side[i], 18, y + 4, Draw.TEXT);
+        }
+
+        if (profiles && profilePage == 0) {
+            drawProfiles(mouseX, mouseY, accent);
+        } else if (profiles && profilePage == 1) {
+            drawNewProfile(accent);
+        } else {
+            drawRows(mouseX, mouseY, accent);
+        }
+        GlStateManager.popMatrix();
+    }
+
+    private void tab(int x, int y, String label, boolean active, int mouseX, int mouseY) {
+        int accent = Draw.accent();
+        boolean hover = mouseX >= x && mouseX < x + 80 && mouseY >= y && mouseY < y + 16;
+        if (active) {
+            Render.box(x, y, x + 80, y + 16, accent, Render.mix(accent, 0xFF000000, 0.25f), true);
+        } else {
+            Render.box(x, y, x + 80, y + 16, hover ? 0x40FFFFFF : 0x30000000, hover ? 0x40FFFFFF : 0x30000000, true);
+            Render.outline(x, y, x + 80, y + 16, 0x50FFFFFF, true);
+        }
+        Draw.centered(label, x + 40, y + 4, Draw.TEXT);
+    }
+
+    private int sideY(int i) {
+        return HEADER + (profiles ? 0 : 14) + i * 19;
+    }
+
+    private void drawRows(int mouseX, int mouseY, int accent) {
+        int x = contentX(), w = contentW(), top = HEADER;
+        scissor(x - 2, top + animTop(), w + 14, contentH());
+        for (Row r : rows) {
+            if (r.h == 0) {
+                continue;
+            }
+            int y = top + r.y - scroll;
+            if (y + r.h < top || y > top + contentH()) {
+                continue;
+            }
+            if (r.heading()) {
+                Draw.text(r.label, x, y + r.h - 12, Draw.WEAK);
+            } else if (r.slider()) {
+                Draw.text(r.label, x + 4, y + 2, Draw.TEXT);
+                String v = r.setting.display();
+                Draw.text(v, x + w - 6 - Draw.width(v), y + 2, Draw.WEAK);
+                float f = (float) ((r.setting.get() - r.setting.min) / (r.setting.max - r.setting.min));
+                int bx = x + 4, bw = w - 12, by = y + 16;
+                Render.box(bx, by, bx + bw, by + 3, 0xFF3A3A40, 0xFF3A3A40, true);
+                Render.box(bx, by, bx + Math.round(bw * f), by + 3, accent, accent, true);
+                int kx = bx + Math.round(bw * f);
+                Render.roundRect(kx - 4, by - 3, kx + 4, by + 6, 4, 0xFFFFFFFF);
+            } else if (r.key != null) {
+                Draw.text(r.label, x + 4, y + 5, Draw.TEXT);
+                String k = r == binding ? "> press a key <" : r.key.getKeyCode() <= 0 ? "None" : Keyboard.getKeyName(r.key.getKeyCode());
+                int kw = Math.max(70, Draw.width(k) + 12), kx = x + w - 6 - kw;
+                Render.box(kx, y + 1, kx + kw, y + 16, 0x50000000, 0x50000000, true);
+                Render.outline(kx, y + 1, kx + kw, y + 16, r == binding ? accent : 0x50FFFFFF, true);
+                Draw.centered(k, kx + kw / 2, y + 5, Draw.TEXT);
+            } else if (r.setting != null && r.setting.kind == Setting.Kind.CHOICE) {
+                Draw.text(r.label, x + 4, y + 5, Draw.TEXT);
+                int cw = 110, cx = x + w - 6 - cw;
+                Draw.text("‹", cx, y + 3, Draw.TEXT);
+                Draw.text("›", cx + cw - 4, y + 3, Draw.TEXT);
+                Draw.centered(Draw.fit(r.setting.display(), cw - 20), cx + cw / 2, y + 2, Draw.TEXT);
+                int n = r.setting.choices.length, seg = (cw - 20) / Math.max(1, n);
+                for (int i = 0; i < n; i++) {
+                    int sx = cx + 10 + i * seg;
+                    Draw.rect(sx + 1, y + 13, sx + seg - 1, y + 14, i == r.setting.index() ? accent : 0xFF4A4A52);
+                }
+            } else {
+                boolean on = r.module != null ? r.module.enabled() : r.setting.on();
+                Draw.toggle(x + 4, y + 4, on);
+                Draw.text(r.label, x + 30, y + 5, Draw.TEXT);
+                if (r.note != null) {
+                    Draw.small(r.note, x + 34 + Draw.width(r.label), y + 6, Draw.WEAK);
+                }
+            }
+        }
+        if (rows.isEmpty()) {
+            Draw.text(profiles ? "" : "Nothing matches \"" + search.getText() + "\"", x, top + 4, Draw.WEAK);
+        }
+        GL11.glDisable(GL11.GL_SCISSOR_TEST);
+        if (maxScroll() > 0) {
+            int track = contentH(), bar = Math.max(16, track * track / (track + maxScroll()));
+            int by = top + (track - bar) * scroll / maxScroll();
+            Render.box(width - 8, by, width - 5, by + bar, accent, accent, true);
+        }
+    }
+
+    private static final int CARD_W = 100, CARD_H = 72;
+
+    private int cardX(int i) {
+        int columns = Math.max(1, (contentW() + 8) / (CARD_W + 8));
+        return contentX() + i % columns * (CARD_W + 8);
+    }
+
+    private int cardY(int i) {
+        int columns = Math.max(1, (contentW() + 8) / (CARD_W + 8));
+        return HEADER + i / columns * (CARD_H + 8) - scroll;
+    }
+
+    private void drawProfiles(int mouseX, int mouseY, int accent) {
+        if (saved.isEmpty()) {
+            Draw.text("No profiles yet: New Profile saves your current setup.", contentX(), HEADER + 4, Draw.WEAK);
+            return;
+        }
+        for (int i = 0; i < saved.size(); i++) {
+            int x = cardX(i), y = cardY(i);
+            boolean hover = mouseX >= x && mouseX < x + CARD_W && mouseY >= y && mouseY < y + CARD_H;
+            Render.box(x, y, x + CARD_W, y + CARD_H, 0x60000000, 0x60000000, true);
+            Render.outline(x, y, x + CARD_W, y + CARD_H, hover ? accent : Render.alpha(accent, 0.5f), true);
+            Draw.centered(Draw.fit(saved.get(i), CARD_W - 8), x + CARD_W / 2, y + 5, Draw.TEXT);
+            GlStateManager.enableBlend();
+            GlStateManager.color(1, 1, 1, 1);
+            mc.getTextureManager().bindTexture(EMBLEM);
+            Gui.drawModalRectWithCustomSizedTexture(x + CARD_W / 2 - 14, y + 17, 0, 0, 28, 28, 28, 28);
+            String[] actions = {"Load", "Copy", "Delete"};
+            for (int k = 0; k < 3; k++) {
+                int ax = x + 4 + k * 32, ay = y + CARD_H - 16;
+                boolean on = mouseX >= ax && mouseX < ax + 30 && mouseY >= ay && mouseY < ay + 12;
+                Draw.small(actions[k], ax + (30 - (int) (Draw.width(actions[k]) * 0.75f)) / 2, ay + 3,
+                        on ? accent : Draw.WEAK);
+            }
+        }
+    }
+
+    private void drawNewProfile(int accent) {
+        int x = contentX();
+        Draw.text("Save everything you have set up now (modules, HUD places, options) under a name.", x, HEADER + 4, Draw.WEAK);
+        Render.box(x, HEADER + 18, x + 172, HEADER + 34, 0x50000000, 0x50000000, true);
+        Render.outline(x, HEADER + 18, x + 172, HEADER + 34, name.isFocused() ? accent : 0x40FFFFFF, true);
+        if (name.getText().isEmpty() && !name.isFocused()) {
+            Draw.text("Name (PvP, Bedwars ...)", x + 6, HEADER + 22, 0xFF6A6A72);
+        }
+        name.xPosition = x + 6;
+        name.drawTextBox();
+        Render.box(x + 178, HEADER + 18, x + 238, HEADER + 34, accent, Render.mix(accent, 0xFF000000, 0.25f), true);
+        Draw.centered("Save", x + 208, HEADER + 22, Draw.TEXT);
+    }
+
+    private void scissor(int x, int y, int w, int h) {
+        int scale = new ScaledResolution(mc).getScaleFactor();
+        GL11.glEnable(GL11.GL_SCISSOR_TEST);
+        GL11.glScissor(x * scale, mc.displayHeight - (y + h) * scale, w * scale, Math.max(0, h) * scale);
+    }
+
+    private void click() {
+        mc.getSoundHandler().playSound(PositionedSoundRecord.create(new ResourceLocation("gui.button.press"), 1.0F));
+    }
+
+    private void changed(Setting s) {
+        if (profileLookShown()) {
+            Modules.style.applyToAll(s);
+        }
+    }
+
+    @Override
+    protected void mouseClicked(int mouseX, int mouseY, int button) {
+        mouseY -= animTop();
+        search.mouseClicked(mouseX, mouseY, button);
+        name.mouseClicked(mouseX, mouseY, button);
+        if (mouseX >= width - 24 && mouseX < width - 8 && mouseY >= 6 && mouseY < 22) {
+            mc.displayGuiScreen(parent);
+            return;
+        }
+        if (mouseY >= 30 && mouseY < 46 && (mouseX >= 12 && mouseX < 92 || mouseX >= 96 && mouseX < 176)) {
+            profiles = mouseX >= 96;
+            scroll = 0;
+            click();
+            return;
+        }
+        String[] side = profiles ? PROFILE_PAGES : PAGES;
+        for (int i = 0; i < side.length; i++) {
+            int y = sideY(i);
+            if (mouseX >= 12 && mouseX < 12 + SIDE && mouseY >= y && mouseY < y + 16) {
+                if (profiles && i == 3) {
+                    openFolder();
+                } else if (profiles) {
+                    profilePage = i;
+                    saved = Config.profiles();
+                } else {
+                    page = i;
+                    search.setText("");
+                }
+                scroll = 0;
+                click();
+                return;
+            }
+        }
+        if (profiles && profilePage == 0) {
+            profileClicked(mouseX, mouseY);
+            return;
+        }
+        if (profiles && profilePage == 1) {
+            int x = contentX();
+            if (mouseX >= x + 178 && mouseX < x + 238 && mouseY >= HEADER + 18 && mouseY < HEADER + 34) {
+                saveProfile();
+            }
+            return;
+        }
+        rowClicked(mouseX, mouseY, button);
+    }
+
+    private void rowClicked(int mouseX, int mouseY, int button) {
+        int x = contentX(), w = contentW();
+        if (mouseY < HEADER || mouseX < x || mouseX > x + w) {
+            return;
+        }
+        for (Row r : rows) {
+            int y = HEADER + r.y - scroll;
+            if (r.h == 0 || r.heading() || mouseY < y || mouseY >= y + r.h) {
+                continue;
+            }
+            if (r.slider()) {
+                dragging = r;
+                drag(mouseX);
+            } else if (r.key != null) {
+                binding = binding == r ? null : r;
+            } else if (r.setting != null && r.setting.kind == Setting.Kind.CHOICE) {
+                r.setting.cycle(button == 1 || mouseX < x + w - 6 - 55);
+                changed(r.setting);
+            } else if (r.module != null) {
+                r.module.setEnabled(!r.module.enabled());
+            } else if (r.setting != null) {
+                r.setting.cycle(false);
+                changed(r.setting);
+            }
+            click();
+            return;
+        }
+    }
+
+    private void drag(int mouseX) {
+        Setting s = dragging.setting;
+        int bx = contentX() + 4, bw = contentW() - 12;
+        float f = Math.max(0, Math.min(1, (mouseX - bx) / (float) bw));
+        s.set(s.min + f * (s.max - s.min));
+        changed(s);
+    }
+
+    @Override
+    protected void mouseClickMove(int mouseX, int mouseY, int button, long time) {
+        if (dragging != null) {
+            drag(mouseX);
+        }
+    }
+
+    @Override
+    protected void mouseReleased(int mouseX, int mouseY, int state) {
+        dragging = null;
+    }
+
+    private void profileClicked(int mouseX, int mouseY) {
+        for (int i = 0; i < saved.size(); i++) {
+            int x = cardX(i), y = cardY(i), ay = y + CARD_H - 16;
+            if (mouseY < ay || mouseY >= ay + 12 || mouseX < x + 4 || mouseX >= x + 100) {
+                continue;
+            }
+            String p = saved.get(i);
+            int k = (mouseX - x - 4) / 32;
+            if (k == 0) {
+                Toasts.show("Profiles", Config.loadProfile(p) ? "Loaded " + p : "Could not load " + p);
+            } else if (k == 1) {
+                String copy = Config.profileName(p + " copy");
+                Toasts.show("Profiles", copy != null && Config.copyProfile(p, copy) ? "Copied to " + copy : "Could not copy " + p);
+            } else {
+                Toasts.show("Profiles", Config.deleteProfile(p) ? "Deleted " + p : "Could not delete " + p);
+            }
+            saved = Config.profiles();
+            click();
+            return;
+        }
+    }
+
+    private void saveProfile() {
+        String n = Config.profileName(name.getText());
+        if (n == null) {
+            Toasts.show("Profiles", "Pick a name: letters, digits, spaces, - _ .");
+        } else if (Config.saveProfile(n)) {
+            Toasts.show("Profiles", "Saved " + n);
+            name.setText("");
+            profilePage = 0;
+            saved = Config.profiles();
+        }
+        click();
+    }
+
+    private void openFolder() {
+        java.io.File dir = Config.profilesFolder();
+        dir.mkdirs();
+        try {
+            java.awt.Desktop.getDesktop().open(dir);
+        } catch (Exception | LinkageError e) {
+            org.lwjgl.Sys.openURL("file://" + dir.getAbsolutePath());
+        }
+    }
+
+    @Override
+    public void handleMouseInput() {
+        super.handleMouseInput();
+        int wheel = Mouse.getEventDWheel();
+        if (wheel != 0) {
+            int max = profiles && profilePage == 0 ? Math.max(0, cardY(saved.size() - 1) + scroll + CARD_H - HEADER - contentH()) : maxScroll();
+            scroll = MathHelper.clamp_int(scroll - Integer.signum(wheel) * 20, 0, max);
+        }
+    }
+
+    @Override
+    public void updateScreen() {
+        search.updateCursorCounter();
+        name.updateCursorCounter();
+    }
+
+    @Override
+    protected void keyTyped(char typed, int key) {
+        if (binding != null) {
+            mc.gameSettings.setOptionKeyBinding(binding.key, key == Keyboard.KEY_ESCAPE ? Keyboard.KEY_NONE : key);
+            KeyBinding.resetKeyBindingArrayAndHash();
+            binding = null;
+            return;
+        }
+        if (key == Keyboard.KEY_ESCAPE) {
+            mc.displayGuiScreen(parent);
+            return;
+        }
+        if (profiles && profilePage == 1) {
+            if (key == Keyboard.KEY_RETURN) {
+                saveProfile();
+            } else {
+                name.setFocused(true);
+                name.textboxKeyTyped(typed, key);
+            }
+            return;
+        }
+        if (!profiles) {
+            if (!search.isFocused() && typed >= ' ' && typed != 127) {
+                search.setFocused(true);
+            }
+            if (search.textboxKeyTyped(typed, key)) {
+                scroll = 0;
+            }
+        }
+    }
+
+    @Override
+    public void onGuiClosed() {
+        Keyboard.enableRepeatEvents(false);
+        Config.save();
+    }
+
+    @Override
+    public boolean doesGuiPauseGame() {
+        return false;
+    }
+}

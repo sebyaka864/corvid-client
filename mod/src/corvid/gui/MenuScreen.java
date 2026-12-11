@@ -84,6 +84,9 @@ public class MenuScreen extends GuiScreen {
                 shown.add(m);
             }
         }
+        if (Modules.theme.sorting.on()) {
+            java.util.Collections.sort(shown, (a, b) -> Boolean.compare(b.enabled(), a.enabled()));
+        }
         scroll = MathHelper.clamp_int(scroll, 0, maxScroll());
     }
 
@@ -246,6 +249,7 @@ public class MenuScreen extends GuiScreen {
                 mc.displayGuiScreen(new SettingsScreen(this, m));
             } else if (button == 0) {
                 m.setEnabled(!m.enabled());
+                filter();
             }
             click();
             return;
@@ -274,7 +278,7 @@ public class MenuScreen extends GuiScreen {
         } else if (button.id == 1) {
             mc.displayGuiScreen(new HudEditorScreen(this));
         } else if (button.id == 3) {
-            mc.displayGuiScreen(new ProfilesScreen(this));
+            mc.displayGuiScreen(new OptionsScreen(this, true));
         } else if (button.id == 2) {
             mc.displayGuiScreen(new SettingsScreen(this, Modules.theme));
         }

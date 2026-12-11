@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.7.0
+
+### Changed
+
+- **A new title screen**: the crow emblem, the CORVID wordmark and a splash line, then Singleplayer, Multiplayer,
+  Corvid Options beside Mods, Options beside Quit; a menu button top left and your head and name top right. The
+  panorama stays, and buttons other mods add keep their places.
+- **Corvid Options**: Settings (General, Graphics, Menus, with search) and Profiles (cards to load, copy or delete,
+  New Profile, Open Folder, and Profile Settings for the look of every HUD module at once).
+- **Enhanced mod sorting**: switched-on modules first in the mod menu (Menus page).
+- **Menu animations** on or off, and their speed.
+
+### Fixed
+
+- The O in the CORVID logo was wider than the other letters.
+
 ## 0.6.0
 
 ### Changed

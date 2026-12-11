@@ -17,8 +17,8 @@ import net.minecraft.util.ResourceLocation;
  */
 public final class Menus {
     private static final ResourceLocation[] PANORAMA = new ResourceLocation[6];
-    private static final ResourceLocation LOGO = new ResourceLocation("corvid", "textures/gui/logo.png");
     private static final ResourceLocation BACKGROUND = new ResourceLocation("corvid", "textures/gui/background.png");
+    private static final ResourceLocation BLANK = new ResourceLocation("corvid", "textures/gui/blank.png");
     private static final ResourceLocation TILE = new ResourceLocation("corvid", "textures/gui/tile.png");
     /** Set once the mod has started; before that, nothing here touches the modules. */
     public static volatile boolean ready;
@@ -38,6 +38,8 @@ public final class Menus {
     };
     private static final java.util.Random RANDOM = new java.util.Random();
     private static Object splashed;
+    /** This title screen's line under the wordmark (see TitleScreen); Minecraft's own splash is left empty. */
+    public static String splash;
 
     private Menus() {
     }
@@ -48,11 +50,12 @@ public final class Menus {
             return;
         }
         splashed = menu;
+        splash = SPLASHES[RANDOM.nextInt(SPLASHES.length)];
         for (String name : new String[] {"field_73975_c", "splashText"}) {
             try {
                 java.lang.reflect.Field f = net.minecraft.client.gui.GuiMainMenu.class.getDeclaredField(name);
                 f.setAccessible(true);
-                f.set(menu, SPLASHES[RANDOM.nextInt(SPLASHES.length)]);
+                f.set(menu, "");
                 return;
             } catch (NoSuchFieldException e) {
                 continue;
@@ -103,8 +106,13 @@ public final class Menus {
         return on() ? PANORAMA : minecraft;
     }
 
+    /** Minecraft's logo is blanked: TitleScreen draws Corvid's emblem and wordmark in its place. */
     public static ResourceLocation logo(ResourceLocation minecraft) {
-        return on() ? LOGO : minecraft;
+        return on() ? BLANK : minecraft;
+    }
+
+    public static boolean art() {
+        return on();
     }
 
     /** The title screen's white wash over the panorama; Corvid's darker sky keeps its colour under a light shade. */
