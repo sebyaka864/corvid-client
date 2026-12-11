@@ -21,8 +21,6 @@ import corvid.Labels;
 import corvid.Module;
 import corvid.Modules;
 import corvid.Setting;
-import net.minecraft.util.ChatComponentText;
-import net.minecraft.util.EnumChatFormatting;
 
 /**
  * Marks places with a label you see through walls, with the distance. Kept per server (or singleplayer world) and
@@ -135,9 +133,7 @@ public final class Waypoints extends Module {
     }
 
     private void tell(String text) {
-        ChatComponentText message = new ChatComponentText(text);
-        message.getChatStyle().setColor(EnumChatFormatting.GRAY);
-        mc.thePlayer.addChatMessage(message);
+        corvid.Toasts.show("Waypoints", text);
     }
 
     @Override

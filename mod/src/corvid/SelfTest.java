@@ -177,6 +177,15 @@ final class SelfTest {
                 int after = Modules.waypoints.list().size();
                 result("waypoints", added == before + 1 && after == before,
                         "count " + before + " -> " + added + " -> " + after + ", saved per world");
+                boolean fogWas = Modules.fog.enabled();
+                boolean saved = Config.saveProfile("Self test");
+                Modules.fog.setEnabled(!fogWas);
+                boolean loaded = Config.loadProfile("Self test") && Modules.fog.enabled() == fogWas;
+                boolean listed = Config.profiles().contains("Self test");
+                boolean deleted = Config.deleteProfile("Self test") && !Config.profiles().contains("Self test");
+                result("profiles", saved && loaded && listed && deleted, "saved " + saved + ", loaded back " + loaded
+                        + ", listed " + listed + ", deleted " + deleted);
+                Toasts.show("Corvid self test", "A toast over the pause menu");
                 mc.displayGuiScreen(new net.minecraft.client.gui.GuiIngameMenu());
                 break;
             }

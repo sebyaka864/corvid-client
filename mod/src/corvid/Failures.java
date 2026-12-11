@@ -19,6 +19,7 @@ public final class Failures {
         if (reported.add(module.id)) {
             System.out.println("[corvid] " + module.name + " switched off: " + e);
             e.printStackTrace(System.out);
+            Toasts.show(module.name + " switched off", "It failed; the log says why");
         }
         if (module.enabled()) {
             module.setEnabled(false);

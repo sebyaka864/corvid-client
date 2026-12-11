@@ -338,6 +338,13 @@ public final class Events {
                 Failures.report(Modules.durability, e);
             }
         }
+        if (Modules.foodTooltip.enabled()) {
+            try {
+                Modules.foodTooltip.add(event.itemStack, event.toolTip);
+            } catch (RuntimeException e) {
+                Failures.report(Modules.foodTooltip, e);
+            }
+        }
     }
 
     @SubscribeEvent

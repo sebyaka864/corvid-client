@@ -52,6 +52,7 @@ public class MenuScreen extends GuiScreen {
         buttonList.clear();
         buttonList.add(new GuiButton(1, left + 8, top + panelH - 28, SIDE - 14, 20, "Edit HUD"));
         buttonList.add(new GuiButton(2, left + 8, top + panelH - 52, SIDE - 14, 20, "Theme"));
+        buttonList.add(new GuiButton(3, left + 8, top + panelH - 76, SIDE - 14, 20, "Profiles"));
         buttonList.add(new GuiButton(0, left + panelW - 78, top + panelH - 28, 70, 20, "Done"));
         filter();
     }
@@ -138,7 +139,7 @@ public class MenuScreen extends GuiScreen {
         top = baseTop + Math.round((1 - in) * 12);
         for (Object b : buttonList) {
             GuiButton button = (GuiButton) b;
-            button.yPosition = button.id == 2 ? top + panelH - 52 : top + panelH - 28;
+            button.yPosition = top + panelH - (button.id == 2 ? 52 : button.id == 3 ? 76 : 28);
         }
         search.yPosition = top + 9;
         Render.gradient(0, 0, width, height, Render.alpha(0x90000000, in), Render.alpha(0xB0000000, in));
@@ -272,6 +273,8 @@ public class MenuScreen extends GuiScreen {
             mc.displayGuiScreen(parent);
         } else if (button.id == 1) {
             mc.displayGuiScreen(new HudEditorScreen(this));
+        } else if (button.id == 3) {
+            mc.displayGuiScreen(new ProfilesScreen(this));
         } else if (button.id == 2) {
             mc.displayGuiScreen(new SettingsScreen(this, Modules.theme));
         }

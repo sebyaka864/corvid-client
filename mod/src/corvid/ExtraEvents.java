@@ -1,6 +1,10 @@
 package corvid;
 
+import corvid.gui.MenuScreen;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiButton;
+import net.minecraft.client.gui.GuiIngameMenu;
+import net.minecraft.client.gui.GuiMainMenu;
 import net.minecraftforge.client.event.EntityViewRenderEvent;
 import net.minecraftforge.client.event.GuiScreenEvent;
 import net.minecraftforge.client.event.RenderWorldLastEvent;
@@ -101,8 +105,24 @@ public final class ExtraEvents {
         }
     }
 
+    private static final int CORVID_BUTTON = 0x6d1893;
+
+    @SubscribeEvent
+    public void onRenderTickEnd(TickEvent.RenderTickEvent event) {
+        if (event.phase == TickEvent.Phase.END) {
+            try {
+                Toasts.draw();
+            } catch (RuntimeException e) {
+                System.out.println("[corvid] toasts: " + e);
+            }
+        }
+    }
+
     @SubscribeEvent
     public void onGuiInit(GuiScreenEvent.InitGuiEvent.Post event) {
+        if (event.gui instanceof GuiMainMenu || event.gui instanceof GuiIngameMenu) {
+            event.buttonList.add(new GuiButton(CORVID_BUTTON, 6, 6, 70, 20, "Corvid"));
+        }
         if (Modules.reconnect.enabled()) {
             try {
                 Modules.reconnect.init(event.gui, event.buttonList);
@@ -114,6 +134,11 @@ public final class ExtraEvents {
 
     @SubscribeEvent
     public void onGuiAction(GuiScreenEvent.ActionPerformedEvent.Pre event) {
+        if (event.button.id == CORVID_BUTTON && (event.gui instanceof GuiMainMenu || event.gui instanceof GuiIngameMenu)) {
+            mc.displayGuiScreen(new MenuScreen(event.gui));
+            event.setCanceled(true);
+            return;
+        }
         if (Modules.reconnect.enabled()) {
             try {
                 if (Modules.reconnect.clicked(event.gui, event.button)) {

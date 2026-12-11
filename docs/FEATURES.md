@@ -5,7 +5,10 @@ The client mod (`mod/`, `corvid-<version>.jar`) on top of modern189, installed a
 
 **Right Shift** opens the menu: tabs (All, HUD, PvP, Visual, Chat, Utility) on the left, a search box (just start
 typing), every module as a card; a click switches it, the dots (or a right-click) open its options. **Theme** opens
-the look of the client. **Edit HUD Layout** shows every HUD module: drag them where you want, scroll over one to resize it,
+the look of the client, **Profiles** saves whole setups (every module, HUD place and option) under a name to load
+back later, in `config/corvid-profiles`. The main menu and the pause menu have a **Corvid** button too. Short
+notices (a waypoint added, a profile loaded, a module that switched itself off) show as toasts in the bottom-right
+corner. **Edit HUD Layout** shows every HUD module: drag them where you want, scroll over one to resize it,
 right-click for its options; they snap to the screen's edges and centre (hold Shift not to snap). Everything is saved
 in `config/corvid.json`. The keys are under **Corvid** in Controls.
 
@@ -41,6 +44,7 @@ in `config/corvid.json`. The keys are under **Corvid** in Controls.
 | Custom Text | Any text you write (`&` colour codes work) | |
 | Light Level | Block and sky light where you stand | |
 | Entity Count | Entities drawn and loaded, as on F3 | |
+| Health | Your health and absorption as a number | |
 | Frame Graph | Recent frame times as bars; spikes are stutters | |
 | Toggle Sprint | Press sprint once to keep sprinting; optionally toggle sneak; status text | yes |
 | Zoom | Hold C; scroll to zoom further; smooth camera and animation. Off by default with OptiFine, which has its own | yes |
@@ -76,6 +80,7 @@ in `config/corvid.json`. The keys are under **Corvid** in Controls.
 | Friends | Messages from or about the names you list get a coloured star | |
 | Own Nametag | Your name above your head in third person | |
 | Reconnect | A Reconnect button on the disconnected screen (you press it) | yes |
+| Food Tooltip | Hunger and saturation food gives, in its tooltip | yes |
 | Durability Warning | A warning above the hotbar and a sound when armour or the held item is about to break | yes |
 
 ## Theme

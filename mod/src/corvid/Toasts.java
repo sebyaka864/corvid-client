@@ -1,0 +1,61 @@
+package corvid;
+
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.FontRenderer;
+import net.minecraft.client.gui.ScaledResolution;
+import net.minecraft.client.renderer.GlStateManager;
+
+/** Short notices in the bottom-right corner, above the hotbar's height, over the game and menus: they slide in, stay, and fade out. */
+public final class Toasts {
+    private static final long SHOW = 3500, SLIDE = 220;
+    private static final List<Object[]> shown = new ArrayList<Object[]>();
+
+    private Toasts() {
+    }
+
+    public static synchronized void show(String title, String text) {
+        if (shown.size() >= 4) {
+            shown.remove(0);
+        }
+        shown.add(new Object[] {title, text, System.currentTimeMillis()});
+    }
+
+    /** After each frame. */
+    public static synchronized void draw() {
+        if (shown.isEmpty()) {
+            return;
+        }
+        Minecraft mc = Minecraft.getMinecraft();
+        FontRenderer font = mc.fontRendererObj;
+        ScaledResolution res = new ScaledResolution(mc);
+        long now = System.currentTimeMillis();
+        GlStateManager.disableLighting();
+        GlStateManager.disableDepth();
+        GlStateManager.enableBlend();
+        int y = res.getScaledHeight() - 34;
+        for (Iterator<Object[]> it = shown.iterator(); it.hasNext();) {
+            Object[] t = it.next();
+            long age = now - (Long) t[2];
+            if (age > SHOW) {
+                it.remove();
+                continue;
+            }
+            String title = (String) t[0], text = (String) t[1];
+            int w = Math.max(font.getStringWidth(title), font.getStringWidth(text)) + 16;
+            float in = Math.min(1, age / (float) SLIDE), out = Math.min(1, (SHOW - age) / (float) SLIDE);
+            float k = Math.min(in, out);
+            int x = res.getScaledWidth() - 6 - w + Math.round((w + 8) * (1 - k) * (1 - k));
+            Modules.theme.panel(x, y, x + w, y + 28);
+            int accent = Modules.theme.accent();
+            Render.rect(x + 1, y + 26, x + 1 + Math.round((w - 2) * (1 - age / (float) SHOW)), y + 27, accent);
+            font.drawStringWithShadow(title, x + 8, y + 5, accent);
+            font.drawStringWithShadow(text, x + 8, y + 16, 0xFFE8E8EE);
+            y -= 33;
+        }
+        GlStateManager.enableDepth();
+    }
+}
