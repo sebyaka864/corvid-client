@@ -7,16 +7,17 @@ with its own launcher. modern189 is the base and stays a plain base for mods; ev
   keystrokes, armour, potions, coordinates, ping, combo, reach display, item counter, compass and more), toggle sprint,
   zoom, fullbright, custom crosshair and block outline, one Chat module (rounded, timestamps, compact, mentions, filter, copy), a custom font and more. **Right Shift** in game.
   Visual and client side only. See [docs/FEATURES.md](docs/FEATURES.md).
-- **The launcher** (`launcher/`, `corvid-launcher.exe`, Rust): offline names and Microsoft accounts; installs and
-  updates modern189, the client, itself, Minecraft, its libraries and Java 25; installs as a Windows program; adds
-  OptiFine you download. See [docs/LAUNCHER.md](docs/LAUNCHER.md).
+- **The launcher** (`launcher/`, `corvid-launcher.exe`, Rust): an installer, then Home (launch, news, servers with
+  their player count), Quick play, Mods (drag and drop, or search Modrinth and CurseForge for 1.8.9), Accounts and
+  Settings (memory, resolution, launcher behaviour, Discord Rich Presence); 15 languages; installs and updates
+  modern189, the client, itself, Minecraft and Java 25; adds OptiFine you download. See [docs/LAUNCHER.md](docs/LAUNCHER.md).
 
 ## Install
 
-Download `corvid-launcher.exe` from the [latest release](https://github.com/sebyaka864/corvid-client/releases), start it,
-add a name under **Accounts** and press **Play**. The first start downloads about 200 MB (and Java 25 if it is missing).
-**Install** (the bar at the top, or Settings) makes it a program: Start menu and desktop shortcuts, updated from
-the launcher itself, removable in Windows Settings → Apps.
+Download `corvid-launcher.exe` from the [latest release](https://github.com/sebyaka864/corvid-client/releases), start it and
+follow the installer (language, folder). It downloads about 200 MB (and Java 25 if it is missing) and installs Corvid
+as a program: Start menu and desktop shortcuts, updated by itself, removable in Windows Settings → Apps. Then add a
+name under **Accounts** and press **Launch game**.
 
 Microsoft accounts (needed for online servers such as Hypixel) need an Azure application approved by Mojang; until
 the client has one, it starts with offline names only. [docs/LAUNCHER.md](docs/LAUNCHER.md#accounts) says how to get one.

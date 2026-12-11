@@ -1,21 +1,60 @@
 # The launcher
 
-The launcher of Corvid, written in Rust (`launcher/`): one `.exe`, nothing else needed; it installs itself. Tabs: **Play**, **Accounts** (several offline names and Microsoft accounts, one selected), **Settings**
-(memory, Java, JVM arguments, Microsoft application ID, close when the game starts, folders) and **News** (the newest
-release's notes).
+The launcher of Corvid, written in Rust (`launcher/`): one `.exe`, nothing else needed; it installs itself. A sidebar
+on the left: **Home**, **Quick play** (servers), **Mods**, **Accounts** and **Settings**. In 15 languages.
 
 ## First start
 
-A short setup, before the tabs:
+An installer, before anything else:
 
-1. **Memory**: this computer's memory, how much is in use and free right now, and the memory the game will get. The
-   recommendation is what is free minus room for the rest of the computer, between 1 and 4 GB: Minecraft 1.8.9 with
-   Corvid runs well with 2 to 4 GB, and more does not make it faster. Asking for more than is free shows a warning.
-2. **Java**: the Java 25 it found, or a button to download Eclipse Temurin 25 (the JRE, into the launcher's folder,
-   nothing installed system-wide). Skipped, it is downloaded at the first Play.
-3. **Name**: an offline name; Microsoft accounts are under Accounts.
+1. **Welcome**: the language at the bottom left (English, Romanian, Russian, Ukrainian, Spanish, Portuguese, French,
+   German, Italian, Polish, Czech, Dutch, Turkish, Hungarian, Swedish), **Next** at the bottom right.
+2. **Installation folder**: `%LOCALAPPDATA%\Programs\Corvid` unless you pick another.
+3. **Installing Corvid Client**: the launcher copies itself there, adds Corvid Client to the Start menu, the desktop
+   and Windows Settings → Apps (for this user, no administrator), and downloads modern189, the client, Minecraft and
+   Java 25. Then it opens on **Settings**, started from the installed copy.
 
-**Settings → Run the setup again** shows it again.
+## Home
+
+**Launch game**, the news and changelog (the client's last releases) under it, and the servers on the right with
+their player count and **Play**, which starts the game straight onto that server.
+
+## Quick play
+
+Add servers (name and address, `host` or `host:port`) or remove them. The player count and ping come from the
+server itself (the server list ping, as in the game's server list). Hypixel, Minemen Club and PvP Legacy are there
+at first.
+
+## Mods
+
+- **Installed**: mods, resource packs and shader packs, each with its folder and **Remove**. Drop files on the window
+  to add them: jars go to `mods`, zips to `resourcepacks`, or to `shaderpacks` when they hold a `shaders` folder.
+  OptiFine goes through its own check (below).
+- **Discover**: search **Modrinth** or **CurseForge**, only what is made for 1.8.9 (and Forge, for mods): mods,
+  resource packs or shaders, by category, sorted by popularity, downloads, date published or date updated;
+  **Install** puts the newest 1.8.9 file in its folder. CurseForge needs an API key (free, from
+  console.curseforge.com): **Settings → Advanced**.
+
+## Settings
+
+**Game settings**
+
+- **Allocated memory**: the computer's memory in use, and a recommendation (what is free minus room for the rest of
+  the computer, between 1 and 4 GB; Minecraft 1.8.9 with Corvid runs well with 2 to 4 GB).
+- **Game resolution**: width and height, presets, launch in fullscreen, start maximized (the size of the screen,
+  without fullscreen), lock aspect ratio.
+- **Launcher visibility on game launch**: keep open, or hide (default); quit Corvid Client once the game closes;
+  show the launcher again when the game closes.
+
+**General settings**: language, hardware acceleration (off draws the launcher in software, after a restart),
+launcher animations, automatic updates for the launcher and for the game, Discord Rich Presence, reset all settings
+(accounts stay; press twice).
+
+**Advanced**: Java path, Microsoft app ID, CurseForge API key, Discord application ID, launch options, folders, log.
+
+Discord Rich Presence ("Playing Minecraft 1.8.9", the server) needs a Discord application: create one at
+discord.com/developers, upload an image named `logo` under Rich Presence → Art Assets, and paste its application ID
+in **Advanced** (or build with `CORVID_DISCORD_APP_ID`). It is shown while the game runs and Discord is open.
 
 ## Launch options
 
@@ -66,7 +105,7 @@ Everything is in `%APPDATA%\corvid` (`CORVID_HOME` picks another folder):
 
 - **Offline name**: singleplayer and offline-mode servers. The UUID is the one vanilla gives the name.
 - **Microsoft**: online servers need a Microsoft sign-in, which needs an Azure application that Mojang has approved
-  for Minecraft. Paste its ID in **Settings → Microsoft app ID** (or build with `M189_MS_CLIENT_ID`); the
+  for Minecraft. Paste its ID in **Settings → Advanced → Microsoft app ID** (or build with `M189_MS_CLIENT_ID`); the
   button then shows a code to enter at microsoft.com/link. The refresh token is saved in `launcher.json` so later
   starts need no sign-in (Microsoft gives a new one each time, and the launcher saves it). The client has no approved
   application yet, so the button is off by default. To get one: register an application at portal.azure.com (App
@@ -76,19 +115,16 @@ Everything is in `%APPDATA%\corvid` (`CORVID_HOME` picks another folder):
 
 ## Install and updates
 
-The bar at the top offers **Install** (also in Settings → Launcher): the launcher copies itself to
-`%LOCALAPPDATA%\Programs\Corvid`, adds Corvid Client to the Start menu and the desktop and to Windows Settings → Apps,
-for this user only (no administrator), then starts from there. Removing it there asks first and keeps
-`%APPDATA%\corvid` (worlds, settings, accounts).
+The installer (above) puts the launcher in its folder. Removing it in Windows Settings → Apps keeps `%APPDATA%\corvid`
+(worlds, settings, accounts).
 
-At every start the launcher looks for a newer `corvid-launcher.exe` in the client's releases; **Update now** downloads
-it, puts it in place of the running one and restarts. The launcher's version is the release's. The client mod and
-modern189 still update at **Play**.
+At every start the launcher looks for a newer `corvid-launcher.exe` in the client's releases and, with automatic
+updates on, puts it in place of the running one and restarts (off: an **Update now** bar). The client mod and
+modern189 update when the game is launched; with game updates off, the installed versions start.
 
 ## OptiFine
 
-OptiFine's license does not let other programs include it or download it for you, so Corvid does neither. Settings →
-OptiFine opens OptiFine's download page; download OptiFine for 1.8.9 (HD U M5), and the launcher
+OptiFine's license does not let other programs include it or download it for you, so Corvid does neither. **Get OptiFine** (Home) opens OptiFine's download page; download OptiFine for 1.8.9 (HD U M5), and the launcher
 adds it by itself (it watches Downloads for it), or drop the jar on the window. The launcher checks it is OptiFine for 1.8.9
 and copies it to the mods folder in place of any other OptiFine; **Remove** takes it out again. OptiFine is not
 tested with modern189 and Java 25: if the game does not start with it, remove it.

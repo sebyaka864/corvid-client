@@ -14,19 +14,24 @@ const EXE: &str = "corvid-launcher.exe";
 const NAME: &str = "Corvid Client";
 const KEY: &str = r"HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\CorvidClient";
 
-pub fn dir() -> Option<PathBuf> {
+pub fn default_dir() -> Option<PathBuf> {
     std::env::var("LOCALAPPDATA").ok().map(|d| PathBuf::from(d).join("Programs").join("Corvid"))
 }
 
-/// Whether this copy of the launcher is the installed one.
-pub fn running_installed() -> bool {
-    let (Some(dir), Ok(exe)) = (dir(), std::env::current_exe()) else { return false };
-    let canonical = |p: PathBuf| fs::canonicalize(&p).unwrap_or(p);
-    canonical(exe) == canonical(dir.join(EXE))
+/// The folder chosen at install, or the default one.
+pub fn dir_of(chosen: &str) -> Option<PathBuf> {
+    if chosen.trim().is_empty() { default_dir() } else { Some(PathBuf::from(chosen.trim())) }
 }
 
-pub fn is_installed() -> bool {
-    dir().is_some_and(|d| d.join(EXE).is_file())
+pub fn exe_in(dir: &std::path::Path) -> PathBuf {
+    dir.join(EXE)
+}
+
+/// Whether this copy of the launcher is the one installed in `dir`.
+pub fn running_from(dir: &std::path::Path) -> bool {
+    let Ok(exe) = std::env::current_exe() else { return false };
+    let canonical = |p: PathBuf| fs::canonicalize(&p).unwrap_or(p);
+    canonical(exe) == canonical(dir.join(EXE))
 }
 
 /// PowerShell's single-quoted text.
@@ -49,17 +54,23 @@ fn powershell(script: &str) -> Result<()> {
     Ok(())
 }
 
-/// Copies this launcher to its folder, adds the shortcuts and the Apps entry; returns the installed launcher.
-pub fn install() -> Result<PathBuf> {
-    let dir = dir().context("no LOCALAPPDATA folder")?;
-    fs::create_dir_all(&dir)?;
+/// A canonical path without Windows' \\?\ prefix, which shortcuts do not understand.
+fn plain(path: PathBuf) -> PathBuf {
+    let text = path.display().to_string();
+    text.strip_prefix(r"\\?\").map(PathBuf::from).unwrap_or(path)
+}
+
+/// Copies this launcher to `dir`, adds the shortcuts and the Apps entry; returns the installed launcher.
+pub fn install(dir: &std::path::Path) -> Result<PathBuf> {
+    fs::create_dir_all(dir)?;
+    let dir = &plain(fs::canonicalize(dir)?);
     let target = dir.join(EXE);
     let exe = std::env::current_exe()?;
-    if !running_installed() {
+    if !running_from(dir) {
         fs::copy(&exe, &target).context("copying the launcher")?;
     }
     let size_kb = fs::metadata(&target).map(|m| m.len() / 1024).unwrap_or(0);
-    powershell(&install_script(&target, &dir, size_kb))?;
+    powershell(&install_script(&target, dir, size_kb))?;
     Ok(target)
 }
 
@@ -88,9 +99,14 @@ pub fn uninstall() -> Result<()> {
         return Ok(());
     }
     powershell(&uninstall_script())?;
-    if let Some(dir) = dir() {
+    if let Some(dir) = std::env::current_exe().ok().and_then(|e| e.parent().map(|p| p.to_path_buf())) {
+        // Only the launcher's own files go: if the folder holds anything else, it is not Corvid's to delete.
+        let ours = |n: &str| n.starts_with("corvid-launcher") && n.ends_with(".exe");
+        let only_ours = fs::read_dir(&dir)?.flatten().all(|e| ours(&e.file_name().to_string_lossy()));
+        let target = if only_ours { format!("rmdir /s /q \"{}\"", dir.display()) }
+                     else { format!("del /q \"{}\\corvid-launcher*.exe\"", dir.display()) };
         let mut command = Command::new("cmd");
-        command.args(["/c", &format!("ping -n 3 127.0.0.1 >nul & rmdir /s /q \"{}\"", dir.display())]);
+        command.args(["/c", &format!("ping -n 3 127.0.0.1 >nul & {target}")]);
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;

@@ -131,9 +131,29 @@ pub struct Settings {
     pub launch: LaunchOptions,
     /// A java (or javaw) of the player's choice instead of the one found or downloaded.
     pub java_path: String,
-    pub close_on_start: bool,
-    /// The first-start setup (memory, Java, account) was finished or skipped.
+    /// The installer (language, folder, first download) was finished.
     pub setup_done: bool,
+    pub language: String,
+    pub install_dir: String,
+    /// Open on the settings page once, right after installing.
+    pub open_settings: bool,
+    pub width: u32,
+    pub height: u32,
+    pub fullscreen: bool,
+    pub maximized: bool,
+    pub lock_aspect: bool,
+    /// Hide the launcher while the game runs (else it stays open).
+    pub hide_on_launch: bool,
+    pub quit_on_close: bool,
+    pub show_on_close: bool,
+    pub hardware_acceleration: bool,
+    pub animations: bool,
+    pub auto_update_launcher: bool,
+    pub auto_update_game: bool,
+    pub discord: bool,
+    pub discord_app_id: String,
+    pub curseforge_api_key: String,
+    pub servers: Vec<crate::servers::Server>,
     /// Before accounts: a single offline name, moved into `accounts` on load.
     #[serde(skip_serializing)]
     name: Option<String>,
@@ -151,8 +171,26 @@ impl Default for Settings {
             extra_jvm_args: String::new(),
             launch: LaunchOptions::default(),
             java_path: String::new(),
-            close_on_start: false,
             setup_done: false,
+            language: "en".into(),
+            install_dir: String::new(),
+            open_settings: false,
+            width: 1280,
+            height: 720,
+            fullscreen: false,
+            maximized: false,
+            lock_aspect: false,
+            hide_on_launch: true,
+            quit_on_close: false,
+            show_on_close: true,
+            hardware_acceleration: true,
+            animations: true,
+            auto_update_launcher: true,
+            auto_update_game: true,
+            discord: true,
+            discord_app_id: option_env!("CORVID_DISCORD_APP_ID").unwrap_or_default().into(),
+            curseforge_api_key: option_env!("CORVID_CURSEFORGE_KEY").unwrap_or_default().into(),
+            servers: crate::servers::defaults(),
             name: None,
             account: None,
         }
@@ -211,7 +249,7 @@ fn path(p: &Path) -> String {
 
 /// The JVM's options in an argument file, since a classpath this long would not fit Windows' command line limit; the
 /// game's arguments, with the account's token, stay on the command line and are never written to disk.
-pub fn start(home: &Home, java: &Path, plan: &Plan, settings: &Settings, account: &Account) -> Result<Child> {
+pub fn start(home: &Home, java: &Path, plan: &Plan, settings: &Settings, account: &Account, extra: &[String]) -> Result<Child> {
     let game = home.game();
     fs::create_dir_all(&game)?;
     let separator = if cfg!(windows) { ";" } else { ":" };
@@ -234,6 +272,7 @@ pub fn start(home: &Home, java: &Path, plan: &Plan, settings: &Settings, account
         game_args.push(key.into());
         game_args.push(value);
     }
+    game_args.extend(extra.iter().cloned());
     for tweaker in &plan.tweakers {
         game_args.push("--tweakClass".into());
         game_args.push(tweaker.clone());

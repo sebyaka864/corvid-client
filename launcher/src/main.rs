@@ -1,6 +1,9 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod auth;
+mod browse;
+mod discord;
+mod i18n;
 mod install;
 mod installer;
 mod java;
@@ -8,9 +11,12 @@ mod launch;
 mod net;
 mod optifine;
 mod selfupdate;
+mod servers;
 mod system;
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -18,11 +24,19 @@ use anyhow::{Context, Result, bail};
 use eframe::egui;
 
 use auth::Account;
+use browse::{Kind, Sort, Source};
 use install::Home;
 use launch::Settings;
 
 const TITLE: &str = "Corvid Client";
-const ACCENT: egui::Color32 = egui::Color32::from_rgb(0x8B, 0x5C, 0xF6);
+const ACCENT: egui::Color32 = egui::Color32::from_rgb(0xE5, 0x39, 0x35);
+const SIDEBAR: egui::Color32 = egui::Color32::from_rgb(0x12, 0x12, 0x16);
+const BACKGROUND: egui::Color32 = egui::Color32::from_rgb(0x1A, 0x1A, 0x20);
+const CARD: egui::Color32 = egui::Color32::from_rgb(0x24, 0x24, 0x2C);
+const RED_TEXT: egui::Color32 = egui::Color32::from_rgb(0xF2, 0x6D, 0x6D);
+const RESOLUTIONS: [(u32, u32); 6] = [(854, 480), (1280, 720), (1366, 768), (1600, 900), (1920, 1080), (2560, 1440)];
+const WORDMARK: &[u8] = include_bytes!("../../mod/resources/pack.png");
+const ICON: &[u8] = include_bytes!("../../mod/resources/assets/corvid/textures/gui/icon_64.png");
 
 /// What the worker threads report to the window.
 #[derive(Default)]
@@ -38,18 +52,30 @@ struct Status {
     account: Option<Account>,
     /// Installed versions of the client and of modern189.
     installed: (Option<String>, Option<String>),
-    news: Option<String>,
-    close: bool,
-    /// The Java the game will use and its version; None while still looking, Some(None) when there is none.
-    java: Option<Option<(PathBuf, u32)>>,
-    /// A newer launcher than this one.
+    /// The client's newest releases: version and notes.
+    news: Option<Result<Vec<(String, String)>, String>>,
     launcher_update: Option<install::Release>,
-    /// Close the window: a new launcher has started in this one's place.
+    /// Close the window: another launcher has started in this one's place.
     exit: bool,
+    /// Hide or show the window again (the game started, the game closed).
+    hide: bool,
+    reveal: bool,
+    /// The installer's download finished.
+    setup_finished: bool,
+    pings: HashMap<String, Result<servers::Status, String>>,
 }
 
 type Shared = Arc<Mutex<Status>>;
 type Report<'a> = &'a (dyn Fn(&str, f32) + Sync);
+
+/// The mod browser's results, filled by worker threads.
+#[derive(Default)]
+struct Catalog {
+    categories: Option<Result<Vec<browse::Category>, String>>,
+    hits: Option<Result<Vec<browse::Hit>, String>>,
+    loading: bool,
+    message: Option<String>,
+}
 
 /// Local files instead of the newest release, to test a build before publishing it.
 #[derive(Default)]
@@ -101,12 +127,13 @@ fn update(home: &Home, agent: &ureq::Agent, local: &Local, report: Report) -> Re
     Ok(())
 }
 
-/// Updates, fetches what is missing, signs in again and starts the game. The account comes back refreshed: a
-/// Microsoft refresh token is single use, so the new one must be saved.
-fn play(home: &Home, settings: &Settings, local: &Local, report: Report) -> Result<(std::process::Child, Account)> {
-    let account = settings.account().cloned().context("add an account first (Accounts tab)")?;
+/// Everything the game needs on disk: updates (unless turned off and already installed), libraries, assets, Java.
+fn get_ready(home: &Home, settings: &Settings, local: &Local, report: Report) -> Result<(install::Plan, PathBuf)> {
     let agent = net::agent();
-    update(home, &agent, local, report)?;
+    let installed = home.installed_version().is_some() && install::client_installed(home).is_some();
+    if settings.auto_update_game || !installed || local.zip.is_some() || local.client.is_some() {
+        update(home, &agent, local, report)?;
+    }
     let plan = install::prepare(home, &agent, report)?;
     let java = if !settings.java_path.trim().is_empty() {
         PathBuf::from(settings.java_path.trim())
@@ -116,14 +143,23 @@ fn play(home: &Home, settings: &Settings, local: &Local, report: Report) -> Resu
             None => java::download(home, &agent, report)?,
         }
     };
+    Ok((plan, java))
+}
+
+/// Updates, fetches what is missing, signs in again and starts the game. The account comes back refreshed: a
+/// Microsoft refresh token is single use, so the new one must be saved.
+fn play(home: &Home, settings: &Settings, local: &Local, report: Report, extra: &[String])
+        -> Result<(std::process::Child, Account)> {
+    let account = settings.account().cloned().context("add an account first (Accounts)")?;
+    let (plan, java) = get_ready(home, settings, local, report)?;
     let account = if account.microsoft() {
         report("Signing in", 1.0);
-        auth::refresh(&agent, &settings.microsoft_client_id, &account)?
+        auth::refresh(&net::agent(), &settings.microsoft_client_id, &account)?
     } else {
         account
     };
     report("Starting the game", 1.0);
-    let child = launch::start(home, &java::windowless(&java), &plan, settings, &account)?;
+    let child = launch::start(home, &java::windowless(&java), &plan, settings, &account, extra)?;
     Ok((child, account))
 }
 
@@ -141,79 +177,212 @@ fn headless(args: &[String]) -> Result<i32> {
     }
     let local = Local { zip: value("--zip").map(PathBuf::from), client: value("--client").map(PathBuf::from) };
     let report = |text: &str, progress: f32| println!("[launcher] {text} {:.0}%", progress * 100.0);
-    let (mut child, account) = play(&home, &settings, &local, &report)?;
+    let (mut child, account) = play(&home, &settings, &local, &report, &[])?;
     println!("[launcher] game started as {}, log: {}", account.name, launch::log_file(&home).display());
     Ok(child.wait()?.code().unwrap_or(1))
 }
 
 #[derive(PartialEq, Clone, Copy)]
-enum Tab {
-    Play,
+enum Page {
+    Home,
+    Servers,
+    Mods,
     Accounts,
     Settings,
-    News,
+}
+
+#[derive(PartialEq, Clone, Copy)]
+enum SettingsTab {
+    Game,
+    General,
+    Advanced,
 }
 
 struct App {
     home: Home,
     settings: Settings,
+    saved: String,
     status: Shared,
-    tab: Tab,
+    page: Page,
+    settings_tab: SettingsTab,
+    browsing: bool,
     new_name: String,
-    /// The first-start setup's page: welcome, memory, Java, account.
+    /// The installer's page: welcome, folder, installing.
     step: usize,
-    /// The OptiFine jar in the mods folder, and one in Downloads ready to add.
+    folder: String,
     optifine: Option<String>,
-    optifine_download: Option<PathBuf>,
-    install_dismissed: bool,
     optifine_checked: std::time::Instant,
     /// Off after Remove, so a jar still in Downloads does not come straight back.
     optifine_auto: bool,
+    catalog: Arc<Mutex<Catalog>>,
+    source: Source,
+    kind: Kind,
+    query: String,
+    sort: Sort,
+    category: Option<String>,
+    all_categories: bool,
+    server_name: String,
+    server_address: String,
+    reset_armed: bool,
+    wordmark: egui::TextureHandle,
+    icon: egui::TextureHandle,
+}
+
+static LANGUAGE: AtomicUsize = AtomicUsize::new(0);
+
+fn tr(key: &'static str) -> &'static str {
+    i18n::t(LANGUAGE.load(Ordering::Relaxed), key)
+}
+
+/// Release notes as paragraphs: Markdown headings and list items start one, wrapped lines join the one before.
+fn paragraphs(notes: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for line in notes.lines().map(str::trim) {
+        if line.is_empty() {
+            continue;
+        }
+        let line = line.replace("**", "").replace('`', "");
+        if line.starts_with('#') || line.starts_with("- ") || line.starts_with("* ") || out.is_empty() {
+            out.push(line.trim_start_matches('#').trim().to_string());
+        } else if let Some(last) = out.last_mut() {
+            last.push(' ');
+            last.push_str(&line);
+        }
+    }
+    out
 }
 
 fn valid_name(name: &str) -> bool {
     (3..=16).contains(&name.len()) && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
+fn texture(ctx: &egui::Context, name: &str, png: &[u8]) -> egui::TextureHandle {
+    let image = image::load_from_memory_with_format(png, image::ImageFormat::Png).map(|i| i.to_rgba8()).ok();
+    let color = match image {
+        Some(i) => egui::ColorImage::from_rgba_unmultiplied([i.width() as usize, i.height() as usize], i.as_raw()),
+        None => egui::ColorImage::new([1, 1], vec![egui::Color32::TRANSPARENT]),
+    };
+    ctx.load_texture(name, color, egui::TextureOptions::LINEAR)
+}
+
+fn open(target: &str) {
+    #[cfg(windows)]
+    let _ = std::process::Command::new("explorer").arg(target).spawn();
+    #[cfg(not(windows))]
+    let _ = std::process::Command::new("xdg-open").arg(target).spawn();
+}
+
+/// Brings the launcher's window back from a worker thread (a hidden window gets no frames to do it itself).
+#[cfg(windows)]
+fn reveal_window() {
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn FindWindowW(class: *const u16, title: *const u16) -> *mut std::ffi::c_void;
+        fn ShowWindow(window: *mut std::ffi::c_void, show: i32) -> i32;
+        fn SetForegroundWindow(window: *mut std::ffi::c_void) -> i32;
+    }
+    let title: Vec<u16> = TITLE.encode_utf16().chain(Some(0)).collect();
+    unsafe {
+        let window = FindWindowW(std::ptr::null(), title.as_ptr());
+        if !window.is_null() {
+            ShowWindow(window, 9);
+            SetForegroundWindow(window);
+        }
+    }
+}
+
+#[cfg(not(windows))]
+fn reveal_window() {}
+
+/// A switch in the style of the rest of the launcher.
+fn toggle(ui: &mut egui::Ui, on: &mut bool, text: &str) -> egui::Response {
+    ui.horizontal(|ui| {
+        let size = egui::vec2(36.0, 20.0);
+        let (rect, mut response) = ui.allocate_exact_size(size, egui::Sense::click());
+        if response.clicked() {
+            *on = !*on;
+            response.mark_changed();
+        }
+        let t = ui.ctx().animate_bool(response.id, *on);
+        let fill = egui::Color32::from_gray(70).lerp_to_gamma(ACCENT, t);
+        ui.painter().rect_filled(rect, 10.0, fill);
+        let x = egui::lerp((rect.left() + 10.0)..=(rect.right() - 10.0), t);
+        ui.painter().circle_filled(egui::pos2(x, rect.center().y), 7.0, egui::Color32::WHITE);
+        let label = ui.add(egui::Label::new(text).sense(egui::Sense::click()));
+        if label.clicked() {
+            *on = !*on;
+            response.mark_changed();
+        }
+        response
+    }).inner
+}
+
+fn card<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    egui::Frame::new().fill(CARD).corner_radius(10.0).inner_margin(14.0).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        add(ui)
+    }).inner
+}
+
+fn heading(ui: &mut egui::Ui, text: &str) {
+    ui.label(egui::RichText::new(text).size(17.0).strong().color(egui::Color32::WHITE));
+}
+
 impl App {
     fn new(cc: &eframe::CreationContext<'_>) -> App {
+        let ctx = &cc.egui_ctx;
         let mut visuals = egui::Visuals::dark();
         visuals.selection.bg_fill = ACCENT;
-        visuals.hyperlink_color = egui::Color32::from_rgb(0xB4, 0x9C, 0xFF);
-        cc.egui_ctx.set_visuals(visuals);
+        visuals.panel_fill = BACKGROUND;
+        visuals.window_fill = BACKGROUND;
+        visuals.hyperlink_color = egui::Color32::from_rgb(0xFF, 0x8A, 0x80);
+        visuals.widgets.inactive.corner_radius = egui::CornerRadius::same(6);
+        visuals.widgets.hovered.corner_radius = egui::CornerRadius::same(6);
+        visuals.widgets.active.corner_radius = egui::CornerRadius::same(6);
+        ctx.set_visuals(visuals);
         let home = Home::locate();
         let settings = Settings::load(&home);
         let installed = (install::client_installed(&home), home.installed_version());
         let status = Arc::new(Mutex::new(Status { installed, ..Default::default() }));
-        let news = status.clone();
-        let ctx = cc.egui_ctx.clone();
-        std::thread::spawn(move || {
-            let text = match install::latest_client(&net::agent()) {
-                Ok(r) => format!("{TITLE} {}\n\n{}", r.version, r.notes.replace('\r', "")),
-                Err(e) => format!("No news: {e}"),
-            };
-            news.lock().unwrap().news = Some(text);
-            ctx.request_repaint();
-        });
-        let mut settings = settings;
-        if !settings.setup_done {
-            settings.memory_mb = system::memory().recommended_mb();
-        }
         selfupdate::cleanup();
-        let (updates, ctx) = (status.clone(), cc.egui_ctx.clone());
+        let (news, repaint) = (status.clone(), ctx.clone());
+        std::thread::spawn(move || {
+            let url = format!("https://api.github.com/repos/{}/releases?per_page=6", install::CLIENT_REPO);
+            let result = net::get_json(&net::agent(), &url).map(|list| {
+                list.as_array().into_iter().flatten().map(|r| (
+                    r["tag_name"].as_str().unwrap_or_default().trim_start_matches('v').to_string(),
+                    r["body"].as_str().unwrap_or_default().replace('\r', ""),
+                )).collect()
+            }).map_err(|e| e.to_string());
+            news.lock().unwrap().news = Some(result);
+            repaint.request_repaint();
+        });
+        let (updates, repaint) = (status.clone(), ctx.clone());
         std::thread::spawn(move || {
             if let Ok(Some(release)) = selfupdate::check(&net::agent()) {
                 updates.lock().unwrap().launcher_update = Some(release);
-                ctx.request_repaint();
+                repaint.request_repaint();
             }
         });
-        let tab = if settings.accounts.is_empty() { Tab::Accounts } else { Tab::Play };
+        let page = if settings.open_settings { Page::Settings } else { Page::Home };
+        let folder = installer::dir_of(&settings.install_dir).map(|d| d.display().to_string()).unwrap_or_default();
         let optifine = optifine::installed(&home);
-        let app = App { home, settings, status, tab, new_name: String::new(), step: 0, optifine,
-            optifine_download: optifine::in_downloads(), install_dismissed: false,
-            optifine_checked: std::time::Instant::now(), optifine_auto: true };
-        app.check_java(&cc.egui_ctx);
+        let mut app = App {
+            saved: String::new(), status, page, settings_tab: SettingsTab::Game, browsing: false, new_name: String::new(),
+            step: 0, folder, optifine, optifine_checked: std::time::Instant::now(), optifine_auto: true,
+            catalog: Arc::new(Mutex::new(Catalog::default())), source: Source::Modrinth, kind: Kind::Mod,
+            query: String::new(), sort: Sort::Popularity, category: None, all_categories: false,
+            server_name: String::new(), server_address: String::new(), reset_armed: false,
+            wordmark: texture(ctx, "wordmark", WORDMARK), icon: texture(ctx, "icon", ICON), home, settings,
+        };
+        app.settings.open_settings = false;
+        app.ping_all(ctx);
         app
+    }
+
+    fn save(&mut self) {
+        let _ = self.settings.save(&self.home);
+        self.saved = serde_json::to_string(&self.settings).unwrap_or_default();
     }
 
     fn spawn(&self, ctx: &egui::Context, work: impl FnOnce(&Home, &Shared, Report) -> Result<()> + Send + 'static) {
@@ -244,171 +413,59 @@ impl App {
         });
     }
 
-    fn check_java(&self, ctx: &egui::Context) {
-        let (home, status, ctx) = (self.home.clone(), self.status.clone(), ctx.clone());
-        status.lock().unwrap().java = None;
-        std::thread::spawn(move || {
-            let found = java::found(&home);
-            status.lock().unwrap().java = Some(found);
-            ctx.request_repaint();
-        });
+    fn ping_all(&self, ctx: &egui::Context) {
+        for server in self.settings.servers.clone() {
+            let (status, ctx) = (self.status.clone(), ctx.clone());
+            std::thread::spawn(move || {
+                let result = servers::ping(&server.address).map_err(|e| e.to_string());
+                status.lock().unwrap().pings.insert(server.address.clone(), result);
+                ctx.request_repaint();
+            });
+        }
     }
 
-    fn download_java(&mut self, ctx: &egui::Context) {
+    /// Starts the game, straight onto `server` for quick play.
+    fn start_game(&mut self, ctx: &egui::Context, server: Option<String>) {
+        self.save();
+        let settings = self.settings.clone();
+        let mut extra = Vec::new();
+        let (mut width, mut height) = (settings.width, settings.height);
+        if settings.maximized {
+            if let Some(size) = ctx.input(|i| i.viewport().monitor_size) {
+                width = size.x as u32;
+                height = (size.y as u32).saturating_sub(60);
+            }
+        }
+        extra.extend(["--width".into(), width.to_string(), "--height".into(), height.to_string()]);
+        if settings.fullscreen {
+            extra.push("--fullscreen".into());
+        }
+        if let Some(address) = &server {
+            let (host, port) = servers::split(address);
+            extra.extend(["--server".into(), host, "--port".into(), port.to_string()]);
+        }
         let ctx2 = ctx.clone();
         self.spawn(ctx, move |home, status, report| {
-            let java = java::download(home, &net::agent(), report)?;
-            let version = java::found(home).map(|(_, v)| v).unwrap_or(java::MAJOR);
-            status.lock().unwrap().java = Some(Some((java, version)));
-            report("Java ready", 1.0);
-            ctx2.request_repaint();
-            Ok(())
-        });
-    }
-
-    fn finish_setup(&mut self) {
-        self.settings.setup_done = true;
-        self.tab = if self.settings.accounts.is_empty() { Tab::Accounts } else { Tab::Play };
-        let _ = self.settings.save(&self.home);
-    }
-
-    /// First start: what the computer has, what the game will take, Java, a name.
-    fn setup(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, busy: bool) {
-        let gb = |mb: u32| format!("{:.1} GB", mb as f32 / 1024.0);
-        ui.label(egui::RichText::new(format!("Setup · {} of 4", self.step + 1)).weak());
-        ui.add_space(6.0);
-        let mut next = false;
-        match self.step {
-            0 => {
-                ui.label(egui::RichText::new("Welcome").size(20.0).strong());
-                ui.add_space(4.0);
-                ui.label("Three quick things before the first game: how much memory the game gets, Java, and your name. \
-                          Everything can be changed later in Settings and Accounts.");
-                ui.add_space(14.0);
-                ui.horizontal(|ui| {
-                    next = ui.add(egui::Button::new(egui::RichText::new("Start").color(egui::Color32::WHITE)).fill(ACCENT)
-                        .min_size(egui::vec2(110.0, 30.0))).clicked();
-                    if ui.button("Skip setup").clicked() {
-                        self.finish_setup();
-                    }
-                });
-            }
-            1 => {
-                let memory = system::memory();
-                ui.label(egui::RichText::new("Memory").size(20.0).strong());
-                ui.add_space(4.0);
-                if memory.total_mb == 0 {
-                    ui.label("Cannot read this computer's memory; 3 GB is a safe choice.");
-                } else {
-                    ui.label(format!("This computer has {}. In use now: {}, free: {}.", gb(memory.total_mb),
-                        gb(memory.used_mb()), gb(memory.available_mb)));
-                    let used = memory.used_mb() as f32 / memory.total_mb as f32;
-                    ui.add(egui::ProgressBar::new(used).text(format!("{:.0}% in use", used * 100.0)).fill(
-                        if used > 0.85 { egui::Color32::from_rgb(0xC0, 0x40, 0x40) } else { egui::Color32::from_rgb(0x50, 0x50, 0x5A) }));
-                }
-                ui.add_space(8.0);
-                let top = if memory.total_mb == 0 { 8192 } else { memory.total_mb.saturating_sub(1024).clamp(1024, 16384) };
-                ui.horizontal(|ui| {
-                    ui.label("Game memory");
-                    ui.add(egui::Slider::new(&mut self.settings.memory_mb, 1024..=top).step_by(256.0).suffix(" MB"));
-                });
-                let recommended = memory.recommended_mb();
-                ui.horizontal(|ui| {
-                    ui.label(egui::RichText::new(format!("Recommended: {}", gb(recommended))).strong());
-                    if self.settings.memory_mb != recommended && ui.small_button("Use it").clicked() {
-                        self.settings.memory_mb = recommended;
-                    }
-                });
-                ui.label(egui::RichText::new("Minecraft 1.8.9 with Corvid runs well with 2 to 4 GB; more does not make it faster.").weak());
-                if memory.total_mb != 0 && self.settings.memory_mb > memory.available_mb {
-                    ui.colored_label(egui::Color32::from_rgb(0xF2, 0x6D, 0x6D),
-                        "More than is free now: close other programs, or the computer will swap and the game will stutter.");
-                } else if memory.constrained(self.settings.memory_mb) {
-                    ui.label(egui::RichText::new("Little free memory: the game starts small and grows up to this limit.").weak());
-                }
-                ctx.request_repaint_after(Duration::from_secs(1));
-                ui.add_space(10.0);
-                next = ui.button("Next").clicked();
-            }
-            2 => {
-                ui.label(egui::RichText::new("Java").size(20.0).strong());
-                ui.add_space(4.0);
-                let java = self.status.lock().unwrap().java.clone();
-                match java {
-                    None => {
-                        ui.horizontal(|ui| {
-                            ui.spinner();
-                            ui.label("Looking for Java 25 ...");
-                        });
-                    }
-                    Some(Some((path, version))) => {
-                        ui.label(egui::RichText::new(format!("Java {version} found")).strong());
-                        ui.label(egui::RichText::new(path.display().to_string()).weak().small());
-                    }
-                    Some(None) => {
-                        ui.label(format!("No Java {} on this computer yet.", java::MAJOR));
-                        ui.label(egui::RichText::new("Corvid downloads Eclipse Temurin 25 (the runtime, about 50 MB) from \
-                            adoptium.net into its own folder: nothing is installed system-wide.").weak());
-                        if ui.add_enabled(!busy, egui::Button::new("Download now")).clicked() {
-                            self.download_java(ctx);
-                        }
-                        ui.label(egui::RichText::new("Or press Next: it is downloaded at the first Play.").weak().small());
-                    }
-                }
-                ui.add_space(6.0);
-                ui.label(egui::RichText::new("The game runs with ZGC and compact object headers, the recommended \
-                    settings for Java 25, with the same start and maximum memory.").weak());
-                ui.add_space(10.0);
-                next = ui.add_enabled(!busy, egui::Button::new("Next")).clicked();
-            }
-            _ => {
-                ui.label(egui::RichText::new("Your name").size(20.0).strong());
-                ui.add_space(4.0);
-                if let Some(account) = self.settings.account() {
-                    ui.label(format!("Playing as {}.", account.name));
-                } else {
-                    ui.label("An offline name for singleplayer and offline servers. A Microsoft account (for Hypixel and \
-                              other online servers) can be added in Accounts.");
-                }
-                ui.horizontal(|ui| {
-                    ui.add(egui::TextEdit::singleline(&mut self.new_name).hint_text("Name").char_limit(16).desired_width(160.0));
-                    let name = self.new_name.trim().to_string();
-                    if ui.add_enabled(valid_name(&name), egui::Button::new("Add")).clicked() {
-                        self.settings.add_account(Account::offline(&name));
-                        self.new_name.clear();
-                    }
-                });
-                if !self.new_name.is_empty() && !valid_name(self.new_name.trim()) {
-                    ui.label(egui::RichText::new("3 to 16 letters, digits or _").weak());
-                }
-                ui.add_space(12.0);
-                if ui.add(egui::Button::new(egui::RichText::new("Finish").color(egui::Color32::WHITE)).fill(ACCENT)
-                    .min_size(egui::vec2(110.0, 30.0))).clicked() {
-                    self.finish_setup();
-                }
-            }
-        }
-        if next {
-            self.step += 1;
-        }
-        if self.step > 0 && !self.settings.setup_done && ui.small_button("Back").clicked() {
-            self.step -= 1;
-        }
-    }
-
-    fn start_game(&mut self, ctx: &egui::Context) {
-        let _ = self.settings.save(&self.home);
-        let settings = self.settings.clone();
-        self.spawn(ctx, move |home, status, report| {
-            let (mut child, account) = play(home, &settings, &Local::default(), report)?;
+            let (mut child, account) = play(home, &settings, &Local::default(), report, &extra)?;
             {
                 let mut s = status.lock().unwrap();
                 s.account = Some(account.clone());
                 s.running = true;
                 s.text = format!("Playing as {}", account.name);
-                s.close = settings.close_on_start;
+                s.hide = settings.hide_on_launch;
             }
+            ctx2.request_repaint();
+            let state = server.as_deref().map(|s| format!("On {s}")).unwrap_or_else(|| "In the menus".into());
+            let _presence = settings.discord.then(|| discord::Presence::start(&settings.discord_app_id,
+                "Playing Minecraft 1.8.9", &state).ok()).flatten();
             let exit = child.wait()?;
+            if settings.quit_on_close {
+                std::process::exit(0);
+            }
+            if settings.hide_on_launch && settings.show_on_close {
+                reveal_window();
+                status.lock().unwrap().reveal = true;
+            }
             report("", 0.0);
             if !exit.success() {
                 bail!("the game stopped with code {}; see the log", exit.code().unwrap_or(-1));
@@ -432,152 +489,6 @@ impl App {
         });
     }
 
-    fn play_tab(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, busy: bool, running: bool) {
-        let installed = self.status.lock().unwrap().installed.clone();
-        ui.label(egui::RichText::new(match &installed {
-            (Some(client), Some(base)) => format!("{TITLE} {client} · on modern189 {base} (Forge 1.8.9, Java 25)"),
-            _ => "Minecraft 1.8.9 · downloaded at the first start".into(),
-        }).weak());
-        ui.add_space(10.0);
-        match self.settings.account().cloned() {
-            Some(account) => {
-                ui.horizontal(|ui| {
-                    ui.label("Playing as");
-                    ui.label(egui::RichText::new(&account.name).strong());
-                    ui.label(egui::RichText::new(if account.microsoft() { "Microsoft" } else { "offline" }).weak());
-                    if ui.add_enabled(!busy, egui::Button::new("Change")).clicked() {
-                        self.tab = Tab::Accounts;
-                    }
-                });
-            }
-            None => {
-                ui.label("No account yet.");
-                if ui.button("Add one").clicked() {
-                    self.tab = Tab::Accounts;
-                }
-            }
-        }
-        ui.add_space(4.0);
-        ui.horizontal(|ui| {
-            ui.label("OptiFine");
-            match &self.optifine {
-                Some(name) => {
-                    ui.label(egui::RichText::new(name).weak());
-                }
-                None => {
-                    ui.label(egui::RichText::new("not added").weak());
-                    if ui.add_enabled(!busy, egui::Button::new("Get OptiFine").small()).clicked() {
-                        self.optifine_auto = true;
-                        open(optifine::PAGE);
-                    }
-                }
-            }
-        });
-        ui.label(egui::RichText::new("In game, Right Shift opens the menu.").weak());
-        ui.add_space(12.0);
-        let label = if running { "Playing" } else if busy { "Please wait" } else { "Play" };
-        let play = egui::Button::new(egui::RichText::new(label).size(22.0).color(egui::Color32::WHITE))
-            .fill(ACCENT).min_size(egui::vec2(ui.available_width(), 48.0));
-        if ui.add_enabled(!busy && self.settings.account().is_some(), play).clicked() {
-            self.start_game(ctx);
-        }
-    }
-
-    fn accounts_tab(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, busy: bool) {
-        let mut remove = None;
-        if self.settings.accounts.is_empty() {
-            ui.label("Add an offline name or a Microsoft account.");
-        }
-        for (i, account) in self.settings.accounts.iter().enumerate() {
-            ui.horizontal(|ui| {
-                ui.radio_value(&mut self.settings.selected, i, egui::RichText::new(&account.name).strong());
-                ui.label(egui::RichText::new(if account.microsoft() { "Microsoft" } else { "offline" }).weak());
-                if ui.add_enabled(!busy, egui::Button::new("Remove").small()).clicked() {
-                    remove = Some(i);
-                }
-            });
-        }
-        if let Some(i) = remove {
-            self.settings.accounts.remove(i);
-            self.settings.selected = self.settings.selected.min(self.settings.accounts.len().saturating_sub(1));
-            let _ = self.settings.save(&self.home);
-        }
-        ui.separator();
-        ui.label(egui::RichText::new("Offline").strong());
-        ui.label(egui::RichText::new("Singleplayer and servers in offline mode.").weak());
-        ui.horizontal(|ui| {
-            ui.add(egui::TextEdit::singleline(&mut self.new_name).hint_text("Name").char_limit(16).desired_width(160.0));
-            let name = self.new_name.trim().to_string();
-            if ui.add_enabled(valid_name(&name), egui::Button::new("Add")).clicked() {
-                self.settings.add_account(Account::offline(&name));
-                self.new_name.clear();
-                let _ = self.settings.save(&self.home);
-            }
-        });
-        if !self.new_name.is_empty() && !valid_name(self.new_name.trim()) {
-            ui.label(egui::RichText::new("3 to 16 letters, digits or _").weak());
-        }
-        ui.add_space(8.0);
-        ui.label(egui::RichText::new("Microsoft").strong());
-        ui.label(egui::RichText::new("Online servers (Hypixel and others) need it.").weak());
-        let can = !self.settings.microsoft_client_id.trim().is_empty();
-        let button = ui.add_enabled(can && !busy, egui::Button::new("Sign in with Microsoft"));
-        if button.clicked() {
-            self.sign_in(ctx);
-        }
-        if !can {
-            ui.label(egui::RichText::new(
-                "Needs an Azure application ID that Mojang approved for Minecraft: paste it in Settings. \
-                 See docs/LAUNCHER.md.").weak().small());
-        }
-        if let Some((code, uri)) = self.status.lock().unwrap().device.clone() {
-            ui.add_space(6.0);
-            ui.horizontal(|ui| {
-                ui.label(format!("Open {uri} and enter"));
-                ui.label(egui::RichText::new(&code).monospace().strong().size(18.0));
-                if ui.small_button("Copy").clicked() {
-                    ctx.copy_text(code.clone());
-                }
-            });
-        }
-    }
-
-    fn settings_tab(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, busy: bool) {
-        egui::ScrollArea::vertical().max_height(ui.available_height() - 24.0).show(ui, |ui| {
-            ui.add_enabled_ui(!busy, |ui| {
-                self.general_settings(ui);
-                ui.add_space(6.0);
-                self.launch_options(ui);
-                ui.add_space(6.0);
-                self.launcher_settings(ui, ctx);
-                ui.add_space(8.0);
-                ui.horizontal(|ui| {
-                    if ui.button("Save").clicked() {
-                        let _ = self.settings.save(&self.home);
-                    }
-                    if ui.small_button("Run the setup again").clicked() {
-                        self.settings.setup_done = false;
-                        self.step = 0;
-                    }
-                });
-            });
-            ui.add_space(8.0);
-            ui.horizontal(|ui| {
-                if ui.link("Game folder").clicked() {
-                    let _ = std::fs::create_dir_all(self.home.game());
-                    open(&self.home.game().display().to_string());
-                }
-                if ui.link("Log").clicked() {
-                    open(&launch::log_file(&self.home).display().to_string());
-                }
-                if ui.link("Launcher folder").clicked() {
-                    open(&self.home.0.display().to_string());
-                }
-            });
-        });
-    }
-
-    /// Updates the launcher itself, then closes this window: the new one has started.
     fn update_launcher(&self, ctx: &egui::Context, release: install::Release) {
         self.spawn(ctx, move |_, status, report| {
             report(&format!("Downloading launcher {}", release.version), 0.3);
@@ -587,26 +498,18 @@ impl App {
         });
     }
 
-    /// Installs the launcher as a program, starts the installed one and closes this one.
-    fn install_launcher(&self) {
-        let result = installer::install().and_then(|exe| {
-            std::process::Command::new(exe).spawn()?;
-            Ok(())
-        });
+    fn add_dropped(&mut self, path: &Path) {
+        let name = path.file_name().map(|n| n.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
+        let result = if name.contains("optifine") {
+            optifine::add(&self.home, path).map(|n| format!("{n} added to mods"))
+        } else {
+            browse::add_file(&self.home, path).map(|(kind, n)| format!("{n} added to {}", kind.folder()))
+        };
         let mut s = self.status.lock().unwrap();
         match result {
-            Ok(()) => s.exit = true,
-            Err(e) => s.error = Some(format!("Install failed: {e:#}")),
-        }
-    }
-
-    fn add_optifine(&mut self, jar: &Path) {
-        let result = optifine::add(&self.home, jar);
-        let mut s = self.status.lock().unwrap();
-        match result {
-            Ok(name) => {
+            Ok(text) => {
                 s.error = None;
-                s.text = format!("{name} added to the mods folder");
+                s.text = text;
             }
             Err(e) => s.error = Some(format!("{e:#}")),
         }
@@ -614,126 +517,848 @@ impl App {
         self.optifine = optifine::installed(&self.home);
     }
 
-    /// Banners above the tabs: a newer launcher, or this one not installed yet.
+    // ---- The installer ----
+
+    fn wizard(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        let full = ui.max_rect();
+        let bottom = egui::Rect::from_min_max(egui::pos2(full.left() + 24.0, full.bottom() - 60.0),
+                                              egui::pos2(full.right() - 24.0, full.bottom() - 20.0));
+        let body = egui::Rect::from_min_max(full.min + egui::vec2(60.0, 40.0), egui::pos2(full.right() - 60.0, bottom.top()));
+        let lang = i18n::index(&self.settings.language);
+        let mut next = false;
+        let mut back = false;
+        ui.scope_builder(egui::UiBuilder::new().max_rect(body), |ui| match self.step {
+            0 => {
+                ui.vertical_centered(|ui| {
+                    ui.add_space(body.height() * 0.22);
+                    ui.label(egui::RichText::new(i18n::t(lang, "welcome")).size(26.0).color(egui::Color32::from_gray(210)));
+                    ui.add_space(14.0);
+                    let width = (body.width() * 0.7).min(560.0);
+                    ui.add(egui::Image::new(&self.wordmark).fit_to_exact_size(egui::vec2(width, width * 176.0 / 1240.0)));
+                });
+            }
+            1 => {
+                ui.add_space(body.height() * 0.2);
+                heading(ui, i18n::t(lang, "folder"));
+                ui.label(egui::RichText::new(i18n::t(lang, "folder_about")).weak());
+                ui.add_space(10.0);
+                ui.horizontal(|ui| {
+                    ui.add(egui::TextEdit::singleline(&mut self.folder).desired_width(body.width() - 130.0));
+                    if ui.button(i18n::t(lang, "browse")).clicked() {
+                        if let Some(dir) = rfd::FileDialog::new().set_directory(&self.folder).pick_folder() {
+                            self.folder = dir.join("Corvid").display().to_string();
+                        }
+                    }
+                });
+            }
+            _ => {
+                ui.add_space(body.height() * 0.25);
+                heading(ui, i18n::t(lang, "installing"));
+                ui.label(egui::RichText::new(i18n::t(lang, "installing_about")).weak());
+                ui.add_space(12.0);
+                let s = self.status.lock().unwrap();
+                ui.add(egui::ProgressBar::new(s.progress).text(&s.text).fill(ACCENT));
+                if let Some(error) = &s.error {
+                    ui.colored_label(RED_TEXT, error);
+                }
+            }
+        });
+        ui.scope_builder(egui::UiBuilder::new().max_rect(bottom).layout(egui::Layout::left_to_right(egui::Align::Center)), |ui| {
+            if self.step == 0 {
+                egui::ComboBox::from_id_salt("language").selected_text(format!("🌐 {}", i18n::LANGUAGES[lang].1))
+                    .show_ui(ui, |ui| {
+                        for (code, name) in i18n::LANGUAGES {
+                            ui.selectable_value(&mut self.settings.language, code.to_string(), name);
+                        }
+                    });
+            } else if self.step == 1 {
+                back = ui.button(i18n::t(lang, "back")).clicked();
+            }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if self.step < 2 {
+                    let button = egui::Button::new(egui::RichText::new(i18n::t(lang, "next")).color(egui::Color32::WHITE).size(15.0))
+                        .fill(ACCENT).min_size(egui::vec2(120.0, 36.0));
+                    next = ui.add(button).clicked();
+                }
+            });
+        });
+        if back {
+            self.step -= 1;
+        }
+        if next {
+            self.step += 1;
+            if self.step == 2 {
+                self.run_install(ctx);
+            }
+        }
+        let finished = std::mem::take(&mut self.status.lock().unwrap().setup_finished);
+        if finished {
+            self.settings.setup_done = true;
+            self.settings.install_dir = self.folder.clone();
+            let dir = PathBuf::from(&self.folder);
+            if installer::running_from(&dir) || !cfg!(windows) {
+                self.page = Page::Settings;
+                self.save();
+            } else {
+                self.settings.open_settings = true;
+                self.save();
+                if std::process::Command::new(installer::exe_in(&dir)).spawn().is_ok() {
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                } else {
+                    self.settings.open_settings = false;
+                    self.page = Page::Settings;
+                    self.save();
+                }
+            }
+        }
+    }
+
+    fn run_install(&mut self, ctx: &egui::Context) {
+        self.save();
+        let (dir, settings) = (PathBuf::from(&self.folder), self.settings.clone());
+        self.spawn(ctx, move |home, status, report| {
+            report("Installing the launcher", 0.05);
+            if cfg!(windows) {
+                installer::install(&dir)?;
+            }
+            get_ready(home, &settings, &Local::default(), report)?;
+            report("Done", 1.0);
+            status.lock().unwrap().setup_finished = true;
+            Ok(())
+        });
+    }
+
+    // ---- The pages ----
+
+    fn sidebar(&mut self, ui: &mut egui::Ui) {
+        ui.add_space(18.0);
+        ui.horizontal(|ui| {
+            ui.add_space(14.0);
+            ui.add(egui::Image::new(&self.icon).fit_to_exact_size(egui::vec2(30.0, 30.0)));
+            ui.label(egui::RichText::new("Corvid").size(20.0).strong().color(egui::Color32::WHITE));
+        });
+        ui.add_space(22.0);
+        for (page, key, glyph) in [(Page::Home, "home", "🏠"), (Page::Servers, "quick_play", "🖧"), (Page::Mods, "mods", "📦"),
+                                   (Page::Accounts, "accounts", "👤"), (Page::Settings, "settings", "⚙")] {
+            let selected = self.page == page;
+            let (rect, response) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 40.0), egui::Sense::click());
+            let rect = rect.shrink2(egui::vec2(10.0, 2.0));
+            let fill = if selected { ACCENT.gamma_multiply(0.22) } else if response.hovered() { CARD } else { egui::Color32::TRANSPARENT };
+            ui.painter().rect_filled(rect, 8.0, fill);
+            if selected {
+                ui.painter().rect_filled(egui::Rect::from_min_size(rect.min + egui::vec2(0.0, 9.0), egui::vec2(3.0, 22.0)), 2.0, ACCENT);
+            }
+            let color = if selected { egui::Color32::WHITE } else { egui::Color32::from_gray(180) };
+            ui.painter().text(rect.left_center() + egui::vec2(14.0, 0.0), egui::Align2::LEFT_CENTER,
+                              format!("{glyph}  {}", tr(key)), egui::FontId::proportional(15.0), color);
+            if response.clicked() {
+                self.page = page;
+            }
+        }
+        ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
+            ui.add_space(12.0);
+            ui.horizontal(|ui| {
+                ui.add_space(16.0);
+                ui.label(egui::RichText::new(format!("Launcher {}", selfupdate::VERSION)).weak().small());
+            });
+        });
+    }
+
     fn banners(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, busy: bool) {
         let update = self.status.lock().unwrap().launcher_update.clone();
         if let Some(release) = update {
-            ui.horizontal(|ui| {
-                ui.colored_label(ACCENT, format!("Launcher {} is out (you have {}).", release.version, selfupdate::VERSION));
-                if ui.add_enabled(!busy, egui::Button::new("Update now")).clicked() {
-                    self.update_launcher(ctx, release);
-                }
-            });
-        }
-        if !self.install_dismissed && !installer::running_installed() {
-            ui.horizontal(|ui| {
-                if installer::is_installed() {
-                    ui.label(egui::RichText::new("Corvid is installed; this is another copy.").small());
-                    if ui.small_button("Open the installed one").clicked() {
-                        if let Some(dir) = installer::dir() {
-                            let _ = std::process::Command::new(dir.join("corvid-launcher.exe")).spawn();
-                            self.status.lock().unwrap().exit = true;
-                        }
+            if self.settings.auto_update_launcher && !busy {
+                self.status.lock().unwrap().launcher_update = None;
+                self.update_launcher(ctx, release);
+                return;
+            }
+            card(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.colored_label(ACCENT, format!("Launcher {} ({})", release.version, selfupdate::VERSION))
+                        .on_hover_text(&release.notes);
+                    if ui.add_enabled(!busy, egui::Button::new(tr("update_now"))).clicked() {
+                        self.update_launcher(ctx, release);
                     }
-                } else {
-                    ui.label(egui::RichText::new("Install it: Start menu, desktop shortcut, removable from Settings → Apps.").small());
-                    if ui.small_button("Install").clicked() {
-                        self.install_launcher();
-                    }
-                }
-                if ui.small_button("Not now").clicked() {
-                    self.install_dismissed = true;
-                }
+                });
             });
+            ui.add_space(8.0);
         }
     }
 
-    /// The launcher's version, updates and install; OptiFine.
-    fn launcher_settings(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-        ui.separator();
-        ui.label(egui::RichText::new("Launcher").strong());
-        ui.horizontal(|ui| {
-            ui.label(format!("Version {}", selfupdate::VERSION));
-            if ui.small_button("Check for updates").clicked() {
-                let (status, ctx) = (self.status.clone(), ctx.clone());
-                std::thread::spawn(move || {
-                    let text = match selfupdate::check(&net::agent()) {
-                        Ok(Some(release)) => {
-                            let version = release.version.clone();
-                            status.lock().unwrap().launcher_update = Some(release);
-                            format!("Launcher {version} is out")
+    fn home_page(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, busy: bool, running: bool) {
+        let width = ui.available_width();
+        let right = (width * 0.36).clamp(240.0, 320.0);
+        ui.horizontal_top(|ui| {
+            ui.allocate_ui(egui::vec2(width - right - 16.0, ui.available_height()), |ui| {
+                ui.vertical(|ui| {
+                    let installed = self.status.lock().unwrap().installed.clone();
+                    card(ui, |ui| {
+                        ui.add(egui::Image::new(&self.wordmark).fit_to_exact_size(egui::vec2(300.0, 300.0 * 176.0 / 1240.0)));
+                        ui.label(egui::RichText::new(match &installed {
+                            (Some(client), Some(base)) => format!("{TITLE} {client} · modern189 {base} · Forge 1.8.9 · Java 25"),
+                            _ => "Minecraft 1.8.9".into(),
+                        }).weak());
+                        ui.add_space(10.0);
+                        let label = if running { tr("playing") } else if busy { tr("wait") } else { tr("launch") };
+                        let play = egui::Button::new(egui::RichText::new(label).size(22.0).strong().color(egui::Color32::WHITE))
+                            .fill(ACCENT).min_size(egui::vec2(ui.available_width(), 54.0)).corner_radius(10.0);
+                        let can = self.settings.account().is_some();
+                        if ui.add_enabled(!busy && can, play).clicked() {
+                            self.start_game(ctx, None);
                         }
-                        Ok(None) => "The launcher is up to date".to_string(),
-                        Err(e) => format!("Could not check: {e}"),
-                    };
-                    status.lock().unwrap().text = text;
-                    ctx.request_repaint();
+                        ui.horizontal(|ui| {
+                            match self.settings.account().cloned() {
+                                Some(account) => {
+                                    ui.label(egui::RichText::new(format!("👤 {}", account.name)).strong());
+                                    ui.label(egui::RichText::new(if account.microsoft() { "Microsoft" } else { "offline" }).weak());
+                                }
+                                None => {
+                                    if ui.link(tr("no_account")).clicked() {
+                                        self.page = Page::Accounts;
+                                    }
+                                }
+                            }
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                match &self.optifine {
+                                    Some(name) => {
+                                        ui.label(egui::RichText::new(format!("OptiFine: {name}")).weak().small());
+                                    }
+                                    None => {
+                                        if ui.add_enabled(!busy, egui::Button::new("Get OptiFine").small()).clicked() {
+                                            self.optifine_auto = true;
+                                            open(optifine::PAGE);
+                                        }
+                                    }
+                                }
+                            });
+                        });
+                    });
+                    ui.add_space(12.0);
+                    card(ui, |ui| {
+                        heading(ui, tr("news"));
+                        ui.add_space(6.0);
+                        let news = self.status.lock().unwrap().news.clone();
+                        egui::ScrollArea::vertical().id_salt("news").max_height(ui.available_height() - 8.0).show(ui, |ui| {
+                            match news {
+                                None => {
+                                    ui.spinner();
+                                }
+                                Some(Err(e)) => {
+                                    ui.label(egui::RichText::new(e).weak());
+                                }
+                                Some(Ok(list)) => {
+                                    for (version, notes) in list {
+                                        ui.label(egui::RichText::new(format!("{TITLE} {version}")).strong().color(ACCENT));
+                                        for item in paragraphs(&notes) {
+                                            ui.label(egui::RichText::new(item).color(egui::Color32::from_gray(200)));
+                                        }
+                                        ui.add_space(10.0);
+                                    }
+                                }
+                            }
+                        });
+                    });
+                });
+            });
+            ui.add_space(16.0);
+            ui.allocate_ui(egui::vec2(right, ui.available_height()), |ui| {
+                ui.vertical(|ui| self.servers_widget(ui, ctx, busy, false));
+            });
+        });
+    }
+
+    fn servers_widget(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, busy: bool, editable: bool) {
+        card(ui, |ui| {
+            ui.horizontal(|ui| {
+                heading(ui, tr("servers"));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.small_button("⟳").on_hover_text(tr("refresh")).clicked() {
+                        self.status.lock().unwrap().pings.clear();
+                        self.ping_all(ctx);
+                    }
+                });
+            });
+            ui.add_space(6.0);
+            let pings = self.status.lock().unwrap().pings.clone();
+            let mut remove = None;
+            let mut join = None;
+            for (i, server) in self.settings.servers.iter().enumerate() {
+                egui::Frame::new().fill(BACKGROUND).corner_radius(8.0).inner_margin(10.0).show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.horizontal(|ui| {
+                        ui.vertical(|ui| {
+                            ui.label(egui::RichText::new(&server.name).strong().color(egui::Color32::WHITE));
+                            let line = match pings.get(&server.address) {
+                                None => "…".to_string(),
+                                Some(Ok(p)) => format!("{} / {} {} · {} ms", p.online, p.max, tr("players"), p.ping_ms),
+                                Some(Err(_)) => tr("offline").to_string(),
+                            };
+                            let color = match pings.get(&server.address) {
+                                Some(Ok(_)) => egui::Color32::from_rgb(0x7C, 0xD9, 0x92),
+                                Some(Err(_)) => RED_TEXT,
+                                None => egui::Color32::GRAY,
+                            };
+                            ui.label(egui::RichText::new(line).small().color(color));
+                            if editable {
+                                ui.label(egui::RichText::new(&server.address).small().weak());
+                            }
+                        });
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if editable && ui.small_button(tr("remove")).clicked() {
+                                remove = Some(i);
+                            }
+                            let button = egui::Button::new(egui::RichText::new(tr("play")).color(egui::Color32::WHITE)).fill(ACCENT);
+                            if ui.add_enabled(!busy && self.settings.account().is_some(), button).clicked() {
+                                join = Some(server.address.clone());
+                            }
+                        });
+                    });
+                });
+                ui.add_space(4.0);
+            }
+            if let Some(i) = remove {
+                self.settings.servers.remove(i);
+            }
+            if let Some(address) = join {
+                self.start_game(ctx, Some(address));
+            }
+            if !editable && ui.link(format!("+ {}", tr("add_server"))).clicked() {
+                self.page = Page::Servers;
+            }
+        });
+    }
+
+    fn servers_page(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, busy: bool) {
+        egui::ScrollArea::vertical().show(ui, |ui| {
+            card(ui, |ui| {
+                heading(ui, tr("add_server"));
+                ui.horizontal(|ui| {
+                    ui.add(egui::TextEdit::singleline(&mut self.server_name).hint_text(tr("server_name")).desired_width(160.0));
+                    ui.add(egui::TextEdit::singleline(&mut self.server_address).hint_text(tr("server_address")).desired_width(220.0));
+                    let ok = !self.server_name.trim().is_empty() && !self.server_address.trim().is_empty();
+                    if ui.add_enabled(ok, egui::Button::new("+")).clicked() {
+                        self.settings.servers.push(servers::Server {
+                            name: self.server_name.trim().into(), address: self.server_address.trim().into() });
+                        self.server_name.clear();
+                        self.server_address.clear();
+                        self.ping_all(ctx);
+                    }
+                });
+            });
+            ui.add_space(10.0);
+            self.servers_widget(ui, ctx, busy, true);
+        });
+    }
+
+    fn mods_page(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        ui.horizontal(|ui| {
+            ui.selectable_value(&mut self.browsing, false, egui::RichText::new(tr("installed")).size(15.0));
+            let before = self.browsing;
+            ui.selectable_value(&mut self.browsing, true, egui::RichText::new(tr("discover")).size(15.0));
+            if self.browsing && !before && self.catalog.lock().unwrap().hits.is_none() {
+                self.load_catalog(ctx, true);
+            }
+        });
+        ui.add_space(8.0);
+        if self.browsing {
+            self.browse_page(ui, ctx);
+        } else {
+            self.installed_page(ui);
+        }
+    }
+
+    fn installed_page(&mut self, ui: &mut egui::Ui) {
+        egui::ScrollArea::vertical().show(ui, |ui| {
+            egui::Frame::new().stroke(egui::Stroke::new(1.5, egui::Color32::from_gray(70))).corner_radius(10.0)
+                .inner_margin(18.0).show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.vertical_centered(|ui| {
+                        ui.label(egui::RichText::new(format!("⬇  {}", tr("drop"))).size(15.0).color(egui::Color32::from_gray(190)));
+                    });
+                });
+            ui.add_space(10.0);
+            for kind in Kind::ALL {
+                let title = match kind {
+                    Kind::Mod => tr("mods"),
+                    Kind::ResourcePack => tr("resource_packs"),
+                    Kind::Shader => tr("shaders"),
+                };
+                card(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        heading(ui, title);
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if ui.small_button("📂").clicked() {
+                                let folder = self.home.game().join(kind.folder());
+                                let _ = std::fs::create_dir_all(&folder);
+                                open(&folder.display().to_string());
+                            }
+                        });
+                    });
+                    let files = browse::list(&self.home, kind);
+                    if files.is_empty() {
+                        ui.label(egui::RichText::new("—").weak());
+                    }
+                    for name in files {
+                        ui.horizontal(|ui| {
+                            ui.label(&name);
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                if ui.small_button(tr("remove")).clicked() {
+                                    let _ = browse::remove(&self.home, kind, &name);
+                                    if name.to_ascii_lowercase().contains("optifine") {
+                                        self.optifine_auto = false;
+                                        self.optifine = None;
+                                    }
+                                }
+                            });
+                        });
+                    }
+                    if kind == Kind::Shader {
+                        ui.label(egui::RichText::new("Shaders need OptiFine.").weak().small());
+                    }
+                });
+                ui.add_space(8.0);
+            }
+        });
+    }
+
+    /// Fetches the categories (when the source or kind changed) and the results.
+    fn load_catalog(&mut self, ctx: &egui::Context, categories: bool) {
+        let (catalog, ctx) = (self.catalog.clone(), ctx.clone());
+        let (source, kind, query, sort, category, key) = (self.source, self.kind, self.query.clone(), self.sort,
+            self.category.clone(), self.settings.curseforge_api_key.clone());
+        {
+            let mut c = catalog.lock().unwrap();
+            c.loading = true;
+            if categories {
+                c.categories = None;
+            }
+        }
+        std::thread::spawn(move || {
+            let agent = net::agent();
+            if categories {
+                let list = browse::categories(&agent, source, kind, &key).map_err(|e| format!("{e:#}"));
+                catalog.lock().unwrap().categories = Some(list);
+            }
+            let hits = browse::search(&agent, source, kind, &query, sort, category.as_deref(), &key).map_err(|e| format!("{e:#}"));
+            let mut c = catalog.lock().unwrap();
+            c.hits = Some(hits);
+            c.loading = false;
+            ctx.request_repaint();
+        });
+    }
+
+    fn browse_page(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        let mut reload = None;
+        ui.horizontal_top(|ui| {
+            ui.allocate_ui(egui::vec2(240.0, ui.available_height()), |ui| {
+                egui::ScrollArea::vertical().id_salt("filters").show(ui, |ui| {
+                    ui.set_width(232.0);
+                    ui.horizontal(|ui| {
+                        for (source, name) in [(Source::CurseForge, "CurseForge"), (Source::Modrinth, "Modrinth")] {
+                            let selected = self.source == source;
+                            let button = egui::Button::new(egui::RichText::new(name).strong())
+                                .fill(if selected { CARD } else { BACKGROUND }).min_size(egui::vec2(112.0, 34.0));
+                            if ui.add(button).clicked() && !selected {
+                                self.source = source;
+                                self.category = None;
+                                reload = Some(true);
+                            }
+                        }
+                    });
+                    ui.add_space(8.0);
+                    for kind in Kind::ALL {
+                        let name = match kind {
+                            Kind::Mod => tr("mods"),
+                            Kind::ResourcePack => tr("resource_packs"),
+                            Kind::Shader => tr("shaders"),
+                        };
+                        if ui.selectable_label(self.kind == kind, name).clicked() && self.kind != kind {
+                            self.kind = kind;
+                            self.category = None;
+                            reload = Some(true);
+                        }
+                    }
+                    ui.add_space(10.0);
+                    ui.label(egui::RichText::new(tr("categories")).strong());
+                    let categories = self.catalog.lock().unwrap().categories.clone();
+                    match categories {
+                        None => {
+                            ui.spinner();
+                        }
+                        Some(Err(e)) => {
+                            ui.label(egui::RichText::new(e).small().color(RED_TEXT));
+                        }
+                        Some(Ok(list)) => {
+                            let shown = if self.all_categories { list.len() } else { list.len().min(8) };
+                            egui::Grid::new("categories").num_columns(2).spacing([6.0, 6.0]).show(ui, |ui| {
+                                for (i, c) in list.iter().take(shown).enumerate() {
+                                    let selected = self.category.as_deref() == Some(c.id.as_str());
+                                    let button = egui::Button::new(egui::RichText::new(&c.name).small())
+                                        .fill(if selected { ACCENT.gamma_multiply(0.5) } else { CARD }).min_size(egui::vec2(110.0, 26.0));
+                                    if ui.add(button).clicked() {
+                                        self.category = if selected { None } else { Some(c.id.clone()) };
+                                        reload = Some(false);
+                                    }
+                                    if i % 2 == 1 {
+                                        ui.end_row();
+                                    }
+                                }
+                            });
+                            if list.len() > 8 {
+                                let text = if self.all_categories { tr("view_less").to_string() }
+                                           else { format!("▾ {} ({})", tr("view_more"), list.len() - 8) };
+                                if ui.link(text).clicked() {
+                                    self.all_categories = !self.all_categories;
+                                }
+                            }
+                        }
+                    }
+                    ui.add_space(10.0);
+                    ui.label(egui::RichText::new("Minecraft 1.8.9").weak());
+                    if self.kind == Kind::Mod {
+                        ui.label(egui::RichText::new("Forge").weak());
+                    }
+                });
+            });
+            ui.add_space(12.0);
+            ui.vertical(|ui| {
+                ui.horizontal(|ui| {
+                    let search = ui.add(egui::TextEdit::singleline(&mut self.query).hint_text(format!("🔍 {}", tr("search")))
+                        .desired_width((ui.available_width() - 170.0).max(120.0)));
+                    if search.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                        reload = Some(false);
+                    }
+                    let before = self.sort;
+                    egui::ComboBox::from_id_salt("sort").selected_text(tr(self.sort.key())).width(150.0).show_ui(ui, |ui| {
+                        for sort in Sort::ALL {
+                            ui.selectable_value(&mut self.sort, sort, tr(sort.key()));
+                        }
+                    });
+                    if self.sort != before {
+                        reload = Some(false);
+                    }
+                });
+                ui.add_space(8.0);
+                let (hits, loading, message) = {
+                    let c = self.catalog.lock().unwrap();
+                    (c.hits.clone(), c.loading, c.message.clone())
+                };
+                if let Some(message) = message {
+                    ui.label(egui::RichText::new(message).color(ACCENT));
+                }
+                if loading {
+                    ui.spinner();
+                }
+                egui::ScrollArea::vertical().id_salt("hits").show(ui, |ui| {
+                    match hits {
+                        Some(Err(e)) => {
+                            ui.label(egui::RichText::new(e).color(RED_TEXT));
+                        }
+                        Some(Ok(list)) => {
+                            for hit in list {
+                                card(ui, |ui| {
+                                    ui.horizontal(|ui| {
+                                        ui.vertical(|ui| {
+                                            ui.horizontal(|ui| {
+                                                ui.label(egui::RichText::new(&hit.title).strong().color(egui::Color32::WHITE));
+                                                ui.label(egui::RichText::new(format!("· {} · ⬇ {}", hit.author, hit.downloads)).small().weak());
+                                            });
+                                            ui.label(egui::RichText::new(&hit.description).small());
+                                        });
+                                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                            if ui.add(egui::Button::new(egui::RichText::new(tr("install")).color(egui::Color32::WHITE))
+                                                .fill(ACCENT)).clicked() {
+                                                self.install_hit(ctx, hit.clone());
+                                            }
+                                        });
+                                    });
+                                });
+                                ui.add_space(6.0);
+                            }
+                        }
+                        None => {}
+                    }
+                });
+            });
+        });
+        if let Some(categories) = reload {
+            self.load_catalog(ctx, categories);
+        }
+    }
+
+    fn install_hit(&mut self, ctx: &egui::Context, hit: browse::Hit) {
+        let (catalog, ctx, home) = (self.catalog.clone(), ctx.clone(), self.home.clone());
+        let (source, kind, key) = (self.source, self.kind, self.settings.curseforge_api_key.clone());
+        catalog.lock().unwrap().message = Some(format!("{} …", hit.title));
+        std::thread::spawn(move || {
+            let text = match browse::install(&home, &net::agent(), source, kind, &hit.id, &key) {
+                Ok(name) => format!("✔ {name} → {}", kind.folder()),
+                Err(e) => format!("{}: {e:#}", hit.title),
+            };
+            catalog.lock().unwrap().message = Some(text);
+            ctx.request_repaint();
+        });
+    }
+
+    fn accounts_page(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, busy: bool) {
+        card(ui, |ui| {
+            let mut remove = None;
+            if self.settings.accounts.is_empty() {
+                ui.label("Add an offline name or a Microsoft account.");
+            }
+            for (i, account) in self.settings.accounts.iter().enumerate() {
+                ui.horizontal(|ui| {
+                    ui.radio_value(&mut self.settings.selected, i, egui::RichText::new(&account.name).strong());
+                    ui.label(egui::RichText::new(if account.microsoft() { "Microsoft" } else { "offline" }).weak());
+                    if ui.add_enabled(!busy, egui::Button::new(tr("remove")).small()).clicked() {
+                        remove = Some(i);
+                    }
+                });
+            }
+            if let Some(i) = remove {
+                self.settings.accounts.remove(i);
+                self.settings.selected = self.settings.selected.min(self.settings.accounts.len().saturating_sub(1));
+            }
+        });
+        ui.add_space(10.0);
+        card(ui, |ui| {
+            heading(ui, "Offline");
+            ui.label(egui::RichText::new("Singleplayer and servers in offline mode.").weak());
+            ui.horizontal(|ui| {
+                ui.add(egui::TextEdit::singleline(&mut self.new_name).hint_text("Name").char_limit(16).desired_width(160.0));
+                let name = self.new_name.trim().to_string();
+                if ui.add_enabled(valid_name(&name), egui::Button::new("+")).clicked() {
+                    self.settings.add_account(Account::offline(&name));
+                    self.new_name.clear();
+                }
+            });
+            if !self.new_name.is_empty() && !valid_name(self.new_name.trim()) {
+                ui.label(egui::RichText::new("3 to 16 letters, digits or _").weak());
+            }
+        });
+        ui.add_space(10.0);
+        card(ui, |ui| {
+            heading(ui, "Microsoft");
+            ui.label(egui::RichText::new("Online servers (Hypixel and others) need it.").weak());
+            let can = !self.settings.microsoft_client_id.trim().is_empty();
+            if ui.add_enabled(can && !busy, egui::Button::new("Sign in with Microsoft")).clicked() {
+                self.sign_in(ctx);
+            }
+            if !can {
+                ui.label(egui::RichText::new("Needs an Azure application ID that Mojang approved for Minecraft: \
+                    Settings → Advanced. See docs/LAUNCHER.md.").weak().small());
+            }
+            if let Some((code, uri)) = self.status.lock().unwrap().device.clone() {
+                ui.add_space(6.0);
+                ui.horizontal(|ui| {
+                    ui.label(format!("Open {uri} and enter"));
+                    ui.label(egui::RichText::new(&code).monospace().strong().size(18.0));
+                    if ui.small_button("Copy").clicked() {
+                        ctx.copy_text(code.clone());
+                    }
                 });
             }
         });
-        if installer::running_installed() {
-            ui.label(egui::RichText::new("Installed. Remove it from Windows Settings → Apps → Corvid Client                                           (your worlds and settings stay).").weak().small());
-        } else if ui.small_button("Install as a program").clicked() {
-            self.install_launcher();
-        }
-        ui.separator();
-        ui.label(egui::RichText::new("OptiFine").strong());
-        ui.label(egui::RichText::new("OptiFine's license does not let Corvid include it or download it for you. Download \
-            OptiFine for 1.8.9 from its page: the launcher sees it in Downloads and adds it by itself (or drop the jar on \
-            this window). It is not tested with modern189: if the game does not start, remove it here.").weak().small());
+    }
+
+    fn settings_page(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, busy: bool) {
         ui.horizontal(|ui| {
-            match &self.optifine {
-                Some(name) => {
-                    ui.label(format!("Installed: {name}"));
-                    if ui.small_button("Remove").clicked() {
-                        if let Err(e) = optifine::remove(&self.home) {
-                            self.status.lock().unwrap().error = Some(format!("{e:#}"));
-                        }
-                        self.optifine = optifine::installed(&self.home);
-                        self.optifine_auto = false;
+            for (tab, key) in [(SettingsTab::Game, "game_settings"), (SettingsTab::General, "general_settings"),
+                               (SettingsTab::Advanced, "advanced")] {
+                ui.selectable_value(&mut self.settings_tab, tab, egui::RichText::new(tr(key)).size(15.0));
+            }
+        });
+        ui.add_space(8.0);
+        egui::ScrollArea::vertical().show(ui, |ui| {
+            ui.add_enabled_ui(!busy, |ui| match self.settings_tab {
+                SettingsTab::Game => self.game_settings(ui, ctx),
+                SettingsTab::General => self.general_settings(ui, ctx),
+                SettingsTab::Advanced => self.advanced_settings(ui),
+            });
+        });
+    }
+
+    fn game_settings(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        card(ui, |ui| {
+            heading(ui, tr("memory"));
+            let memory = system::memory();
+            let top = if memory.total_mb == 0 { 8192 } else { memory.total_mb.saturating_sub(1024).clamp(1024, 16384) };
+            ui.spacing_mut().slider_width = (ui.available_width() - 120.0).clamp(200.0, 520.0);
+            ui.add(egui::Slider::new(&mut self.settings.memory_mb, 1024..=top).step_by(256.0).suffix(" MB"));
+            if memory.total_mb != 0 {
+                ui.label(egui::RichText::new(format!("{:.1} GB used of {:.1} GB · recommended {:.1} GB",
+                    memory.used_mb() as f32 / 1024.0, memory.total_mb as f32 / 1024.0,
+                    memory.recommended_mb() as f32 / 1024.0)).weak().small());
+            }
+            ctx.request_repaint_after(Duration::from_secs(2));
+        });
+        ui.add_space(10.0);
+        card(ui, |ui| {
+            ui.horizontal(|ui| {
+                heading(ui, &format!("🖵 {}", tr("resolution")));
+                if ui.small_button("⟲").clicked() {
+                    self.settings.width = 1280;
+                    self.settings.height = 720;
+                }
+            });
+            ui.label(egui::RichText::new(tr("resolution_about")).weak());
+            ui.add_space(6.0);
+            ui.horizontal(|ui| {
+                let (w, h) = (self.settings.width, self.settings.height);
+                egui::Frame::new().fill(BACKGROUND).corner_radius(8.0).inner_margin(egui::Margin::symmetric(10, 6)).show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label(egui::RichText::new("W").weak());
+                        ui.add(egui::DragValue::new(&mut self.settings.width).range(320..=7680));
+                        ui.label(egui::RichText::new("×").weak());
+                        ui.label(egui::RichText::new("H").weak());
+                        ui.add(egui::DragValue::new(&mut self.settings.height).range(240..=4320));
+                    });
+                });
+                if self.settings.lock_aspect && w > 0 && h > 0 {
+                    if self.settings.width != w {
+                        self.settings.height = (self.settings.width as u64 * h as u64 / w as u64) as u32;
+                    } else if self.settings.height != h {
+                        self.settings.width = (self.settings.height as u64 * w as u64 / h as u64) as u32;
                     }
                 }
-                None => {
-                    if ui.small_button("Open OptiFine downloads").clicked() {
-                        self.optifine_auto = true;
-                        open(optifine::PAGE);
+                egui::ComboBox::from_id_salt("preset").selected_text(tr("preset")).show_ui(ui, |ui| {
+                    for (pw, ph) in RESOLUTIONS {
+                        if ui.selectable_label(self.settings.width == pw && self.settings.height == ph, format!("{pw} × {ph}")).clicked() {
+                            self.settings.width = pw;
+                            self.settings.height = ph;
+                        }
                     }
-                    ui.label(egui::RichText::new("Waiting for it in Downloads: added by itself").weak().small());
+                });
+            });
+            ui.add_space(6.0);
+            let (full, max, lock) = (tr("fullscreen"), tr("maximized"), tr("lock_aspect"));
+            toggle(ui, &mut self.settings.fullscreen, full);
+            toggle(ui, &mut self.settings.maximized, max);
+            toggle(ui, &mut self.settings.lock_aspect, lock);
+        });
+        ui.add_space(10.0);
+        card(ui, |ui| {
+            heading(ui, tr("on_launch"));
+            ui.horizontal(|ui| {
+                let (keep, hide) = (tr("keep_open"), tr("hide"));
+                ui.selectable_value(&mut self.settings.hide_on_launch, false, keep);
+                ui.selectable_value(&mut self.settings.hide_on_launch, true, hide);
+            });
+            ui.add_space(4.0);
+            let (quit, show) = (tr("quit_on_close"), tr("show_on_close"));
+            toggle(ui, &mut self.settings.quit_on_close, quit);
+            ui.add_enabled_ui(self.settings.hide_on_launch && !self.settings.quit_on_close, |ui| {
+                toggle(ui, &mut self.settings.show_on_close, show);
+            });
+        });
+    }
+
+    fn general_settings(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        card(ui, |ui| {
+            let lang = i18n::index(&self.settings.language);
+            ui.horizontal(|ui| {
+                ui.label(tr("language"));
+                egui::ComboBox::from_id_salt("language").selected_text(i18n::LANGUAGES[lang].1).show_ui(ui, |ui| {
+                    for (code, name) in i18n::LANGUAGES {
+                        ui.selectable_value(&mut self.settings.language, code.to_string(), name);
+                    }
+                });
+            });
+            ui.add_space(4.0);
+            let keys = [tr("hardware"), tr("animations"), tr("auto_launcher"), tr("auto_game"), tr("discord")];
+            toggle(ui, &mut self.settings.hardware_acceleration, keys[0]);
+            if toggle(ui, &mut self.settings.animations, keys[1]).changed() {
+                let time = if self.settings.animations { 1.0 / 12.0 } else { 0.0 };
+                ctx.all_styles_mut(|s| s.animation_time = time);
+            }
+            toggle(ui, &mut self.settings.auto_update_launcher, keys[2]);
+            toggle(ui, &mut self.settings.auto_update_game, keys[3]);
+            toggle(ui, &mut self.settings.discord, keys[4]);
+            if self.settings.discord && self.settings.discord_app_id.trim().is_empty() {
+                ui.label(egui::RichText::new("Needs a Discord application ID: Settings → Advanced.").weak().small());
+            }
+        });
+        ui.add_space(10.0);
+        card(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(format!("Launcher {}", selfupdate::VERSION));
+                if ui.small_button(tr("refresh")).clicked() {
+                    let (status, ctx) = (self.status.clone(), ctx.clone());
+                    std::thread::spawn(move || {
+                        let text = match selfupdate::check(&net::agent()) {
+                            Ok(Some(release)) => {
+                                let version = release.version.clone();
+                                status.lock().unwrap().launcher_update = Some(release);
+                                format!("Launcher {version} is out")
+                            }
+                            Ok(None) => "The launcher is up to date".to_string(),
+                            Err(e) => format!("Could not check: {e}"),
+                        };
+                        status.lock().unwrap().text = text;
+                        ctx.request_repaint();
+                    });
+                }
+            });
+            ui.label(egui::RichText::new("Remove Corvid Client from Windows Settings → Apps (your worlds and settings stay).")
+                .weak().small());
+            ui.add_space(6.0);
+            let text = if self.reset_armed { tr("reset_sure") } else { tr("reset") };
+            if ui.add(egui::Button::new(egui::RichText::new(text).color(RED_TEXT))).clicked() {
+                if self.reset_armed {
+                    let keep = (self.settings.accounts.clone(), self.settings.selected, self.settings.install_dir.clone(),
+                                self.settings.language.clone());
+                    self.settings = Settings::default();
+                    self.settings.setup_done = true;
+                    (self.settings.accounts, self.settings.selected, self.settings.install_dir, self.settings.language) = keep;
+                    self.reset_armed = false;
+                } else {
+                    self.reset_armed = true;
                 }
             }
         });
     }
 
-    fn general_settings(&mut self, ui: &mut egui::Ui) {
-        egui::Grid::new("settings").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
-            ui.label("Memory");
-            ui.vertical(|ui| {
-                ui.add(egui::Slider::new(&mut self.settings.memory_mb, 1024..=16384).step_by(256.0).suffix(" MB"));
-                let memory = system::memory();
-                if memory.total_mb != 0 {
-                    ui.label(egui::RichText::new(format!("{:.1} GB free of {:.1} GB · recommended {:.1} GB",
-                        memory.available_mb as f32 / 1024.0, memory.total_mb as f32 / 1024.0,
-                        memory.recommended_mb() as f32 / 1024.0)).weak().small());
-                }
+    fn advanced_settings(&mut self, ui: &mut egui::Ui) {
+        card(ui, |ui| {
+            egui::Grid::new("advanced").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
+                ui.label("Java");
+                let found = java::found(&self.home).map(|(path, major)| format!("Java {major}: {}", path.display()))
+                    .unwrap_or_else(|| "downloaded on first launch".into());
+                ui.add(egui::TextEdit::singleline(&mut self.settings.java_path).hint_text(found).desired_width(300.0));
+                ui.end_row();
+                ui.label("Microsoft app ID");
+                ui.add(egui::TextEdit::singleline(&mut self.settings.microsoft_client_id).hint_text("Azure client ID").desired_width(300.0));
+                ui.end_row();
+                ui.label("CurseForge API key");
+                ui.add(egui::TextEdit::singleline(&mut self.settings.curseforge_api_key).hint_text("console.curseforge.com")
+                    .password(true).desired_width(300.0));
+                ui.end_row();
+                ui.label("Discord application ID");
+                ui.add(egui::TextEdit::singleline(&mut self.settings.discord_app_id).hint_text("discord.com/developers").desired_width(300.0));
+                ui.end_row();
             });
-            ui.end_row();
-            ui.label("Java");
-            ui.add(egui::TextEdit::singleline(&mut self.settings.java_path).hint_text("found automatically")
-                .desired_width(260.0));
-            ui.end_row();
-            ui.label("Microsoft app ID");
-            ui.add(egui::TextEdit::singleline(&mut self.settings.microsoft_client_id).hint_text("Azure client ID")
-                .desired_width(260.0));
-            ui.end_row();
         });
-        ui.checkbox(&mut self.settings.close_on_start, "Close the launcher when the game starts");
+        ui.add_space(10.0);
+        card(ui, |ui| self.launch_options(ui));
+        ui.add_space(10.0);
+        ui.horizontal(|ui| {
+            if ui.link("Game folder").clicked() {
+                let _ = std::fs::create_dir_all(self.home.game());
+                open(&self.home.game().display().to_string());
+            }
+            if ui.link("Log").clicked() {
+                open(&launch::log_file(&self.home).display().to_string());
+            }
+            if ui.link("Launcher folder").clicked() {
+                open(&self.home.0.display().to_string());
+            }
+        });
     }
 
     /// The JVM's options: collector, the Java 25 options, extra arguments, and exactly what the game will get.
     fn launch_options(&mut self, ui: &mut egui::Ui) {
-        ui.separator();
         ui.horizontal(|ui| {
-            ui.label(egui::RichText::new("Launch options").strong());
+            heading(ui, "Launch options");
             let recommended = launch::LaunchOptions::default();
             if (self.settings.launch != recommended || !self.settings.extra_jvm_args.trim().is_empty())
                 && ui.small_button("Back to recommended").clicked() {
@@ -760,98 +1385,81 @@ impl App {
                             the game starts small anyway.");
         ui.horizontal(|ui| {
             ui.label("Extra arguments");
-            ui.add(egui::TextEdit::singleline(&mut self.settings.extra_jvm_args).hint_text("none needed")
-                .desired_width(250.0));
+            ui.add(egui::TextEdit::singleline(&mut self.settings.extra_jvm_args).hint_text("none needed").desired_width(250.0));
         });
         for warning in launch::warnings(&self.settings.extra_jvm_args) {
-            ui.colored_label(egui::Color32::from_rgb(0xF2, 0x6D, 0x6D), egui::RichText::new(warning).small());
+            ui.colored_label(RED_TEXT, egui::RichText::new(warning).small());
         }
         let flags = launch::jvm_flags(&self.settings, system::memory()).join(" ");
         ui.label(egui::RichText::new("The game starts with").weak().small());
         ui.add(egui::Label::new(egui::RichText::new(flags).monospace().small()).wrap());
     }
-
-    fn news_tab(&mut self, ui: &mut egui::Ui) {
-        let news = self.status.lock().unwrap().news.clone();
-        egui::ScrollArea::vertical().max_height(ui.available_height() - 30.0).show(ui, |ui| {
-            ui.label(news.as_deref().unwrap_or("Loading ..."));
-        });
-        if ui.link("All releases").clicked() {
-            open(&format!("https://github.com/{}/releases", install::CLIENT_REPO));
-        }
-    }
-}
-
-fn open(target: &str) {
-    #[cfg(windows)]
-    let _ = std::process::Command::new("explorer").arg(target).spawn();
-    #[cfg(not(windows))]
-    let _ = std::process::Command::new("xdg-open").arg(target).spawn();
 }
 
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = &ui.ctx().clone();
-        let (busy, running, close) = {
+        LANGUAGE.store(i18n::index(&self.settings.language), Ordering::Relaxed);
+        let (busy, running, exit, hide, reveal) = {
             let mut s = self.status.lock().unwrap();
             if let Some(account) = s.account.take() {
                 self.settings.add_account(account);
-                let _ = self.settings.save(&self.home);
             }
-            (s.busy, s.running, s.close && s.running)
+            (s.busy, s.running, s.exit, std::mem::take(&mut s.hide), std::mem::take(&mut s.reveal))
         };
-        if close || self.status.lock().unwrap().exit {
+        if exit {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
         }
-        let dropped: Vec<PathBuf> = ctx.input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).collect());
-        for jar in dropped {
-            self.add_optifine(&jar);
+        if hide {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
         }
-        if self.optifine.is_none() && self.optifine_auto && !running {
+        if reveal {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
+            ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+        }
+        let dropped: Vec<PathBuf> = ctx.input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).collect());
+        for path in dropped {
+            self.add_dropped(&path);
+        }
+        if self.optifine.is_none() && self.optifine_auto && !running && self.settings.setup_done {
             if self.optifine_checked.elapsed() >= Duration::from_secs(2) {
                 self.optifine_checked = std::time::Instant::now();
-                self.optifine_download = optifine::in_downloads();
-                if let Some(jar) = self.optifine_download.clone() {
-                    self.add_optifine(&jar);
+                if let Some(jar) = optifine::in_downloads() {
+                    self.add_dropped(&jar);
                 }
             }
             ctx.request_repaint_after(Duration::from_secs(2));
         }
-        egui::CentralPanel::default().show(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.heading(egui::RichText::new("Corvid").size(28.0).strong());
-                ui.heading(egui::RichText::new("Client").size(28.0).color(ACCENT));
-            });
-            self.banners(ui, ctx, busy);
-            if !self.settings.setup_done {
-                ui.separator();
-                self.setup(ui, ctx, busy);
-            } else {
-                ui.horizontal(|ui| {
-                    for (tab, name) in [(Tab::Play, "Play"), (Tab::Accounts, "Accounts"), (Tab::Settings, "Settings"), (Tab::News, "News")] {
-                        ui.selectable_value(&mut self.tab, tab, name);
+        if !self.settings.setup_done {
+            egui::CentralPanel::default().show(ui, |ui| self.wizard(ui, ctx));
+        } else {
+            egui::Panel::left("sidebar").exact_size(200.0).resizable(false)
+                .frame(egui::Frame::new().fill(SIDEBAR)).show(ui, |ui| self.sidebar(ui));
+            egui::CentralPanel::default().frame(egui::Frame::new().fill(BACKGROUND).inner_margin(20.0)).show(ui, |ui| {
+                self.banners(ui, ctx, busy);
+                let height = ui.available_height() - 28.0;
+                ui.allocate_ui(egui::vec2(ui.available_width(), height), |ui| match self.page {
+                    Page::Home => self.home_page(ui, ctx, busy, running),
+                    Page::Servers => self.servers_page(ui, ctx, busy),
+                    Page::Mods => self.mods_page(ui, ctx),
+                    Page::Accounts => self.accounts_page(ui, ctx, busy),
+                    Page::Settings => self.settings_page(ui, ctx, busy),
+                });
+                let s = self.status.lock().unwrap();
+                ui.with_layout(egui::Layout::bottom_up(egui::Align::LEFT), |ui| {
+                    if let Some(error) = &s.error {
+                        ui.colored_label(RED_TEXT, error);
+                    } else if busy && !running && !s.text.is_empty() {
+                        ui.add(egui::ProgressBar::new(s.progress).text(&s.text).fill(ACCENT));
+                    } else if !s.text.is_empty() {
+                        ui.label(egui::RichText::new(&s.text).weak());
                     }
                 });
-                ui.separator();
-                match self.tab {
-                    Tab::Play => self.play_tab(ui, ctx, busy, running),
-                    Tab::Accounts => self.accounts_tab(ui, ctx, busy),
-                    Tab::Settings => self.settings_tab(ui, ctx, busy),
-                    Tab::News => self.news_tab(ui),
-                }
-            }
-            let s = self.status.lock().unwrap();
-            ui.with_layout(egui::Layout::bottom_up(egui::Align::LEFT), |ui| {
-                if let Some(error) = &s.error {
-                    ui.colored_label(egui::Color32::from_rgb(0xF2, 0x6D, 0x6D), error);
-                }
-                if busy && !running && !s.text.is_empty() {
-                    ui.add(egui::ProgressBar::new(s.progress).text(&s.text));
-                } else if !s.text.is_empty() {
-                    ui.label(&s.text);
-                }
             });
-        });
+        }
+        if self.settings.setup_done && serde_json::to_string(&self.settings).unwrap_or_default() != self.saved {
+            self.save();
+        }
         if busy {
             ctx.request_repaint_after(Duration::from_millis(200));
         }
@@ -870,11 +1478,32 @@ fn main() -> Result<()> {
     if args.iter().any(|a| a == "--play") {
         std::process::exit(headless(&args)?);
     }
-    let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default().with_title(TITLE).with_inner_size([520.0, 430.0]).with_resizable(false),
-        ..Default::default()
-    };
-    eframe::run_native(TITLE, options, Box::new(|cc| Ok(Box::new(App::new(cc)))))
+    let settings = Settings::load(&Home::locate());
+    let icon = image::load_from_memory_with_format(ICON, image::ImageFormat::Png).ok().map(|i| {
+        let i = i.to_rgba8();
+        egui::IconData { width: i.width(), height: i.height(), rgba: i.into_raw() }
+    });
+    let mut viewport = egui::ViewportBuilder::default().with_title(TITLE).with_inner_size([980.0, 580.0])
+        .with_min_inner_size([820.0, 500.0]).with_drag_and_drop(true);
+    if let Some(icon) = icon {
+        viewport = viewport.with_icon(icon);
+    }
+    let mut options = eframe::NativeOptions { viewport, centered: true, ..Default::default() };
+    if !settings.hardware_acceleration {
+        if let eframe::egui_wgpu::WgpuSetup::CreateNew(setup) = &mut options.wgpu_options.wgpu_setup {
+            setup.native_adapter_selector = Some(Arc::new(|adapters, _| {
+                adapters.iter().find(|a| a.get_info().device_type == eframe::wgpu::DeviceType::Cpu)
+                    .or(adapters.first()).cloned().ok_or_else(|| "no graphics adapter".to_string())
+            }));
+        }
+    }
+    let animations = settings.animations;
+    eframe::run_native(TITLE, options, Box::new(move |cc| {
+        if !animations {
+            cc.egui_ctx.all_styles_mut(|s| s.animation_time = 0.0);
+        }
+        Ok(Box::new(App::new(cc)))
+    }))
         .map_err(|e| anyhow::anyhow!("{e}"))
         .context("cannot open the launcher window")
 }

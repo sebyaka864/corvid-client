@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.5.0
+
+### Changed
+
+- **A new launcher**: an installer at the first start (language, installation folder, then it installs and downloads
+  everything), and a sidebar with Home, Quick play, Mods, Accounts and Settings. 15 languages.
+- **Home**: Launch game, news and changelog, and a servers widget with the player count; Play joins a server directly.
+- **Quick play**: add and remove servers.
+- **Mods**: drag and drop mods, resource packs and shaders, or search Modrinth and CurseForge (1.8.9 only, by category,
+  sorted by popularity, downloads or date) and install with one click.
+- **Settings**: game resolution with presets, fullscreen, maximized and aspect lock; hide or keep the launcher open
+  while playing, quit or show it when the game closes; hardware acceleration, animations, automatic updates for the
+  launcher and the game, Discord Rich Presence, reset all settings.
+
 ## 0.4.0
 
 ### Changed
