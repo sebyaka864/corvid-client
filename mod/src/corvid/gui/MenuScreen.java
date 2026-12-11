@@ -21,7 +21,7 @@ import net.minecraft.util.MathHelper;
 import net.minecraft.util.ResourceLocation;
 
 /**
- * Right Shift: the Mods tab. Categories on the left, every module as a square with its name, its letters and its
+ * Right Shift: the Mods tab. Categories on the left, every module as a square with its name, an item as its icon and its
  * switch; a click on the switch turns it on or off, anywhere else opens its options. The lines button beside the
  * search makes the squares small.
  */
@@ -130,19 +130,6 @@ public class MenuScreen extends GuiScreen {
         return Header.TOP + 14 + i * 19;
     }
 
-    private static String letters(String name) {
-        StringBuilder b = new StringBuilder();
-        for (String word : name.split("[ \\-]+")) {
-            if (!word.isEmpty() && b.length() < 2) {
-                b.append(Character.toUpperCase(word.charAt(0)));
-            }
-        }
-        if (b.length() == 1 && name.length() > 1) {
-            b.append(Character.toLowerCase(name.charAt(1)));
-        }
-        return b.toString();
-    }
-
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
         float in = Draw.ease(opened, 200);
@@ -188,15 +175,8 @@ public class MenuScreen extends GuiScreen {
                 continue;
             }
             Draw.centered(Draw.fit(m.name, cardW - 6), x + cardW / 2, y + 5, Draw.TEXT);
-            int r = Math.max(8, Math.min(14, (h - 40) / 2)), cy = y + 16 + (h - 36) / 2;
-            Render.roundRect(x + cardW / 2 - r, cy - r, x + cardW / 2 + r, cy + r, r,
-                    m.enabled() ? Render.alpha(accent, 0.8f) : 0x40FFFFFF);
-            GlStateManager.pushMatrix();
-            GlStateManager.translate(x + cardW / 2, cy - 5, 0);
-            GlStateManager.scale(1.4f, 1.4f, 1);
-            String l = letters(m.name);
-            Draw.text(l, -Draw.width(l) / 2, 0, Draw.TEXT);
-            GlStateManager.popMatrix();
+            int size = Math.max(16, Math.min(32, h - 44)), cy = y + 16 + (h - 36) / 2;
+            Icons.draw(m.id, x + cardW / 2, cy, size);
             Draw.toggle(x + cardW / 2 - 10, y + h - 17, m.enabled());
         }
         if (shown.isEmpty()) {

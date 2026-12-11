@@ -1,0 +1,80 @@
+package corvid.gui;
+
+import java.util.HashMap;
+import java.util.Map;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.client.renderer.RenderHelper;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+
+/** Each module's icon in the mod menu: a Minecraft item that fits what it does. */
+final class Icons {
+    private static final Map<String, String> ITEMS = new HashMap<String, String>();
+    private static final Map<String, ItemStack> STACKS = new HashMap<String, ItemStack>();
+
+    static {
+        String[] pairs = {
+            "backgroundfps", "redstone_torch", "outline", "glass", "bossbar", "nether_star", "cape", "banner:1",
+            "chat", "writable_book", "chatanimations", "feather", "chatcopy", "paper", "chatfilter", "hopper",
+            "mentions", "name_tag", "timestamps", "clock", "chattoggle", "iron_door", "cleanscreen", "glass_pane",
+            "compactchat", "book", "crosshair", "arrow", "damagetint", "fermented_spider_eye", "deathpos", "skull",
+            "discord", "noteblock", "durability", "anvil", "durabilitywarn", "iron_pickaxe", "fog", "web",
+            "foodtooltip", "bread", "friends", "cake", "fullbright", "glowstone", "hdfont", "sign",
+            "hideachievements", "diamond", "particles", "blaze_powder", "hitsounds", "jukebox", "lowfire",
+            "flint_and_steel", "menublur", "ice", "motionblur", "sugar", "nickhider", "name_tag",
+            "oldanimations", "golden_sword", "ownnametag", "armor_stand", "reconnect", "ender_pearl",
+            "roundedchat", "slime_ball", "scoreboard", "item_frame", "clipboard", "painting", "sharecoords", "map",
+            "soundfilter", "record_cat", "staticfov", "fishing_rod", "tablist", "bookshelf", "time",
+            "yellow_flower", "tnttimer", "tnt", "togglesprint", "leather_boots", "waypoints", "beacon",
+            "weather", "water_bucket", "zoom", "ender_eye", "armor", "diamond_chestplate", "blockinfo", "grass",
+            "bow", "bow", "clock", "clock", "combo", "diamond_sword", "compass", "compass", "coords", "map",
+            "cps", "lever", "customtext", "sign", "day", "bed", "entities", "spawn_egg:50", "fps",
+            "redstone_lamp", "framegraph", "comparator", "health", "golden_apple", "inventory", "chest",
+            "items", "chest_minecart", "keystrokes", "tripwire_hook", "light", "torch", "memory", "redstone",
+            "pack", "painting", "ping", "repeater", "players", "skull:3", "potions", "potion:8193", "reach",
+            "stick", "saturation", "cooked_beef", "server", "command_block", "session", "experience_bottle",
+            "speed", "sugar", "stopwatch", "clock", "hud", "item_frame", "theme", "dye:5",
+        };
+        for (int i = 0; i < pairs.length; i += 2) {
+            ITEMS.put(pairs[i], pairs[i + 1]);
+        }
+    }
+
+    private Icons() {
+    }
+
+    private static ItemStack stack(String module) {
+        if (STACKS.containsKey(module)) {
+            return STACKS.get(module);
+        }
+        String spec = ITEMS.containsKey(module) ? ITEMS.get(module) : "paper";
+        String[] parts = spec.split(":");
+        Item item = Item.getByNameOrId("minecraft:" + parts[0]);
+        ItemStack stack = item == null ? null : new ItemStack(item, 1, parts.length > 1 ? Integer.parseInt(parts[1]) : 0);
+        STACKS.put(module, stack);
+        return stack;
+    }
+
+    /** The icon centred on cx, cy, size pixels wide. */
+    static void draw(String module, int cx, int cy, int size) {
+        ItemStack stack = stack(module);
+        if (stack == null) {
+            return;
+        }
+        float scale = size / 16f;
+        GlStateManager.pushMatrix();
+        GlStateManager.translate(cx - size / 2f, cy - size / 2f, 0);
+        GlStateManager.scale(scale, scale, 1);
+        RenderHelper.enableGUIStandardItemLighting();
+        GlStateManager.enableRescaleNormal();
+        GlStateManager.enableDepth();
+        Minecraft.getMinecraft().getRenderItem().renderItemAndEffectIntoGUI(stack, 0, 0);
+        GlStateManager.disableDepth();
+        RenderHelper.disableStandardItemLighting();
+        GlStateManager.disableRescaleNormal();
+        GlStateManager.popMatrix();
+        GlStateManager.enableBlend();
+    }
+}

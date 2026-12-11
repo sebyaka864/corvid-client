@@ -4,7 +4,7 @@ The client mod (`mod/`, `corvid-<version>.jar`) on top of modern189, installed a
 [the launcher](LAUNCHER.md).
 
 **Right Shift** opens the menu: the Mods, Settings and Profiles tabs at the top with a search box (just start
-typing), categories on the left, every module as a square with its name, its letters and its switch. A click on the
+typing), categories on the left, every module as a square with its name, an item as its icon and its switch. A click on the
 switch turns it on or off, anywhere else on the square opens its options; the lines button beside the search makes
 the squares small. **Theme** opens the look of the client, **Profiles** opens Corvid Options on its Profiles tab. With **Enhanced mod sorting** on,
 switched-on modules come first. The pause menu has a **Corvid** button too.

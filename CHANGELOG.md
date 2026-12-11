@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.4
+
+### Changed
+
+- The mod menu's squares show a Minecraft item that fits each module instead of its initials.
+
 ## 0.9.3
 
 ### Fixed
