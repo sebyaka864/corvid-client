@@ -75,6 +75,40 @@ public final class Render {
         w.pos(x, y, 0).color(c >> 16 & 0xFF, c >> 8 & 0xFF, c & 0xFF, c >>> 24).endVertex();
     }
 
+    public static void line(float x1, float y1, float x2, float y2, int color) {
+        lines(new float[] {x1, y1, x2, y2}, color, 1);
+    }
+
+    public static void ellipse(float cx, float cy, float rx, float ry, int color) {
+        int n = 24;
+        float[] p = new float[(n + 1) * 2];
+        for (int i = 0; i <= n; i++) {
+            double a = i * Math.PI * 2 / n;
+            p[i * 2] = (float) (cx + Math.cos(a) * rx);
+            p[i * 2 + 1] = (float) (cy + Math.sin(a) * ry);
+        }
+        lines(p, color, 3);
+    }
+
+    /** GL lines (mode 1) or a line strip (mode 3), as wide as one scaled pixel. */
+    private static void lines(float[] points, int c, int mode) {
+        GlStateManager.disableTexture2D();
+        GlStateManager.enableBlend();
+        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+        org.lwjgl.opengl.GL11.glLineWidth(Math.max(1, new net.minecraft.client.gui.ScaledResolution(
+                net.minecraft.client.Minecraft.getMinecraft()).getScaleFactor()));
+        Tessellator tessellator = Tessellator.getInstance();
+        WorldRenderer w = tessellator.getWorldRenderer();
+        w.begin(mode, DefaultVertexFormats.POSITION_COLOR);
+        for (int i = 0; i + 1 < points.length; i += 2) {
+            w.pos(points[i], points[i + 1], 0).color(c >> 16 & 0xFF, c >> 8 & 0xFF, c & 0xFF, c >>> 24).endVertex();
+        }
+        tessellator.draw();
+        org.lwjgl.opengl.GL11.glLineWidth(1);
+        GlStateManager.disableBlend();
+        GlStateManager.enableTexture2D();
+    }
+
     /** A one-pixel frame; `rounded` leaves the corner pixels out. */
     public static void outline(int x1, int y1, int x2, int y2, int color, boolean rounded) {
         int r = rounded ? 1 : 0;

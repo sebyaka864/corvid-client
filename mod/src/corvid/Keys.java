@@ -1,7 +1,11 @@
 package corvid;
 
+import java.util.HashSet;
+import java.util.Set;
+
 import org.lwjgl.input.Keyboard;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.settings.KeyBinding;
 import net.minecraftforge.fml.client.registry.ClientRegistry;
 
@@ -27,5 +31,17 @@ public final class Keys {
         for (KeyBinding key : new KeyBinding[] {stopwatch, addWaypoint, removeWaypoint, toggleChat, shareCoordinates}) {
             ClientRegistry.registerKeyBinding(key);
         }
+    }
+
+    /**
+     * Controls makes one row per key and per category: a category with no keys left (a mod removed them) is an
+     * empty row that crashes the screen. Runs when Controls opens.
+     */
+    public static void dropEmptyCategories() {
+        Set<String> used = new HashSet<String>();
+        for (KeyBinding key : Minecraft.getMinecraft().gameSettings.keyBindings) {
+            used.add(key.getKeyCategory());
+        }
+        KeyBinding.getKeybinds().retainAll(used);
     }
 }

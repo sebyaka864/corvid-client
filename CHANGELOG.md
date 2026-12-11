@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.1.1
+
+### Install
+
+Already have Corvid: the launcher updates it at the next **Play**. New: download `corvid-launcher.exe` below and start it.
+
+### Changed
+
+- Minecraft's sliders (options, sounds, world settings) and the language button use the theme too. Sliders move as
+  before; only their look is Corvid's.
+- Menus have Corvid's art: a night panorama with a red moon and the CORVID logo on the title screen, a background
+  picture instead of dirt in menus outside a world, a dark weave behind lists. Theme → "Corvid panorama, logo and menu
+  backgrounds" switches it off.
+
+### Fixed
+
+- Controls crashed when scrolled to the bottom: modern189 up to 0.12.1 left the Twitch keys' category with no keys,
+  an empty row. Fixed in modern189 0.12.2, and Corvid tidies the list itself for older versions.
+
 ## 0.1.0
 
 ### Install

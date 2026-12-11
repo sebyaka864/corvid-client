@@ -53,7 +53,25 @@ final class SelfTest {
         }
         try {
             if (!started) {
-                if (++ticks == 10) {
+                ++ticks;
+                if (ticks == 20) {
+                    menu = mc.currentScreen;
+                    mc.displayGuiScreen(new net.minecraft.client.gui.GuiOptions(menu, mc.gameSettings));
+                } else if (ticks == 30) {
+                    screenshot("corvid-options.png");
+                    mc.displayGuiScreen(new net.minecraft.client.gui.GuiControls(mc.currentScreen, mc.gameSettings));
+                } else if (ticks == 40) {
+                    screenshot("corvid-controls.png");
+                    controls();
+                    mc.displayGuiScreen(menu);
+                } else if (ticks == 55) {
+                    screenshot("corvid-mainmenu.png");
+                    result("menu-art", corvid.theme.ThemedButtons.drawn > 0 && Failures.count == 0,
+                            "main menu, options and controls drawn without a world, " + corvid.theme.ThemedButtons.drawn
+                            + " themed buttons and sliders");
+                }
+                if (ticks == 60) {
+                    ticks = 0;
                     started = true;
                     delete(new File(mc.mcDataDir, "saves/" + WORLD));
                     mc.launchIntegratedServer(WORLD, WORLD, new WorldSettings(189L, WorldSettings.GameType.CREATIVE,
@@ -74,6 +92,35 @@ final class SelfTest {
             t.printStackTrace();
             mc.shutdown();
         }
+    }
+
+    private net.minecraft.client.gui.GuiScreen menu;
+
+    /** Every row of Controls' key list exists (an empty row crashed the screen when scrolled to the bottom). */
+    private void controls() throws ReflectiveOperationException {
+        Object list = null;
+        for (Field f : net.minecraft.client.gui.GuiControls.class.getDeclaredFields()) {
+            if (net.minecraft.client.gui.GuiKeyBindingList.class.isAssignableFrom(f.getType())) {
+                f.setAccessible(true);
+                list = f.get(mc.currentScreen);
+            }
+        }
+        java.lang.reflect.Method size = null;
+        for (String name : new String[] {"func_148127_b", "getSize"}) {
+            try {
+                size = net.minecraft.client.gui.GuiKeyBindingList.class.getDeclaredMethod(name);
+            } catch (NoSuchMethodException e) {
+                continue;
+            }
+        }
+        size.setAccessible(true);
+        int rows = (Integer) size.invoke(list), empty = 0;
+        for (int i = 0; i < rows; i++) {
+            if (((net.minecraft.client.gui.GuiKeyBindingList) list).getListEntry(i) == null) {
+                empty++;
+            }
+        }
+        result("controls", rows > 0 && empty == 0, rows + " rows in Controls, " + empty + " empty");
     }
 
     private boolean run(int step) throws Exception {

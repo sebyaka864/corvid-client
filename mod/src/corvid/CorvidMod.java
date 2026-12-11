@@ -39,6 +39,7 @@ public final class CorvidMod {
             FMLCommonHandler.instance().bus().register(extra);
         }
         Display.setTitle("Corvid 1.8.9");
+        corvid.theme.Menus.ready = true;
         SelfTest.registerIfAsked();
     }
 }

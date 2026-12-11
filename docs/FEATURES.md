@@ -89,11 +89,15 @@ in `config/corvid.json`. The keys are under **Corvid** in Controls.
 By default: black buttons and panels, a red outline with a soft glow, a gradient towards red at the bottom, a slow
 pulse. Everything is a setting: accent colour (any hue) and saturation, background brightness, gradient on/off and
 strength, glow on/off and size, outline opacity, animation (none, pulse, rainbow, wave) and its speed, rounded
-corners, and whether Minecraft's own buttons (title screen, pause menu, options) use it too.
+corners, whether Minecraft's own buttons and sliders (title screen, pause menu, options, the language button) use it
+too, and whether the menus get Corvid's art: a night panorama with a red moon on the title screen, the CORVID logo,
+a background picture instead of dirt in menus outside a world, and a dark weave instead of dirt behind lists. The
+art is drawn by `tools/MenuArt.java` (`java tools/MenuArt.java mod/resources/assets/corvid/textures/gui`); a resource
+pack can replace it (`assets/corvid/textures/gui/`).
 
-Only plain Minecraft buttons are restyled; sliders and buttons other mods draw themselves keep their look. The hook
-is a small coremod in the same jar (`corvid.core`), and if Minecraft's button code is not what it expects it leaves
-it alone.
+Only Minecraft's own buttons and sliders are restyled; buttons other mods draw themselves keep their look. Sliders
+still move the same way (their own code runs, only the drawing is Corvid's). The hooks are a small coremod in the
+same jar (`corvid.core.ScreenTransformer`); a class that does not look as expected is left alone.
 
 ## Fair play
 

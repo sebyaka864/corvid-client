@@ -22,7 +22,8 @@ public final class Theme extends Module {
     public final Setting animation = add(Setting.choice("animation", "Animation", 1, "None", "Pulse", "Rainbow", "Wave"));
     public final Setting speed = add(Setting.number("speed", "Animation speed", 1, 0.25, 3, 0.25));
     public final Setting rounded = add(Setting.bool("rounded", "Rounded corners", true));
-    public final Setting buttons = add(Setting.bool("buttons", "Theme Minecraft's buttons", true));
+    public final Setting buttons = add(Setting.bool("buttons", "Theme Minecraft's buttons and sliders", true));
+    public final Setting menus = add(Setting.bool("menus", "Corvid panorama, logo and menu backgrounds", true));
 
     public Theme() {
         super("theme", "Theme", "Black buttons with a glowing red outline and a gradient; every colour is yours to pick", true);
@@ -72,6 +73,39 @@ public final class Theme extends Module {
     /** Whether plain Minecraft buttons are drawn in the theme. */
     public boolean styleButtons() {
         return enabled() && buttons.on();
+    }
+
+    public boolean menuArt() {
+        return enabled() && menus.on();
+    }
+
+    /** A slider in the theme: the filled part in the accent colour, a light knob. */
+    public void slider(FontRenderer font, int x, int y, int w, int h, boolean hover, boolean active, String text, float value) {
+        int accent = active ? accent() : 0xFF5A5A62;
+        if (enabled() && glow.on() && active && hover) {
+            Render.glow(x, y, x + w, y + h, accent, (int) glowSize.get(), 0.4f * pulse());
+        }
+        Render.box(x, y, x + w, y + h, backgroundTop(), backgroundBottom(), round());
+        int fill = x + 1 + Math.round((w - 2) * Math.max(0, Math.min(1, value)));
+        Render.gradientH(x + 1, y + 1, fill, y + h - 1, Render.alpha(accent, 0.15f), Render.alpha(accent, 0.55f));
+        Render.outline(x, y, x + w, y + h, Render.alpha(accent, hover ? 1 : (float) (enabled() ? outline.get() / 100 : 0.85)), round());
+        int knob = Math.max(x + 1, Math.min(x + w - 3, fill - 1));
+        Render.box(knob, y + 1, knob + 2, y + h - 1, Render.mix(0xFFFFFFFF, accent, 0.35f), Render.mix(0xFFFFFFFF, accent, 0.35f), false);
+        int color = !active ? 0xFF8A8A92 : 0xFFF2F2F2;
+        font.drawStringWithShadow(text, x + (w - font.getStringWidth(text)) / 2f, y + (h - 8) / 2f, color);
+    }
+
+    /** The language button: a themed button with a drawn globe. */
+    public void globe(int x, int y, int w, int h, boolean hover, boolean active) {
+        button(net.minecraft.client.Minecraft.getMinecraft().fontRendererObj, x, y, w, h, hover, active, "");
+        int c = hover ? Render.mix(0xFFFFFFFF, accent(), 0.3f) : 0xFFE6E6EC;
+        float cx = x + w / 2f, cy = y + h / 2f, r = Math.min(w, h) / 2f - 4;
+        Render.ellipse(cx, cy, r, r, c);
+        Render.ellipse(cx, cy, r * 0.45f, r, c);
+        Render.line(cx - r, cy, cx + r, cy, c);
+        Render.line(cx, cy - r, cx, cy + r, c);
+        Render.line(cx - r * 0.85f, cy - r * 0.5f, cx + r * 0.85f, cy - r * 0.5f, c);
+        Render.line(cx - r * 0.85f, cy + r * 0.5f, cx + r * 0.85f, cy + r * 0.5f, c);
     }
 
     /** A panel: dark gradient, accent frame, glow. */

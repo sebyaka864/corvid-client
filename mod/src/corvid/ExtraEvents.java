@@ -4,6 +4,8 @@ import corvid.gui.MenuScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiChat;
+import net.minecraft.client.gui.GuiControls;
+import net.minecraftforge.client.event.GuiOpenEvent;
 import net.minecraft.client.gui.GuiIngameMenu;
 import net.minecraft.client.gui.GuiMainMenu;
 import net.minecraftforge.client.event.EntityViewRenderEvent;
@@ -115,6 +117,17 @@ public final class ExtraEvents {
                 Toasts.draw();
             } catch (RuntimeException e) {
                 System.out.println("[corvid] toasts: " + e);
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public void onGuiOpen(GuiOpenEvent event) {
+        if (event.gui instanceof GuiControls) {
+            try {
+                Keys.dropEmptyCategories();
+            } catch (RuntimeException e) {
+                System.out.println("[corvid] key categories: " + e);
             }
         }
     }

@@ -4,7 +4,7 @@ import java.util.Map;
 
 import net.minecraftforge.fml.relauncher.IFMLLoadingPlugin;
 
-/** Loads ButtonTransformer; the mod itself (corvid.CorvidMod) is found in the same jar as usual. */
+/** Loads ScreenTransformer; the mod itself (corvid.CorvidMod) is found in the same jar as usual. */
 @IFMLLoadingPlugin.Name("Corvid")
 @IFMLLoadingPlugin.MCVersion("1.8.9")
 @IFMLLoadingPlugin.SortingIndex(1001)
@@ -12,7 +12,7 @@ import net.minecraftforge.fml.relauncher.IFMLLoadingPlugin;
 public class CorvidPlugin implements IFMLLoadingPlugin {
     @Override
     public String[] getASMTransformerClass() {
-        return new String[] {"corvid.core.ButtonTransformer"};
+        return new String[] {"corvid.core.ScreenTransformer"};
     }
 
     @Override
