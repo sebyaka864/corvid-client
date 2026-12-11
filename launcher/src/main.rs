@@ -482,10 +482,6 @@ impl App {
                 s.hide = settings.hide_on_launch;
             }
             ctx2.request_repaint();
-            let version = install::client_installed(home).unwrap_or_default();
-            let context = discord::Context { server: server.as_deref(), name: &account.name, version: &version };
-            let _presence = settings.discord.then(|| discord::Presence::start(&settings.discord_app_id,
-                &settings.presence, &context).ok()).flatten();
             let exit = child.wait()?;
             if settings.quit_on_close {
                 std::process::exit(0);

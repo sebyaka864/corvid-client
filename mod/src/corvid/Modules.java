@@ -13,6 +13,7 @@ import corvid.feature.LowFire;
 import corvid.feature.OldAnimations;
 import corvid.feature.RoundedChat;
 import corvid.feature.Chat;
+import corvid.feature.ChatAnimations;
 import corvid.feature.Scoreboard;
 import corvid.feature.TabList;
 import corvid.feature.BlockOutline;
@@ -34,6 +35,7 @@ import corvid.feature.CompactChat;
 import corvid.feature.Crosshair;
 import corvid.feature.DamageTint;
 import corvid.feature.DeathPosition;
+import corvid.feature.DiscordPresence;
 import corvid.feature.DurabilityTooltip;
 import corvid.feature.Fullbright;
 import corvid.feature.HitParticles;
@@ -122,7 +124,10 @@ public final class Modules {
     public static final TabList tabList = new TabList();
     public static final OldAnimations oldAnimations = new OldAnimations();
     public static final RoundedChat roundedChat = new RoundedChat();
-    public static final Chat chat = new Chat(roundedChat, timestamps, compactChat, mentions, chatFilter, chatToggle, chatCopy);
+    public static final ChatAnimations chatAnimations = new ChatAnimations();
+    public static final Chat chat = new Chat(roundedChat, chatAnimations, timestamps, compactChat, mentions, chatFilter, chatToggle,
+            chatCopy);
+    public static final DiscordPresence discord = new DiscordPresence();
     public static final HdFont hdFont = new HdFont();
     public static final LowFire lowFire = new LowFire();
     public static final BossBar bossBar = new BossBar();
@@ -137,7 +142,7 @@ public final class Modules {
             new Cape(), new HideAchievements(),
             toggleSprint, oldAnimations, hdFont, zoom, staticFov, crosshair, outline, particles, theme, menuBlur, motionBlur, fullbright,
             cleanScreen, damageTint, tntTimer, time, weather, chat,
-            shareCoordinates, nickHider, waypoints, durability, clipboard, new DeathPosition(), new BackgroundFps())));
+            shareCoordinates, nickHider, waypoints, durability, clipboard, new DeathPosition(), new BackgroundFps(), discord)));
 
     static {
         for (HudModule h : hud()) {

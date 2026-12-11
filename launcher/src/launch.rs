@@ -268,6 +268,12 @@ pub fn start(home: &Home, java: &Path, plan: &Plan, settings: &Settings, account
         format!("-Djava.library.path={}", path(&plan.natives)),
         "-Dmodern189.launcher=rust".into(),
     ]);
+    if settings.discord {
+        args.push(format!("-Dcorvid.discord.app={}", settings.discord_app_id.trim()));
+        args.push(format!("-Dcorvid.presence={}", serde_json::to_string(&settings.presence).unwrap_or_default()));
+    } else {
+        args.push("-Dcorvid.discord=off".into());
+    }
     args.extend(plan.agents.iter().map(|a| format!("-javaagent:{}", path(a))));
     args.extend(plan.jvm_args.iter().cloned());
     args.push("-cp".into());

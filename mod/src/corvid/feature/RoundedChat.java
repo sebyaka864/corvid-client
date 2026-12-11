@@ -29,6 +29,7 @@ public final class RoundedChat extends Module {
     private static final List<int[]> others = new ArrayList<int[]>();
     private static float left = Float.MAX_VALUE, top = Float.MAX_VALUE, right = -Float.MAX_VALUE, bottom = -Float.MAX_VALUE;
     private static int alpha;
+    private static boolean moved;
     /** Panels drawn so far; the self test checks the hook works. */
     public static int drawn;
 
@@ -72,6 +73,24 @@ public final class RoundedChat extends Module {
         try {
             RoundedChat m = Modules.roundedChat;
             FontRenderer font = mc.fontRendererObj;
+            float[] motion = Modules.chatAnimations.enabled() ? Modules.chatAnimations.messageMotion() : new float[] {0, 0, 1};
+            float freshFrom = Float.MAX_VALUE;
+            if (motion[1] > 0) {
+                java.util.TreeSet<Float> ys = new java.util.TreeSet<Float>(java.util.Collections.reverseOrder());
+                for (float[] t : texts) {
+                    ys.add(t[1]);
+                }
+                int n = 0;
+                for (float y : ys) {
+                    freshFrom = y;
+                    if (++n >= (int) motion[1]) {
+                        break;
+                    }
+                }
+            }
+            GlStateManager.pushMatrix();
+            GlStateManager.translate(0, motion[0], 0);
+            moved = true;
             if (right > left) {
                 // Timestamps and "(x2)" are added after Minecraft fitted a line to the chat's width, and a smooth
                 // font's letters reach a little past Minecraft's: the panel grows to hold all of the text.
@@ -94,8 +113,16 @@ public final class RoundedChat extends Module {
             }
             for (int i = 0; i < texts.size(); i++) {
                 float[] t = texts.get(i);
+                int color = (int) t[2];
+                if (t[1] >= freshFrom) {
+                    int a = (int) ((color >>> 24) * motion[2]);
+                    if (a <= 4) {
+                        continue;
+                    }
+                    color = a << 24 | color & 0xFFFFFF;
+                }
                 GlStateManager.enableBlend();
-                font.drawString(strings.get(i), t[0], t[1], (int) t[2], m.shadow.on());
+                font.drawString(strings.get(i), t[0], t[1], color, m.shadow.on());
                 GlStateManager.disableAlpha();
                 GlStateManager.disableBlend();
             }
@@ -105,6 +132,10 @@ public final class RoundedChat extends Module {
         } catch (RuntimeException e) {
             Failures.report(Modules.roundedChat, e);
         } finally {
+            if (moved) {
+                GlStateManager.popMatrix();
+                moved = false;
+            }
             texts.clear();
             strings.clear();
             others.clear();

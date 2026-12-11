@@ -1,4 +1,5 @@
-//! Discord Rich Presence over Discord's local pipe, while the game runs; what it shows is set in the launcher.
+//! Discord Rich Presence: what it shows is set in the launcher and handed to the game (corvid.feature.DiscordPresence),
+//! which keeps it up to date while you play; the launcher itself only shows it for its 15 second test.
 //! Needs a Discord application ID (discord.com/developers, a "logo" image under Rich Presence → Art Assets).
 
 use std::fs::{File, OpenOptions};

@@ -109,7 +109,16 @@ copyright. Buttons and text other mods add stay. Loading a world shows the backg
 buttons lose Minecraft's trailing "...".
 
 Every colour setting opens a **colour picker**: saturation and brightness, hue, opacity, ready colours, a hex field,
-and an effect: Static, Breathing (fades in and out), Rainbow (cycles from the colour you picked) or Chroma. The window is always called Corvid Client 1.8.9, with a crow icon.
+and an effect: Static, Breathing (fades in and out), Rainbow (cycles from the colour you picked) or Chroma, with its
+speed from 0 (still) to 1.
+
+**Chat Animations** (part of Chat): messages rise in with a spring and fade in while older ones slide up (with
+Rounded Chat), the chat bar slides up, typed letters pop in, the caret glides and blinks softly, "Message" in an
+empty bar; each can be off, and the speed set.
+
+**Discord Presence**: your Discord profile shows Corvid Client, the time played, and whether you are in the menus,
+in singleplayer or on a server (the server can be hidden). The game does it, so it works with any launcher; the Corvid
+launcher's Discord page sets the texts. The window is always called Corvid Client 1.8.9, with a crow icon.
 
 Only Minecraft's own buttons and sliders are restyled; buttons other mods draw themselves keep their look. Sliders
 still move the same way (their own code runs, only the drawing is Corvid's). The hooks are a small coremod in the

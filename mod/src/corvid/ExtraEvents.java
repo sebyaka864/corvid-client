@@ -154,8 +154,18 @@ public final class ExtraEvents {
         }
     }
 
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void onGuiDrawStart(GuiScreenEvent.DrawScreenEvent.Pre event) {
+        if (event.gui instanceof GuiChat && Modules.chatAnimations.enabled()) {
+            Modules.chatAnimations.before((GuiChat) event.gui);
+        }
+    }
+
     @SubscribeEvent
     public void onGuiDraw(GuiScreenEvent.DrawScreenEvent.Post event) {
+        if (event.gui instanceof GuiChat) {
+            Modules.chatAnimations.after((GuiChat) event.gui);
+        }
         if (event.gui instanceof GuiMainMenu && corvid.theme.TitleScreen.on()) {
             corvid.theme.TitleScreen.draw((GuiMainMenu) event.gui);
         }

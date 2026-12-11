@@ -14,7 +14,7 @@ import net.minecraft.client.gui.GuiTextField;
  * in the bars, a column of ready colours, the effect (static, breathing, rainbow, chroma) and the hex value.
  */
 final class ColorPicker {
-    static final int W = 186, H = 150;
+    static final int W = 186, H = 166;
     private static final int[] PRESETS = {0xFFFF0000, 0xFF00FF00, 0xFF0000FF, 0xFFFFFF00, 0xFFFF7700, 0xFFAA00FF, 0xFFD0D0D0,
         0xFFFFFFFF, 0xFF000000};
 
@@ -23,6 +23,7 @@ final class ColorPicker {
     final int x, y;
     private float hue, saturation, brightness, alpha;
     private int effect, dragging = -1;
+    private double speed;
     private boolean effects;
     private final GuiTextField hex;
 
@@ -38,6 +39,7 @@ final class ColorPicker {
         brightness = hsb[2];
         alpha = (c >>> 24) / 255f;
         effect = setting.effect();
+        speed = setting.speed();
         hex = new GuiTextField(0, Minecraft.getMinecraft().fontRendererObj, x + 34, y + H - 18, 60, 12);
         hex.setEnableBackgroundDrawing(false);
         hex.setMaxStringLength(8);
@@ -60,7 +62,7 @@ final class ColorPicker {
     }
 
     private void apply() {
-        setting.setColor(argb(), effect);
+        setting.setColor(argb(), effect, speed);
         if (changed != null) {
             changed.run();
         }
@@ -112,6 +114,16 @@ final class ColorPicker {
         Render.outline(x + 40, ly, x + 112, ly + 14, effects ? accent : 0x40FFFFFF, true);
         Draw.text(Setting.EFFECTS[effect], x + 44, ly + 3, Draw.TEXT);
         Draw.text("v", x + 104, ly + 3, Draw.WEAK);
+        if (effect != 0) {
+            int sy2 = y + 120;
+            Draw.text("Speed:", x + 6, sy2 + 1, Draw.TEXT);
+            int bx = x + 42, bw = 70;
+            Render.box(bx, sy2 + 3, bx + bw, sy2 + 6, 0xFF3A3A40, 0xFF3A3A40, true);
+            Render.box(bx, sy2 + 3, bx + (int) Math.round(bw * speed), sy2 + 6, accent, accent, true);
+            int k = bx + (int) Math.round(bw * speed);
+            Render.roundRect(k - 3, sy2, k + 3, sy2 + 9, 3, 0xFFFFFFFF);
+            Draw.text(String.format("%.2f", speed), x + 124, sy2 + 1, Draw.WEAK);
+        }
         Draw.text("Hex:", x + 6, y + H - 18, Draw.TEXT);
         Render.box(x + 30, y + H - 21, x + 112, y + H - 7, 0xFF202026, 0xFF202026, true);
         Render.outline(x + 30, y + H - 21, x + 112, y + H - 7, hex.isFocused() ? accent : 0x40FFFFFF, true);
@@ -159,6 +171,11 @@ final class ColorPicker {
                 return true;
             }
         }
+        if (effect != 0 && my >= y + 117 && my < y + 132 && mx >= x + 38 && mx < x + 116) {
+            dragging = 3;
+            drag(mx, my);
+            return true;
+        }
         int sy = y + 6;
         if (my >= sy && my < sy + 86) {
             if (mx >= x + 6 && mx < x + 102) {
@@ -181,6 +198,10 @@ final class ColorPicker {
         if (dragging == 0) {
             saturation = fx;
             brightness = 1 - fy;
+        } else if (dragging == 3) {
+            speed = Math.round(clamp((mx - x - 42) / 70f) * 20) / 20.0;
+            apply();
+            return;
         } else if (dragging == 1) {
             hue = Math.min(fy, 0.999f);
         } else {

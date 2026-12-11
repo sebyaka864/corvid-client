@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.9.0
+
+### Added
+
+- **Chat Animations** (in Chat): new messages rise in with a little spring while the older ones slide up, the chat
+  bar slides up when it opens, typed letters pop in, the caret glides and softly blinks, and an empty bar says
+  "Message". Each part can be turned off, with a speed setting. Messages need Rounded Chat.
+- **Speed (0 to 1)** for animated colours (Breathing, Rainbow, Chroma) in the colour picker.
+
+### Fixed
+
+- **Discord presence** now comes from the game: it works however the game is started (Prism too), and follows you
+  from the menus to singleplayer or a server. The launcher hands it its texts. Turn it off with the Discord Presence
+  module or in the launcher.
+
 ## 0.8.0
 
 ### Changed

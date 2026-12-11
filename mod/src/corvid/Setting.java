@@ -100,11 +100,13 @@ public final class Setting {
     private static final double EFFECT = 4294967296.0;
 
     /**
-     * Any colour with its alpha, and an effect (EFFECTS), picked in the colour picker. Kept as one number: the effect
-     * times 2^32 plus the colour as an unsigned ARGB. `def` is the index of the colour in COLORS it starts as.
+     * Any colour with its alpha, an effect (EFFECTS) and the effect's speed, picked in the colour picker. Kept as one
+     * number: (speed step * 4 + effect) times 2^32 plus the colour as an unsigned ARGB, where speed step 0 means the
+     * default speed (as saved before there was a speed) and steps 1 to 21 are speeds 0 to 1. `def` is the index of the
+     * colour in COLORS it starts as.
      */
     public static Setting color(String id, String name, int def) {
-        return new Setting(id, name, Kind.COLOR, COLORS[def] & 0xFFFFFFFFL, 0, EFFECT * EFFECTS.length - 1, 1, null);
+        return new Setting(id, name, Kind.COLOR, COLORS[def] & 0xFFFFFFFFL, 0, EFFECT * 4 * 22 - 1, 1, null);
     }
 
     public int argb() {
@@ -112,11 +114,18 @@ public final class Setting {
     }
 
     public int effect() {
-        return (int) ((long) value >>> 32);
+        return (int) ((long) value >>> 32 & 3);
     }
 
-    public void setColor(int argb, int effect) {
-        value = effect * EFFECT + (argb & 0xFFFFFFFFL);
+    /** How fast the effect moves, 0 (still) to 1; 0.5 is the speed the effects were made for. */
+    public double speed() {
+        int step = (int) ((long) value >>> 34);
+        return step == 0 ? 0.5 : (step - 1) / 20.0;
+    }
+
+    public void setColor(int argb, int effect, double speed) {
+        long step = Math.round(Math.max(0, Math.min(1, speed)) * 20) + 1;
+        value = (step * 4 + effect) * EFFECT + (argb & 0xFFFFFFFFL);
     }
 
     public boolean on() {
@@ -137,7 +146,7 @@ public final class Setting {
             return COLORS[Math.max(0, Math.min(COLORS.length - 1, index()))];
         }
         int c = argb(), alpha = c >>> 24;
-        double t = System.currentTimeMillis() / 1000.0;
+        double t = System.currentTimeMillis() / 1000.0 * speed() * 2;
         switch (effect()) {
             case 1:
                 return (int) (alpha * (0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * Math.PI)))) << 24 | c & 0xFFFFFF;

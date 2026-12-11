@@ -46,6 +46,14 @@ if ($LASTEXITCODE -ne 0) { throw "javac failed" }
 java -cp $asm $tools reobf $classes $srg $mcpDir $out $mcpJar $forgeMcp
 if ($LASTEXITCODE -ne 0) { throw "reobf failed" }
 Copy-Item -Recurse (Join-Path $root "mod\resources\*") $out
+# The Discord application ID, for games not started by the launcher (which hands it over itself).
+$secrets = Join-Path $root "secrets.env"
+if (Test-Path $secrets) {
+    $id = (Get-Content $secrets | Where-Object { $_ -match '^CORVID_DISCORD_APP_ID=\d+' } | Select-Object -First 1) -replace '^[^=]*=', ''
+    if ($id) {
+        [IO.File]::WriteAllText((Join-Path $out "assets\corvid\discord.txt"), $id.Trim(), (New-Object Text.UTF8Encoding $false))
+    }
+}
 $info = Join-Path $out "mcmod.info"
 [IO.File]::WriteAllText($info, ([IO.File]::ReadAllText($info) -replace '\$\{version\}', $version), (New-Object Text.UTF8Encoding $false))
 [IO.File]::WriteAllText((Join-Path $out "corvid.version"), $version, (New-Object Text.UTF8Encoding $false))
