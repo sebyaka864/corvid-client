@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.3
+
+### Fixed
+
+- Discord presence shows the Corvid logo without any art uploaded to the Discord application (it is linked from
+  this repository).
+
 ## 0.9.2
 
 ### Fixed

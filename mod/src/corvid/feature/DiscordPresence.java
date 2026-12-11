@@ -21,6 +21,9 @@ public final class DiscordPresence extends Module {
     private final Setting server = add(Setting.bool("server", "Show the server you play on", true));
     private final Setting time = add(Setting.bool("time", "Show the time played", true));
 
+    /** Discord shows a picture from a link, so the application needs no uploaded art. */
+    private static final String LOGO =
+            "https://raw.githubusercontent.com/sebyaka864/corvid-client/main/mod/resources/assets/corvid/textures/gui/emblem.png";
     private static final long STARTED = System.currentTimeMillis() / 1000;
     private volatile String place;
     private Thread thread;
@@ -212,7 +215,7 @@ public final class DiscordPresence extends Module {
         }
         if (!texts.has("show_logo") || texts.get("show_logo").getAsBoolean()) {
             JsonObject assets = new JsonObject();
-            assets.addProperty("large_image", "logo");
+            assets.addProperty("large_image", LOGO);
             assets.addProperty("large_text", fill(text(texts, "logo_text", "Corvid Client {version}"), where));
             activity.add("assets", assets);
         }

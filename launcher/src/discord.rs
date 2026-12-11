@@ -9,6 +9,9 @@ use anyhow::{Result, bail};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
+/// Discord shows a picture from a link, so the application needs no uploaded art.
+const LOGO: &str = "https://raw.githubusercontent.com/sebyaka864/corvid-client/main/mod/resources/assets/corvid/textures/gui/emblem.png";
+
 /// What the presence shows. `{server}`, `{name}` and `{version}` in the texts are filled in.
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -77,7 +80,7 @@ impl Activity {
             activity["timestamps"] = json!({"start": start});
         }
         if self.show_logo {
-            activity["assets"] = json!({"large_image": "logo", "large_text": fill(&self.logo_text, context)});
+            activity["assets"] = json!({"large_image": LOGO, "large_text": fill(&self.logo_text, context)});
         }
         let url = self.button_url.trim();
         if !self.button_label.trim().is_empty() && (url.starts_with("https://") || url.starts_with("http://")) {
