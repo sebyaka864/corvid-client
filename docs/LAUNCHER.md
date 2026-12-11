@@ -18,6 +18,23 @@ A short setup, before the tabs:
 
 **Settings → Run the setup again** shows it again.
 
+## Launch options
+
+**Settings → Launch options**, with the recommended values for Java 25 by default
+([why](https://exa.y2k.diy/newsitetmp/jvm-args)):
+
+| Option | Default | Flag |
+|---|---|---|
+| Garbage collector | ZGC (or Shenandoah, G1) | `-XX:+UseZGC` |
+| Compact object headers | on | `-XX:+UseCompactObjectHeaders` |
+| String deduplication | on | `-XX:+UseStringDeduplication` |
+| Start with all of the memory | on | `-Xms` = `-Xmx` (512 MB start when memory is short) |
+
+**Extra arguments** come last and win where they overlap: an `-Xmx` or a `-XX:+Use...GC` there replaces the setting
+above. Flags known to do harm (`UnlockExperimentalVMOptions`, `MaxGCPauseMillis`, `DisableExplicitGC`, old
+collectors ...) are named in red with the reason. Below, the exact flags the game will start with.
+**Back to recommended** restores the defaults.
+
 ## What Play does
 
 1. Asks GitHub for the newest releases of the base, [modern189](https://github.com/sebyaka864/modern189) (its

@@ -41,8 +41,10 @@ the menu.
 - **First-start setup**: shows the computer's memory (total, in use, free), recommends the game's memory (2 to 4 GB
   for 1.8.9, never more than is free), finds Java 25 or downloads Eclipse Temurin 25 (JRE) on the spot, asks for a
   name. Run it again from Settings.
-- ZGC and compact object headers; start and maximum memory the same, except on computers with little free memory,
-  where the game starts small and grows.
+- **Launch options** in Settings: garbage collector (ZGC by default, Shenandoah, G1), compact object headers, string
+  deduplication, start with all of the memory; defaults `-XX:+UseZGC -XX:+UseCompactObjectHeaders
+  -XX:+UseStringDeduplication` with `-Xms` = `-Xmx` (small start on computers with little free memory). Extra
+  arguments win where they overlap; harmful flags get a warning; the exact flags are shown. **Back to recommended**.
 - Tabs: Play, Accounts (several offline names and Microsoft accounts), Settings (memory, Java, JVM arguments,
   Microsoft application ID, close on start), News.
 - Installs and updates modern189 from its releases and the client from this project's.

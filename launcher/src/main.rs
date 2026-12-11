@@ -503,53 +503,103 @@ impl App {
     }
 
     fn settings_tab(&mut self, ui: &mut egui::Ui, busy: bool) {
-        ui.add_enabled_ui(!busy, |ui| {
-            egui::Grid::new("settings").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
-                ui.label("Memory");
-                ui.vertical(|ui| {
-                    ui.add(egui::Slider::new(&mut self.settings.memory_mb, 1024..=16384).step_by(256.0).suffix(" MB"));
-                    let memory = system::memory();
-                    if memory.total_mb != 0 {
-                        ui.label(egui::RichText::new(format!("{:.1} GB free of {:.1} GB · recommended {:.1} GB",
-                            memory.available_mb as f32 / 1024.0, memory.total_mb as f32 / 1024.0,
-                            memory.recommended_mb() as f32 / 1024.0)).weak().small());
+        egui::ScrollArea::vertical().max_height(ui.available_height() - 24.0).show(ui, |ui| {
+            ui.add_enabled_ui(!busy, |ui| {
+                self.general_settings(ui);
+                ui.add_space(6.0);
+                self.launch_options(ui);
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    if ui.button("Save").clicked() {
+                        let _ = self.settings.save(&self.home);
+                    }
+                    if ui.small_button("Run the setup again").clicked() {
+                        self.settings.setup_done = false;
+                        self.step = 0;
                     }
                 });
-                ui.end_row();
-                ui.label("Java");
-                ui.add(egui::TextEdit::singleline(&mut self.settings.java_path).hint_text("found automatically")
-                    .desired_width(260.0));
-                ui.end_row();
-                ui.label("JVM arguments");
-                ui.add(egui::TextEdit::singleline(&mut self.settings.extra_jvm_args).hint_text("none").desired_width(260.0));
-                ui.end_row();
-                ui.label("Microsoft app ID");
-                ui.add(egui::TextEdit::singleline(&mut self.settings.microsoft_client_id).hint_text("Azure client ID")
-                    .desired_width(260.0));
-                ui.end_row();
             });
-            ui.checkbox(&mut self.settings.close_on_start, "Close the launcher when the game starts");
-            if ui.small_button("Run the setup again").clicked() {
-                self.settings.setup_done = false;
-                self.step = 0;
-            }
-            if ui.button("Save").clicked() {
-                let _ = self.settings.save(&self.home);
-            }
+            ui.add_space(8.0);
+            ui.horizontal(|ui| {
+                if ui.link("Game folder").clicked() {
+                    let _ = std::fs::create_dir_all(self.home.game());
+                    open(&self.home.game().display().to_string());
+                }
+                if ui.link("Log").clicked() {
+                    open(&launch::log_file(&self.home).display().to_string());
+                }
+                if ui.link("Launcher folder").clicked() {
+                    open(&self.home.0.display().to_string());
+                }
+            });
         });
-        ui.add_space(10.0);
+    }
+
+    fn general_settings(&mut self, ui: &mut egui::Ui) {
+        egui::Grid::new("settings").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
+            ui.label("Memory");
+            ui.vertical(|ui| {
+                ui.add(egui::Slider::new(&mut self.settings.memory_mb, 1024..=16384).step_by(256.0).suffix(" MB"));
+                let memory = system::memory();
+                if memory.total_mb != 0 {
+                    ui.label(egui::RichText::new(format!("{:.1} GB free of {:.1} GB · recommended {:.1} GB",
+                        memory.available_mb as f32 / 1024.0, memory.total_mb as f32 / 1024.0,
+                        memory.recommended_mb() as f32 / 1024.0)).weak().small());
+                }
+            });
+            ui.end_row();
+            ui.label("Java");
+            ui.add(egui::TextEdit::singleline(&mut self.settings.java_path).hint_text("found automatically")
+                .desired_width(260.0));
+            ui.end_row();
+            ui.label("Microsoft app ID");
+            ui.add(egui::TextEdit::singleline(&mut self.settings.microsoft_client_id).hint_text("Azure client ID")
+                .desired_width(260.0));
+            ui.end_row();
+        });
+        ui.checkbox(&mut self.settings.close_on_start, "Close the launcher when the game starts");
+    }
+
+    /// The JVM's options: collector, the Java 25 options, extra arguments, and exactly what the game will get.
+    fn launch_options(&mut self, ui: &mut egui::Ui) {
+        ui.separator();
         ui.horizontal(|ui| {
-            if ui.link("Game folder").clicked() {
-                let _ = std::fs::create_dir_all(self.home.game());
-                open(&self.home.game().display().to_string());
-            }
-            if ui.link("Log").clicked() {
-                open(&launch::log_file(&self.home).display().to_string());
-            }
-            if ui.link("Launcher folder").clicked() {
-                open(&self.home.0.display().to_string());
+            ui.label(egui::RichText::new("Launch options").strong());
+            let recommended = launch::LaunchOptions::default();
+            if (self.settings.launch != recommended || !self.settings.extra_jvm_args.trim().is_empty())
+                && ui.small_button("Back to recommended").clicked() {
+                self.settings.launch = recommended;
+                self.settings.extra_jvm_args.clear();
             }
         });
+        let options = &mut self.settings.launch;
+        ui.horizontal(|ui| {
+            ui.label("Garbage collector");
+            egui::ComboBox::from_id_salt("gc").selected_text(options.gc.label()).show_ui(ui, |ui| {
+                for gc in launch::Gc::ALL {
+                    ui.selectable_value(&mut options.gc, gc, gc.label()).on_hover_text(gc.about());
+                }
+            });
+        });
+        ui.label(egui::RichText::new(options.gc.about()).weak().small());
+        ui.checkbox(&mut options.compact_headers, "Compact object headers")
+            .on_hover_text("Java 25: objects take less memory, and the game runs a little faster");
+        ui.checkbox(&mut options.string_dedup, "String deduplication")
+            .on_hover_text("Equal text in memory is kept once: less memory for a little CPU time");
+        ui.checkbox(&mut options.same_start, "Start with all of the memory (-Xms = -Xmx)")
+            .on_hover_text("The heap never has to grow, so no stutter from resizing. With little free memory \
+                            the game starts small anyway.");
+        ui.horizontal(|ui| {
+            ui.label("Extra arguments");
+            ui.add(egui::TextEdit::singleline(&mut self.settings.extra_jvm_args).hint_text("none needed")
+                .desired_width(250.0));
+        });
+        for warning in launch::warnings(&self.settings.extra_jvm_args) {
+            ui.colored_label(egui::Color32::from_rgb(0xF2, 0x6D, 0x6D), egui::RichText::new(warning).small());
+        }
+        let flags = launch::jvm_flags(&self.settings, system::memory()).join(" ");
+        ui.label(egui::RichText::new("The game starts with").weak().small());
+        ui.add(egui::Label::new(egui::RichText::new(flags).monospace().small()).wrap());
     }
 
     fn news_tab(&mut self, ui: &mut egui::Ui) {
