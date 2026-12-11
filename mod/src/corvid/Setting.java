@@ -13,6 +13,7 @@ public final class Setting {
     private double value;
     private final String defaultText;
     private String text;
+    private java.util.function.BooleanSupplier shownWhen;
 
     private Setting(String id, String name, Kind kind, double def, double min, double max, double step, String[] choices) {
         this.id = id;
@@ -46,6 +47,16 @@ public final class Setting {
     public void prefix(String idPrefix, String label) {
         id = idPrefix + "." + id;
         name = label + ": " + name;
+    }
+
+    /** Shows this setting in the menu only while `when` holds, such as a slider that only matters with a switch off. */
+    public Setting showIf(java.util.function.BooleanSupplier when) {
+        shownWhen = when;
+        return this;
+    }
+
+    public boolean shown() {
+        return shownWhen == null || shownWhen.getAsBoolean();
     }
 
     public String text() {

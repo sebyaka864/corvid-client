@@ -16,7 +16,7 @@ in `config/corvid.json`. The keys are under **Corvid** in Controls.
 
 | Module | What | On at first start |
 |---|---|---|
-| HUD | Shows the HUD modules; text colour, background, opacity, shadow, brackets, hidden with F3 | yes |
+| HUD | Shows the HUD modules, hidden with F3. Each HUD module has its own look in its settings: text colour and shadow, background on or off, its colour, opacity and corner radius, an accent border (and brackets for one-line modules) | yes |
 | FPS | Frames per second | yes |
 | CPS | Left (and right) clicks per second | yes |
 | Keystrokes | W A S D, mouse buttons with their CPS, space bar; pressed keys light up | yes |
@@ -69,7 +69,6 @@ in `config/corvid.json`. The keys are under **Corvid** in Controls.
 | Share Coordinates | A key opens chat with your coordinates typed in, ready to send | yes |
 | Waypoints | B marks where you stand; a label with the distance, seen through walls; one where you die. Per server or world and dimension, in `config/corvid-waypoints.json`; another key removes the nearest | yes |
 | Fog | Fog starts further away (75 to 200%), or no fog, or in a colour you pick; water, lava and blindness keep theirs | |
-| Hurt Cam | Less or no camera shake when you are hit (0 to 100%) | |
 | Hit Sounds | A sound for every hit you land: ding, tick, pling, click or arrow hit, with pitch | |
 | Sound Filter | Mutes rain, thunder, nether portals (on), and if you want explosions, pistons, mobs, note blocks | |
 | Friends | Messages from or about the names you list get a coloured star | |
@@ -83,7 +82,7 @@ in `config/corvid.json`. The keys are under **Corvid** in Controls.
 | Low Fire | The fire on your screen when you burn sits lower, so it covers less | |
 | Cape | A cape on yourself that only you see: Corvid's, or your own `config/corvid/cape.png` (64x32). Needs Skin Customization → Cape on | |
 | Hide Achievements | No achievement pop-ups in the corner | |
-| Old Animations | 1.7's animations, each a switch: block hit (a swing keeps moving your sword while it blocks), swinging while eating, drinking or drawing a bow, armour that turns red with you when you are hurt. Only what you see; nothing extra is sent | |
+| Old Animations | 1.7's look, each a switch: item and fishing rod positions, block hitting, swinging while eating, drinking or drawing a bow, always swing (punch while using an item), item switching, the third-person sword blocking pose, thrown potions, pearls and snowballs as flat pictures, hit tint on armour, the enchant glint's colour, smooth sneaking, hitboxes without the eye and look lines, a centered inventory with effects, hearts that blink only when hurt, titles normal, small or hidden, and hurt shake (none, or 0 to 200%). Holding items in the left hand too. Only what you see; nothing extra is sent | |
 | Custom Font | Smooth text everywhere Minecraft writes (menus, chat, HUD, nametags, signs, books). By default Corvid's font (Montserrat, a clean rounded sans); or Segoe UI, Arial, Verdana, Tahoma, Calibri, Consolas; or **Custom**: any `.ttf`/`.otf` you put in `config/corvid/fonts` (type its name, or leave the field empty for the first one there) or the name of any font installed on your computer. Bold, size. Off: Minecraft's pixel font. Characters Minecraft draws from its Unicode pages, and the Unicode font option, stay as they were | yes |
 | Chat | Everything for chat in one module, each part a switch with its options under it: **Rounded** (one panel with rounded corners: opacity, corner size, padding, accent line, text shadow; on), **Timestamps** (`[HH:mm]`, optionally seconds), **Compact** (the same message again shows as (x2), (x3); on), **Mentions** (your name gets a coloured mark and a sound), **Filter** (hides messages with words you list; optionally join and leave messages), **Toggle** (a key hides chat and shows it again; on), **Copy** (with chat open, Ctrl + left click copies a line; on) | yes |
 

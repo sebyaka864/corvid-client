@@ -1,9 +1,9 @@
 package corvid;
 
-import net.minecraft.client.gui.Gui;
-
 /** A HUD module that shows one line of text, in the common HUD style. */
 public abstract class TextHud extends HudModule {
+    private final Setting brackets = add(Setting.bool("brackets", "Brackets [ ]", false));
+
     protected TextHud(String id, String name, String description, boolean on, float x, float y) {
         super(id, name, description, on, x, y);
     }
@@ -16,7 +16,7 @@ public abstract class TextHud extends HudModule {
         if (text == null) {
             return null;
         }
-        return Modules.style.brackets.on() ? "[" + text + "]" : text;
+        return brackets.on() ? "[" + text + "]" : text;
     }
 
     @Override
@@ -27,12 +27,12 @@ public abstract class TextHud extends HudModule {
     @Override
     public int width() {
         String text = shown(true);
-        return (text == null ? 40 : mc.fontRendererObj.getStringWidth(text)) + (Modules.style.background.on() ? 8 : 0);
+        return (text == null ? 40 : mc.fontRendererObj.getStringWidth(text)) + (hasBackground() ? 8 : 0);
     }
 
     @Override
     public int height() {
-        return Modules.style.background.on() ? 16 : 9;
+        return hasBackground() ? 16 : 9;
     }
 
     @Override
@@ -42,10 +42,10 @@ public abstract class TextHud extends HudModule {
             return;
         }
         int pad = 0;
-        if (Modules.style.background.on()) {
-            Gui.drawRect(0, 0, width(), height(), Modules.style.backgroundColor());
+        if (hasBackground()) {
+            background(width(), height());
             pad = 4;
         }
-        Modules.style.text(text, pad, Modules.style.background.on() ? 4 : 0, Modules.style.color.color());
+        text(text, pad, hasBackground() ? 4 : 0, textColor());
     }
 }

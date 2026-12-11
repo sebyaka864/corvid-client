@@ -74,19 +74,8 @@ public final class ExtraEvents {
 
     @SubscribeEvent
     public void onRenderTick(TickEvent.RenderTickEvent event) {
-        if (event.phase == TickEvent.Phase.START) {
-            if (Modules.frameGraph.enabled()) {
-                Modules.frameGraph.frame();
-            }
-            if (Modules.hurtCam.enabled()) {
-                try {
-                    Modules.hurtCam.before();
-                } catch (RuntimeException e) {
-                    Failures.report(Modules.hurtCam, e);
-                }
-            }
-        } else {
-            Modules.hurtCam.after();
+        if (event.phase == TickEvent.Phase.START && Modules.frameGraph.enabled()) {
+            Modules.frameGraph.frame();
         }
     }
 

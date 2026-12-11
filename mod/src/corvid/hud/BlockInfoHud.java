@@ -1,10 +1,8 @@
 package corvid.hud;
 
 import corvid.HudModule;
-import corvid.Modules;
 import net.minecraft.block.Block;
 import net.minecraft.block.state.IBlockState;
-import net.minecraft.client.gui.Gui;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.item.Item;
@@ -58,9 +56,7 @@ public final class BlockInfoHud extends HudModule {
         if (name == null) {
             return;
         }
-        if (Modules.style.background.on()) {
-            Gui.drawRect(0, 0, width(), height(), Modules.style.backgroundColor());
-        }
+        background(width(), height());
         if (stack != null && stack.getItem() != null) {
             RenderHelper.enableGUIStandardItemLighting();
             mc.getRenderItem().renderItemAndEffectIntoGUI(stack, 2, 2);
@@ -68,6 +64,6 @@ public final class BlockInfoHud extends HudModule {
             GlStateManager.disableLighting();
             GlStateManager.enableBlend();
         }
-        Modules.style.text(name, 22, 6, Modules.style.color.color());
+        text(name, 22, 6, textColor());
     }
 }

@@ -141,6 +141,8 @@ final class SelfTest {
                     }
                 }
                 result("loaded", Modules.all.size() >= 20, Modules.all.size() + " modules, all switched on");
+                if (mc.thePlayer != null) mc.thePlayer.inventory.setInventorySlotContents(mc.thePlayer.inventory.currentItem,
+                        new net.minecraft.item.ItemStack(net.minecraft.init.Items.diamond_sword));
                 break;
             case 20:
                 screenshot("corvid-hud.png");

@@ -44,6 +44,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (transformedName.equals("net.minecraft.client.renderer.entity.layers.LayerArmorBase")) {
             return armorLayer(bytes);
         }
+        if (OLD.contains(transformedName)) {
+            return oldAnimations(transformedName, bytes);
+        }
         boolean forgeButton = transformedName.equals("net.minecraftforge.fml.client.config.GuiButtonExt");
         if (!transformedName.startsWith("net.minecraft.client.gui.") && !forgeButton) {
             return bytes;
@@ -177,6 +180,168 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         }
     }
 
+    private static final String OA = "corvid/feature/OldAnimations";
+    private static final java.util.Set<String> OLD = new java.util.HashSet<String>(java.util.Arrays.asList(
+            "net.minecraft.client.renderer.EntityRenderer", "net.minecraft.client.renderer.entity.RenderManager",
+            "net.minecraft.client.renderer.InventoryEffectRenderer", "net.minecraftforge.client.GuiIngameForge",
+            "net.minecraft.client.renderer.entity.RenderItem", "net.minecraft.client.renderer.entity.RenderSnowball",
+            "net.minecraft.client.model.ModelBiped"));
+
+    private static boolean is(MethodNode m, String srg, String name, String desc) {
+        return (m.name.equals(srg) || m.name.equals(name)) && m.desc.equals(desc);
+    }
+
+    /**
+     * {@code if (OldAnimations.<test>) return;} at the start of m; `test` leaves an int (boolean) on the stack and
+     * `locals` are the method's arguments as a stack map frame sees them, `this` first.
+     */
+    private static void returnIf(MethodNode m, InsnList test, Object... locals) {
+        LabelNode vanilla = new LabelNode();
+        test.add(new JumpInsnNode(IFEQ, vanilla));
+        test.add(new InsnNode(RETURN));
+        test.add(vanilla);
+        test.add(new FrameNode(F_NEW, locals.length, locals, 0, new Object[0]));
+        m.instructions.insert(test);
+    }
+
+    private static InsnList call(String name, String desc, AbstractInsnNode... before) {
+        InsnList list = new InsnList();
+        for (AbstractInsnNode insn : before) {
+            list.add(insn);
+        }
+        list.add(new MethodInsnNode(INVOKESTATIC, OA, name, desc, false));
+        return list;
+    }
+
+    /** The 1.7 options of corvid.feature.OldAnimations, one small hook per method; each only if it is found. */
+    private static byte[] oldAnimations(String className, byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, ClassReader.EXPAND_FRAMES);
+            String self = node.name;
+            int changes = 0;
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (is(m, "func_78482_e", "hurtCameraEffect", "(F)V")) {
+                    for (AbstractInsnNode insn : m.instructions.toArray()) {
+                        if (insn instanceof LdcInsnNode && Float.valueOf(14.0f).equals(((LdcInsnNode) insn).cst)) {
+                            m.instructions.insert(insn, call("shake", "(F)F"));
+                            changes++;
+                        }
+                    }
+                } else if (is(m, "func_78467_g", "orientCamera", "(F)V")) {
+                    for (AbstractInsnNode insn : m.instructions.toArray()) {
+                        if (insn.getOpcode() == INVOKEVIRTUAL && isCall(insn, "func_70047_e", "getEyeHeight")) {
+                            InsnList eye = call("eyeHeight", "(Lnet/minecraft/entity/Entity;F)F", new VarInsnNode(FLOAD, 1));
+                            m.instructions.insert(insn, eye);
+                            m.instructions.remove(insn);
+                            changes++;
+                            break;
+                        }
+                    }
+                } else if (is(m, "func_85094_b", "renderDebugBoundingBox", "(Lnet/minecraft/entity/Entity;DDDFF)V")) {
+                    returnIf(m, call("hitbox", "(Lnet/minecraft/entity/Entity;DDD)Z", new VarInsnNode(ALOAD, 1),
+                            new VarInsnNode(DLOAD, 2), new VarInsnNode(DLOAD, 4), new VarInsnNode(DLOAD, 6)),
+                            self, "net/minecraft/entity/Entity", DOUBLE, DOUBLE, DOUBLE, FLOAT, FLOAT);
+                    changes++;
+                } else if (is(m, "func_175378_g", "updateActivePotionEffects", "()V")) {
+                    InsnList test = call("centeredInventory", "()Z");
+                    LabelNode vanilla = new LabelNode();
+                    test.add(new JumpInsnNode(IFEQ, vanilla));
+                    test.add(new VarInsnNode(ALOAD, 0));
+                    test.add(new VarInsnNode(ALOAD, 0));
+                    test.add(new FieldInsnNode(GETFIELD, self, "field_146294_l", "I"));
+                    test.add(new VarInsnNode(ALOAD, 0));
+                    test.add(new FieldInsnNode(GETFIELD, self, "field_146999_f", "I"));
+                    test.add(new InsnNode(ISUB));
+                    test.add(new InsnNode(ICONST_2));
+                    test.add(new InsnNode(IDIV));
+                    test.add(new FieldInsnNode(PUTFIELD, self, "field_147003_i", "I"));
+                    test.add(new VarInsnNode(ALOAD, 0));
+                    test.add(new MethodInsnNode(INVOKESTATIC, OA, "hasEffects", "()Z", false));
+                    test.add(new FieldInsnNode(PUTFIELD, self, "field_147045_u", "Z"));
+                    test.add(new InsnNode(RETURN));
+                    test.add(vanilla);
+                    test.add(new FrameNode(F_NEW, 1, new Object[] {self}, 0, new Object[0]));
+                    m.instructions.insert(test);
+                    changes++;
+                } else if (m.name.equals("renderHealth") && m.desc.equals("(II)V")) {
+                    boolean rem = false;
+                    for (AbstractInsnNode insn : m.instructions.toArray()) {
+                        if (insn.getOpcode() == LREM) {
+                            rem = true;
+                        } else if (rem && insn.getOpcode() == ISTORE) {
+                            int var = ((VarInsnNode) insn).var;
+                            InsnList blink = call("hearts", "(Z)Z", new VarInsnNode(ILOAD, var));
+                            blink.add(new VarInsnNode(ISTORE, var));
+                            m.instructions.insert(insn, blink);
+                            changes++;
+                            break;
+                        }
+                    }
+                } else if (m.name.equals("renderTitle") && m.desc.equals("(IIF)V")) {
+                    for (AbstractInsnNode insn : m.instructions.toArray()) {
+                        if (insn instanceof LdcInsnNode && (Float.valueOf(4.0f).equals(((LdcInsnNode) insn).cst)
+                                || Float.valueOf(2.0f).equals(((LdcInsnNode) insn).cst))) {
+                            m.instructions.insert(insn, call("titleScale", "(F)F"));
+                        }
+                    }
+                    returnIf(m, call("hideTitles", "()Z"), self, INTEGER, INTEGER, FLOAT);
+                    changes++;
+                } else if (is(m, "func_175040_a", "renderItemModelTransform", "(Lnet/minecraft/item/ItemStack;"
+                        + "Lnet/minecraft/client/resources/model/IBakedModel;Lnet/minecraft/client/renderer/block/model/ItemCameraTransforms$TransformType;)V")) {
+                    for (AbstractInsnNode insn : m.instructions.toArray()) {
+                        if (insn.getOpcode() == INVOKESTATIC && ((MethodInsnNode) insn).owner.equals("net/minecraftforge/client/ForgeHooksClient")
+                                && ((MethodInsnNode) insn).name.equals("handleCameraTransforms")) {
+                            ((MethodInsnNode) insn).owner = OA;
+                            ((MethodInsnNode) insn).name = "cameraTransforms";
+                            m.instructions.insert(call("stack", "(Lnet/minecraft/item/ItemStack;)V", new VarInsnNode(ALOAD, 1)));
+                            changes++;
+                            break;
+                        }
+                    }
+                } else if (is(m, "func_180451_a", "renderEffect", "(Lnet/minecraft/client/resources/model/IBakedModel;)V")) {
+                    for (AbstractInsnNode insn : m.instructions.toArray()) {
+                        if (insn instanceof LdcInsnNode && Integer.valueOf(-8372020).equals(((LdcInsnNode) insn).cst)) {
+                            m.instructions.insert(insn, call("glintColor", "(I)I"));
+                            changes++;
+                        }
+                    }
+                } else if (is(m, "func_76986_a", "doRender", "(Lnet/minecraft/entity/Entity;DDDFF)V")
+                        && className.endsWith("RenderSnowball")) {
+                    for (AbstractInsnNode insn : m.instructions.toArray()) {
+                        if (insn.getOpcode() == INVOKEVIRTUAL && isCall(insn, "func_181564_a", "renderItem")) {
+                            m.instructions.set(insn, new MethodInsnNode(INVOKESTATIC, OA, "projectile",
+                                    "(Lnet/minecraft/client/renderer/entity/RenderItem;Lnet/minecraft/item/ItemStack;"
+                                    + "Lnet/minecraft/client/renderer/block/model/ItemCameraTransforms$TransformType;)V", false));
+                            changes++;
+                        }
+                    }
+                } else if (is(m, "func_78087_a", "setRotationAngles", "(FFFFFFLnet/minecraft/entity/Entity;)V")
+                        && className.endsWith("ModelBiped")) {
+                    for (AbstractInsnNode insn : m.instructions.toArray()) {
+                        if (insn.getOpcode() == RETURN) {
+                            m.instructions.insertBefore(insn, call("pose", "(Lnet/minecraft/client/model/ModelBiped;)V",
+                                    new VarInsnNode(ALOAD, 0)));
+                            changes++;
+                        }
+                    }
+                }
+            }
+            if (changes == 0) {
+                System.out.println("[corvid] " + className + " left as it was: no old animation sites");
+                return bytes;
+            }
+            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            node.accept(writer);
+            System.out.println("[corvid] old animations in " + className.substring(className.lastIndexOf('.') + 1) + " (" + changes + ")");
+            return writer.toByteArray();
+        } catch (Throwable t) {
+            System.out.println("[corvid] " + className + " left as it was: " + t);
+            return bytes;
+        }
+    }
+
     private static byte[] itemRenderer(byte[] bytes) {
         try {
             ClassNode node = new ClassNode();
@@ -184,9 +349,20 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             int changes = 0;
             for (Object o : node.methods) {
                 MethodNode m = (MethodNode) o;
+                if (is(m, "func_78441_a", "updateEquippedItem", "()V")) {
+                    returnIf(m, call("equip", "(Lnet/minecraft/client/renderer/ItemRenderer;)Z", new VarInsnNode(ALOAD, 0)), node.name);
+                    changes++;
+                    continue;
+                }
                 if (!(m.name.equals("func_78440_a") || m.name.equals("renderItemInFirstPerson")) || !m.desc.equals("(F)V")) {
                     continue;
                 }
+                for (AbstractInsnNode insn : m.instructions.toArray()) {
+                    if (insn.getOpcode() == RETURN) {
+                        m.instructions.insertBefore(insn, call("handEnd", "()V"));
+                    }
+                }
+                m.instructions.insert(call("handBegin", "()V"));
                 int swing = -1;
                 for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
                     if (swing < 0 && insn instanceof MethodInsnNode
@@ -214,7 +390,7 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                 }
             }
             if (changes < 1) {
-                System.out.println("[corvid] ItemRenderer left as it was: no item-use sites");
+                System.out.println("[corvid] ItemRenderer left as it was: no sites");
                 return bytes;
             }
             ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);

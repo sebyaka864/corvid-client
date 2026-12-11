@@ -1,7 +1,6 @@
 package corvid.hud;
 
 import corvid.HudModule;
-import corvid.Modules;
 import corvid.Render;
 import corvid.Setting;
 import net.minecraft.client.gui.Gui;
@@ -40,9 +39,7 @@ public final class FrameGraphHud extends HudModule {
 
     @Override
     public void draw(boolean editing) {
-        if (Modules.style.background.on()) {
-            Gui.drawRect(0, 0, width(), height(), Modules.style.backgroundColor());
-        }
+        background(width(), height());
         double top = scaleMs.get() * 1e6;
         long worst = 0;
         for (int i = 0; i < BARS; i++) {
@@ -53,6 +50,6 @@ public final class FrameGraphHud extends HudModule {
             int color = Render.mix(0xFF40D060, 0xFFFF3030, Math.min(1, f * 1.3f));
             Gui.drawRect(2 + i, 31 - h, 3 + i, 31, color);
         }
-        Modules.style.text(String.format("%.1f ms max", worst / 1e6), 3, 2, Modules.style.color.color());
+        text(String.format("%.1f ms max", worst / 1e6), 3, 2, textColor());
     }
 }

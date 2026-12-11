@@ -71,7 +71,17 @@ public final class RoundedChat extends Module {
         }
         try {
             RoundedChat m = Modules.roundedChat;
+            FontRenderer font = mc.fontRendererObj;
             if (right > left) {
+                // Timestamps and "(x2)" are added after Minecraft fitted a line to the chat's width, and a smooth
+                // font's letters reach a little past Minecraft's: the panel grows to hold all of the text.
+                for (int i = 0; i < texts.size(); i++) {
+                    float[] t = texts.get(i);
+                    left = Math.min(left, t[0]);
+                    right = Math.max(right, t[0] + font.getStringWidth(strings.get(i)) + 1);
+                    top = Math.min(top, t[1] - 1);
+                    bottom = Math.max(bottom, t[1] + 9);
+                }
                 drawn++;
                 float pad = (float) m.padding.get();
                 int a = Math.min(255, (int) Math.round(alpha * m.opacity.get() / 100));
@@ -82,7 +92,6 @@ public final class RoundedChat extends Module {
                             (int) (right + pad - m.radius.get()), (int) (bottom + pad), accent, accent);
                 }
             }
-            FontRenderer font = mc.fontRendererObj;
             for (int i = 0; i < texts.size(); i++) {
                 float[] t = texts.get(i);
                 GlStateManager.enableBlend();

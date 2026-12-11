@@ -2,7 +2,6 @@ package corvid;
 
 import java.util.List;
 
-import net.minecraft.client.gui.Gui;
 
 /** A HUD module of several lines, in the common HUD style. */
 public abstract class LinesHud extends HudModule {
@@ -18,7 +17,7 @@ public abstract class LinesHud extends HudModule {
     }
 
     private int pad() {
-        return Modules.style.background.on() ? 4 : 0;
+        return hasBackground() ? 4 : 0;
     }
 
     @Override
@@ -41,12 +40,10 @@ public abstract class LinesHud extends HudModule {
         if (lines.isEmpty()) {
             return;
         }
-        if (Modules.style.background.on()) {
-            Gui.drawRect(0, 0, width(), height(), Modules.style.backgroundColor());
-        }
+        background(width(), height());
         int y = pad();
         for (String line : lines) {
-            Modules.style.text(line, pad(), y, Modules.style.color.color());
+            text(line, pad(), y, textColor());
             y += 10;
         }
     }

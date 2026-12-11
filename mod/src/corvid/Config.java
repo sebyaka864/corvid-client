@@ -44,7 +44,38 @@ public final class Config {
         }
     }
 
+    /** Before 0.6.0 every HUD module shared one look, kept under "hud": a module without its own starts from it. */
+    private static final String[][] SHARED_LOOK = {{"color", "textcolor"}, {"shadow", "textshadow"},
+        {"background", "background"}, {"opacity", "bgopacity"}, {"brackets", "brackets"}};
+
+    private static void shareOldLook(JsonObject root) {
+        JsonElement hud = root.get("hud");
+        JsonElement old = hud != null && hud.isJsonObject() ? hud.getAsJsonObject().get("settings") : null;
+        if (old == null || !old.isJsonObject() || !old.getAsJsonObject().has("background")) {
+            return;
+        }
+        for (HudModule module : Modules.hud()) {
+            JsonElement e = root.get(module.id);
+            if (e == null || !e.isJsonObject()) {
+                continue;
+            }
+            JsonObject o = e.getAsJsonObject();
+            JsonObject settings = o.has("settings") && o.get("settings").isJsonObject() ? o.getAsJsonObject("settings") : new JsonObject();
+            if (settings.has("background")) {
+                continue;
+            }
+            for (String[] pair : SHARED_LOOK) {
+                if (old.getAsJsonObject().has(pair[0])) {
+                    settings.add(pair[1], old.getAsJsonObject().get(pair[0]));
+                }
+            }
+            settings.addProperty("radius", 0);
+            o.add("settings", settings);
+        }
+    }
+
     private static void apply(JsonObject root) {
+        shareOldLook(root);
         for (Module module : Modules.all) {
             JsonElement e = root.get(module.id);
             if (e == null || !e.isJsonObject()) {

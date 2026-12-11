@@ -1,8 +1,6 @@
 package corvid.hud;
 
 import corvid.HudModule;
-import corvid.Modules;
-import net.minecraft.client.gui.Gui;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.item.ItemStack;
@@ -24,9 +22,7 @@ public final class InventoryHud extends HudModule {
 
     @Override
     public void draw(boolean editing) {
-        if (Modules.style.background.on()) {
-            Gui.drawRect(0, 0, width(), height(), Modules.style.backgroundColor());
-        }
+        background(width(), height());
         if (mc.thePlayer == null) {
             return;
         }

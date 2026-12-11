@@ -5,7 +5,6 @@ import java.util.Collection;
 import java.util.List;
 
 import corvid.HudModule;
-import corvid.Modules;
 import corvid.Setting;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.renderer.GlStateManager;
@@ -59,7 +58,7 @@ public final class PotionHud extends HudModule {
             w = Math.max(w, Math.max(mc.fontRendererObj.getStringWidth(name(effect)),
                     mc.fontRendererObj.getStringWidth(Potion.getDurationString(effect))));
         }
-        return w + iconSpace() + (Modules.style.background.on() ? 6 : 0);
+        return w + iconSpace() + (hasBackground() ? 6 : 0);
     }
 
     @Override
@@ -73,11 +72,9 @@ public final class PotionHud extends HudModule {
         if (effects.isEmpty()) {
             return;
         }
-        if (Modules.style.background.on()) {
-            Gui.drawRect(0, 0, width(), height(), Modules.style.backgroundColor());
-        }
+        background(width(), height());
         int y = 2;
-        int pad = Modules.style.background.on() ? 3 : 0;
+        int pad = hasBackground() ? 3 : 0;
         for (PotionEffect effect : effects) {
             Potion potion = Potion.potionTypes[effect.getPotionID()];
             if (icons.on() && potion.hasStatusIcon()) {
@@ -90,9 +87,9 @@ public final class PotionHud extends HudModule {
             boolean ending = effect.getDuration() < 200;
             boolean hide = blink.on() && ending && effect.getDuration() / 10 % 2 == 0;
             int x = pad + iconSpace();
-            Modules.style.text(name(effect), x, y, potion.isBadEffect() ? 0xFFFF5555 : Modules.style.color.color());
+            text(name(effect), x, y, potion.isBadEffect() ? 0xFFFF5555 : textColor());
             if (!hide) {
-                Modules.style.text(Potion.getDurationString(effect), x, y + 10, ending ? 0xFFFF5555 : 0xFFAAAAAA);
+                text(Potion.getDurationString(effect), x, y + 10, ending ? 0xFFFF5555 : 0xFFAAAAAA);
             }
             y += 22;
         }

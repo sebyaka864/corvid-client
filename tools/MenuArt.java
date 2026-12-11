@@ -211,6 +211,11 @@ public class MenuArt {
      * perched inside the O.
      */
     static BufferedImage logo() {
+        return logo(274);
+    }
+
+    /** The logo with its letters centred in the first `centre` units of the 310 the two halves cover. */
+    static BufferedImage logo(int centre) {
         int unit = 4, width = 310 * unit, height = 44 * unit;
         BufferedImage full = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = full.createGraphics();
@@ -222,7 +227,8 @@ public class MenuArt {
         for (float w : widths) {
             total += w;
         }
-        float x = (width - total) / 2f;
+        // Minecraft centres the title as if it were 274 units wide (its own is), not the 310 of the two halves.
+        float x = (centre * unit - total) / 2f;
         Area letters = new Area();
         Shape hole = null;
         BasicStroke pen = new BasicStroke(s, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
@@ -358,7 +364,7 @@ public class MenuArt {
 
     /** The logo's wide picture, without the title texture's layout, for the Mods list. */
     static BufferedImage wordmark() {
-        BufferedImage logo = logo();
+        BufferedImage logo = logo(310);
         int unit = 4, half = 155 * unit, height = 44 * unit;
         BufferedImage image = new BufferedImage(2 * half, height, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = image.createGraphics();

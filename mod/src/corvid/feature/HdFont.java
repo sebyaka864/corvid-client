@@ -38,9 +38,10 @@ public final class HdFont extends Module {
     private static final String[] FONTS = {CORVID, "Segoe UI", "Arial", "Verdana", "Tahoma", "Calibri", "Consolas", CUSTOM};
     /**
      * Texture pixels per Minecraft font unit (its letters are 7 units tall), per character cell, and the baseline in a
-     * cell, which leaves room above for accents and below for descenders.
+     * cell, which leaves room above for accents and below for descenders. Cells are wide enough for a bold W at the
+     * largest size, which a smaller cell cut off.
      */
-    private static final int UNIT = 6, CELL = 64, SIZE = CELL * 16, PAD = 4, BASE = 50, LEVELS = 5;
+    private static final int UNIT = 6, CELL = 96, SIZE = CELL * 16, PAD = 10, BASE = 64, LEVELS = 5;
     private static final int FALLBACK = Integer.MIN_VALUE;
 
     private final Setting font = add(Setting.choice("font", "Font", 0, FONTS));

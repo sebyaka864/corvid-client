@@ -4,9 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import corvid.HudModule;
-import corvid.Modules;
 import corvid.Setting;
-import net.minecraft.client.gui.Gui;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.init.Items;
@@ -63,7 +61,7 @@ public final class ArmorHud extends HudModule {
         for (ItemStack stack : items(true)) {
             w = Math.max(w, mc.fontRendererObj.getStringWidth(label(stack)));
         }
-        return 20 + w + (Modules.style.background.on() ? 4 : 0);
+        return 20 + w + (hasBackground() ? 4 : 0);
     }
 
     @Override
@@ -77,9 +75,7 @@ public final class ArmorHud extends HudModule {
         if (items.isEmpty()) {
             return;
         }
-        if (Modules.style.background.on()) {
-            Gui.drawRect(0, 0, width(), height(), Modules.style.backgroundColor());
-        }
+        background(width(), height());
         int y = 1;
         for (ItemStack stack : items) {
             GlStateManager.pushMatrix();
@@ -89,14 +85,14 @@ public final class ArmorHud extends HudModule {
             GlStateManager.popMatrix();
             GlStateManager.disableLighting();
             GlStateManager.enableBlend();
-            Modules.style.text(label(stack), 20, y + 4, durabilityColor(stack));
+            text(label(stack), 20, y + 4, durabilityColor(stack));
             y += 18;
         }
     }
 
-    private static int durabilityColor(ItemStack stack) {
+    private int durabilityColor(ItemStack stack) {
         if (!stack.isItemStackDamageable()) {
-            return Modules.style.color.color();
+            return textColor();
         }
         float left = 1 - stack.getItemDamage() / (float) stack.getMaxDamage();
         return left > 0.6f ? 0xFF55FF55 : left > 0.3f ? 0xFFFFFF55 : left > 0.1f ? 0xFFFFAA00 : 0xFFFF5555;

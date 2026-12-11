@@ -25,6 +25,8 @@ public class SettingsScreen extends GuiScreen {
     private static final int ROW = 22;
     private final GuiScreen parent;
     private final Module module;
+    private final List<Setting> all = new ArrayList<Setting>();
+    /** The settings shown now: some only appear while another one has a certain value. */
     private final List<Setting> rows = new ArrayList<Setting>();
     private final Map<Setting, GuiTextField> fields = new HashMap<Setting, GuiTextField>();
     private final long opened = System.currentTimeMillis();
@@ -36,16 +38,34 @@ public class SettingsScreen extends GuiScreen {
     public SettingsScreen(GuiScreen parent, Module module) {
         this.parent = parent;
         this.module = module;
-        rows.addAll(module.settings);
+        all.addAll(module.settings);
         if (module instanceof HudModule) {
             scale.set(((HudModule) module).scale);
-            rows.add(scale);
+            all.add(scale);
         }
+        refresh();
+    }
+
+    /** True when the shown rows changed. */
+    private boolean refresh() {
+        List<Setting> now = new ArrayList<Setting>();
+        for (Setting s : all) {
+            if (s.shown()) {
+                now.add(s);
+            }
+        }
+        if (now.equals(rows)) {
+            return false;
+        }
+        rows.clear();
+        rows.addAll(now);
+        return true;
     }
 
     @Override
     public void initGui() {
         Keyboard.enableRepeatEvents(true);
+        refresh();
         panelW = Math.min(width - 20, 340);
         panelH = Math.min(height - 16, 40 + rows.size() * ROW + 36);
         left = (width - panelW) / 2;
@@ -90,6 +110,9 @@ public class SettingsScreen extends GuiScreen {
 
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
+        if (refresh()) {
+            initGui();
+        }
         float in = Draw.ease(opened, 160);
         top = baseTop + Math.round((1 - in) * 10);
         for (Object b : buttonList) {

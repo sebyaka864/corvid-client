@@ -4,7 +4,6 @@ import org.lwjgl.input.Keyboard;
 
 import corvid.Combat;
 import corvid.HudModule;
-import corvid.Modules;
 import corvid.Setting;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.settings.GameSettings;
@@ -60,29 +59,31 @@ public final class KeystrokesHud extends HudModule {
         boolean down = binding.isKeyDown();
         fade[i] += (down ? 1 : -1) * step;
         fade[i] = Math.max(0, Math.min(1, fade[i]));
-        int base = Modules.style.backgroundColor() | 0x000000;
+        int base = hasBackground() ? backgroundArgb() : 0;
         int hi = pressed.color() & 0xFFFFFF;
         int alpha = (int) (((base >>> 24) & 0xFF) + (0xC0 - ((base >>> 24) & 0xFF)) * fade[i]);
-        int rgb = mix(0x000000, hi, fade[i]);
-        Gui.drawRect(x, y, x + w, y + h, alpha << 24 | rgb);
+        int rgb = mix(base & 0xFFFFFF, hi, fade[i]);
+        if (alpha > 0) {
+            box(x, y, x + w, y + h, alpha << 24 | rgb);
+        }
         int text = fade[i] > 0.5f ? 0xFF000000 | mix(0xFFFFFF, 0x000000, fade[i]) & 0xFFFFFF
-                : Modules.style.color.color();
+                : textColor();
         if (h < 16) {
             Gui.drawRect(x + w / 2 - 10, y + h / 2, x + w / 2 + 10, y + h / 2 + 1, text);
             return;
         }
         String name = name(binding.getKeyCode());
-        int tw = mc.fontRendererObj.getStringWidth(name);
+        int tw = mc.fontRendererObj.getStringWidth(name) - 1;
         if (sub == null) {
-            Modules.style.text(name, x + (w - tw) / 2f, y + (h - 8) / 2f, text);
+            text(name, x + (w - tw) / 2f, y + (h - 7) / 2f, text);
         } else {
-            Modules.style.text(name, x + (w - tw) / 2f, y + 3, text);
+            text(name, x + (w - tw) / 2f, y + 3, text);
             float small = 0.5f;
-            int sw = mc.fontRendererObj.getStringWidth(sub);
+            int sw = mc.fontRendererObj.getStringWidth(sub) - 1;
             net.minecraft.client.renderer.GlStateManager.pushMatrix();
             net.minecraft.client.renderer.GlStateManager.translate(x + (w - sw * small) / 2f, y + h - 7, 0);
             net.minecraft.client.renderer.GlStateManager.scale(small, small, 1);
-            Modules.style.text(sub, 0, 0, text);
+            text(sub, 0, 0, text);
             net.minecraft.client.renderer.GlStateManager.popMatrix();
         }
     }

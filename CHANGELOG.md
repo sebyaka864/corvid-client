@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.6.0
+
+### Changed
+
+- **Every HUD module has its own look**: text colour and shadow, background on or off, background colour, opacity and
+  corner radius (round corners by default), an accent border, and brackets for one-line modules. Settings that only
+  matter with the background on are hidden without it. An existing setup keeps its old shared look.
+- **Old Animations, complete**: 1.7 item and fishing rod positions, block hitting, swinging while eating or drawing a
+  bow, always swing, 1.7 item switching (no re-equip when only the stack's count or lore changes), the third-person
+  sword blocking pose, 1.7 thrown potions, pearls and snowballs, hit tint on armour, the old enchant glint colour, smooth
+  sneaking, 1.7 hitboxes, a centered inventory with effects, 1.7 heart blinking, titles normal, small or hidden, items
+  in the left hand, and hurt shake: off, or 0 to 200% (the slider hides when "No hurt shake" is on).
+- **Hurt Cam is gone**: its shake setting is in Old Animations.
+
+### Fixed
+
+- The main menu's CORVID title sat 18 pixels right of centre.
+- Wide letters (W, M) were cut off on their side in the custom font.
+- Chat text could run past the chat's background (with timestamps or "(x2)" added after a line was fitted).
+- Keystrokes' letters were a pixel off centre.
+
 ## 0.5.3
 
 ### Changed

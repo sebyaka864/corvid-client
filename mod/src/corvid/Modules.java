@@ -23,7 +23,6 @@ import corvid.feature.Fog;
 import corvid.feature.FoodTooltip;
 import corvid.feature.Friends;
 import corvid.feature.HitSounds;
-import corvid.feature.HurtCam;
 import corvid.feature.OwnNametag;
 import corvid.feature.Reconnect;
 import corvid.feature.SoundFilter;
@@ -111,7 +110,6 @@ public final class Modules {
     public static final DamageTint damageTint = new DamageTint();
     public static final Waypoints waypoints = new Waypoints();
     public static final Fog fog = new Fog();
-    public static final HurtCam hurtCam = new HurtCam();
     public static final HitSounds hitSounds = new HitSounds();
     public static final SoundFilter soundFilter = new SoundFilter();
     public static final Friends friends = new Friends();
@@ -134,7 +132,7 @@ public final class Modules {
             new PingHud(), new ClockHud(), new ServerHud(), new ComboHud(), new ReachHud(), new SpeedHud(),
             new MemoryHud(), new ItemCounterHud(), new CompassHud(), new InventoryHud(), new BowHud(), new SaturationHud(),
             new SessionHud(), stopwatch, new DayHud(), new PackHud(), new BlockInfoHud(), new PlayerCountHud(),
-            new HealthHud(), new CustomTextHud(), new LightLevelHud(), new EntityCountHud(), frameGraph, hurtCam, hitSounds, fog, ownNametag,
+            new HealthHud(), new CustomTextHud(), new LightLevelHud(), new EntityCountHud(), frameGraph, hitSounds, fog, ownNametag,
             soundFilter, friends, reconnect, new DurabilityWarning(), foodTooltip, scoreboard, tabList, lowFire, bossBar,
             new Cape(), new HideAchievements(),
             toggleSprint, oldAnimations, hdFont, zoom, staticFov, crosshair, outline, particles, theme, menuBlur, motionBlur, fullbright,
@@ -142,6 +140,9 @@ public final class Modules {
             shareCoordinates, nickHider, waypoints, durability, clipboard, new DeathPosition(), new BackgroundFps())));
 
     static {
+        for (HudModule h : hud()) {
+            h.addStyle();
+        }
         style.category = "HUD";
         for (Module m : new Module[] {toggleSprint, zoom, staticFov, crosshair, outline, particles}) {
             m.category = "PvP";

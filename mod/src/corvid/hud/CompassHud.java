@@ -29,9 +29,7 @@ public final class CompassHud extends HudModule {
     public void draw(boolean editing) {
         float yaw = mc.thePlayer == null ? 0 : mc.thePlayer.rotationYaw;
         float heading = ((yaw + 180) % 360 + 360) % 360;
-        if (Modules.style.background.on()) {
-            Gui.drawRect(0, 0, WIDTH, 14, Modules.style.backgroundColor());
-        }
+        background(WIDTH, 14);
         float perDegree = 1.4f;
         for (int i = 0; i < 24; i++) {
             float deg = i * 15;
@@ -42,8 +40,8 @@ public final class CompassHud extends HudModule {
             }
             if (i % 3 == 0) {
                 String mark = MARKS[i / 3];
-                int color = mark.equals("N") ? 0xFFFF5555 : Modules.style.color.color();
-                Modules.style.text(mark, x - mc.fontRendererObj.getStringWidth(mark) / 2f, 3, color);
+                int color = mark.equals("N") ? 0xFFFF5555 : textColor();
+                text(mark, x - mc.fontRendererObj.getStringWidth(mark) / 2f, 3, color);
             } else {
                 Gui.drawRect((int) x, 5, (int) x + 1, 9, 0x90FFFFFF);
             }
@@ -52,7 +50,7 @@ public final class CompassHud extends HudModule {
         Gui.drawRect(WIDTH / 2, 12, WIDTH / 2 + 1, 14, Modules.theme.accent());
         if (degrees.on()) {
             String d = Math.round(heading) % 360 + "°";
-            Modules.style.text(d, WIDTH / 2f - mc.fontRendererObj.getStringWidth(d) / 2f, 15, Modules.style.color.color());
+            text(d, WIDTH / 2f - mc.fontRendererObj.getStringWidth(d) / 2f, 15, textColor());
         }
     }
 }
