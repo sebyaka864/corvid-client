@@ -29,20 +29,20 @@ public final class Crosshair extends Module {
         int c = color.color();
         if (outline.on()) {
             int o = 0xFF000000;
-            Gui.drawRect(cx + lo - 1, cy - g - len - 1, cx + hi + 1, cy - g + 1, o);
-            Gui.drawRect(cx + lo - 1, cy + g, cx + hi + 1, cy + g + len + 1, o);
-            Gui.drawRect(cx - g - len - 1, cy + lo - 1, cx - g + 1, cy + hi + 1, o);
-            Gui.drawRect(cx + g, cy + lo - 1, cx + g + len + 1, cy + hi + 1, o);
+            corvid.Render.rect(cx + lo - 1, cy - g - len - 1, cx + hi + 1, cy - g + 1, o);
+            corvid.Render.rect(cx + lo - 1, cy + g, cx + hi + 1, cy + g + len + 1, o);
+            corvid.Render.rect(cx - g - len - 1, cy + lo - 1, cx - g + 1, cy + hi + 1, o);
+            corvid.Render.rect(cx + g, cy + lo - 1, cx + g + len + 1, cy + hi + 1, o);
             if (dot.on()) {
-                Gui.drawRect(cx + lo - 1, cy + lo - 1, cx + hi + 1, cy + hi + 1, o);
+                corvid.Render.rect(cx + lo - 1, cy + lo - 1, cx + hi + 1, cy + hi + 1, o);
             }
         }
-        Gui.drawRect(cx + lo, cy - g - len, cx + hi, cy - g, c);
-        Gui.drawRect(cx + lo, cy + g + 1, cx + hi, cy + g + len + 1, c);
-        Gui.drawRect(cx - g - len, cy + lo, cx - g, cy + hi, c);
-        Gui.drawRect(cx + g + 1, cy + lo, cx + g + len + 1, cy + hi, c);
+        corvid.Render.rect(cx + lo, cy - g - len, cx + hi, cy - g, c);
+        corvid.Render.rect(cx + lo, cy + g + 1, cx + hi, cy + g + len + 1, c);
+        corvid.Render.rect(cx - g - len, cy + lo, cx - g, cy + hi, c);
+        corvid.Render.rect(cx + g + 1, cy + lo, cx + g + len + 1, cy + hi, c);
         if (dot.on()) {
-            Gui.drawRect(cx + lo, cy + lo, cx + hi, cy + hi, c);
+            corvid.Render.rect(cx + lo, cy + lo, cx + hi, cy + hi, c);
         }
     }
 }

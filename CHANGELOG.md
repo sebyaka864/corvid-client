@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.16
+
+### Changed
+
+- Faster crosshair, panel glows and outlines (toasts, menus, HUD borders): their rectangles go to the graphics card in
+  one draw instead of one draw each (a crosshair with outline was up to 10 draws a frame, a toast over 20).
+
 ## 0.10.15
 
 ### Added

@@ -1,6 +1,6 @@
 [package]
 name = "corvid-launcher"
-version = "0.10.15"
+version = "0.10.16"
 edition = "2024"
 description = "Launcher of the Corvid client: installs, updates and starts it on modern189"
 license = "MIT"

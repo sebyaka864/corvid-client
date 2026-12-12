@@ -37,10 +37,6 @@ public final class Render {
         return 0xFF000000 | Color.HSBtoRGB(((hueDegrees % 360) + 360) % 360 / 360f, saturation, brightness);
     }
 
-    public static void rect(int x1, int y1, int x2, int y2, int color) {
-        Gui.drawRect(x1, y1, x2, y2, color);
-    }
-
     /** A vertical gradient, top colour to bottom colour. */
     public static void gradient(int x1, int y1, int x2, int y2, int top, int bottom) {
         quad(x1, y1, x2, y2, top, top, bottom, bottom);
@@ -112,10 +108,61 @@ public final class Render {
     /** A one-pixel frame; `rounded` leaves the corner pixels out. */
     public static void outline(int x1, int y1, int x2, int y2, int color, boolean rounded) {
         int r = rounded ? 1 : 0;
-        Gui.drawRect(x1 + r, y1, x2 - r, y1 + 1, color);
-        Gui.drawRect(x1 + r, y2 - 1, x2 - r, y2, color);
-        Gui.drawRect(x1, y1 + 1, x1 + 1, y2 - 1, color);
-        Gui.drawRect(x2 - 1, y1 + 1, x2, y2 - 1, color);
+        beginRects();
+        rect(x1 + r, y1, x2 - r, y1 + 1, color);
+        rect(x1 + r, y2 - 1, x2 - r, y2, color);
+        rect(x1, y1 + 1, x1 + 1, y2 - 1, color);
+        rect(x2 - 1, y1 + 1, x2, y2 - 1, color);
+        endRects();
+    }
+
+    private static final Tessellator RECTS = new Tessellator(0x20000);
+    private static int rectDepth;
+
+    /**
+     * Flat rectangles between beginRects and endRects are drawn together, one draw instead of one each (Gui.drawRect
+     * draws every rectangle on its own). Pairs nest; the outermost endRects draws.
+     */
+    public static void beginRects() {
+        if (rectDepth++ == 0) {
+            RECTS.getWorldRenderer().begin(7, DefaultVertexFormats.POSITION_COLOR);
+        }
+    }
+
+    /** As Gui.drawRect; collected when inside beginRects/endRects. */
+    public static void rect(int x1, int y1, int x2, int y2, int color) {
+        if (rectDepth == 0) {
+            Gui.drawRect(x1, y1, x2, y2, color);
+            return;
+        }
+        if (x1 > x2) {
+            int t = x1;
+            x1 = x2;
+            x2 = t;
+        }
+        if (y1 > y2) {
+            int t = y1;
+            y1 = y2;
+            y2 = t;
+        }
+        int r = color >> 16 & 0xFF, g = color >> 8 & 0xFF, b = color & 0xFF, a = color >>> 24;
+        WorldRenderer w = RECTS.getWorldRenderer();
+        w.pos(x1, y2, 0).color(r, g, b, a).endVertex();
+        w.pos(x2, y2, 0).color(r, g, b, a).endVertex();
+        w.pos(x2, y1, 0).color(r, g, b, a).endVertex();
+        w.pos(x1, y1, 0).color(r, g, b, a).endVertex();
+    }
+
+    public static void endRects() {
+        if (--rectDepth > 0) {
+            return;
+        }
+        GlStateManager.enableBlend();
+        GlStateManager.disableTexture2D();
+        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+        RECTS.draw();
+        GlStateManager.enableTexture2D();
+        GlStateManager.disableBlend();
     }
 
     /**
@@ -152,6 +199,15 @@ public final class Render {
 
     /** A soft halo around a box: frames that fade out as they go. */
     public static void glow(int x1, int y1, int x2, int y2, int color, int size, float strength) {
+        beginRects();
+        try {
+            glowRings(x1, y1, x2, y2, color, size, strength);
+        } finally {
+            endRects();
+        }
+    }
+
+    private static void glowRings(int x1, int y1, int x2, int y2, int color, int size, float strength) {
         for (int i = 1; i <= size; i++) {
             float f = 1 - (i - 1) / (float) size;
             outline(x1 - i, y1 - i, x2 + i, y2 + i, alpha(color, strength * f * f), true);
