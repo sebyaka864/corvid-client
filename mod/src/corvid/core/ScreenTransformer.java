@@ -316,11 +316,26 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                             "(Lnet/minecraft/client/renderer/entity/Render;Lnet/minecraft/entity/Entity;DDDFF)Z", false));
                     returnIf(m, test, self, "net/minecraft/entity/Entity", DOUBLE, DOUBLE, DOUBLE, FLOAT, FLOAT);
                     changes++;
+                } else if (is(m, "func_147906_a", "renderLivingLabel", "(Lnet/minecraft/entity/Entity;Ljava/lang/String;DDDI)V")
+                        && self.equals("net/minecraft/client/renderer/entity/Render")) {
+                    InsnList test = new InsnList();
+                    test.add(new VarInsnNode(ALOAD, 1));
+                    test.add(new VarInsnNode(ALOAD, 2));
+                    test.add(new VarInsnNode(DLOAD, 3));
+                    test.add(new VarInsnNode(DLOAD, 5));
+                    test.add(new VarInsnNode(DLOAD, 7));
+                    test.add(new VarInsnNode(ILOAD, 9));
+                    test.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/Visuals", "nameTag",
+                            "(Lnet/minecraft/entity/Entity;Ljava/lang/String;DDDI)Z", false));
+                    returnIf(m, test, self, "net/minecraft/entity/Entity", "java/lang/String", DOUBLE, DOUBLE, DOUBLE, INTEGER);
+                    changes++;
                 } else if (is(m, "func_180446_a", "renderEntities",
                         "(Lnet/minecraft/entity/Entity;Lnet/minecraft/client/renderer/culling/ICamera;F)V")) {
+                    m.instructions.insert(new MethodInsnNode(INVOKESTATIC, "corvid/feature/NameTags", "entitiesStart", "()V", false));
                     for (org.objectweb.asm.tree.AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
                         if (insn.getOpcode() == RETURN) {
                             m.instructions.insertBefore(insn, new MethodInsnNode(INVOKESTATIC, "corvid/feature/FastShadows", "flush", "()V", false));
+                            m.instructions.insertBefore(insn, new MethodInsnNode(INVOKESTATIC, "corvid/feature/NameTags", "flush", "()V", false));
                         }
                     }
                     changes++;

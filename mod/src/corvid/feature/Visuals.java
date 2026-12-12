@@ -62,6 +62,7 @@ public final class Visuals extends Module {
     public final Setting itemCache = add(Setting.bool("itemcache", "Cached Item Models", true));
     public final Setting fastGlint = add(Setting.bool("fastglint", "Single Pass Armor Glint", false));
     public final Setting culling = add(Setting.bool("culling", "Entity Culling", true));
+    public final Setting fastTags = add(Setting.bool("fasttags", "Batched Name Tags", true));
     public final Setting fpsPreset = add(Setting.bool("fpspreset", "Optimized Video Settings", false));
     private Boolean presetWas;
     private final java.util.Map<String, Boolean> beforePreset = new java.util.HashMap<String, Boolean>();
@@ -259,6 +260,11 @@ public final class Visuals extends Module {
             groundArrows.set(0);
             return false;
         }
+    }
+
+    /** Render.renderLivingLabel: true when NameTags collected the tag. */
+    public static boolean nameTag(net.minecraft.entity.Entity e, String text, double x, double y, double z, int maxDistance) {
+        return ready() && m().fastTags.on() && NameTags.label(e, text, x, y, z, maxDistance);
     }
 
     /** EntityRenderer.updateCameraAndRender's renderGameOverlay call: the whole overlay through GUI Pre Render. */

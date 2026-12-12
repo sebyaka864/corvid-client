@@ -80,7 +80,7 @@ public final class HdFont extends Module {
      * relies on that), so such text keeps full alpha here too.
      */
     public static int begin(FontRenderer renderer, int color) {
-        if (wrapped || !applies(renderer)) {
+        if (wrapped || NameTags.target != null || !applies(renderer)) {
             return color;
         }
         wrapped = true;
@@ -149,6 +149,35 @@ public final class HdFont extends Module {
         GL11.glColor4f((c >> 16 & 0xFF) / 255f, (c >> 8 & 0xFF) / 255f, (c & 0xFF) / 255f, (c >>> 24) / 255f);
     }
 
+    /**
+     * True when this font draws every letter of the text (Minecraft's font, unicode off; no underline or strikethrough,
+     * which Minecraft draws itself), so the letters all come through {@link #draw}.
+     */
+    public static boolean covers(String text) {
+        FontRenderer fr = mc.fontRendererObj;
+        if (!applies(fr) || fr.getUnicodeFlag() || !ensure()) {
+            return false;
+        }
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c == '\u00a7') {
+                if (i + 1 < text.length()) {
+                    char code = Character.toLowerCase(text.charAt(++i));
+                    if (code == 'm' || code == 'n') {
+                        return false;
+                    }
+                }
+            } else if (c != ' ' && (c == 0 || TABLE.indexOf(c) < 0)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    static void bindTexture() {
+        GlStateManager.bindTexture(texture);
+    }
+
     /** FontRenderer.getCharWidth: the width in font units, or FALLBACK for Minecraft's own. */
     public static int width(FontRenderer renderer, char c, boolean unicode) {
         if (unicode || c == ' ' || c == '\u00a7' || c == 0 || !applies(renderer)) {
@@ -182,6 +211,10 @@ public final class HdFont extends Module {
         float u = (index % 16) * CELL / (float) SIZE, v = (index / 16) * CELL / (float) SIZE, t = CELL / (float) SIZE;
         float left = x - PAD / (float) UNIT, side = CELL / (float) UNIT, skew = italic ? 1 : 0;
         y -= (BASE - 7 * UNIT) / (float) UNIT;
+        if (NameTags.target != null) {
+            NameTags.letter(left, y, side, skew, u, v, t, corvid.GlCache.color());
+            return widths[index];
+        }
         if (wrapped && batch) {
             // Inside a string the letters are collected and drawn at once when it ends (see flush).
             net.minecraft.client.renderer.WorldRenderer w = BATCH.getWorldRenderer();

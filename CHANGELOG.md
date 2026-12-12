@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.10.12
+
+### Added
+
+- Batched Name Tags (Settings → Graphics → FPS Boost, on by default): name tags, holograms and the scores under
+  players' names are collected while entities are drawn and drawn together at the end, three draw calls in all instead
+  of several per tag. They look the same. Needs the Custom Font (text it cannot draw, and shaders, stay vanilla). A
+  lobby with 1000 armour stands and 80 holograms in view: entities take 0.46 ms a frame instead of 0.65.
+
 ## 0.10.11
 
 ### Fixed

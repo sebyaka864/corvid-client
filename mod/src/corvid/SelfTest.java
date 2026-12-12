@@ -103,7 +103,7 @@ final class SelfTest {
     private long fpsFrames, fpsTime;
     private final double[] fps = new double[13];
     private int visibleHidden, shadowQuads;
-    private final double[] glint = new double[4], scenes = new double[4], lobby = new double[3];
+    private final double[] glint = new double[4], scenes = new double[4], lobby = new double[5], entityMs = new double[2];
 
     /** Clears every mob and item in front of the wall, then puts 100 dropped stacks (0), 30 named mobs (1) or nothing (2). */
     private void scene(final int kind) {
@@ -678,21 +678,37 @@ final class SelfTest {
                 break;
             case 1760:
                 fpsStart();
+                corvid.feature.NameTags.entityNanos = corvid.feature.NameTags.entityFrames = 0;
                 break;
             case 1860:
                 lobby[0] = fpsEnd();
                 lobby[2] = corvid.feature.Culling.hiddenCount;
+                lobby[4] = corvid.feature.NameTags.lastTags;
+                entityMs[0] = corvid.feature.NameTags.entityNanos / 1e6 / Math.max(1, corvid.feature.NameTags.entityFrames);
+                corvid.feature.NameTags.entityNanos = corvid.feature.NameTags.entityFrames = 0;
+                screenshot("corvid-lobby.png");
+                Modules.visuals.fastTags.set(0);
+                fpsStart();
+                break;
+            case 1900:
+                screenshot("corvid-lobby-vanilla-tags.png");
+                break;
+            case 1960:
+                lobby[3] = fpsEnd();
+                entityMs[1] = corvid.feature.NameTags.entityNanos / 1e6 / Math.max(1, corvid.feature.NameTags.entityFrames);
+                Modules.visuals.fastTags.set(1);
                 Modules.visuals.culling.set(0);
                 fpsStart();
                 break;
-            case 1960:
+            case 2060:
                 lobby[1] = fpsEnd();
                 Modules.visuals.culling.set(1);
-                result("lobby", Failures.count == 0, String.format("1000 armour stands, 5 s each: %.0f fps with Entity Culling (%.0f left out),"
-                        + " %.0f without; worn heads' skins looked up off the client thread: %s", lobby[0], lobby[2], lobby[1],
-                        corvid.feature.SkullProfiles.counts()));
+                result("lobby", Failures.count == 0, String.format("1000 armour stands, 5 s each: %.0f fps (%.0f left out by Entity Culling,"
+                        + " %.0f name tags in one batch), %.0f with vanilla name tags, %.0f without Entity Culling; worn heads' skins looked"
+                        + " up off the client thread: %s; drawing the entities took %.2f ms a frame, %.2f with vanilla name tags", lobby[0], lobby[2],
+                        lobby[4], lobby[3], lobby[1], corvid.feature.SkullProfiles.counts(), entityMs[0], entityMs[1]));
                 break;
-            case 1970: {
+            case 2070: {
                 mc.displayGuiScreen(null);
                 Modules.fullbright.tick();
                 float bright = mc.gameSettings.gammaSetting;
