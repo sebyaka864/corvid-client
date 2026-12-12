@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.10.19
+
+### Changed
+
+- OptiFine's chunk checks made cheaper: whether a chunk has entities (asked for every chunk in view, every frame) and
+  where rain stops (every column of rain or snow) are read directly instead of through reflection, and so is Forge's
+  event bus for every event OptiFine posts.
+- OptiFine's highest-visible-chunk scan, which went over a quarter of the chunks in view on every frame, runs at most
+  every 4 ms while you stay in the same chunk. A block placed above everything else shows at most 16 ms later; below
+  250 FPS nothing changes.
+
 ## 0.10.18
 
 ### Changed

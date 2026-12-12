@@ -352,6 +352,120 @@ public final class OptiFineCalls {
         return h;
     }
 
+    /** Forge's event bus; OptiFine reads it through reflection for every event it posts. */
+    public static Object eventBus(Object field) {
+        return net.minecraftforge.common.MinecraftForge.EVENT_BUS;
+    }
+
+    private static final MethodHandle HAS_ENTITIES = chunkField(boolean.class, "field_76644_m", "hasEntities");
+    private static final MethodHandle RAIN_MAP = chunkField(Object.class, "field_76638_b", "precipitationHeightMap");
+
+    private static MethodHandle chunkField(Class<?> type, String... names) {
+        for (String name : names) {
+            try {
+                java.lang.reflect.Field f = net.minecraft.world.chunk.Chunk.class.getDeclaredField(name);
+                f.setAccessible(true);
+                return MethodHandles.lookup().unreflectGetter(f).asType(MethodType.methodType(type, Object.class));
+            } catch (Throwable e) {
+                // tried under its other name next
+            }
+        }
+        System.out.println("[corvid] no Chunk field " + names[1]);
+        return null;
+    }
+
+    /** ChunkUtils.hasEntities: read for every chunk in view, every frame. */
+    public static boolean chunkHasEntities(Object chunk, Object field, boolean fallback) {
+        if (HAS_ENTITIES != null && chunk instanceof net.minecraft.world.chunk.Chunk) {
+            try {
+                return (boolean) HAS_ENTITIES.invokeExact(chunk);
+            } catch (Throwable e) {
+                throw rethrow(e);
+            }
+        }
+        return reflectorBoolean(chunk, field, fallback);
+    }
+
+    /** ChunkUtils.getPrecipitationHeight's map: read for every column of rain or snow drawn. */
+    public static Object chunkRainMap(Object chunk, Object field) {
+        if (RAIN_MAP != null && chunk instanceof net.minecraft.world.chunk.Chunk) {
+            try {
+                return (Object) RAIN_MAP.invokeExact(chunk);
+            } catch (Throwable e) {
+                throw rethrow(e);
+            }
+        }
+        return reflectorField(chunk, field);
+    }
+
+    private static MethodHandle fieldBoolean, fieldObject;
+
+    private static boolean reflectorBoolean(Object o, Object field, boolean fallback) {
+        try {
+            if (fieldBoolean == null) {
+                ClassLoader loader = OptiFineCalls.class.getClassLoader();
+                Class<?> rf = Class.forName("net.optifine.reflect.ReflectorField", false, loader);
+                fieldBoolean = MethodHandles.publicLookup().findStatic(Class.forName(R, false, loader), "getFieldValueBoolean",
+                        MethodType.methodType(boolean.class, Object.class, rf, boolean.class))
+                        .asType(MethodType.methodType(boolean.class, Object.class, Object.class, boolean.class));
+            }
+            return (boolean) fieldBoolean.invokeExact(o, field, fallback);
+        } catch (Throwable e) {
+            throw rethrow(e);
+        }
+    }
+
+    private static Object reflectorField(Object o, Object field) {
+        try {
+            if (fieldObject == null) {
+                ClassLoader loader = OptiFineCalls.class.getClassLoader();
+                Class<?> rf = Class.forName("net.optifine.reflect.ReflectorField", false, loader);
+                fieldObject = MethodHandles.publicLookup().findStatic(Class.forName(R, false, loader), "getFieldValue",
+                        MethodType.methodType(Object.class, Object.class, rf)).asType(MethodType.methodType(Object.class, Object.class, Object.class));
+            }
+            return (Object) fieldObject.invokeExact(o, field);
+        } catch (Throwable e) {
+            throw rethrow(e);
+        }
+    }
+
+    private static Object maxWorld, maxEntity;
+    private static int maxDistance, maxValue, maxX, maxZ;
+    private static long maxAt;
+    private static MethodHandle maxChunkY;
+
+    /**
+     * OptiFine's ChunkVisibility.getMaxChunkY scans a quarter of the chunks in view on every call, so above a few hundred
+     * FPS it rescans the same chunks many times a millisecond. Asked again within 4 ms for the same player chunk, the
+     * last answer stands; a new block above the highest one shows at most 16 ms later than before.
+     */
+    public static int maxChunkY(Object world, Object entity, int distance) {
+        long now = System.nanoTime();
+        net.minecraft.entity.Entity e = (net.minecraft.entity.Entity) entity;
+        int x = net.minecraft.util.MathHelper.floor_double(e.posX) >> 4, z = net.minecraft.util.MathHelper.floor_double(e.posZ) >> 4;
+        if (world == maxWorld && entity == maxEntity && distance == maxDistance && x == maxX && z == maxZ && now - maxAt < 4_000_000L) {
+            return maxValue;
+        }
+        try {
+            if (maxChunkY == null) {
+                maxChunkY = MethodHandles.publicLookup().findStatic(
+                        Class.forName("net.optifine.render.ChunkVisibility", false, OptiFineCalls.class.getClassLoader()), "getMaxChunkY",
+                        MethodType.methodType(int.class, net.minecraft.world.World.class, net.minecraft.entity.Entity.class, int.class))
+                        .asType(MethodType.methodType(int.class, Object.class, Object.class, int.class));
+            }
+            maxValue = (int) maxChunkY.invokeExact(world, entity, distance);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+        maxWorld = world;
+        maxEntity = entity;
+        maxDistance = distance;
+        maxX = x;
+        maxZ = z;
+        maxAt = now;
+        return maxValue;
+    }
+
     public static int renderPass(Object m, Object[] a) {
         if (!broken && (a == null || a.length == 0)) {
             try {

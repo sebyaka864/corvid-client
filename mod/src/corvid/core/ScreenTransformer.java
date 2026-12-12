@@ -234,7 +234,7 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
     private static final java.util.Set<String> REFLECTED = new java.util.HashSet<String>(java.util.Arrays.asList(
             "net.minecraft.client.renderer.WorldVertexBufferUploader", "net.minecraft.client.renderer.RenderGlobal",
             "net.minecraft.client.renderer.EntityRenderer", "net.minecraft.client.renderer.tileentity.TileEntityRendererDispatcher",
-            "net.minecraft.client.renderer.entity.RenderItem",
+            "net.minecraft.client.renderer.entity.RenderItem", "net.optifine.util.ChunkUtils",
             "net.optifine.reflect.Reflector"));
 
     /** Reflector field → the OptiFineCalls method that calls its Forge method directly, and the Reflector call it replaces. */
@@ -273,10 +273,40 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                         changes++;
                         continue;
                     }
+                    if (insn.getOpcode() == INVOKESTATIC && ((MethodInsnNode) insn).owner.equals("net/optifine/render/ChunkVisibility")
+                            && ((MethodInsnNode) insn).name.equals("getMaxChunkY")
+                            && ((MethodInsnNode) insn).desc.equals("(Lnet/minecraft/world/World;Lnet/minecraft/entity/Entity;I)I")) {
+                        m.instructions.set(insn, new MethodInsnNode(INVOKESTATIC, "corvid/feature/OptiFineCalls", "maxChunkY",
+                                "(Ljava/lang/Object;Ljava/lang/Object;I)I", false));
+                        changes++;
+                        continue;
+                    }
                     if (insn.getOpcode() != INVOKESTATIC || !((MethodInsnNode) insn).owner.equals("net/optifine/reflect/Reflector")) {
                         continue;
                     }
                     MethodInsnNode call = (MethodInsnNode) insn;
+                    if (className.equals("net.optifine.util.ChunkUtils")) {
+                        if (m.name.equals("hasEntities") && call.name.equals("getFieldValueBoolean")
+                                && call.desc.equals("(Ljava/lang/Object;Lnet/optifine/reflect/ReflectorField;Z)Z")) {
+                            m.instructions.set(insn, new MethodInsnNode(INVOKESTATIC, "corvid/feature/OptiFineCalls", "chunkHasEntities",
+                                    "(Ljava/lang/Object;Ljava/lang/Object;Z)Z", false));
+                            changes++;
+                        } else if (m.name.equals("getPrecipitationHeight") && call.name.equals("getFieldValue")
+                                && call.desc.equals("(Ljava/lang/Object;Lnet/optifine/reflect/ReflectorField;)Ljava/lang/Object;")) {
+                            m.instructions.set(insn, new MethodInsnNode(INVOKESTATIC, "corvid/feature/OptiFineCalls", "chunkRainMap",
+                                    "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;", false));
+                            changes++;
+                        }
+                        continue;
+                    }
+                    if (m.name.equals("postForgeBusEvent") && call.name.equals("getFieldValue")
+                            && call.desc.equals("(Lnet/optifine/reflect/ReflectorField;)Ljava/lang/Object;")
+                            && insn.getPrevious() instanceof FieldInsnNode && ((FieldInsnNode) insn.getPrevious()).name.equals("MinecraftForge_EVENT_BUS")) {
+                        m.instructions.set(insn, new MethodInsnNode(INVOKESTATIC, "corvid/feature/OptiFineCalls", "eventBus",
+                                "(Ljava/lang/Object;)Ljava/lang/Object;", false));
+                        changes++;
+                        continue;
+                    }
                     String field = null;
                     AbstractInsnNode back = insn.getPrevious();
                     for (int i = 0; back != null && i < 40; i++, back = back.getPrevious()) {
