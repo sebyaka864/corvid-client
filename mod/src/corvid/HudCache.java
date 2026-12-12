@@ -8,16 +8,19 @@ import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.WorldRenderer;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
-import net.minecraft.client.shader.Framebuffer;
 
 /**
  * GUI Pre Render: the HUD modules are drawn into a picture a set number of times a second, and every frame only the
  * picture is drawn. Text and items cost far more than one textured square, so at high frame rates this gives frames
- * back; values on the HUD then change at the refresh rate instead of every frame.
+ * back; values on the HUD then change at the refresh rate instead of every frame. The picture is a framebuffer of its
+ * own, made with OpenGL's calls directly: Minecraft's Framebuffer class does nothing when the game's framebuffers are
+ * off (Use Framebuffers off, or OptiFine's Fast Render), and the HUD costs just as much then.
  */
 public final class HudCache {
-    private static Framebuffer buffer;
+    private static int fbo = -1, texture = -1, depth = -1, width, height;
     private static long drawnAt;
+    /** Pictures drawn and frames shown through them, for the self-test. */
+    public static int pictures, frames;
 
     private HudCache() {
     }
@@ -41,26 +44,24 @@ public final class HudCache {
             hud.run();
             return true;
         }
-        if (!OpenGlHelper.isFramebufferEnabled()) {
+        if (!OpenGlHelper.framebufferSupported) {
             return false;
         }
         long now = System.nanoTime();
-        boolean resized = buffer == null || buffer.framebufferWidth != mc.displayWidth || buffer.framebufferHeight != mc.displayHeight;
+        boolean resized = fbo < 0 || width != mc.displayWidth || height != mc.displayHeight;
         if (resized) {
-            if (buffer == null) {
-                buffer = new Framebuffer(mc.displayWidth, mc.displayHeight, true);
-            } else {
-                buffer.createBindFramebuffer(mc.displayWidth, mc.displayHeight);
-            }
-            buffer.setFramebufferColor(0, 0, 0, 0);
+            create(mc.displayWidth, mc.displayHeight);
         }
         if (resized || now - drawnAt >= 1e9 / refreshRate) {
             drawnAt = now;
+            pictures++;
             // With OptiFine's Fast Render the game draws straight to the screen, not into Minecraft's framebuffer, so
             // whatever was bound before is what gets bound back.
             int previous = GL11.glGetInteger(0x8CA6);
-            buffer.framebufferClear();
-            buffer.bindFramebuffer(false);
+            OpenGlHelper.glBindFramebuffer(OpenGlHelper.GL_FRAMEBUFFER, fbo);
+            GlStateManager.clearColor(0, 0, 0, 0);
+            GlStateManager.clearDepth(1);
+            GlStateManager.clear(GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT);
             // Colour blends as usual and alpha adds up, so the picture holds colours already multiplied by their alpha.
             GlStateManager.enableBlend();
             capturing = true;
@@ -76,7 +77,36 @@ public final class HudCache {
             under.run();
         }
         drawPicture(mc);
+        frames++;
         return true;
+    }
+
+    /** The picture's texture with a depth buffer (items in the hotbar are drawn in 3D), at the window's size. */
+    private static void create(int w, int h) {
+        if (fbo >= 0) {
+            OpenGlHelper.glDeleteFramebuffers(fbo);
+            OpenGlHelper.glDeleteRenderbuffers(depth);
+            net.minecraft.client.renderer.texture.TextureUtil.deleteTexture(texture);
+        }
+        width = w;
+        height = h;
+        int previous = GL11.glGetInteger(0x8CA6);
+        texture = net.minecraft.client.renderer.texture.TextureUtil.glGenTextures();
+        GlStateManager.bindTexture(texture);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, 0x812F);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, 0x812F);
+        GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, 0x8058, w, h, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, (java.nio.ByteBuffer) null);
+        GlStateManager.bindTexture(0);
+        fbo = OpenGlHelper.glGenFramebuffers();
+        depth = OpenGlHelper.glGenRenderbuffers();
+        OpenGlHelper.glBindFramebuffer(OpenGlHelper.GL_FRAMEBUFFER, fbo);
+        OpenGlHelper.glFramebufferTexture2D(OpenGlHelper.GL_FRAMEBUFFER, OpenGlHelper.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, texture, 0);
+        OpenGlHelper.glBindRenderbuffer(OpenGlHelper.GL_RENDERBUFFER, depth);
+        OpenGlHelper.glRenderbufferStorage(OpenGlHelper.GL_RENDERBUFFER, 0x81A6, w, h);
+        OpenGlHelper.glFramebufferRenderbuffer(OpenGlHelper.GL_FRAMEBUFFER, OpenGlHelper.GL_DEPTH_ATTACHMENT, OpenGlHelper.GL_RENDERBUFFER, depth);
+        OpenGlHelper.glBindFramebuffer(OpenGlHelper.GL_FRAMEBUFFER, previous);
     }
 
     private static void drawPicture(Minecraft mc) {
@@ -87,7 +117,7 @@ public final class HudCache {
         GlStateManager.blendFunc(GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
         GlStateManager.disableAlpha();
         GlStateManager.color(1, 1, 1, 1);
-        buffer.bindFramebufferTexture();
+        GlStateManager.bindTexture(texture);
         Tessellator tessellator = Tessellator.getInstance();
         WorldRenderer wr = tessellator.getWorldRenderer();
         wr.begin(7, DefaultVertexFormats.POSITION_TEX);
@@ -96,7 +126,7 @@ public final class HudCache {
         wr.pos(w, 0, 0).tex(1, 1).endVertex();
         wr.pos(0, 0, 0).tex(0, 1).endVertex();
         tessellator.draw();
-        buffer.unbindFramebufferTexture();
+        GlStateManager.bindTexture(0);
         GlStateManager.enableAlpha();
         GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
     }

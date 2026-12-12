@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.10.14
+
+### Fixed
+
+- GUI Pre Render did nothing with the game's framebuffers off (Use Framebuffers off, or OptiFine's Fast Render), so
+  the whole HUD (chat, scoreboard) was drawn every frame: half the frame in a profile sent in. Its picture is now a
+  framebuffer of its own and works either way (with them off: 265 pictures drawn for 7501 frames).
+- Frame Graph draws its 100 bars in one draw instead of 100.
+
 ## 0.10.13
 
 ### Fixed

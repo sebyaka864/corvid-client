@@ -103,7 +103,8 @@ final class SelfTest {
     private long fpsFrames, fpsTime;
     private final double[] fps = new double[13];
     private int visibleHidden, shadowQuads;
-    private final double[] glint = new double[4], scenes = new double[4], lobby = new double[5], entityMs = new double[2];
+    private final double[] glint = new double[4], scenes = new double[4], lobby = new double[5], entityMs = new double[2], noFbo = new double[2];
+    private String pictures = "";
 
     /** Clears every mob and item in front of the wall, then puts 100 dropped stacks (0), 30 named mobs (1) or nothing (2). */
     private void scene(final int kind) {
@@ -720,8 +721,31 @@ final class SelfTest {
                         + " %.0f name tags in one batch), %.0f with vanilla name tags, %.0f without Entity Culling; worn heads' skins looked"
                         + " up off the client thread: %s; drawing the entities took %.2f ms a frame, %.2f with vanilla name tags", lobby[0], lobby[2],
                         lobby[4], lobby[3], lobby[1], corvid.feature.SkullProfiles.counts(), entityMs[0], entityMs[1]));
+                scene(2);
+                // The game's framebuffers off, as with Use Framebuffers off or OptiFine's Fast Render.
+                mc.gameSettings.fboEnable = false;
                 break;
-            case 2070: {
+            case 2080:
+                fpsStart();
+                corvid.HudCache.pictures = corvid.HudCache.frames = 0;
+                break;
+            case 2130:
+                screenshot("corvid-hud-nofbo.png");
+                break;
+            case 2180:
+                noFbo[0] = fpsEnd();
+                pictures = corvid.HudCache.pictures + " pictures for " + corvid.HudCache.frames + " frames";
+                Modules.visuals.hudCache.set(0);
+                fpsStart();
+                break;
+            case 2280:
+                noFbo[1] = fpsEnd();
+                Modules.visuals.hudCache.set(1);
+                mc.gameSettings.fboEnable = true;
+                result("hud-no-framebuffers", Failures.count == 0, String.format("the game's framebuffers off, 5 s each: GUI Pre Render"
+                        + " %.0f fps (%s), HUD drawn directly %.0f", noFbo[0], pictures, noFbo[1]));
+                break;
+            case 2290: {
                 mc.displayGuiScreen(null);
                 Modules.fullbright.tick();
                 float bright = mc.gameSettings.gammaSetting;
