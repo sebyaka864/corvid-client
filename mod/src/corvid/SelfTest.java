@@ -165,6 +165,11 @@ final class SelfTest {
                 break;
             case 48:
                 screenshot("corvid-client-options.png");
+                mc.displayGuiScreen(new net.minecraft.client.gui.GuiMultiplayer(null));
+                corvid.theme.ServerSearch.type("hyp");
+                break;
+            case 49:
+                screenshot("corvid-multiplayer.png");
                 mc.displayGuiScreen(null);
                 result("screens", Failures.count == 0, "HUD editor, menu and settings drawn, " + Failures.count + " failures");
                 break;

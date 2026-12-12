@@ -108,6 +108,9 @@ beside Quit, your head and name top right and "Corvid Client 1.8.9" bottom left 
 copyright. Buttons and text other mods add stay. Loading a world shows the background picture instead of dirt, and
 buttons lose Minecraft's trailing "...".
 
+The multiplayer screen gets a **server search** box under its title (or just start typing): the list keeps only the
+servers whose name or address has the text; Esc clears it. Delete and moving servers wait until it is cleared.
+
 Every colour setting opens a **colour picker**: saturation and brightness, hue, opacity, ready colours, a hex field,
 and an effect: Static, Breathing (fades in and out), Rainbow (cycles from the colour you picked) or Chroma, with its
 speed from 0 (still) to 1.

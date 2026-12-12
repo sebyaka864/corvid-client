@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.5
+
+### Added
+
+- **Server search** on the multiplayer screen: a box under the title (or just start typing) narrows the list to the
+  servers whose name or address has the text. Esc clears it. Deleting and moving servers wait until the search is
+  cleared, since they go by a server's place in the full list. With Corvid's menus on.
+
 ## 0.9.4
 
 ### Changed

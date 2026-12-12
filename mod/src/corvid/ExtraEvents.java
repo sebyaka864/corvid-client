@@ -122,7 +122,23 @@ public final class ExtraEvents {
     }
 
     @SubscribeEvent
+    public void onGuiKey(GuiScreenEvent.KeyboardInputEvent.Pre event) {
+        if (event.gui instanceof net.minecraft.client.gui.GuiMultiplayer
+                && corvid.theme.ServerSearch.key((net.minecraft.client.gui.GuiMultiplayer) event.gui)) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
     public void onGuiMouse(GuiScreenEvent.MouseInputEvent.Pre event) {
+        if (event.gui instanceof net.minecraft.client.gui.GuiMultiplayer && org.lwjgl.input.Mouse.getEventButtonState()
+                && org.lwjgl.input.Mouse.getEventButton() >= 0) {
+            int x = org.lwjgl.input.Mouse.getEventX() * event.gui.width / Minecraft.getMinecraft().displayWidth;
+            int y = event.gui.height - org.lwjgl.input.Mouse.getEventY() * event.gui.height / Minecraft.getMinecraft().displayHeight - 1;
+            if (corvid.theme.ServerSearch.click((net.minecraft.client.gui.GuiMultiplayer) event.gui, x, y)) {
+                event.setCanceled(true);
+            }
+        }
         if (event.gui instanceof GuiChat && Modules.chatCopy.enabled()) {
             try {
                 if (Modules.chatCopy.click()) {
@@ -145,6 +161,9 @@ public final class ExtraEvents {
             event.buttonList.add(new GuiButton(CORVID_BUTTON, 6, 6, 70, 20, "Corvid"));
         }
         corvid.theme.Menus.labels(event.buttonList);
+        if (event.gui instanceof net.minecraft.client.gui.GuiMultiplayer) {
+            corvid.theme.ServerSearch.init((net.minecraft.client.gui.GuiMultiplayer) event.gui);
+        }
         if (Modules.reconnect.enabled()) {
             try {
                 Modules.reconnect.init(event.gui, event.buttonList);
@@ -159,10 +178,16 @@ public final class ExtraEvents {
         if (event.gui instanceof GuiChat && Modules.chatAnimations.enabled()) {
             Modules.chatAnimations.before((GuiChat) event.gui);
         }
+        if (event.gui instanceof net.minecraft.client.gui.GuiMultiplayer) {
+            corvid.theme.ServerSearch.before((net.minecraft.client.gui.GuiMultiplayer) event.gui);
+        }
     }
 
     @SubscribeEvent
     public void onGuiDraw(GuiScreenEvent.DrawScreenEvent.Post event) {
+        if (event.gui instanceof net.minecraft.client.gui.GuiMultiplayer) {
+            corvid.theme.ServerSearch.after((net.minecraft.client.gui.GuiMultiplayer) event.gui);
+        }
         if (event.gui instanceof GuiChat) {
             Modules.chatAnimations.after((GuiChat) event.gui);
         }
