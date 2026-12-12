@@ -8,6 +8,9 @@
 - OptiFine no longer builds Forge events that nobody listens to. It built four render events for every entity each frame. When a mod listens to one of them, it is built and posted as before.
 - Mobs and armour stands without a custom name skip the Dinnerbone check. Minecraft translated each one's type name and stripped its colours on every frame only to see whether it was "Dinnerbone" or "Grumm". Named mobs and players are still turned upside down as before.
 
+### Fixed
+- **Open log** and Settings → **Log** open the log again. Its path had a `/` that Explorer does not accept.
+
 ## 0.10.24
 
 ### Added

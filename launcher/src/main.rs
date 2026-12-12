@@ -270,8 +270,10 @@ fn texture(ctx: &egui::Context, name: &str, png: &[u8]) -> egui::TextureHandle {
 }
 
 fn open(target: &str) {
+    // Explorer does not open a path with '/' in it (home.path("logs/game.log") makes one).
     #[cfg(windows)]
-    let _ = std::process::Command::new("explorer").arg(target).spawn();
+    let _ = std::process::Command::new("explorer")
+        .arg(if target.contains("://") { target.to_string() } else { target.replace('/', "\\") }).spawn();
     #[cfg(not(windows))]
     let _ = std::process::Command::new("xdg-open").arg(target).spawn();
 }
