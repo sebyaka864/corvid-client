@@ -56,6 +56,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (REFLECTED.contains(transformedName)) {
             bytes = directCalls(transformedName, bytes);
         }
+        if (transformedName.equals("net.optifine.reflect.Reflector")) {
+            bytes = unheardEvents(bytes);
+        }
         if (transformedName.startsWith("xaero.") && transformedName.endsWith(".ImprovedFramebuffer")) {
             return xaeroFramebuffer(transformedName, bytes);
         }
@@ -461,6 +464,37 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             "net.minecraft.client.model.ModelBiped"));
 
     /** Xaero's mods bind framebuffers through GL30/ARB/EXT directly; their binds go through HudCache.bindTarget too. */
+    private static byte[] unheardEvents(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, ClassReader.EXPAND_FRAMES);
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (m.name.equals("postForgeBusEvent") && m.desc.equals("(Lnet/optifine/reflect/ReflectorConstructor;[Ljava/lang/Object;)Z")) {
+                    InsnList list = new InsnList();
+                    LabelNode build = new LabelNode();
+                    list.add(new VarInsnNode(ALOAD, 0));
+                    list.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/OptiFineCalls", "unheard", "(Ljava/lang/Object;)Z", false));
+                    list.add(new JumpInsnNode(IFEQ, build));
+                    list.add(new InsnNode(ICONST_0));
+                    list.add(new InsnNode(IRETURN));
+                    list.add(build);
+                    list.add(new FrameNode(F_NEW, 2, new Object[] {"net/optifine/reflect/ReflectorConstructor", "[Ljava/lang/Object;"}, 0, new Object[0]));
+                    m.instructions.insert(list);
+                    ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+                    node.accept(writer);
+                    System.out.println("[corvid] OptiFine skips Forge events nobody listens to");
+                    return writer.toByteArray();
+                }
+            }
+            System.out.println("[corvid] no postForgeBusEvent in OptiFine's Reflector: its events are all built");
+            return bytes;
+        } catch (Throwable t) {
+            System.out.println("[corvid] OptiFine's Reflector events left as they were: " + t);
+            return bytes;
+        }
+    }
+
     private static byte[] dataWatcher(byte[] bytes) {
         try {
             ClassNode node = new ClassNode();

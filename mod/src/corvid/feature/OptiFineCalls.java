@@ -365,6 +365,49 @@ public final class OptiFineCalls {
     }
 
     /** Forge's event bus; OptiFine reads it through reflection for every event it posts. */
+    private static final java.util.concurrent.ConcurrentHashMap<Object, Object> listenerLists = new java.util.concurrent.ConcurrentHashMap<Object, Object>();
+    private static int busId = -1;
+    public static int unheardEvents;
+
+    /** True when no listener would see the event OptiFine is about to build (RenderLivingEvent for every entity), so it is not built. */
+    public static boolean unheard(Object constructor) {
+        if (broken || constructor == null) {
+            return false;
+        }
+        try {
+            Object list = listenerLists.get(constructor);
+            if (list == null) {
+                java.lang.reflect.Constructor<?> c = (java.lang.reflect.Constructor<?>) constructor.getClass().getMethod("getTargetConstructor").invoke(constructor);
+                if (c == null || !Event.class.isAssignableFrom(c.getDeclaringClass())) {
+                    listenerLists.put(constructor, Boolean.FALSE);
+                    return false;
+                }
+                java.lang.reflect.Field f = c.getDeclaringClass().getDeclaredField("LISTENER_LIST");
+                f.setAccessible(true);
+                list = f.get(null);
+                if (list == null) {
+                    return false;
+                }
+                if (busId < 0) {
+                    java.lang.reflect.Field id = EventBus.class.getDeclaredField("busID");
+                    id.setAccessible(true);
+                    busId = id.getInt(net.minecraftforge.common.MinecraftForge.EVENT_BUS);
+                }
+                listenerLists.put(constructor, list);
+            }
+            if (list instanceof net.minecraftforge.fml.common.eventhandler.ListenerList
+                    && ((net.minecraftforge.fml.common.eventhandler.ListenerList) list).getListeners(busId).length == 0) {
+                unheardEvents++;
+                return true;
+            }
+            return false;
+        } catch (Throwable t) {
+            listenerLists.put(constructor, Boolean.FALSE);
+            System.out.println("[corvid] OptiFine event kept: " + t);
+            return false;
+        }
+    }
+
     public static Object eventBus(Object field) {
         return net.minecraftforge.common.MinecraftForge.EVENT_BUS;
     }

@@ -693,6 +693,8 @@ final class SelfTest {
                             + " %.0f fps, once %.0f and %.0f", glint[0], glint[2], glint[1], glint[3]));
                     result("armor-textures", corvid.feature.ArmorTextures.reused > 0, corvid.feature.ArmorTextures.reused
                             + " armour texture names reused instead of formatted again");
+                    result("unheard-events", corvid.feature.OptiFineCalls.unheardEvents > 0, corvid.feature.OptiFineCalls.unheardEvents
+                            + " OptiFine events nobody listens to not built");
                     break;
                 }
                 Modules.visuals.fastGlint.set(n % 2 == 0 ? 1 : 0);
