@@ -343,6 +343,7 @@ final class SelfTest {
                 Modules.motionBlur.setEnabled(false);
                 mc.gameSettings.limitFramerate = 260;
                 mc.gameSettings.enableVsync = false;
+                org.lwjgl.opengl.Display.setVSyncEnabled(false);
                 Modules.visuals.hudCache.set(0);
                 corvid.feature.HdFont.batch = false;
                 fpsStart();

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.3
+
+### Fixed
+
+- Forge's sky colour cache never matched (it stored the position's height where the Z belongs), so the sky colour was
+  blended from the surrounding biomes again on every call; it is now worked out once per position as Forge meant.
+- HD Font reads the text colour through method handles instead of reflection for each letter.
+
 ## 0.10.2
 
 ### Changed

@@ -234,7 +234,7 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             "net.minecraft.client.renderer.entity.layers.LayerArrow", "net.minecraft.client.renderer.tileentity.TileEntityRendererDispatcher",
             "net.minecraft.client.particle.EffectRenderer", "net.minecraft.client.renderer.tileentity.RenderItemFrame",
             "net.minecraft.client.renderer.EntityRenderer", "net.minecraft.client.Minecraft",
-            "net.minecraftforge.fml.client.SplashProgress"));
+            "net.minecraftforge.fml.client.SplashProgress", "net.minecraftforge.client.ForgeHooksClient"));
 
     /** The Graphics page's hiding (corvid.feature.Visuals): an early return where each thing is drawn or added. */
     private static byte[] visuals(byte[] bytes) {
@@ -296,6 +296,22 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                     skip.add(new InsnNode(RETURN));
                     m.instructions.insert(skip);
                     changes++;
+                } else if (m.name.equals("getSkyBlendColour") && self.equals("net/minecraftforge/client/ForgeHooksClient")) {
+                    // Forge stores the position's Y where the Z belongs, so its cache never matches and the sky colour
+                    // is blended from up to 1681 biomes twice a frame. Storing the Z lets the cache work as intended.
+                    for (org.objectweb.asm.tree.AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+                        if (insn.getOpcode() == PUTSTATIC && ((org.objectweb.asm.tree.FieldInsnNode) insn).name.equals("skyZ")
+                                && insn.getPrevious() instanceof MethodInsnNode) {
+                            MethodInsnNode get = (MethodInsnNode) insn.getPrevious();
+                            if (get.name.equals("func_177956_o")) {
+                                get.name = "func_177952_p";
+                                changes++;
+                            } else if (get.name.equals("getY")) {
+                                get.name = "getZ";
+                                changes++;
+                            }
+                        }
+                    }
                 } else if (is(m, "func_82402_b", "renderItem", "(Lnet/minecraft/entity/item/EntityItemFrame;)V")) {
                     hideIf(m, "frameItem", "(Lnet/minecraft/entity/item/EntityItemFrame;)Z", 1, false, self,
                             "net/minecraft/entity/item/EntityItemFrame");

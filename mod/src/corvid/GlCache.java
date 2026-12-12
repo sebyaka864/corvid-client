@@ -79,16 +79,27 @@ public final class GlCache {
         }
     }
 
-    /** The colour last set, as ARGB; -1 (white) if unreadable. */
+    private static Object color;
+    private static java.lang.invoke.MethodHandle r, g, bl, al;
+
+    /** The colour last set, as ARGB; -1 (white) if unreadable. Called for every letter, so it avoids plain reflection. */
     public static int color() {
-        if (!ready()) {
-            return -1;
-        }
         try {
-            Object c = colorState.get(null);
-            return Math.round(alpha.getFloat(c) * 255) << 24 | Math.round(red.getFloat(c) * 255) << 16
-                    | Math.round(green.getFloat(c) * 255) << 8 | Math.round(blue.getFloat(c) * 255);
-        } catch (ReflectiveOperationException | RuntimeException e) {
+            if (color == null) {
+                if (!ready()) {
+                    return -1;
+                }
+                java.lang.invoke.MethodHandles.Lookup lookup = java.lang.invoke.MethodHandles.lookup();
+                java.lang.invoke.MethodType type = java.lang.invoke.MethodType.methodType(float.class, Object.class);
+                r = lookup.unreflectGetter(red).asType(type);
+                g = lookup.unreflectGetter(green).asType(type);
+                bl = lookup.unreflectGetter(blue).asType(type);
+                al = lookup.unreflectGetter(alpha).asType(type);
+                color = colorState.get(null);
+            }
+            return Math.round((float) al.invokeExact(color) * 255) << 24 | Math.round((float) r.invokeExact(color) * 255) << 16
+                    | Math.round((float) g.invokeExact(color) * 255) << 8 | Math.round((float) bl.invokeExact(color) * 255);
+        } catch (Throwable e) {
             return -1;
         }
     }
