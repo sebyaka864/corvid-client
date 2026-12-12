@@ -146,6 +146,8 @@ public class OptionsScreen extends GuiScreen {
                         setting("Unfocused FPS Limit", "with Background FPS on", "backgroundfps", "limit"));
                 add(list, heading("FPS Boost"), setting("Optimized Video Settings", "VBOs, and with OptiFine Render Regions, Fast Math,"
                         + " Smart Animations; off puts yours back", "graphics", "fpspreset"),
+                        setting("Fast Entity Shadows", "the same shadows, all drawn at once", "graphics", "fastshadows"),
+                        setting("Entity Culling", "mobs, items and chests behind walls are not drawn", "graphics", "culling"),
                         setting("GUI Pre Render", "the HUD is redrawn only at its refresh rate", "graphics", "hudcache"),
                         setting("HUD Refresh Rate", "graphics", "hudrate"),
                         setting("Entity Render Distance", "128 = all", "graphics", "entitydistance"),

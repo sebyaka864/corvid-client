@@ -1,0 +1,151 @@
+package corvid.feature;
+
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Set;
+
+import net.minecraft.block.Block;
+import net.minecraft.client.Minecraft;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.tileentity.TileEntityBeacon;
+import net.minecraft.util.AxisAlignedBB;
+import net.minecraft.util.BlockPos;
+import net.minecraft.world.World;
+
+/**
+ * Entity Culling: entities and tile entities that solid blocks hide from the camera are not drawn. Minecraft 1.8 draws
+ * everything inside the view, walls or not. Each is checked with rays from the eyes to its box's centre and corners
+ * through full opaque blocks; the answers are worked out again every 10 ms, so something stepping out from behind a
+ * wall shows within a frame or two. Players and entities whose name shows through walls are never left out, since
+ * vanilla shows their name tags there.
+ */
+public final class Culling {
+    private static final long REFRESH_NANOS = 10_000_000L;
+    private static final double MAX_DISTANCE = 128;
+    private static final Minecraft mc = Minecraft.getMinecraft();
+    private static final Set<Object> hidden = Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
+    private static final BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos();
+    private static long checkedAt;
+    private static World checkedWorld;
+    public static int hiddenCount;
+
+    private Culling() {
+    }
+
+    public static boolean hidden(Object o) {
+        refresh();
+        return hidden.contains(o);
+    }
+
+    private static void refresh() {
+        long now = System.nanoTime();
+        if (now - checkedAt < REFRESH_NANOS && checkedWorld == mc.theWorld) {
+            return;
+        }
+        checkedAt = now;
+        checkedWorld = mc.theWorld;
+        hidden.clear();
+        chunk = null;
+        Entity viewer = mc.getRenderViewEntity();
+        World world = mc.theWorld;
+        // Third person puts the camera behind the eyes, where the rays do not start.
+        if (world == null || viewer == null || mc.gameSettings.thirdPersonView != 0) {
+            hiddenCount = 0;
+            return;
+        }
+        double x = viewer.posX, y = viewer.posY + viewer.getEyeHeight(), z = viewer.posZ;
+        for (Entity e : world.loadedEntityList) {
+            if (e == viewer || e == viewer.ridingEntity || e.riddenByEntity == viewer || e instanceof EntityPlayer
+                    || e.hasCustomName() && e.getAlwaysRenderNameTag()) {
+                continue;
+            }
+            AxisAlignedBB box = e.getEntityBoundingBox().expand(0.5, 0.5, 0.5);
+            if (!visible(world, x, y, z, box)) {
+                hidden.add(e);
+            }
+        }
+        for (TileEntity t : world.loadedTileEntityList) {
+            if (t instanceof TileEntityBeacon) {
+                continue;
+            }
+            BlockPos p = t.getPos();
+            AxisAlignedBB box = new AxisAlignedBB(p.getX() - 1, p.getY() - 1, p.getZ() - 1, p.getX() + 2, p.getY() + 2, p.getZ() + 2);
+            if (!visible(world, x, y, z, box)) {
+                hidden.add(t);
+            }
+        }
+        hiddenCount = hidden.size();
+    }
+
+    private static boolean visible(World world, double x, double y, double z, AxisAlignedBB box) {
+        double cx = (box.minX + box.maxX) / 2, cy = (box.minY + box.maxY) / 2, cz = (box.minZ + box.maxZ) / 2;
+        double dx = cx - x, dy = cy - y, dz = cz - z;
+        if (dx * dx + dy * dy + dz * dz > MAX_DISTANCE * MAX_DISTANCE || box.isVecInside(new net.minecraft.util.Vec3(x, y, z))) {
+            return true;
+        }
+        if (clear(world, x, y, z, cx, cy, cz)) {
+            return true;
+        }
+        for (int i = 0; i < 8; i++) {
+            if (clear(world, x, y, z, (i & 1) == 0 ? box.minX : box.maxX, (i & 2) == 0 ? box.minY : box.maxY,
+                    (i & 4) == 0 ? box.minZ : box.maxZ)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Walks the blocks the line from (x, y, z) to (tx, ty, tz) passes through; false at the first full opaque one. */
+    private static net.minecraft.world.chunk.Chunk chunk;
+    private static int chunkX, chunkZ;
+
+    private static boolean clear(World world, double x, double y, double z, double tx, double ty, double tz) {
+        int bx = floor(x), by = floor(y), bz = floor(z);
+        int ex = floor(tx), ey = floor(ty), ez = floor(tz);
+        double dx = tx - x, dy = ty - y, dz = tz - z;
+        int sx = dx > 0 ? 1 : -1, sy = dy > 0 ? 1 : -1, sz = dz > 0 ? 1 : -1;
+        double inf = Double.POSITIVE_INFINITY;
+        double stepX = dx == 0 ? inf : Math.abs(1 / dx), stepY = dy == 0 ? inf : Math.abs(1 / dy), stepZ = dz == 0 ? inf : Math.abs(1 / dz);
+        double nextX = dx == 0 ? inf : (sx > 0 ? bx + 1 - x : x - bx) * stepX;
+        double nextY = dy == 0 ? inf : (sy > 0 ? by + 1 - y : y - by) * stepY;
+        double nextZ = dz == 0 ? inf : (sz > 0 ? bz + 1 - z : z - bz) * stepZ;
+        for (int steps = 0; steps < 400; steps++) {
+            if (bx == ex && by == ey && bz == ez) {
+                return true;
+            }
+            if (nextX < nextY && nextX < nextZ) {
+                bx += sx;
+                nextX += stepX;
+            } else if (nextY < nextZ) {
+                by += sy;
+                nextY += stepY;
+            } else {
+                bz += sz;
+                nextZ += stepZ;
+            }
+            if (bx == ex && by == ey && bz == ez) {
+                return true;
+            }
+            if (by < 0 || by > 255) {
+                continue;
+            }
+            if (chunk == null || chunkX != bx >> 4 || chunkZ != bz >> 4) {
+                chunkX = bx >> 4;
+                chunkZ = bz >> 4;
+                chunk = world.getChunkFromChunkCoords(chunkX, chunkZ);
+            }
+            Block block = chunk.getBlockState(cell.set(bx, by, bz)).getBlock();
+            if (block.isOpaqueCube() && block.isFullCube()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static int floor(double v) {
+        int i = (int) v;
+        return v < i ? i - 1 : i;
+    }
+}

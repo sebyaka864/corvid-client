@@ -101,7 +101,8 @@ final class SelfTest {
 
     private net.minecraft.client.gui.GuiScreen menu;
     private long fpsFrames, fpsTime;
-    private final double[] fps = new double[7];
+    private final double[] fps = new double[11];
+    private int visibleHidden, shadowQuads;
     private Object profile;
 
     /** A Java Flight Recorder recording sampling every millisecond (-Dcorvid.profile=true only), or null. */
@@ -442,7 +443,88 @@ final class SelfTest {
                         + " with GUI Pre Render %.0f, no HUD %.0f, every module on %.0f, every module off %.0f, optimized video"
                         + " settings %.0f", fps[0], fps[1], fps[2], fps[3], fps[4], fps[5], fps[6]));
                 break;
-            case 466: {
+            case 462: {
+                final int px = (int) Math.floor(mc.thePlayer.posX), py = (int) Math.floor(mc.thePlayer.posY),
+                        pz = (int) Math.floor(mc.thePlayer.posZ);
+                mc.thePlayer.rotationYaw = 0;
+                mc.thePlayer.rotationPitch = 0;
+                final net.minecraft.server.MinecraftServer server = mc.getIntegratedServer();
+                server.addScheduledTask(new Runnable() {
+                    public void run() {
+                        server.setDifficultyForAllWorlds(net.minecraft.world.EnumDifficulty.EASY);
+                        net.minecraft.world.WorldServer w = server.worldServerForDimension(0);
+                        net.minecraft.entity.monster.EntitySlime big = new net.minecraft.entity.monster.EntitySlime(w);
+                        net.minecraft.nbt.NBTTagCompound bigTag = new net.minecraft.nbt.NBTTagCompound();
+                        big.writeToNBT(bigTag);
+                        bigTag.setInteger("Size", 3);
+                        bigTag.setBoolean("NoAI", true);
+                        bigTag.setBoolean("PersistenceRequired", true);
+                        big.readFromNBT(bigTag);
+                        big.setPosition(px + 0.5, py, pz + 4.5);
+                        w.spawnEntityInWorld(big);
+                        for (int i = 0; i < 60; i++) {
+                            net.minecraft.entity.monster.EntitySlime slime = new net.minecraft.entity.monster.EntitySlime(w);
+                            net.minecraft.nbt.NBTTagCompound tag = new net.minecraft.nbt.NBTTagCompound();
+                            slime.writeToNBT(tag);
+                            tag.setInteger("Size", 1);
+                            tag.setBoolean("NoAI", true);
+                            tag.setBoolean("PersistenceRequired", true);
+                            slime.readFromNBT(tag);
+                            slime.setPosition(px - 7 + (i % 10) * 1.5, py, pz + 8 + (i / 10) * 1.5);
+                            w.spawnEntityInWorld(slime);
+                        }
+                    }
+                });
+                break;
+            }
+            case 500:
+                profile = profileStart();
+                fpsStart();
+                break;
+            case 536:
+                fps[7] = fpsEnd();
+                profileEnd(profile, "corvid-slimes.jfr");
+                screenshot("corvid-slimes.png");
+                visibleHidden = corvid.feature.Culling.hiddenCount;
+                shadowQuads = corvid.feature.FastShadows.lastQuads;
+                Modules.visuals.fastShadows.set(0);
+                fpsStart();
+                break;
+            case 572: {
+                fps[10] = fpsEnd();
+                Modules.visuals.fastShadows.set(1);
+                final int px = (int) Math.floor(mc.thePlayer.posX), py = (int) Math.floor(mc.thePlayer.posY),
+                        pz = (int) Math.floor(mc.thePlayer.posZ);
+                final net.minecraft.server.MinecraftServer server = mc.getIntegratedServer();
+                server.addScheduledTask(new Runnable() {
+                    public void run() {
+                        net.minecraft.world.WorldServer w = server.worldServerForDimension(0);
+                        for (int x = px - 14; x <= px + 14; x++) {
+                            for (int y = py; y <= py + 10; y++) {
+                                w.setBlockState(new net.minecraft.util.BlockPos(x, y, pz + 4), net.minecraft.init.Blocks.stone.getDefaultState());
+                            }
+                        }
+                    }
+                });
+                break;
+            }
+            case 620:
+                Modules.visuals.culling.set(0);
+                fpsStart();
+                break;
+            case 656:
+                fps[8] = fpsEnd();
+                Modules.visuals.culling.set(1);
+                fpsStart();
+                break;
+            case 692:
+                fps[9] = fpsEnd();
+                screenshot("corvid-wall.png");
+                result("culling", corvid.feature.Culling.hiddenCount >= 60 && visibleHidden < 10 && shadowQuads >= 61 && Failures.count == 0, String.format(
+                        "no slimes %.0f fps, 60 slimes in view %.0f (%d left out, %d shadow squares in one draw; vanilla shadows %.0f), behind a wall %.0f without culling, %.0f with"
+                        + " (%d left out)", fps[4], fps[7], visibleHidden, shadowQuads, fps[10], fps[8], fps[9], corvid.feature.Culling.hiddenCount));
+                break;
+            case 700: {
                 mc.displayGuiScreen(null);
                 Modules.fullbright.tick();
                 float bright = mc.gameSettings.gammaSetting;

@@ -58,6 +58,8 @@ public final class Visuals extends Module {
     private final Setting tileDistance = add(Setting.number("tiledistance", "Tile Entity Render Distance (blocks, 64 = all)", 64, 8, 64, 4));
     private final Setting particleLimit = add(Setting.number("particles", "Particle Limit (4000 = no limit)", 4000, 100, 4000, 100));
     private java.lang.reflect.Field layers;
+    public final Setting fastShadows = add(Setting.bool("fastshadows", "Fast Entity Shadows", true));
+    public final Setting culling = add(Setting.bool("culling", "Entity Culling", true));
     public final Setting fpsPreset = add(Setting.bool("fpspreset", "Optimized Video Settings", false));
     private Boolean presetWas;
     private final java.util.Map<String, Boolean> beforePreset = new java.util.HashMap<String, Boolean>();
@@ -224,7 +226,8 @@ public final class Visuals extends Module {
         Visuals v = m();
         Entity viewer = mc.getRenderViewEntity();
         double d = v.entityDistance.get();
-        if (d < 128 && viewer != null && e != viewer && e.getDistanceSqToEntity(viewer) > d * d) {
+        if (d < 128 && viewer != null && e != viewer && e.getDistanceSqToEntity(viewer) > d * d
+                || v.culling.on() && Culling.hidden(e)) {
             return true;
         }
         if (e instanceof EntityArmorStand) {
@@ -254,6 +257,12 @@ public final class Visuals extends Module {
         }
     }
 
+    /** Render.renderShadow: true when Fast Entity Shadows drew it. */
+    public static boolean shadow(net.minecraft.client.renderer.entity.Render<?> render, Entity e, double x, double y, double z, float alpha,
+            float partialTicks) {
+        return ready() && m().fastShadows.on() && FastShadows.draw(render, e, x, y, z, alpha, partialTicks);
+    }
+
     /** RenderItemFrame.renderItem: true draws the frame without its map. */
     public static boolean frameItem(EntityItemFrame frame) {
         return ready() && m().maps.on() && frame.getDisplayedItem() != null && frame.getDisplayedItem().getItem() instanceof ItemMap;
@@ -272,7 +281,8 @@ public final class Visuals extends Module {
         Visuals v = m();
         Entity viewer = mc.getRenderViewEntity();
         double d = v.tileDistance.get();
-        if (d < 64 && viewer != null && t.getDistanceSq(viewer.posX, viewer.posY, viewer.posZ) > d * d) {
+        if (d < 64 && viewer != null && t.getDistanceSq(viewer.posX, viewer.posY, viewer.posZ) > d * d
+                || v.culling.on() && Culling.hidden(t)) {
             return true;
         }
         return t instanceof TileEntitySkull && v.skulls.on() || t instanceof TileEntityMobSpawner && v.spawnerMob.on();

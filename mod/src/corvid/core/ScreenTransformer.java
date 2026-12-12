@@ -234,7 +234,8 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             "net.minecraft.client.renderer.entity.layers.LayerArrow", "net.minecraft.client.renderer.tileentity.TileEntityRendererDispatcher",
             "net.minecraft.client.particle.EffectRenderer", "net.minecraft.client.renderer.tileentity.RenderItemFrame",
             "net.minecraft.client.renderer.EntityRenderer", "net.minecraft.client.Minecraft",
-            "net.minecraftforge.fml.client.SplashProgress", "net.minecraftforge.client.ForgeHooksClient"));
+            "net.minecraftforge.fml.client.SplashProgress", "net.minecraftforge.client.ForgeHooksClient",
+            "net.minecraft.client.renderer.entity.Render", "net.minecraft.client.renderer.RenderGlobal"));
 
     /** The Graphics page's hiding (corvid.feature.Visuals): an early return where each thing is drawn or added. */
     private static byte[] visuals(byte[] bytes) {
@@ -295,6 +296,27 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                     InsnList skip = new InsnList();
                     skip.add(new InsnNode(RETURN));
                     m.instructions.insert(skip);
+                    changes++;
+                } else if (is(m, "func_76975_c", "renderShadow", "(Lnet/minecraft/entity/Entity;DDDFF)V")) {
+                    InsnList test = new InsnList();
+                    test.add(new VarInsnNode(ALOAD, 0));
+                    test.add(new VarInsnNode(ALOAD, 1));
+                    test.add(new VarInsnNode(DLOAD, 2));
+                    test.add(new VarInsnNode(DLOAD, 4));
+                    test.add(new VarInsnNode(DLOAD, 6));
+                    test.add(new VarInsnNode(FLOAD, 8));
+                    test.add(new VarInsnNode(FLOAD, 9));
+                    test.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/Visuals", "shadow",
+                            "(Lnet/minecraft/client/renderer/entity/Render;Lnet/minecraft/entity/Entity;DDDFF)Z", false));
+                    returnIf(m, test, self, "net/minecraft/entity/Entity", DOUBLE, DOUBLE, DOUBLE, FLOAT, FLOAT);
+                    changes++;
+                } else if (is(m, "func_180446_a", "renderEntities",
+                        "(Lnet/minecraft/entity/Entity;Lnet/minecraft/client/renderer/culling/ICamera;F)V")) {
+                    for (org.objectweb.asm.tree.AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+                        if (insn.getOpcode() == RETURN) {
+                            m.instructions.insertBefore(insn, new MethodInsnNode(INVOKESTATIC, "corvid/feature/FastShadows", "flush", "()V", false));
+                        }
+                    }
                     changes++;
                 } else if (m.name.equals("getSkyBlendColour") && self.equals("net/minecraftforge/client/ForgeHooksClient")) {
                     // Forge stores the position's Y where the Z belongs, so its cache never matches and the sky colour

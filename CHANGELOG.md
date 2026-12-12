@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.10.5
+
+### Added
+
+- Entity Culling (on by default): mobs, items and tile entities (chests, signs, ...) that full blocks hide from you are
+  not drawn; Minecraft 1.8 draws everything in view, walls or not. Players and entities whose name shows through walls
+  are always drawn. In the self-test, 60 slimes behind a wall: 1601 fps without it, 2442 with it (2474 with no slimes).
+- Fast Entity Shadows (on by default): the same shadows as vanilla, collected and drawn in one go instead of one draw
+  per entity. 60 slimes in view: 1310 to 1601 fps.
+
 ## 0.10.4
 
 ### Added
