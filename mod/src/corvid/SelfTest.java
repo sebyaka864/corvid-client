@@ -501,7 +501,7 @@ final class SelfTest {
                 break;
             case 196: {
                 corvid.HudModule keys = (corvid.HudModule) Modules.get("keystrokes");
-                keys.radius.set(5);
+                keys.rounded.set(1);
                 keys.border.set(1);
                 keys.borderWidth.set(2);
                 break;
@@ -512,7 +512,7 @@ final class SelfTest {
             case 209: {
                 corvid.HudModule keys = (corvid.HudModule) Modules.get("keystrokes");
                 keys.border.set(0);
-                keys.radius.set(0);
+                keys.rounded.set(0);
                 break;
             }
             case 210:

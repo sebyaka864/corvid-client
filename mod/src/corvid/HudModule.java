@@ -10,7 +10,7 @@ public abstract class HudModule extends Module {
     public float x, y, scale = 1;
     private final float defaultX, defaultY;
     /** Each HUD module's own look, added after its other settings (see {@link #addStyle}). */
-    public Setting textColor, textShadow, background, backgroundColor, opacity, radius, border, borderColor, borderWidth;
+    public Setting textColor, textShadow, background, backgroundColor, rounded, border, borderColor, borderWidth;
 
     public float defaultX() {
         return defaultX;
@@ -30,13 +30,39 @@ public abstract class HudModule extends Module {
     void addStyle() {
         textColor = add(Setting.color("textcolor", "Text colour", 0));
         textShadow = add(Setting.bool("textshadow", "Text shadow", true));
+        rounded = add(Setting.bool("rounded", "Rounded corners", true));
         background = add(Setting.bool("background", "Background", true));
-        backgroundColor = add(Setting.color("bgcolor", "Background colour", 10).showIf(() -> background.on()));
-        opacity = add(Setting.number("bgopacity", "Background opacity (%)", 40, 0, 100, 5).showIf(() -> background.on()));
-        radius = add(Setting.number("radius", "Corner radius", 3, 0, 8, 1).showIf(() -> background.on()));
-        border = add(Setting.bool("border", "Border", false).showIf(() -> background.on()));
-        borderColor = add(Setting.colorArgb("bordercolor", "Border colour", 0xFFE8303A).showIf(() -> background.on() && border.on()));
-        borderWidth = add(Setting.number("borderwidth", "Border width", 1, 1, 10, 1).showIf(() -> background.on() && border.on()));
+        backgroundColor = add(Setting.colorArgb("bgcolor", "Background colour", 0x66000000).showIf(() -> background.on()));
+        border = add(Setting.bool("border", "Border", false));
+        borderColor = add(Setting.colorArgb("bordercolor", "Border colour", 0xFFE8303A).showIf(() -> border.on()));
+        borderWidth = add(Setting.number("borderwidth", "Border width", 1, 1, 10, 1).showIf(() -> border.on()));
+        String[] layout = layout();
+        if (layout != null) {
+            java.util.List<Setting> kept = new java.util.ArrayList<Setting>();
+            for (String id : layout) {
+                for (Setting s : settings) {
+                    if (s.id.equals(id)) {
+                        kept.add(s);
+                    }
+                }
+            }
+            settings.clear();
+            settings.addAll(kept);
+        }
+    }
+
+    /** Before 0.11 the look had an opacity apart from the background colour, and a corner radius. */
+    @Override
+    protected void migrate(com.google.gson.JsonObject settings) {
+        foldAlpha(settings, "bgopacity", "bgcolor");
+        if (settings.has("radius") && !settings.has("rounded")) {
+            settings.addProperty("rounded", settings.get("radius").getAsDouble() > 0 ? 1 : 0);
+        }
+    }
+
+    /** The ids of the settings this module shows, in their order; null keeps them all, its own first, then the look. */
+    protected String[] layout() {
+        return null;
     }
 
     /** How much bigger than its own size it is drawn: the editor's scale, times a module's own size setting. */
@@ -48,8 +74,9 @@ public abstract class HudModule extends Module {
         return 1;
     }
 
+    /** True when something is drawn behind the content (a background or a border), so it needs room around it. */
     public boolean hasBackground() {
-        return background.on();
+        return background.on() || border.on();
     }
 
     public int textColor() {
@@ -57,20 +84,19 @@ public abstract class HudModule extends Module {
     }
 
     public int backgroundArgb() {
-        return (int) Math.round(opacity.get() * 2.55) << 24 | backgroundColor.color() & 0xFFFFFF;
+        return backgroundColor.color();
     }
 
-    /** This module's background over 0, 0 to w, h, when it has one. */
+    /** This module's background and border over 0, 0 to w, h, as far as it has them. */
     public void background(int w, int h) {
-        if (background.on()) {
-            box(0, 0, w, h, backgroundArgb());
-        }
+        box(0, 0, w, h, background.on() ? backgroundArgb() : 0);
     }
 
-    /** A box in this module's corner radius, with its border if it has one. */
+    /** A box with this module's corners, filled with argb (nothing for alpha 0), with its border if it has one. */
     public void box(int x1, int y1, int x2, int y2, int argb) {
-        float r = (float) radius.get();
-        if (r > 0) {
+        float r = rounded.on() ? 3 : 0;
+        if (argb >>> 24 == 0) {
+        } else if (r > 0) {
             Render.roundRect(x1, y1, x2, y2, r, argb);
         } else {
             net.minecraft.client.gui.Gui.drawRect(x1, y1, x2, y2, argb);

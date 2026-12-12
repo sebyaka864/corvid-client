@@ -97,6 +97,9 @@ public final class Config {
             }
             JsonElement settings = o.get("settings");
             if (settings != null && settings.isJsonObject()) {
+                module.migrate(settings.getAsJsonObject());
+            }
+            if (settings != null && settings.isJsonObject()) {
                 for (Map.Entry<String, JsonElement> s : settings.getAsJsonObject().entrySet()) {
                     for (Setting setting : module.settings) {
                         if (!setting.id.equals(s.getKey())) {

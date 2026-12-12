@@ -17,16 +17,28 @@ import net.minecraft.util.MovingObjectPosition;
 
 /** The outline of the block you look at, in a colour and width of your own. */
 public final class BlockOutline extends Module {
-    private final Setting mode = add(Setting.choice("mode", "Mode", 0, "Outline", "Fill", "Outline and Fill"));
-    private final Setting color = add(Setting.color("color", "Outline colour", 0).showIf(() -> mode.index() != 1));
-    private final Setting opacity = add(Setting.number("opacity", "Outline opacity", 60, 10, 100, 5).showIf(() -> mode.index() != 1));
-    private final Setting width = add(Setting.number("width", "Thickness", 2, 1, 10, 0.5).showIf(() -> mode.index() != 1));
-    private final Setting fillColor = add(Setting.colorArgb("fillcolor", "Fill colour", 0x50FFFFFF).showIf(() -> mode.index() != 0));
+    private final Setting outline = add(Setting.bool("outlineon", "Outline", true));
+    private final Setting color = add(Setting.colorArgb("color", "Outline colour", 0x99FFFFFF).showIf(() -> outline.on()));
+    private final Setting width = add(Setting.number("width", "Thickness", 2, 1, 10, 0.5).showIf(() -> outline.on()));
+    private final Setting fill = add(Setting.bool("fillon", "Fill", false));
+    private final Setting fillColor = add(Setting.colorArgb("fillcolor", "Fill colour", 0x50FFFFFF).showIf(() -> fill.on()));
     private final Setting focused = add(Setting.bool("focused", "Focused side only", false));
     private final Setting accurate = add(Setting.bool("accurate", "Accurate block model", false));
 
     public BlockOutline() {
         super("outline", "Block Outline", "Outline or fill of the block you look at, in your colours", false);
+    }
+
+    /** Before 0.11: a mode (outline, fill or both) and an outline opacity apart from its colour. */
+    @Override
+    protected void migrate(com.google.gson.JsonObject settings) {
+        if (settings.has("mode") && !settings.has("outlineon")) {
+            int mode = settings.get("mode").getAsInt();
+            settings.addProperty("outlineon", mode != 1 ? 1 : 0);
+            settings.addProperty("fillon", mode != 0 ? 1 : 0);
+        }
+        settings.remove("mode");
+        foldAlpha(settings, "opacity", "color");
     }
 
     /** True when it drew the outline, in place of the vanilla one. */
@@ -41,7 +53,7 @@ public final class BlockOutline extends Module {
         }
         int c = color.color();
         float r = (c >> 16 & 0xFF) / 255f, g = (c >> 8 & 0xFF) / 255f, b = (c & 0xFF) / 255f;
-        float a = (float) opacity.get() / 100f;
+        float a = (c >>> 24) / 255f;
         int f = fillColor.color();
         GlStateManager.enableBlend();
         GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
@@ -55,11 +67,11 @@ public final class BlockOutline extends Module {
         int side = focused.on() && target.sideHit != null ? target.sideHit.getIndex() : -1;
         for (AxisAlignedBB box : boxes(block, pos)) {
             box = box.expand(0.002, 0.002, 0.002).offset(-x, -y, -z);
-            if (mode.index() != 0) {
+            if (fill.on()) {
                 GlStateManager.color((f >> 16 & 0xFF) / 255f, (f >> 8 & 0xFF) / 255f, (f & 0xFF) / 255f, (f >>> 24) / 255f);
                 faces(box, side, GL11.GL_QUADS);
             }
-            if (mode.index() != 1) {
+            if (outline.on()) {
                 GlStateManager.color(r, g, b, a);
                 if (side < 0) {
                     edges(box);

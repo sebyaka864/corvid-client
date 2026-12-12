@@ -26,11 +26,17 @@ public final class ArmorHud extends HudModule {
     private final Setting names = add(Setting.bool("names", "Item names", false));
     private final Setting nameColor = add(Setting.color("namecolor", "Item name colour", 0).showIf(() -> names.on()));
     private final Setting fullColor = add(Setting.color("fullcolor", "Durability colour", 4));
-    private final Setting color40 = add(Setting.color("color40", "40% durability colour", 3));
-    private final Setting color10 = add(Setting.color("color10", "10% durability colour", 2));
-    private final Setting color0 = add(Setting.color("color0", "0% durability colour", 1));
+    private final Setting color40 = add(Setting.color("color40", "40% durability (damage) colour", 3));
+    private final Setting color10 = add(Setting.color("color10", "10% durability (damage) colour", 2));
+    private final Setting color0 = add(Setting.color("color0", "0% durability (damage) colour", 1));
     private final Setting[] show = {add(Setting.bool("helmet", "Helmet", true)), add(Setting.bool("chestplate", "Chestplate", true)),
         add(Setting.bool("leggings", "Leggings", true)), add(Setting.bool("boots", "Boots", true)), add(Setting.bool("held", "Main hand", true))};
+    {
+        // Kept (saved) but out of the menu: the HUD editor's switch-off button of an unlocked piece sets them.
+        for (Setting s : show) {
+            s.showIf(() -> false);
+        }
+    }
     private final Setting total = add(Setting.bool("total", "Show total inventory item count", false));
     private final Setting hideUnbreakable = add(Setting.bool("unbreakable", "Hide durability for unbreakable items", true));
     public final Piece[] pieces = new Piece[SLOTS.length];
@@ -204,6 +210,12 @@ public final class ArmorHud extends HudModule {
             text(label, tx, ty, durabilityColor(stack));
         }
         GlStateManager.enableDepth();
+    }
+
+    @Override
+    protected String[] layout() {
+        return new String[] {"display", "orientation", "position", "locked", "max", "percent", "names", "rounded", "background",
+            "bgcolor", "namecolor", "fullcolor", "color40", "color10", "color0", "helmet", "chestplate", "leggings", "boots", "held"};
     }
 
     @Override

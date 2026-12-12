@@ -31,6 +31,20 @@ public abstract class Module {
         this.enabledByDefault = enabledByDefault;
     }
 
+    /** Turns settings saved by an older version into this one's, before they are read. */
+    protected void migrate(com.google.gson.JsonObject settings) {
+    }
+
+    /** Folds a separate opacity (0-100) into a colour setting's alpha. */
+    protected static void foldAlpha(com.google.gson.JsonObject settings, String opacityId, String colorId) {
+        if (settings.has(opacityId) && settings.has(colorId)) {
+            long value = (long) settings.get(colorId).getAsDouble(), argb = value & 0xFFFFFFFFL;
+            long alpha = Math.round(Math.max(0, Math.min(100, settings.get(opacityId).getAsDouble())) * 2.55);
+            settings.addProperty(colorId, (double) (value - argb + (alpha << 24 | argb & 0xFFFFFF)));
+        }
+        settings.remove(opacityId);
+    }
+
     protected Setting add(Setting setting) {
         settings.add(setting);
         return setting;

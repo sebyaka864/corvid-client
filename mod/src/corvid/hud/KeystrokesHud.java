@@ -59,7 +59,7 @@ public final class KeystrokesHud extends HudModule {
         boolean down = binding.isKeyDown();
         fade[i] += (down ? 1 : -1) * step;
         fade[i] = Math.max(0, Math.min(1, fade[i]));
-        int base = hasBackground() ? backgroundArgb() : 0;
+        int base = background.on() ? backgroundArgb() : 0;
         int hi = pressed.color() & 0xFFFFFF;
         int alpha = (int) (((base >>> 24) & 0xFF) + (0xC0 - ((base >>> 24) & 0xFF)) * fade[i]);
         int rgb = mix(base & 0xFFFFFF, hi, fade[i]);

@@ -12,6 +12,12 @@ public final class FpsHud extends TextHud {
     }
 
     @Override
+    protected String[] layout() {
+        return new String[] {"rounded", "order", "background", "bgcolor", "border", "bordercolor", "brackets", "bracketcolor",
+            "textcolor", "borderwidth", "textsize"};
+    }
+
+    @Override
     protected String text(boolean editing) {
         int fps = Minecraft.getDebugFPS();
         return order.index() == 1 ? "FPS: " + fps : fps + " FPS";

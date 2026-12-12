@@ -8,7 +8,7 @@ import java.util.List;
  * own colour, and a text size of its own.
  */
 public abstract class TextHud extends HudModule {
-    private final Setting brackets = add(Setting.bool("brackets", "Brackets [ ]", false));
+    protected final Setting brackets = add(Setting.bool("brackets", "Brackets [ ]", false));
     private final Setting bracketColor = add(Setting.color("bracketcolor", "Bracket colour", 9).showIf(() -> brackets.on()));
     private final Setting textSize = add(Setting.number("textsize", "Text size", 1, 0.2, 1.5, 0.05));
 
