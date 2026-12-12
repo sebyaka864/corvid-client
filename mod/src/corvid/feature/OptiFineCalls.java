@@ -352,6 +352,18 @@ public final class OptiFineCalls {
         return h;
     }
 
+    /** Chunks that arrived from the server so far; a RenderChunk's blank chunk is good until this changes. */
+    public static volatile int arrivals = 1;
+
+    public static void chunkArrived() {
+        arrivals++;
+    }
+
+    /** OptiFine's RenderChunk check for its kept chunk: loaded, or the blank one with no chunk arrived since. */
+    public static boolean chunkUsable(net.minecraft.world.chunk.Chunk chunk, int arrivalsThen) {
+        return chunk.isLoaded() || (chunk instanceof net.minecraft.world.chunk.EmptyChunk && arrivalsThen == arrivals);
+    }
+
     /** Forge's event bus; OptiFine reads it through reflection for every event it posts. */
     public static Object eventBus(Object field) {
         return net.minecraftforge.common.MinecraftForge.EVENT_BUS;

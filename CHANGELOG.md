@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.10.20
+
+### Changed
+
+- Faster on servers that send fewer chunks than your render distance: for every section past the edge, OptiFine looked
+  the empty chunk up in the world again on every frame (about 4% of a frame at render distance 12). The empty chunk is
+  now kept until the next chunk arrives from the server.
+
+### Fixed
+
+- Launcher: the home page showed the Corvid and modern189 versions from before an update until the game was closed.
+
 ## 0.10.19
 
 ### Changed

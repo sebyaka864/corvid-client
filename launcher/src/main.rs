@@ -421,9 +421,12 @@ impl App {
         let (home, status, ctx) = (self.home.clone(), self.status.clone(), ctx.clone());
         std::thread::spawn(move || {
             let report = |text: &str, progress: f32| {
+                // An update changes the installed versions before the game starts, not only when it ends.
+                let installed = (install::client_installed(&home), home.installed_version());
                 let mut s = status.lock().unwrap();
                 s.text = text.to_string();
                 s.progress = progress;
+                s.installed = installed;
                 ctx.request_repaint();
             };
             let result = work(&home, &status, &report);

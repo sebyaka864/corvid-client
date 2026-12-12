@@ -41,6 +41,18 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (bytes == null || transformedName == null) {
             return bytes;
         }
+        String dump = System.getProperty("corvid.dump");
+        if (dump != null && java.util.Arrays.asList(dump.split(",")).contains(transformedName)) {
+            try {
+                java.nio.file.Files.write(java.nio.file.Paths.get(System.getProperty("java.io.tmpdir"), transformedName + ".class"), bytes);
+            } catch (java.io.IOException e) {
+                System.out.println("[corvid] dump " + transformedName + ": " + e);
+            }
+        }
+        if (transformedName.equals("net.minecraft.client.renderer.chunk.RenderChunk")
+                || transformedName.equals("net.minecraft.client.multiplayer.ChunkProviderClient")) {
+            bytes = emptyChunks(transformedName, bytes);
+        }
         if (REFLECTED.contains(transformedName)) {
             bytes = directCalls(transformedName, bytes);
         }
@@ -258,6 +270,80 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
      * Each Reflector.callX whose method field (the nearest Reflector field read before it) is one of DIRECT becomes the
      * matching OptiFineCalls method: same arguments, with ReflectorMethod passed as Object.
      */
+    /**
+     * OptiFine's RenderChunk keeps its Chunk only while it is loaded, so for the sections past what the server sent
+     * (the blank chunk) it searched the world's chunk map again on every frame. The blank one now stays too, until the
+     * next chunk arrives: ChunkProviderClient.loadChunk counts arrivals, and each RenderChunk notes the count before
+     * it looks.
+     */
+    private static byte[] emptyChunks(String className, byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, 0);
+            String calls = "corvid/feature/OptiFineCalls";
+            int changes = 0;
+            if (className.endsWith("ChunkProviderClient")) {
+                for (Object o : node.methods) {
+                    MethodNode m = (MethodNode) o;
+                    if (is(m, "func_73158_c", "loadChunk", "(II)Lnet/minecraft/world/chunk/Chunk;")) {
+                        for (AbstractInsnNode insn : m.instructions.toArray()) {
+                            if (insn.getOpcode() == ARETURN) {
+                                m.instructions.insertBefore(insn, new MethodInsnNode(INVOKESTATIC, calls, "chunkArrived", "()V", false));
+                                changes++;
+                            }
+                        }
+                    }
+                }
+            } else {
+                MethodNode get = null;
+                for (Object o : node.methods) {
+                    MethodNode m = (MethodNode) o;
+                    if (m.name.equals("getChunk") && m.desc.equals("(Lnet/minecraft/util/BlockPos;)Lnet/minecraft/world/chunk/Chunk;")) {
+                        get = m;
+                    }
+                }
+                AbstractInsnNode loaded = null, world = null;
+                if (get != null) {
+                    for (AbstractInsnNode insn : get.instructions.toArray()) {
+                        if (insn.getOpcode() == INVOKEVIRTUAL && ((MethodInsnNode) insn).name.equals("func_177410_o")) {
+                            loaded = insn;
+                        } else if (insn.getOpcode() == GETFIELD && ((FieldInsnNode) insn).desc.equals("Lnet/minecraft/world/World;")
+                                && insn.getPrevious() != null && insn.getPrevious().getOpcode() == ALOAD && world == null) {
+                            world = insn.getPrevious();
+                        }
+                    }
+                }
+                if (loaded == null || world == null) {
+                    System.out.println("[corvid] RenderChunk.getChunk not as expected; blank chunks not kept");
+                    return bytes;
+                }
+                node.fields.add(new org.objectweb.asm.tree.FieldNode(ACC_PUBLIC, "corvidArrivals", "I", null, null));
+                InsnList stamp = new InsnList();
+                stamp.add(new VarInsnNode(ALOAD, 0));
+                stamp.add(new FieldInsnNode(GETSTATIC, calls, "arrivals", "I"));
+                stamp.add(new FieldInsnNode(PUTFIELD, node.name, "corvidArrivals", "I"));
+                get.instructions.insertBefore(world, stamp);
+                InsnList check = new InsnList();
+                check.add(new VarInsnNode(ALOAD, 0));
+                check.add(new FieldInsnNode(GETFIELD, node.name, "corvidArrivals", "I"));
+                check.add(new MethodInsnNode(INVOKESTATIC, calls, "chunkUsable", "(Lnet/minecraft/world/chunk/Chunk;I)Z", false));
+                get.instructions.insertBefore(loaded, check);
+                get.instructions.remove(loaded);
+                changes = 2;
+            }
+            if (changes == 0) {
+                return bytes;
+            }
+            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            node.accept(writer);
+            System.out.println("[corvid] blank chunks kept in " + className + " (" + changes + ")");
+            return writer.toByteArray();
+        } catch (Throwable t) {
+            System.out.println("[corvid] blank chunks not kept in " + className + ": " + t);
+            return bytes;
+        }
+    }
+
     private static byte[] directCalls(String className, byte[] bytes) {
         try {
             ClassNode node = new ClassNode();
