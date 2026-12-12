@@ -695,6 +695,12 @@ final class SelfTest {
                             + " armour texture names reused instead of formatted again");
                     result("unheard-events", corvid.feature.OptiFineCalls.unheardEvents > 0, corvid.feature.OptiFineCalls.unheardEvents
                             + " OptiFine events nobody listens to not built");
+                    net.minecraft.entity.monster.EntityZombie named = new net.minecraft.entity.monster.EntityZombie(mc.theWorld);
+                    String unnamed = corvid.feature.Watchers.corpseName(named);
+                    named.setCustomNameTag("Dinnerbone");
+                    result("dinnerbone", unnamed.isEmpty() && corvid.feature.Watchers.corpseName(named).equals("Dinnerbone")
+                            && corvid.feature.Watchers.corpseName(mc.thePlayer).equals(mc.thePlayer.getName()),
+                            "unnamed mob skipped, a mob named Dinnerbone and the player still checked");
                     break;
                 }
                 Modules.visuals.fastGlint.set(n % 2 == 0 ? 1 : 0);

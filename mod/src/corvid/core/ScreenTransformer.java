@@ -68,6 +68,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (transformedName.equals("net.minecraft.entity.DataWatcher")) {
             return dataWatcher(bytes);
         }
+        if (transformedName.equals("net.minecraft.client.renderer.entity.RendererLivingEntity")) {
+            return corpseNames(bytes);
+        }
         if (transformedName.equals("net.minecraft.client.renderer.entity.layers.LayerArmorBase")) {
             return visuals(armorLayer(bytes));
         }
@@ -491,6 +494,41 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             return bytes;
         } catch (Throwable t) {
             System.out.println("[corvid] OptiFine's Reflector events left as they were: " + t);
+            return bytes;
+        }
+    }
+
+    private static byte[] corpseNames(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, 0);
+            int changes = 0;
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (!m.name.equals("func_77043_a")) {
+                    continue;
+                }
+                for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+                    if (insn.getOpcode() == INVOKEVIRTUAL && ((MethodInsnNode) insn).name.equals("func_70005_c_")
+                            && ((MethodInsnNode) insn).desc.equals("()Ljava/lang/String;")) {
+                        MethodInsnNode call = new MethodInsnNode(INVOKESTATIC, "corvid/feature/Watchers", "corpseName",
+                                "(Lnet/minecraft/entity/Entity;)Ljava/lang/String;", false);
+                        m.instructions.set(insn, call);
+                        insn = call;
+                        changes++;
+                    }
+                }
+            }
+            if (changes == 0) {
+                System.out.println("[corvid] RendererLivingEntity not as expected; names looked up as before");
+                return bytes;
+            }
+            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            node.accept(writer);
+            System.out.println("[corvid] Dinnerbone check skips mobs without a name (" + changes + " sites)");
+            return writer.toByteArray();
+        } catch (Throwable t) {
+            System.out.println("[corvid] RendererLivingEntity left as it was: " + t);
             return bytes;
         }
     }
