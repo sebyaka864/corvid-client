@@ -981,7 +981,8 @@ impl App {
     fn browse_page(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         let mut reload = None;
         ui.horizontal_top(|ui| {
-            ui.allocate_ui(egui::vec2(240.0, ui.available_height()), |ui| {
+            // Top-down explicitly: inside horizontal_top the filters would otherwise be laid out side by side.
+            ui.allocate_ui_with_layout(egui::vec2(240.0, ui.available_height()), egui::Layout::top_down(egui::Align::Min), |ui| {
                 egui::ScrollArea::vertical().id_salt("filters").show(ui, |ui| {
                     ui.set_width(232.0);
                     ui.horizontal(|ui| {
@@ -1052,7 +1053,7 @@ impl App {
                 });
             });
             ui.add_space(12.0);
-            ui.vertical(|ui| {
+            ui.allocate_ui_with_layout(ui.available_size(), egui::Layout::top_down(egui::Align::Min), |ui| {
                 ui.horizontal(|ui| {
                     let search = ui.add(egui::TextEdit::singleline(&mut self.query).hint_text(format!("🔍 {}", tr("search")))
                         .desired_width((ui.available_width() - 170.0).max(120.0)));

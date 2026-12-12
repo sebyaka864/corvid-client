@@ -138,6 +138,16 @@ final class SelfTest {
                     pig.setPosition(px - 4.5 + (i % 10), py, pz + 1.5 + (i / 10) * 0.8);
                     w.spawnEntityInWorld(pig);
                 }
+                // Thrown eggs and snowballs hanging in the air in front, 3 to 6 blocks away.
+                for (int i = 0; kind == 4 && i < 12; i++) {
+                    net.minecraft.entity.projectile.EntityThrowable t = i % 2 == 0 ? new net.minecraft.entity.projectile.EntityEgg(w)
+                            : new net.minecraft.entity.projectile.EntitySnowball(w);
+                    // Behind the player (north), away from the walls earlier scenes built; the camera turns to face them.
+                    t.setPosition(px + 1.5 - (i % 6) * 0.6, py + 1.2 + (i / 6) * 0.5, pz - 2.5);
+                    t.motionX = t.motionZ = 0;
+                    t.motionY = 0.3;
+                    w.spawnEntityInWorld(t);
+                }
                 // A lobby: armour stands in front and behind, a third of them named like holograms.
                 for (int i = 0; kind == 3 && i < 1000; i++) {
                     net.minecraft.entity.item.EntityArmorStand stand = new net.minecraft.entity.item.EntityArmorStand(w);
@@ -159,6 +169,19 @@ final class SelfTest {
         });
     }
     private Object profile;
+
+    /** Each thrown egg and snowball on the client: where it is and whether Entity Culling leaves it out. */
+    private void projectiles(String when) {
+        StringBuilder sb = new StringBuilder();
+        for (Object o : mc.theWorld.loadedEntityList) {
+            if (o instanceof net.minecraft.entity.projectile.EntityThrowable) {
+                net.minecraft.entity.Entity e = (net.minecraft.entity.Entity) o;
+                sb.append(String.format(" %s@%.1f,%.1f,%.1f%s", e.getClass().getSimpleName().replace("Entity", ""), e.posX, e.posY, e.posZ,
+                        Modules.visuals.culling.on() && corvid.feature.Culling.hidden(e) ? " culled" : ""));
+            }
+        }
+        System.out.println("[corvid] PROJECTILES " + when + ":" + sb);
+    }
 
     /** A Java Flight Recorder recording sampling every millisecond (-Dcorvid.profile=true only), or null. */
     private static Object profileStart() {
@@ -745,7 +768,64 @@ final class SelfTest {
                 result("hud-no-framebuffers", Failures.count == 0, String.format("the game's framebuffers off, 5 s each: GUI Pre Render"
                         + " %.0f fps (%s), HUD drawn directly %.0f", noFbo[0], pictures, noFbo[1]));
                 break;
-            case 2290: {
+            case 2290:
+            case 2310:
+            case 2330:
+                mc.thePlayer.rotationYaw = 180;
+                scene(4);
+                break;
+            case 2298:
+                screenshot("corvid-eggs.png");
+                projectiles("corvid-eggs.png");
+                break;
+            case 2300:
+                Modules.visuals.itemCache.set(0);
+                break;
+            case 2318:
+                screenshot("corvid-eggs-nocache.png");
+                projectiles("corvid-eggs-nocache.png");
+                break;
+            case 2320:
+                Modules.visuals.itemCache.set(1);
+                Modules.visuals.culling.set(0);
+                break;
+            case 2338:
+                screenshot("corvid-eggs-noculling.png");
+                projectiles("corvid-eggs-noculling.png");
+                break;
+            case 2340:
+                Modules.visuals.culling.set(1);
+                mc.thePlayer.rotationYaw = 0;
+                break;
+            case 2350: {
+                // A biome border along the player's x on the client's chunks: jungle to the left, desert to the right.
+                int bx = (int) Math.floor(mc.thePlayer.posX), cx = bx >> 4, cz = (int) Math.floor(mc.thePlayer.posZ) >> 4;
+                for (int x = cx - 4; x <= cx + 4; x++) {
+                    for (int z = cz - 4; z <= cz + 4; z++) {
+                        byte[] biomes = mc.theWorld.getChunkFromChunkCoords(x, z).getBiomeArray();
+                        for (int i = 0; i < 256; i++) {
+                            biomes[i] = (byte) ((x << 4) + (i & 15) < bx ? 21 : 2);
+                        }
+                    }
+                }
+                mc.thePlayer.rotationPitch = 50;
+                Modules.visuals.biomeBlend.set(0);
+                break;
+            }
+            case 2372:
+                screenshot("corvid-biome-0.png");
+                break;
+            case 2374:
+                Modules.visuals.biomeBlend.set(7);
+                break;
+            case 2396:
+                screenshot("corvid-biome-7.png");
+                break;
+            case 2398:
+                Modules.visuals.biomeBlend.set(2);
+                mc.thePlayer.rotationPitch = 0;
+                break;
+            case 2410: {
                 mc.displayGuiScreen(null);
                 Modules.fullbright.tick();
                 float bright = mc.gameSettings.gammaSetting;

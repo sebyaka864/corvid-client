@@ -267,6 +267,9 @@ public final class OldAnimations extends Module {
             return;
         }
         Item item = stack.getItem();
+        // 1.7 turned the sprite by 180 - yaw where 1.8 turns by -yaw: without the half turn the camera sees its back,
+        // which face culling drops, and thrown eggs, snowballs and pearls vanished.
+        GlStateManager.rotate(180, 0, 1, 0);
         if (item instanceof ItemPotion) {
             int color = item.getColorFromItemStack(stack, 0);
             sprite(mc.getTextureMapBlocks().getAtlasSprite("minecraft:items/potion_overlay"), color);

@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.10.15
+
+### Added
+
+- Biome Blend (Settings → Graphics): how far grass, leaves and water colours blend across biome borders, as a radius in
+  blocks from 0 (hard edges) to 7 (15 × 15, as newer Minecraft's highest). Minecraft 1.8.9 and OptiFine's Smooth
+  Biomes always use 1 (3 × 3); the default here is 2 (5 × 5). Works with and without OptiFine's Custom Colors.
+
+### Fixed
+
+- Thrown eggs, snowballs, ender pearls and splash potions were invisible with Old Animations' 1.7 projectiles: the
+  flat 1.7 sprite faced away from the camera.
+- The loading screen's background is black instead of dark grey.
+- Launcher: Mods → Browse laid its filters out side by side over each other and pushed the results off the window.
+
 ## 0.10.14
 
 ### Fixed

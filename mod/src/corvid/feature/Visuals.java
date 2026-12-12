@@ -63,6 +63,7 @@ public final class Visuals extends Module {
     public final Setting fastGlint = add(Setting.bool("fastglint", "Single Pass Armor Glint", false));
     public final Setting culling = add(Setting.bool("culling", "Entity Culling", true));
     public final Setting fastTags = add(Setting.bool("fasttags", "Batched Name Tags", true));
+    public final Setting biomeBlend = add(Setting.number("biomeblend", "Biome Blend (radius in blocks; 1 is Minecraft's own)", 2, 0, 7, 1));
     public final Setting fpsPreset = add(Setting.bool("fpspreset", "Optimized Video Settings", false));
     private Boolean presetWas;
     private final java.util.Map<String, Boolean> beforePreset = new java.util.HashMap<String, Boolean>();
@@ -141,7 +142,8 @@ public final class Visuals extends Module {
     /** Hidden blocks are left out when chunks are built, so changing them rebuilds what you see. */
     @Override
     public void tick() {
-        String now = "" + tallGrass.on() + doubleGrass.on() + flowers.on() + doubleFlowers.on() + fences.on() + gates.on();
+        BiomeBlend.radius = (int) biomeBlend.get();
+        String now = "" + tallGrass.on() + doubleGrass.on() + flowers.on() + doubleFlowers.on() + fences.on() + gates.on() + "/" + BiomeBlend.radius;
         if (blocks != null && !blocks.equals(now) && mc.renderGlobal != null) {
             mc.renderGlobal.loadRenderers();
         }

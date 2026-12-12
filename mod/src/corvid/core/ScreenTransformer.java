@@ -15,6 +15,7 @@ import org.objectweb.asm.tree.JumpInsnNode;
 import org.objectweb.asm.tree.LdcInsnNode;
 import org.objectweb.asm.tree.LabelNode;
 import org.objectweb.asm.tree.MethodInsnNode;
+import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.TypeInsnNode;
 import org.objectweb.asm.tree.IntInsnNode;
 import org.objectweb.asm.tree.MethodNode;
@@ -240,7 +241,7 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             "net.minecraft.client.renderer.entity.Render", "net.minecraft.client.renderer.RenderGlobal",
             "net.minecraft.client.renderer.entity.layers.LayerArmorBase", "net.minecraft.client.renderer.entity.RenderItem",
             "net.minecraft.client.renderer.GlStateManager", "net.minecraft.tileentity.TileEntitySkull",
-            "net.minecraft.client.resources.SkinManager"));
+            "net.minecraft.client.resources.SkinManager", "net.minecraft.world.biome.BiomeColorHelper", "net.optifine.CustomColors"));
 
     /** The Graphics page's hiding (corvid.feature.Visuals): an early return where each thing is drawn or added. */
     private static byte[] visuals(byte[] bytes) {
@@ -358,6 +359,14 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                     test.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/Visuals", "itemModel", "(Lnet/minecraft/client/renderer/entity/RenderItem;"
                             + "Lnet/minecraft/client/resources/model/IBakedModel;ILnet/minecraft/item/ItemStack;)Z", false));
                     returnIf(m, test, self, "net/minecraft/client/resources/model/IBakedModel", INTEGER, "net/minecraft/item/ItemStack");
+                    changes++;
+                } else if (is(m, "func_180285_a", "getColorAtPos", "(Lnet/minecraft/world/IBlockAccess;Lnet/minecraft/util/BlockPos;Lnet/minecraft/world/biome/BiomeColorHelper$ColorResolver;)I")
+                        && self.equals("net/minecraft/world/biome/BiomeColorHelper")) {
+                    m.instructions.insert(blend(0, 1, 2, "vanilla", m.desc));
+                    changes++;
+                } else if (m.name.equals("getSmoothColorMultiplier") && self.equals("net/optifine/CustomColors")
+                        && Type.getArgumentTypes(m.desc).length == 5 && Type.getReturnType(m.desc) == Type.INT_TYPE) {
+                    m.instructions.insert(blend(1, 2, 3, "optifine", m.desc));
                     changes++;
                 } else if (is(m, "func_174884_b", "updateGameProfile", "(Lcom/mojang/authlib/GameProfile;)Lcom/mojang/authlib/GameProfile;")
                         && self.equals("net/minecraft/tileentity/TileEntitySkull")) {
@@ -479,6 +488,33 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         list.add(vanilla);
         list.add(new FrameNode(F_NEW, locals.length, locals, 0, new Object[0]));
         m.instructions.insert(list);
+    }
+
+    /**
+     * Biome Blend's hook at the top of a static colour method: (access, pos, colour source) from these argument
+     * slots go to BiomeBlend, and anything but VANILLA is returned at once.
+     */
+    private static InsnList blend(int access, int pos, int source, String name, String desc) {
+        InsnList list = new InsnList();
+        LabelNode vanilla = new LabelNode();
+        list.add(new VarInsnNode(ALOAD, access));
+        list.add(new VarInsnNode(ALOAD, pos));
+        list.add(new VarInsnNode(ALOAD, source));
+        list.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/BiomeBlend", name,
+                "(Lnet/minecraft/world/IBlockAccess;Lnet/minecraft/util/BlockPos;Ljava/lang/Object;)I", false));
+        list.add(new InsnNode(DUP));
+        list.add(new LdcInsnNode(Integer.MIN_VALUE));
+        list.add(new JumpInsnNode(IF_ICMPEQ, vanilla));
+        list.add(new InsnNode(IRETURN));
+        list.add(vanilla);
+        Type[] args = Type.getArgumentTypes(desc);
+        Object[] locals = new Object[args.length];
+        for (int i = 0; i < args.length; i++) {
+            locals[i] = args[i].getInternalName();
+        }
+        list.add(new FrameNode(F_NEW, locals.length, locals, 1, new Object[] {INTEGER}));
+        list.add(new InsnNode(POP));
+        return list;
     }
 
     private static boolean is(MethodNode m, String srg, String name, String desc) {

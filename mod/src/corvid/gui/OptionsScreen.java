@@ -153,6 +153,7 @@ public class OptionsScreen extends GuiScreen {
                                 "graphics", "fastglint"),
                         setting("Entity Culling", "mobs, items and chests behind walls are not drawn", "graphics", "culling"),
                         setting("Batched Name Tags", "every name tag and hologram drawn at once", "graphics", "fasttags"),
+                        setting("Biome Blend", "how far grass, leaves and water blend between biomes (1 = Minecraft's own)", "graphics", "biomeblend"),
                         setting("GUI Pre Render", "the whole HUD (hotbar, chat, scoreboard, modules) is redrawn only at its refresh rate",
                                 "graphics", "hudcache"),
                         setting("HUD Refresh Rate", "graphics", "hudrate"),
