@@ -44,8 +44,14 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (transformedName.equals("net.minecraft.client.renderer.entity.layers.LayerArmorBase")) {
             return armorLayer(bytes);
         }
+        if (VISUALS.contains(transformedName)) {
+            bytes = visuals(bytes);
+        }
         if (OLD.contains(transformedName)) {
             return oldAnimations(transformedName, bytes);
+        }
+        if (VISUALS.contains(transformedName)) {
+            return bytes;
         }
         boolean forgeButton = transformedName.equals("net.minecraftforge.fml.client.config.GuiButtonExt");
         if (transformedName.equals("net.minecraft.client.LoadingScreenRenderer")) {
@@ -118,6 +124,19 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                     begin.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/HdFont", "begin", "(L" + FONT + ";I)I", false));
                     begin.add(new VarInsnNode(ISTORE, 4));
                     m.instructions.insert(begin);
+                    changes++;
+                }
+                if (font && m.name.equals("getCharWidthFloat") && m.desc.equals("(C)F")) {
+                    // OptiFine measures text with its own float widths; without this, text drawn in Corvid's font is
+                    // centred by Minecraft's widths and sits off to one side.
+                    InsnList hook = fontWidthHook();
+                    for (AbstractInsnNode insn : hook.toArray()) {
+                        if (insn.getOpcode() == IRETURN) {
+                            hook.insertBefore(insn, new InsnNode(I2F));
+                            hook.set(insn, new InsnNode(FRETURN));
+                        }
+                    }
+                    m.instructions.insert(hook);
                     changes++;
                 }
                 if (font && m.name.equals("func_78263_a") && m.desc.equals("(C)I")) {
@@ -208,6 +227,86 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             "net.minecraft.client.renderer.InventoryEffectRenderer", "net.minecraftforge.client.GuiIngameForge",
             "net.minecraft.client.renderer.entity.RenderItem", "net.minecraft.client.renderer.entity.RenderSnowball",
             "net.minecraft.client.model.ModelBiped"));
+
+    private static final java.util.Set<String> VISUALS = new java.util.HashSet<String>(java.util.Arrays.asList(
+            "net.minecraft.client.renderer.BlockRendererDispatcher", "net.minecraft.client.renderer.entity.RenderManager",
+            "net.minecraft.client.renderer.entity.layers.LayerArrow", "net.minecraft.client.renderer.tileentity.TileEntityRendererDispatcher",
+            "net.minecraft.client.particle.EffectRenderer", "net.minecraft.client.renderer.tileentity.RenderItemFrame"));
+
+    /** The Graphics page's hiding (corvid.feature.Visuals): an early return where each thing is drawn or added. */
+    private static byte[] visuals(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, ClassReader.EXPAND_FRAMES);
+            String self = node.name;
+            int changes = 0;
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (is(m, "func_175018_a", "renderBlock", "(Lnet/minecraft/block/state/IBlockState;Lnet/minecraft/util/BlockPos;"
+                        + "Lnet/minecraft/world/IBlockAccess;Lnet/minecraft/client/renderer/WorldRenderer;)Z")) {
+                    hideIf(m, "block", "(Lnet/minecraft/block/state/IBlockState;)Z", 1, true, self, "net/minecraft/block/state/IBlockState",
+                            "net/minecraft/util/BlockPos", "net/minecraft/world/IBlockAccess", "net/minecraft/client/renderer/WorldRenderer");
+                    changes++;
+                } else if (is(m, "func_147939_a", "doRenderEntity", "(Lnet/minecraft/entity/Entity;DDDFFZ)Z")) {
+                    hideIf(m, "entity", "(Lnet/minecraft/entity/Entity;)Z", 1, true, self, "net/minecraft/entity/Entity", DOUBLE, DOUBLE,
+                            DOUBLE, FLOAT, FLOAT, INTEGER);
+                    changes++;
+                } else if (is(m, "func_177141_a", "doRenderLayer", "(Lnet/minecraft/entity/EntityLivingBase;FFFFFFF)V")) {
+                    hideIf(m, "stuckArrows", "()Z", -1, false, self, "net/minecraft/entity/EntityLivingBase", FLOAT, FLOAT, FLOAT,
+                            FLOAT, FLOAT, FLOAT, FLOAT);
+                    changes++;
+                } else if (is(m, "func_178469_a", "renderTileEntityAt", "(Lnet/minecraft/tileentity/TileEntity;DDDFI)V")) {
+                    hideIf(m, "tileEntity", "(Lnet/minecraft/tileentity/TileEntity;)Z", 1, false, self,
+                            "net/minecraft/tileentity/TileEntity", DOUBLE, DOUBLE, DOUBLE, FLOAT, INTEGER);
+                    changes++;
+                } else if (is(m, "func_78873_a", "addEffect", "(Lnet/minecraft/client/particle/EntityFX;)V")) {
+                    hideIf(m, "particle", "(Lnet/minecraft/client/particle/EntityFX;)Z", 1, false, self,
+                            "net/minecraft/client/particle/EntityFX");
+                    changes++;
+                } else if (is(m, "func_180533_a", "addBlockDestroyEffects", "(Lnet/minecraft/util/BlockPos;Lnet/minecraft/block/state/IBlockState;)V")) {
+                    hideIf(m, "breaking", "()Z", -1, false, self, "net/minecraft/util/BlockPos", "net/minecraft/block/state/IBlockState");
+                    changes++;
+                } else if (is(m, "func_180532_a", "addBlockHitEffects", "(Lnet/minecraft/util/BlockPos;Lnet/minecraft/util/EnumFacing;)V")) {
+                    hideIf(m, "breaking", "()Z", -1, false, self, "net/minecraft/util/BlockPos", "net/minecraft/util/EnumFacing");
+                    changes++;
+                } else if (is(m, "func_82402_b", "renderItem", "(Lnet/minecraft/entity/item/EntityItemFrame;)V")) {
+                    hideIf(m, "frameItem", "(Lnet/minecraft/entity/item/EntityItemFrame;)Z", 1, false, self,
+                            "net/minecraft/entity/item/EntityItemFrame");
+                    changes++;
+                }
+            }
+            if (changes == 0) {
+                return bytes;
+            }
+            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            node.accept(writer);
+            System.out.println("[corvid] graphics options in " + node.name + " (" + changes + ")");
+            return writer.toByteArray();
+        } catch (RuntimeException e) {
+            System.out.println("[corvid] graphics options skipped: " + e);
+            return bytes;
+        }
+    }
+
+    /** {@code if (Visuals.<test>(arg)) return [false];} at the start of m; arg is a local slot, or -1 for none. */
+    private static void hideIf(MethodNode m, String test, String desc, int arg, boolean returnsBoolean, Object... locals) {
+        InsnList list = new InsnList();
+        if (arg >= 0) {
+            list.add(new VarInsnNode(ALOAD, arg));
+        }
+        list.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/Visuals", test, desc, false));
+        LabelNode vanilla = new LabelNode();
+        list.add(new JumpInsnNode(IFEQ, vanilla));
+        if (returnsBoolean) {
+            list.add(new InsnNode(ICONST_0));
+            list.add(new InsnNode(IRETURN));
+        } else {
+            list.add(new InsnNode(RETURN));
+        }
+        list.add(vanilla);
+        list.add(new FrameNode(F_NEW, locals.length, locals, 0, new Object[0]));
+        m.instructions.insert(list);
+    }
 
     private static boolean is(MethodNode m, String srg, String name, String desc) {
         return (m.name.equals(srg) || m.name.equals(name)) && m.desc.equals(desc);
@@ -301,15 +400,6 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                             break;
                         }
                     }
-                } else if (m.name.equals("renderTitle") && m.desc.equals("(IIF)V")) {
-                    for (AbstractInsnNode insn : m.instructions.toArray()) {
-                        if (insn instanceof LdcInsnNode && (Float.valueOf(4.0f).equals(((LdcInsnNode) insn).cst)
-                                || Float.valueOf(2.0f).equals(((LdcInsnNode) insn).cst))) {
-                            m.instructions.insert(insn, call("titleScale", "(F)F"));
-                        }
-                    }
-                    returnIf(m, call("hideTitles", "()Z"), self, INTEGER, INTEGER, FLOAT);
-                    changes++;
                 } else if (is(m, "func_175040_a", "renderItemModelTransform", "(Lnet/minecraft/item/ItemStack;"
                         + "Lnet/minecraft/client/resources/model/IBakedModel;Lnet/minecraft/client/renderer/block/model/ItemCameraTransforms$TransformType;)V")) {
                     for (AbstractInsnNode insn : m.instructions.toArray()) {

@@ -125,7 +125,7 @@ public class SettingsScreen extends GuiScreen {
         Draw.panel(left, top, left + panelW, top + panelH);
         int accent = Draw.accent();
         Draw.text(module.name, left + 10, top + 11, Draw.TEXT);
-        Draw.toggle(left + panelW - 30, top + 10, module.enabled());
+        Draw.toggle(module, left + panelW - 30, top + 10, module.enabled());
         Draw.rect(left + 8, top + 25, left + panelW - 8, top + 26, 0x30FFFFFF);
         int scaleFactor = new ScaledResolution(mc).getScaleFactor();
         GL11.glEnable(GL11.GL_SCISSOR_TEST);
@@ -147,7 +147,7 @@ public class SettingsScreen extends GuiScreen {
                     Draw.TEXT);
             switch (s.kind) {
                 case BOOLEAN:
-                    Draw.toggle(cx + 94, y + 5, s.on());
+                    Draw.toggle(s, cx + 94, y + 5, s.on());
                     break;
                 case CHOICE:
                     String value = s.display();

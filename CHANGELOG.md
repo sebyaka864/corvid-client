@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.9.7
+
+### Fixed
+
+- Text in Corvid's font was off-centre with OptiFine (title screen buttons, the splash, Keystrokes letters, notes next
+  to settings): OptiFine measures text with its own widths, and now uses the font's.
+- A server's title (big text mid-screen) no longer stays on screen after you leave for singleplayer.
+
+### Changed
+
+- The Right Shift menu and Corvid Options sit in a window with room above and below.
+- Switches slide and fade, and mod cards light up smoothly on hover.
+- Rounded Chat is square on the left and rounded on the right.
+- The hotbar has no glow and a thin edge; the selected slot is framed inside its own square.
+- Settings hold only settings now; mods stay in the Mods tab. New settings: Disable Scroll Wheel, Mod Text Shadow,
+  Centered Potion Inventory, and on the Graphics page hiding tall grass, double tall grass, flowers, double tall
+  flowers, fences and walls, fence gates, skulls, armor stands, item frames, maps in item frames, stuck arrows, ground
+  arrows, the mob in spawners, lava particles and block break particles. All only on your own screen.
+
+### Removed
+
+- The Titles option of Old Animations.
+
 ## 0.9.6
 
 ### Changed

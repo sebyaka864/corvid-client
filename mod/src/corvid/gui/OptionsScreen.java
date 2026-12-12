@@ -113,23 +113,27 @@ public class OptionsScreen extends GuiScreen {
         List<Row> list = new ArrayList<Row>();
         switch (i) {
             case 0:
-                add(list, heading("General"), module("Reconnect Button", "reconnect"),
-                        setting("Hide Mods in F3", "hud", "hideInF3"), module("Copy Screenshots to Clipboard", "clipboard"),
-                        module("Toggle Sprint", "togglesprint"));
-                add(list, heading("Font"), module("Corvid Font", "hdfont"), setting("Font", "hdfont", "font"),
-                        setting("Bold", "hdfont", "bold"), setting("Font Size", "hdfont", "size"));
+                add(list, heading("General"), setting("Hide Mods in F3", "hud", "hideInF3"),
+                        setting("Disable Scroll Wheel", "hotbar keeps its slot", "graphics", "noscroll"));
+                add(list, heading("Mods"), setting("Mod Text Shadow", "hud", "textshadow"), setting("Font", "hdfont", "font"),
+                        setting("Bold Font", "hdfont", "bold"), setting("Font Size", "hdfont", "size"));
                 break;
             case 1:
-                add(list, heading("Render Options"), module("Fullbright", "fullbright"), module("Low Fire", "lowfire"),
-                        module("Hide Achievements", "hideachievements"), module("Weather Changer", "weather"),
-                        module("Time Changer", "time"), module("Fog", "fog"), module("Motion Blur", "motionblur"),
-                        module("Old Animations", "oldanimations"));
-                add(list, heading("Unfocused FPS"), module("Limit Unfocused FPS", "backgroundfps"),
-                        setting("Unfocused FPS Limit", "backgroundfps", "limit"));
+                add(list, heading("Render Options"), setting("Centered Potion Inventory", "with Old Animations on", "oldanimations", "inventory"),
+                        setting("Hide Block Break Particles", "graphics", "breaking"), setting("Hide Lava Particles", "graphics", "lava"),
+                        setting("Unfocused FPS Limit", "with Background FPS on", "backgroundfps", "limit"));
+                add(list, heading("Visuals"), setting("Hide Tall Grass", "graphics", "tallgrass"),
+                        setting("Hide Double Tall Grass", "graphics", "doublegrass"), setting("Hide Flowers", "graphics", "flowers"),
+                        setting("Hide Double Tall Flowers", "graphics", "doubleflowers"),
+                        setting("Hide Fences and Walls", "graphics", "fences"), setting("Hide Fence Gates", "graphics", "gates"),
+                        setting("Hide Skulls", "graphics", "skulls"), setting("Hide Armor Stands", "graphics", "armorstands"),
+                        setting("Hide Item Frames", "graphics", "itemframes"), setting("Hide Maps in Item Frames", "graphics", "maps"),
+                        setting("Hide Stuck Arrows", "graphics", "stuckarrows"), setting("Hide Ground Arrows", "graphics", "groundarrows"),
+                        setting("Hide Mob in Spawner", "graphics", "spawnermob"));
                 break;
             default:
                 add(list, heading("Menus"), setting("Corvid Title Screen and Backgrounds", "theme", "menus"),
-                        module("Menu Background Blur", "menublur"), key("Mod Menu Keybind", Keys.menu),
+                        key("Mod Menu Keybind", Keys.menu),
                         key("HUD Editor Keybind", Keys.hudEditor),
                         setting("Enhanced Mod Sorting", "enabled modules first", "theme", "sorting"),
                         setting("Themed Buttons", "theme", "buttons"), setting("Accent Colour", "theme", "hue"),
@@ -197,6 +201,7 @@ public class OptionsScreen extends GuiScreen {
 
     @Override
     public void initGui() {
+        window.fit(this);
         Keyboard.enableRepeatEvents(true);
         String old = search == null ? "" : search.getText();
         search = Header.search(width, old);
@@ -229,11 +234,28 @@ public class OptionsScreen extends GuiScreen {
         return Math.round((1 - Draw.ease(opened, 200)) * 10);
     }
 
+    private final Window window = new Window();
+
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
+        if (mc.theWorld == null) {
+            int w = width, h = height;
+            width = window.fullWidth;
+            height = window.fullHeight;
+            drawDefaultBackground();
+            width = w;
+            height = h;
+        }
+        window.begin(this, mc.theWorld != null, 1);
+        try {
+            drawWindow(mouseX - window.x, mouseY - window.y, partialTicks);
+        } finally {
+            window.end();
+        }
+    }
+
+    private void drawWindow(int mouseX, int mouseY, float partialTicks) {
         build();
-        drawDefaultBackground();
-        Render.gradient(0, 0, width, height, mc.theWorld != null ? 0xC0000000 : 0x70000000, mc.theWorld != null ? 0xE0000000 : 0xA0000000);
         int accent = Draw.accent(), a = animTop();
         GlStateManager.pushMatrix();
         GlStateManager.translate(0, a, 0);
@@ -322,10 +344,10 @@ public class OptionsScreen extends GuiScreen {
                 Draw.outline(x + w - 25, y + 1, x + w - 5, y + 16, picker != null && picker.setting == r.setting ? accent : 0x60FFFFFF);
             } else {
                 boolean on = r.module != null ? r.module.enabled() : r.setting.on();
-                Draw.toggle(x + 4, y + 4, on);
+                Draw.toggle(r.module != null ? r.module : r.setting, x + 4, y + 4, on);
                 Draw.text(r.label, x + 30, y + 5, Draw.TEXT);
                 if (r.note != null) {
-                    Draw.small(r.note, x + 34 + Draw.width(r.label), y + 6, Draw.WEAK);
+                    Draw.small(r.note, x + 38 + Draw.width(r.label), y + 6, Draw.WEAK);
                 }
             }
         }
@@ -394,7 +416,7 @@ public class OptionsScreen extends GuiScreen {
     private void scissor(int x, int y, int w, int h) {
         int scale = new ScaledResolution(mc).getScaleFactor();
         GL11.glEnable(GL11.GL_SCISSOR_TEST);
-        GL11.glScissor(x * scale, mc.displayHeight - (y + h) * scale, w * scale, Math.max(0, h) * scale);
+        GL11.glScissor((x + window.x) * scale, mc.displayHeight - (y + window.y + h) * scale, w * scale, Math.max(0, h) * scale);
     }
 
     private void click() {
@@ -409,6 +431,8 @@ public class OptionsScreen extends GuiScreen {
 
     @Override
     protected void mouseClicked(int mouseX, int mouseY, int button) {
+        mouseX -= window.x;
+        mouseY -= window.y;
         mouseY -= animTop();
         if (picker != null) {
             if (picker.click(mouseX, mouseY)) {
@@ -508,6 +532,8 @@ public class OptionsScreen extends GuiScreen {
 
     @Override
     protected void mouseClickMove(int mouseX, int mouseY, int button, long time) {
+        mouseX -= window.x;
+        mouseY -= window.y;
         if (picker != null) {
             picker.drag(mouseX, mouseY - animTop());
         }
@@ -518,6 +544,8 @@ public class OptionsScreen extends GuiScreen {
 
     @Override
     protected void mouseReleased(int mouseX, int mouseY, int state) {
+        mouseX -= window.x;
+        mouseY -= window.y;
         if (picker != null) {
             picker.release();
         }
@@ -571,7 +599,15 @@ public class OptionsScreen extends GuiScreen {
 
     @Override
     public void handleMouseInput() {
-        super.handleMouseInput();
+        int w = width, h = height;
+        width = window.fullWidth;
+        height = window.fullHeight;
+        try {
+            super.handleMouseInput();
+        } finally {
+            width = w;
+            height = h;
+        }
         int wheel = Mouse.getEventDWheel();
         if (wheel != 0) {
             int max = profiles && profilePage == 0 ? Math.max(0, cardY(saved.size() - 1) + scroll + CARD_H - HEADER - contentH()) : maxScroll();

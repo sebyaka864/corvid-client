@@ -24,11 +24,11 @@ public final class Hotbar {
         EntityPlayer player = (EntityPlayer) mc.getRenderViewEntity();
         int middle = res.getScaledWidth() / 2, bottom = res.getScaledHeight();
         Theme theme = Modules.theme;
-        theme.panel(middle - 91, bottom - 22, middle + 91, bottom);
+        theme.bar(middle - 91, bottom - 22, middle + 91, bottom);
         int x = middle - 91 + player.inventory.currentItem * 20;
         int accent = theme.accent();
-        Render.box(x + 1, bottom - 21, x + 21, bottom - 1, Render.withAlpha(accent, 40), Render.withAlpha(accent, 110), theme.round());
-        Render.outline(x, bottom - 22, x + 22, bottom, accent, theme.round());
+        Render.box(x + 2, bottom - 20, x + 20, bottom - 2, Render.withAlpha(accent, 30), Render.withAlpha(accent, 80), theme.round());
+        Render.outline(x + 2, bottom - 20, x + 20, bottom - 2, Render.withAlpha(accent, 200), theme.round());
         GlStateManager.enableRescaleNormal();
         GlStateManager.enableBlend();
         GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);

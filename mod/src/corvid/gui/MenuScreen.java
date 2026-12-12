@@ -42,6 +42,7 @@ public class MenuScreen extends GuiScreen {
 
     @Override
     public void initGui() {
+        window.fit(this);
         Keyboard.enableRepeatEvents(true);
         search = Header.search(width, search == null ? "" : search.getText());
         int min = small ? 92 : 78;
@@ -70,6 +71,9 @@ public class MenuScreen extends GuiScreen {
         String query = search == null ? "" : search.getText().trim().toLowerCase();
         shown = new ArrayList<Module>();
         for (Module m : Modules.all) {
+            if (!m.listed) {
+                continue;
+            }
             boolean inTab = tab.equals("All") || m.category.equals(tab);
             boolean matches = query.isEmpty() || m.name.toLowerCase().contains(query)
                     || m.description.toLowerCase().contains(query);
@@ -130,13 +134,29 @@ public class MenuScreen extends GuiScreen {
         return Header.TOP + 14 + i * 19;
     }
 
+    private final Window window = new Window();
+
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
+        if (mc.theWorld == null) {
+            int w = width, h = height;
+            width = window.fullWidth;
+            height = window.fullHeight;
+            drawDefaultBackground();
+            width = w;
+            height = h;
+        }
+        window.begin(this, mc.theWorld != null, 1);
+        try {
+            drawWindow(mouseX - window.x, mouseY - window.y, partialTicks);
+        } finally {
+            window.end();
+        }
+    }
+
+    private void drawWindow(int mouseX, int mouseY, float partialTicks) {
         float in = Draw.ease(opened, 200);
         int a = Math.round((1 - in) * 10);
-        drawDefaultBackground();
-        Render.gradient(0, 0, width, height, mc.theWorld != null ? 0xC0000000 : 0x70000000,
-                mc.theWorld != null ? 0xE0000000 : 0xA0000000);
         GlStateManager.pushMatrix();
         GlStateManager.translate(0, a, 0);
         mouseY -= a;
@@ -165,19 +185,19 @@ public class MenuScreen extends GuiScreen {
                 continue;
             }
             Module m = shown.get(i);
-            boolean hover = i == hovered;
-            Render.box(x, y, x + cardW, y + h, hover ? 0x58FFFFFF : 0x40000000, hover ? 0x48FFFFFF : 0x50000000, true);
-            Render.outline(x, y, x + cardW, y + h, hover ? Render.alpha(accent, 0.9f)
-                    : m.enabled() ? Render.alpha(accent, 0.35f) : 0x20FFFFFF, true);
+            float hover = Draw.motion(m.name, i == hovered);
+            Render.box(x, y, x + cardW, y + h, Render.mix(0x40000000, 0x58FFFFFF, hover), Render.mix(0x50000000, 0x48FFFFFF, hover), true);
+            Render.outline(x, y, x + cardW, y + h, Render.mix(m.enabled() ? Render.alpha(accent, 0.35f) : 0x20FFFFFF,
+                    Render.alpha(accent, 0.9f), hover), true);
             if (small) {
                 Draw.text(Draw.fit(m.name, cardW - 40), x + 6, y + 9, Draw.TEXT);
-                Draw.toggle(x + cardW - 28, y + 7, m.enabled());
+                Draw.toggle(m, x + cardW - 28, y + 7, m.enabled());
                 continue;
             }
             Draw.centered(Draw.fit(m.name, cardW - 6), x + cardW / 2, y + 5, Draw.TEXT);
             int size = Math.max(16, Math.min(32, h - 44)), cy = y + 16 + (h - 36) / 2;
             Icons.draw(m.id, x + cardW / 2, cy, size);
-            Draw.toggle(x + cardW / 2 - 10, y + h - 17, m.enabled());
+            Draw.toggle(m, x + cardW / 2 - 10, y + h - 17, m.enabled());
         }
         if (shown.isEmpty()) {
             Draw.text("Nothing matches \"" + search.getText() + "\"", listX(), Header.TOP + 4, Draw.WEAK);
@@ -200,7 +220,7 @@ public class MenuScreen extends GuiScreen {
     private void scissor(int x, int y, int w, int h) {
         int scale = new ScaledResolution(mc).getScaleFactor();
         GL11.glEnable(GL11.GL_SCISSOR_TEST);
-        GL11.glScissor(x * scale, mc.displayHeight - (y + h) * scale, w * scale, Math.max(0, h) * scale);
+        GL11.glScissor((x + window.x) * scale, mc.displayHeight - (y + window.y + h) * scale, w * scale, Math.max(0, h) * scale);
     }
 
     private void click() {
@@ -209,6 +229,8 @@ public class MenuScreen extends GuiScreen {
 
     @Override
     protected void mouseClicked(int mouseX, int mouseY, int button) {
+        mouseX -= window.x;
+        mouseY -= window.y;
         mouseY -= Math.round((1 - Draw.ease(opened, 200)) * 10);
         search.mouseClicked(mouseX, mouseY, button);
         int h = Header.at(width, mouseX, mouseY);
@@ -249,7 +271,15 @@ public class MenuScreen extends GuiScreen {
 
     @Override
     public void handleMouseInput() {
-        super.handleMouseInput();
+        int w = width, h = height;
+        width = window.fullWidth;
+        height = window.fullHeight;
+        try {
+            super.handleMouseInput();
+        } finally {
+            width = w;
+            height = h;
+        }
         int wheel = Mouse.getEventDWheel();
         if (wheel != 0) {
             scroll = MathHelper.clamp_int(scroll - Integer.signum(wheel) * (cardH() + GAP), 0, maxScroll());

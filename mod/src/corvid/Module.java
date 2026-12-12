@@ -15,6 +15,8 @@ public abstract class Module {
     public final List<Setting> settings = new ArrayList<Setting>();
     /** The menu's tab: HUD, PvP, Visual, Chat or Utility. */
     public String category = "Utility";
+    /** False for a module that only holds settings shown elsewhere (Corvid Options): kept out of the mod menu. */
+    public boolean listed = true;
     private boolean enabled;
     final boolean enabledByDefault;
     /** Set when this module is a part of another (the Chat module): it is on when that one is on and its switch is. */

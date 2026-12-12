@@ -129,6 +129,12 @@ public final class Theme extends Module {
         Render.outline(x1, y1, x2, y2, Render.alpha(accent(), (float) outline.get() / 100), round());
     }
 
+    /** A panel without the glow, for the hotbar: a thin edge that stays inside its own bounds. */
+    public void bar(int x1, int y1, int x2, int y2) {
+        Render.box(x1, y1, x2, y2, opacity(backgroundTop(), panelOpacity), opacity(backgroundBottom(), panelOpacity), round());
+        Render.outline(x1, y1, x2, y2, Render.alpha(accent(), (float) outline.get() / 200), round());
+    }
+
     /** A button in the theme. */
     public void button(FontRenderer font, int x, int y, int w, int h, boolean hover, boolean active, String text) {
         int accent = active ? accent() : 0xFF5A5A62;

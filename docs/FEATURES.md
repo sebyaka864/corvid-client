@@ -89,7 +89,7 @@ in `config/corvid.json`. The keys are under **Corvid** in Controls.
 | Low Fire | The fire on your screen when you burn sits lower, so it covers less | |
 | Cape | A cape on yourself that only you see: Corvid's, or your own `config/corvid/cape.png` (64x32). Needs Skin Customization → Cape on | |
 | Hide Achievements | No achievement pop-ups in the corner | |
-| Old Animations | 1.7's look, each a switch: item and fishing rod positions, block hitting, swinging while eating, drinking or drawing a bow, always swing (punch while using an item), item switching, the third-person sword blocking pose, thrown potions, pearls and snowballs as flat pictures, hit tint on armour, the enchant glint's colour, smooth sneaking, hitboxes without the eye and look lines, a centered inventory with effects, hearts that blink only when hurt, titles normal, small or hidden, and hurt shake (none, or 0 to 200%). Holding items in the left hand too. Only what you see; nothing extra is sent | |
+| Old Animations | 1.7's look, each a switch: item and fishing rod positions, block hitting, swinging while eating, drinking or drawing a bow, always swing (punch while using an item), item switching, the third-person sword blocking pose, thrown potions, pearls and snowballs as flat pictures, hit tint on armour, the enchant glint's colour, smooth sneaking, hitboxes without the eye and look lines, a centered inventory with effects, hearts that blink only when hurt, and hurt shake (none, or 0 to 200%). Holding items in the left hand too. Only what you see; nothing extra is sent | |
 | Custom Font | Smooth text everywhere Minecraft writes (menus, chat, HUD, nametags, signs, books). By default Corvid's font (Montserrat, a clean rounded sans); or Segoe UI, Arial, Verdana, Tahoma, Calibri, Consolas; or **Custom**: any `.ttf`/`.otf` you put in `config/corvid/fonts` (type its name, or leave the field empty for the first one there) or the name of any font installed on your computer. Bold, size. Off: Minecraft's pixel font. Characters Minecraft draws from its Unicode pages, and the Unicode font option, stay as they were | yes |
 | Chat | Everything for chat in one module, each part a switch with its options under it: **Rounded** (one panel with rounded corners: opacity, corner size, padding, accent line, text shadow; on), **Timestamps** (`[HH:mm]`, optionally seconds), **Compact** (the same message again shows as (x2), (x3); on), **Mentions** (your name gets a coloured mark and a sound), **Filter** (hides messages with words you list; optionally join and leave messages), **Toggle** (a key hides chat and shows it again; on), **Copy** (with chat open, Ctrl + left click copies a line; on) | yes |
 
@@ -146,3 +146,11 @@ one line and stack trace in the log; the game goes on. Removing the jar leaves m
 screen, the pause menu and the theme (screenshots `corvid-*.png` in `screenshots`), checks the menu blur, themed
 buttons, toggle sprint, zoom, compact chat, mentions, static FOV, stopwatch, chat filter, waypoints, fullbright and
 the config file, prints `[corvid] RESULT name PASS/FAIL` lines and quits.
+
+## Graphics settings
+
+Corvid Options → Settings → Graphics hides things only on your own screen: tall grass, double tall grass, flowers,
+double tall flowers, fences and walls, fence gates, skulls, armor stands, item frames, maps in item frames, arrows stuck
+in players and mobs, arrows on the ground, the mob turning in a spawner, lava particles and block break particles.
+The world itself is unchanged (a hidden fence still blocks you). General has Disable Scroll Wheel, which keeps the
+hotbar slot while you scroll in game.

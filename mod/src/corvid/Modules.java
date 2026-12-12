@@ -131,6 +131,7 @@ public final class Modules {
     public static final HdFont hdFont = new HdFont();
     public static final LowFire lowFire = new LowFire();
     public static final BossBar bossBar = new BossBar();
+    public static final corvid.feature.Visuals visuals = new corvid.feature.Visuals();
 
     public static final List<Module> all = Collections.unmodifiableList(new ArrayList<Module>(java.util.Arrays.asList(
             style, new FpsHud(), new CpsHud(), new KeystrokesHud(), new ArmorHud(), new PotionHud(), new CoordinatesHud(),
@@ -142,7 +143,7 @@ public final class Modules {
             new Cape(), new HideAchievements(),
             toggleSprint, oldAnimations, hdFont, zoom, staticFov, crosshair, outline, particles, theme, menuBlur, motionBlur, fullbright,
             cleanScreen, damageTint, tntTimer, time, weather, chat,
-            shareCoordinates, nickHider, waypoints, durability, clipboard, new DeathPosition(), new BackgroundFps(), discord)));
+            shareCoordinates, nickHider, waypoints, durability, clipboard, new DeathPosition(), new BackgroundFps(), discord, visuals)));
 
     static {
         for (HudModule h : hud()) {

@@ -236,6 +236,8 @@ public final class Events {
         }
         if (event.dwheel != 0 && Modules.zoom.scroll(event.dwheel)) {
             event.setCanceled(true);
+        } else if (event.dwheel != 0 && event.button < 0 && Modules.visuals.noScroll.on() && mc.currentScreen == null) {
+            event.setCanceled(true);
         }
     }
 
@@ -277,6 +279,8 @@ public final class Events {
         Modules.toggleSprint.apply();
     }
 
+    private net.minecraft.world.World lastWorld;
+
     @SubscribeEvent
     public void onTick(TickEvent.ClientTickEvent event) {
         if (event.phase == TickEvent.Phase.START) {
@@ -288,6 +292,10 @@ public final class Events {
         }
         Combat.tick();
         Modules.discord.update();
+        if (mc.theWorld != lastWorld) {
+            lastWorld = mc.theWorld;
+            corvid.feature.OldAnimations.clearTitles();
+        }
         if (mc.theWorld == null) {
             return;
         }

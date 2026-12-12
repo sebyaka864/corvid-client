@@ -104,10 +104,10 @@ public final class RoundedChat extends Module {
                 drawn++;
                 float pad = (float) m.padding.get();
                 int a = Math.min(255, (int) Math.round(alpha * m.opacity.get() / 100));
-                Render.roundRect(left - pad, top - pad, right + pad, bottom + pad, (float) m.radius.get(), a << 24);
+                Render.roundRect(left - pad, top - pad, right + pad, bottom + pad, 0, (float) m.radius.get(), a << 24);
                 if (m.outline.on() && a > 0) {
                     int accent = Render.withAlpha(Modules.theme.accent(), Math.min(255, a * 2));
-                    Render.gradient((int) (left - pad + m.radius.get()), (int) (bottom + pad - 1),
+                    Render.gradient((int) (left - pad), (int) (bottom + pad - 1),
                             (int) (right + pad - m.radius.get()), (int) (bottom + pad), accent, accent);
                 }
             }

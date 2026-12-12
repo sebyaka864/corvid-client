@@ -1,5 +1,8 @@
 package corvid.gui;
 
+import java.util.Map;
+import java.util.WeakHashMap;
+
 import corvid.Modules;
 import corvid.Render;
 import net.minecraft.client.Minecraft;
@@ -48,15 +51,47 @@ final class Draw {
         GlStateManager.popMatrix();
     }
 
-    /** An on/off pill in the accent colour. */
-    static void toggle(int x, int y, boolean on) {
-        int accent = accent();
-        if (on && Modules.theme.enabled() && Modules.theme.glow.on()) {
-            Render.glow(x, y, x + 20, y + 10, accent, 2, 0.35f * Modules.theme.pulse());
+    private static final Map<Object, float[]> MOTION = new WeakHashMap<>();
+
+    /**
+     * 0 to 1, following `on` smoothly for whatever `key` stands for (a module, a setting, a card): toggles slide and
+     * hovers fade instead of jumping. Off when the theme's menu animations are.
+     */
+    static float motion(Object key, boolean on) {
+        float target = on ? 1 : 0;
+        if (key == null || !Modules.theme.menuAnimations.on()) {
+            return target;
         }
-        Render.box(x, y, x + 20, y + 10, on ? accent : OFF, on ? Render.mix(accent, 0xFF000000, 0.3f) : 0xFF3A3A40, true);
-        int knob = on ? x + 11 : x + 1;
-        Render.box(knob, y + 1, knob + 8, y + 9, 0xFFFFFFFF, 0xFFD8D8DE, true);
+        long now = System.currentTimeMillis();
+        float[] m = MOTION.get(key);
+        if (m == null) {
+            MOTION.put(key, new float[] {target, now});
+            return target;
+        }
+        float dt = Math.min(100, now - m[1]) / 1000f * (float) Modules.theme.menuSpeed.get();
+        m[0] += (target - m[0]) * (1 - (float) Math.exp(-dt * 16));
+        if (Math.abs(target - m[0]) < 0.002f) {
+            m[0] = target;
+        }
+        m[1] = now;
+        return m[0];
+    }
+
+    /** An on/off pill in the accent colour; with a key, its knob slides and its colour fades. */
+    static void toggle(int x, int y, boolean on) {
+        toggle(null, x, y, on);
+    }
+
+    static void toggle(Object key, int x, int y, boolean on) {
+        float t = motion(key, on);
+        int accent = accent();
+        if (t > 0 && Modules.theme.enabled() && Modules.theme.glow.on()) {
+            Render.glow(x, y, x + 20, y + 10, accent, 2, 0.35f * t * Modules.theme.pulse());
+        }
+        int top = Render.mix(OFF, accent, t), bottom = Render.mix(0xFF3A3A40, Render.mix(accent, 0xFF000000, 0.3f), t);
+        Render.box(x, y, x + 20, y + 10, top, bottom, true);
+        float knob = x + 1 + 10 * t, grow = 1.5f * (float) Math.sin(Math.PI * t);
+        Render.roundRect(knob - grow / 2, y + 1, knob + 8 + grow / 2, y + 9, 3, 0xFFF4F4F8);
     }
 
     static String fit(String s, int width) {

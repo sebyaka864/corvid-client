@@ -62,7 +62,6 @@ public final class OldAnimations extends Module {
     private final Setting hitbox = add(Setting.bool("hitbox", "1.7 hitboxes (F3+B)", true));
     private final Setting inventory = add(Setting.bool("inventory", "Centered inventory", true));
     private final Setting hearts = add(Setting.bool("hearts", "1.7 heart blinking", true));
-    private final Setting titles = add(Setting.choice("titles", "Titles (big text mid-screen)", 0, "Normal", "Small", "Hidden"));
     private final Setting noShake = add(Setting.bool("noshake", "No hurt shake", false));
     private final Setting shake = add(Setting.number("shake", "Hurt shake (%)", 100, 0, 200, 5).showIf(() -> !noShake.on()));
 
@@ -170,12 +169,11 @@ public final class OldAnimations extends Module {
         return t >= 10 && t / 3 % 2 == 1;
     }
 
-    public static boolean hideTitles() {
-        return Menus.ready && m().enabled() && m().titles.index() == 2;
-    }
-
-    public static float titleScale(float scale) {
-        return Menus.ready && m().enabled() && m().titles.index() == 1 ? scale / 2 : scale;
+    /** A server's title stays on screen after you leave it (into singleplayer, say): it goes with the world. */
+    public static void clearTitles() {
+        if (mc.ingameGUI != null) {
+            mc.ingameGUI.displayTitle(null, null, -1, -1, -1);
+        }
     }
 
     public static int glintColor(int color) {
