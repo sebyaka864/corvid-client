@@ -136,6 +136,7 @@ public final class Modules {
     public static final corvid.feature.NineFixOptions nineFix = new corvid.feature.NineFixOptions();
     public static final corvid.feature.HitColor hitColor = new corvid.feature.HitColor();
     public static final corvid.feature.DebugMenu debugMenu = new corvid.feature.DebugMenu();
+    public static final corvid.feature.Hitboxes hitboxes = new corvid.feature.Hitboxes();
 
     public static final List<Module> all = Collections.unmodifiableList(new ArrayList<Module>(java.util.Arrays.asList(
             style, new FpsHud(), new CpsHud(), new KeystrokesHud(), armor, armor.pieces[0], armor.pieces[1],
@@ -146,7 +147,7 @@ public final class Modules {
             new HealthHud(), new CustomTextHud(), new LightLevelHud(), new EntityCountHud(), frameGraph, hitSounds, fog, ownNametag,
             soundFilter, friends, reconnect, new DurabilityWarning(), foodTooltip, scoreboard, tabList, lowFire, bossBar,
             new Cape(), new HideAchievements(),
-            toggleSprint, oldAnimations, hdFont, zoom, staticFov, crosshair, outline, particles, hitColor, debugMenu, theme, menuBlur, motionBlur, fullbright,
+            toggleSprint, oldAnimations, hdFont, zoom, staticFov, crosshair, outline, particles, hitColor, hitboxes, debugMenu, theme, menuBlur, motionBlur, fullbright,
             cleanScreen, damageTint, tntTimer, time, weather, chat,
             shareCoordinates, nickHider, waypoints, durability, clipboard, new DeathPosition(), new BackgroundFps(), discord, visuals, nineFix)));
 
@@ -157,7 +158,7 @@ public final class Modules {
         style.category = "HUD";
         style.listed = false;
         theme.listed = false;
-        for (Module m : new Module[] {toggleSprint, zoom, staticFov, crosshair, outline, particles, hitColor}) {
+        for (Module m : new Module[] {toggleSprint, zoom, staticFov, crosshair, outline, particles, hitColor, hitboxes}) {
             m.category = "PvP";
         }
         for (Module m : new Module[] {theme, fullbright, cleanScreen, time, weather}) {

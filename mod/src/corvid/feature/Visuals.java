@@ -302,7 +302,7 @@ public final class Visuals extends Module {
 
     /** LayerArrow.doRenderLayer: true hides arrows stuck in players and mobs. */
     public static boolean stuckArrows() {
-        return ready() && m().stuckArrows.on();
+        return ready() && m().stuckArrows.on() || Hitboxes.hidesStuckArrows();
     }
 
     /** TileEntityRendererDispatcher.renderTileEntityAt: skulls, and the mob turning inside a spawner. */

@@ -59,6 +59,10 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (transformedName.equals("net.optifine.reflect.Reflector")) {
             bytes = unheardEvents(bytes);
         }
+        if (transformedName.equals("net.minecraft.client.renderer.entity.RenderManager")) {
+            bytes = replaceField(bytes, "func_147939_a", "field_85095_o", "corvid/feature/Hitboxes", "vanillaBoxes",
+                    "(Lnet/minecraft/client/renderer/entity/RenderManager;)Z");
+        }
         if (CHAT_LIMITS.contains(transformedName)) {
             bytes = chatLimits(transformedName, bytes);
         }
@@ -547,6 +551,40 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             return writer.toByteArray();
         } catch (Throwable t) {
             System.out.println("[corvid] RenderGlobal chunk queue left as it was: " + t);
+            return bytes;
+        }
+    }
+
+    /** In method `method`, every read of field `field` becomes a call to owner.name(the object) with descriptor desc. */
+    private static byte[] replaceField(byte[] bytes, String method, String field, String owner, String name, String desc) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, 0);
+            int changes = 0;
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (!m.name.equals(method)) {
+                    continue;
+                }
+                for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+                    if (insn.getOpcode() == GETFIELD && ((FieldInsnNode) insn).name.equals(field)) {
+                        MethodInsnNode call = new MethodInsnNode(INVOKESTATIC, owner, name, desc, false);
+                        m.instructions.set(insn, call);
+                        insn = call;
+                        changes++;
+                    }
+                }
+            }
+            if (changes == 0) {
+                System.out.println("[corvid] " + node.name + "." + method + " has no " + field + "; " + name + " not hooked");
+                return bytes;
+            }
+            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            node.accept(writer);
+            System.out.println("[corvid] " + name + " in " + node.name + " (" + changes + ")");
+            return writer.toByteArray();
+        } catch (Throwable t) {
+            System.out.println("[corvid] " + name + " not hooked: " + t);
             return bytes;
         }
     }

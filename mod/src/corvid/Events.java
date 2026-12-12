@@ -120,6 +120,11 @@ public final class Events {
         if (mc.theWorld == null || mc.thePlayer == null) {
             return;
         }
+        try {
+            Modules.hitboxes.draw(event.partialTicks);
+        } catch (RuntimeException e) {
+            Failures.report(Modules.hitboxes, e);
+        }
         if (Modules.tntTimer.enabled()) {
             try {
                 Modules.tntTimer.render(event.partialTicks);
