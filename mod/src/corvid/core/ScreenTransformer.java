@@ -359,6 +359,14 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                         changes++;
                         continue;
                     }
+                    if (insn.getOpcode() == INVOKESTATIC && ((MethodInsnNode) insn).owner.equals("net/optifine/render/ChunkVisibility")
+                            && ((MethodInsnNode) insn).name.equals("getMaxChunkY")
+                            && ((MethodInsnNode) insn).desc.equals("(Lnet/minecraft/world/World;Lnet/minecraft/entity/Entity;I)I")) {
+                        m.instructions.set(insn, new MethodInsnNode(INVOKESTATIC, "corvid/feature/OptiFineCalls", "maxChunkY",
+                                "(Ljava/lang/Object;Ljava/lang/Object;I)I", false));
+                        changes++;
+                        continue;
+                    }
                     if (insn.getOpcode() != INVOKESTATIC || !((MethodInsnNode) insn).owner.equals("net/optifine/reflect/Reflector")) {
                         continue;
                     }
@@ -432,7 +440,7 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             "net.minecraftforge.fml.client.SplashProgress", "net.minecraftforge.client.ForgeHooksClient",
             "net.minecraft.client.renderer.entity.Render", "net.minecraft.client.renderer.RenderGlobal",
             "net.minecraft.client.renderer.entity.layers.LayerArmorBase", "net.minecraft.client.renderer.entity.RenderItem",
-            "net.minecraft.client.renderer.GlStateManager", "net.minecraft.tileentity.TileEntitySkull",
+            "net.minecraft.client.renderer.GlStateManager", "net.minecraft.client.renderer.OpenGlHelper", "net.minecraft.tileentity.TileEntitySkull",
             "net.minecraft.client.resources.SkinManager", "net.minecraft.world.biome.BiomeColorHelper", "net.optifine.CustomColors"));
 
     /** The Graphics page's hiding (corvid.feature.Visuals): an early return where each thing is drawn or added. */
@@ -587,14 +595,39 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                     m.instructions.insert(list);
                     changes++;
                 } else if (is(m, "func_179120_a", "tryBlendFuncSeparate", "(IIII)V") && self.equals("net/minecraft/client/renderer/GlStateManager")) {
-                    // While the HUD is drawn into GUI Pre Render's picture, alpha always adds up (ONE, ONE_MINUS_SRC_ALPHA).
+                    // While the HUD is drawn into GUI Pre Render's picture, alpha adds up as for colours multiplied by
+                    // their alpha (see HudCache.alphaSrc), and the factors always reach OpenGL: blendFunc sets OpenGL's
+                    // alpha factors without telling GlStateManager, whose memory of them can then be wrong.
                     InsnList list = new InsnList();
                     LabelNode vanilla = new LabelNode();
                     list.add(new FieldInsnNode(GETSTATIC, "corvid/HudCache", "capturing", "Z"));
                     list.add(new JumpInsnNode(IFEQ, vanilla));
-                    list.add(new InsnNode(ICONST_1));
+                    list.add(new VarInsnNode(ILOAD, 1));
+                    list.add(new MethodInsnNode(INVOKESTATIC, "corvid/HudCache", "alphaSrc", "(I)I", false));
                     list.add(new VarInsnNode(ISTORE, 2));
-                    list.add(new IntInsnNode(SIPUSH, 771));
+                    list.add(new VarInsnNode(ILOAD, 1));
+                    list.add(new MethodInsnNode(INVOKESTATIC, "corvid/HudCache", "alphaDst", "(I)I", false));
+                    list.add(new VarInsnNode(ISTORE, 3));
+                    list.add(new VarInsnNode(ILOAD, 0));
+                    list.add(new VarInsnNode(ILOAD, 1));
+                    list.add(new VarInsnNode(ILOAD, 2));
+                    list.add(new VarInsnNode(ILOAD, 3));
+                    list.add(new MethodInsnNode(INVOKESTATIC, "corvid/HudCache", "glBlend", "(IIII)V", false));
+                    list.add(vanilla);
+                    list.add(new FrameNode(F_NEW, 4, new Object[] {INTEGER, INTEGER, INTEGER, INTEGER}, 0, new Object[0]));
+                    m.instructions.insert(list);
+                    changes++;
+                } else if (is(m, "func_148821_a", "glBlendFunc", "(IIII)V") && self.equals("net/minecraft/client/renderer/OpenGlHelper")) {
+                    // Code that sets the blend factors on OpenGlHelper itself, past GlStateManager.
+                    InsnList list = new InsnList();
+                    LabelNode vanilla = new LabelNode();
+                    list.add(new FieldInsnNode(GETSTATIC, "corvid/HudCache", "capturing", "Z"));
+                    list.add(new JumpInsnNode(IFEQ, vanilla));
+                    list.add(new VarInsnNode(ILOAD, 1));
+                    list.add(new MethodInsnNode(INVOKESTATIC, "corvid/HudCache", "alphaSrc", "(I)I", false));
+                    list.add(new VarInsnNode(ISTORE, 2));
+                    list.add(new VarInsnNode(ILOAD, 1));
+                    list.add(new MethodInsnNode(INVOKESTATIC, "corvid/HudCache", "alphaDst", "(I)I", false));
                     list.add(new VarInsnNode(ISTORE, 3));
                     list.add(vanilla);
                     list.add(new FrameNode(F_NEW, 4, new Object[] {INTEGER, INTEGER, INTEGER, INTEGER}, 0, new Object[0]));

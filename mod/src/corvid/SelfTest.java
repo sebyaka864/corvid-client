@@ -103,7 +103,8 @@ final class SelfTest {
     private long fpsFrames, fpsTime;
     private final double[] fps = new double[13];
     private int visibleHidden, shadowQuads;
-    private final double[] glint = new double[4], scenes = new double[4], lobby = new double[5], entityMs = new double[2], noFbo = new double[2];
+    private final int[] turningScans = new int[4];
+    private final double[] turning = new double[4], turningCpu = new double[4], glint = new double[4], scenes = new double[4], lobby = new double[5], entityMs = new double[2], noFbo = new double[2];
     private String pictures = "";
 
     /** Clears every mob and item in front of the wall, then puts 100 dropped stacks (0), 30 named mobs (1) or nothing (2). */
@@ -215,6 +216,20 @@ final class SelfTest {
         }
     }
 
+    private long cpuFrames, cpuTime;
+
+    /** CPU time the client thread spends per frame (what a faster graphics card cannot hide), from here to cpuEnd. */
+    private void cpuStart() {
+        cpuFrames = frames();
+        cpuTime = java.lang.management.ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime();
+    }
+
+    /** Microseconds of client thread CPU per frame since cpuStart. */
+    private double cpuEnd() {
+        long frames = Math.max(1, frames() - cpuFrames);
+        return (java.lang.management.ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime() - cpuTime) / 1e3 / frames;
+    }
+
     private void fpsStart() {
         fpsFrames = frames();
         fpsTime = System.nanoTime();
@@ -269,8 +284,19 @@ final class SelfTest {
                     }
                 }
                 result("loaded", Modules.all.size() >= 20, Modules.all.size() + " modules, all switched on");
-                if (mc.thePlayer != null) mc.thePlayer.inventory.setInventorySlotContents(mc.thePlayer.inventory.currentItem,
-                        new net.minecraft.item.ItemStack(net.minecraft.init.Items.diamond_sword));
+                if (mc.thePlayer != null) {
+                    // Enchanted items in the hotbar: their glint goes through GUI Pre Render's picture.
+                    net.minecraft.entity.player.InventoryPlayer inv = mc.thePlayer.inventory;
+                    net.minecraft.item.ItemStack sword = new net.minecraft.item.ItemStack(net.minecraft.init.Items.diamond_sword);
+                    sword.addEnchantment(net.minecraft.enchantment.Enchantment.sharpness, 1);
+                    sword.setItemDamage(400);
+                    inv.setInventorySlotContents(inv.currentItem, sword);
+                    inv.setInventorySlotContents((inv.currentItem + 1) % 9, new net.minecraft.item.ItemStack(net.minecraft.init.Items.golden_apple, 3, 1));
+                    net.minecraft.item.ItemStack bow = new net.minecraft.item.ItemStack(net.minecraft.init.Items.bow);
+                    bow.addEnchantment(net.minecraft.enchantment.Enchantment.power, 1);
+                    inv.setInventorySlotContents((inv.currentItem + 2) % 9, bow);
+                    inv.setInventorySlotContents((inv.currentItem + 3) % 9, new net.minecraft.item.ItemStack(net.minecraft.init.Blocks.cobblestone, 64));
+                }
                 break;
             case 20:
                 screenshot("corvid-hud.png");
@@ -825,7 +851,40 @@ final class SelfTest {
                 Modules.visuals.biomeBlend.set(2);
                 mc.thePlayer.rotationPitch = 0;
                 break;
-            case 2410: {
+            case 2410:
+                // The view changes on every frame, as in a fight, so the visible sections are looked for on every frame.
+                mc.displayGuiScreen(null);
+                mc.thePlayer.rotationPitch = 10;
+                Events.spin = 3;
+                corvid.feature.OptiFineCalls.maxCache = true;
+                corvid.feature.OptiFineCalls.maxScans = 0;
+                fpsStart();
+                cpuStart();
+                break;
+            case 2440:
+            case 2470:
+            case 2500:
+                turningCpu[(step - 2440) / 30] = cpuEnd();
+                turningScans[(step - 2440) / 30] = corvid.feature.OptiFineCalls.maxScans;
+                corvid.feature.OptiFineCalls.maxScans = 0;
+                turning[(step - 2440) / 30] = fpsEnd();
+                corvid.feature.OptiFineCalls.maxCache = !corvid.feature.OptiFineCalls.maxCache;
+                fpsStart();
+                cpuStart();
+                break;
+            case 2530:
+                turningCpu[3] = cpuEnd();
+                turningScans[3] = corvid.feature.OptiFineCalls.maxScans;
+                turning[3] = fpsEnd();
+                Events.spin = 0;
+                corvid.feature.OptiFineCalls.maxCache = true;
+                result("turning", Failures.count == 0 && turningScans[2] * 10 < turningScans[1], String.format("camera turning every frame,"
+                        + " 1.5 s each: highest section kept 50 ms %.0f and %.0f fps (%.0f and %.0f us of client thread CPU a frame,"
+                        + " %d and %d chunk scans), OptiFine's scan on every frame %.0f and %.0f (%.0f and %.0f us, %d and %d scans)",
+                        turning[0], turning[2], turningCpu[0], turningCpu[2], turningScans[0], turningScans[2], turning[1], turning[3],
+                        turningCpu[1], turningCpu[3], turningScans[1], turningScans[3]));
+                break;
+            case 2540: {
                 mc.displayGuiScreen(null);
                 Modules.fullbright.tick();
                 float bright = mc.gameSettings.gammaSetting;

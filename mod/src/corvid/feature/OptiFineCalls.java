@@ -398,6 +398,65 @@ public final class OptiFineCalls {
         return reflectorBoolean(chunk, field, fallback);
     }
 
+    private static MethodHandle maxChunkY, visibilityFinished;
+    /** Off only to measure the difference (self-test): every call goes to OptiFine. */
+    public static boolean maxCache = true;
+    /** Quarter scans OptiFine made (self-test). */
+    public static int maxScans;
+    private static Object maxWorld, maxEntity;
+    private static int maxDistance, maxX, maxZ, maxValue;
+    private static long maxAt;
+
+    /**
+     * RenderGlobal.setupTerrain in singleplayer: OptiFine's ChunkVisibility.getMaxChunkY, the highest section with
+     * something in it around the player, which the search for visible sections does not go above. Each call scans a
+     * quarter of the chunks around, and the answer is whole after four calls; setupTerrain asks on every frame the view
+     * changes. Here the four calls are made at once, so the scan is finished (OptiFine redoes the search until it is),
+     * and the answer stands for 50 ms while the world, the player's chunk and the render distance stay the same:
+     * OptiFine's own answer is four frames old, which is 50 ms at 80 FPS.
+     */
+    public static int maxChunkY(Object world, Object entity, int distance) {
+        long now = System.nanoTime();
+        net.minecraft.entity.Entity e = (net.minecraft.entity.Entity) entity;
+        int x = net.minecraft.util.MathHelper.floor_double(e.posX) >> 4, z = net.minecraft.util.MathHelper.floor_double(e.posZ) >> 4;
+        if (maxCache && world == maxWorld && entity == maxEntity && distance == maxDistance && x == maxX && z == maxZ
+                && now - maxAt < 50_000_000L) {
+            return maxValue;
+        }
+        try {
+            if (maxChunkY == null) {
+                Class<?> visibility = Class.forName("net.optifine.render.ChunkVisibility", false, OptiFineCalls.class.getClassLoader());
+                maxChunkY = MethodHandles.publicLookup().findStatic(visibility, "getMaxChunkY",
+                        MethodType.methodType(int.class, net.minecraft.world.World.class, net.minecraft.entity.Entity.class, int.class))
+                        .asType(MethodType.methodType(int.class, Object.class, Object.class, int.class));
+                visibilityFinished = MethodHandles.publicLookup().findStatic(visibility, "isFinished", MethodType.methodType(boolean.class));
+            }
+            int value = (int) maxChunkY.invokeExact(world, entity, distance);
+            maxScans++;
+            if (!maxCache) {
+                return value;
+            }
+            for (int i = 0; i < 3 && !(boolean) visibilityFinished.invokeExact(); i++) {
+                value = (int) maxChunkY.invokeExact(world, entity, distance);
+                maxScans++;
+            }
+            if (!(boolean) visibilityFinished.invokeExact()) {
+                // Not the cycle expected: OptiFine's way, asked again next frame.
+                return value;
+            }
+            maxValue = value;
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+        maxWorld = world;
+        maxEntity = entity;
+        maxDistance = distance;
+        maxX = x;
+        maxZ = z;
+        maxAt = now;
+        return maxValue;
+    }
+
     /** ChunkUtils.getPrecipitationHeight's map: read for every column of rain or snow drawn. */
     public static Object chunkRainMap(Object chunk, Object field) {
         if (RAIN_MAP != null && chunk instanceof net.minecraft.world.chunk.Chunk) {

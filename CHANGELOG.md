@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.10.22
+
+### Fixed
+
+- Text on the HUD, in chat and on the scoreboard had a see-through rim with GUI Pre Render on. Minecraft sets blending
+  in a way that GlStateManager does not keep track of, so the picture sometimes got the wrong alpha and the letters' soft
+  edges cut holes into what was under them. While the picture is drawn, every blend now reaches the graphics card.
+- The enchantment glint on items in the hotbar and on the HUD could leave a dark square around the item: the glint
+  adds light, and in the picture it also made the pixels it touched opaque. It now only adds light, as it does
+  without GUI Pre Render.
+
+### Changed
+
+- Less work for the processor in singleplayer while you move or look around. On every such frame, OptiFine scanned a
+  quarter of the chunks around you for the highest one with something in it, and had the answer only after four frames.
+  The four scans are now made at once, and the answer is kept for 50 ms while you stay in the same chunk: about 40 times
+  fewer scans. In the self-test that is 10 to 25% less processor time per frame on the game's main thread. More FPS when the
+  processor is what holds the game back (worlds still being generated); none when the graphics card is.
+
 ## 0.10.21
 
 ### Fixed

@@ -8,6 +8,7 @@ $root = Split-Path -Parent $PSScriptRoot
 $L = Join-Path $Modern189 "run\libraries"
 if (-not (Test-Path (Join-Path $Modern189 "run\versions\1.8.9\1.8.9.jar"))) { throw "no modern189 checkout with run/ at $Modern189 (run its tools/setup.py, or pass -Modern189 PATH)" }
 $build = Join-Path $root "build"
+New-Item -ItemType Directory -Force $build | Out-Null
 $forge = "$L\net\minecraftforge\forge\1.8.9-11.15.1.2318-1.8.9\forge-1.8.9-11.15.1.2318-1.8.9-universal.jar"
 $asm = "$L\org\ow2\asm\asm-all\5.0.3\asm-all-5.0.3.jar"
 $srg = Join-Path $build "srg-1.8.9.srg"

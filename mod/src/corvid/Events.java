@@ -330,6 +330,8 @@ public final class Events {
 
     /** Every frame, counted for the self-test's frame rates (hudFrames stops when the HUD is off). */
     public static long renderFrames;
+    /** Degrees the camera turns every frame (self-test: the view changes on every frame, as in a fight). */
+    public static float spin;
 
     @SubscribeEvent
     public void onRenderTick(TickEvent.RenderTickEvent event) {
@@ -337,6 +339,10 @@ public final class Events {
             return;
         }
         renderFrames++;
+        if (spin != 0 && mc.thePlayer != null) {
+            mc.thePlayer.rotationYaw += spin;
+            mc.thePlayer.prevRotationYaw = mc.thePlayer.rotationYaw;
+        }
         try {
             Shaders.update();
         } catch (RuntimeException e) {

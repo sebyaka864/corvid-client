@@ -31,6 +31,25 @@ public final class HudCache {
      */
     public static boolean capturing;
 
+    /**
+     * The picture's alpha factors for a blend whose colour factors end in dstRgb. Usual blending adds alpha up (ONE,
+     * ONE_MINUS_SRC_ALPHA). Blending that adds light (destination factor ONE: the enchantment glint) leaves alpha as it
+     * is (ZERO, ONE): its colour then adds to what is under the picture, as it does on the screen, where adding alpha
+     * would turn the glint's square into a dark one.
+     */
+    public static int alphaSrc(int dstRgb) {
+        return dstRgb == GL11.GL_ONE ? GL11.GL_ZERO : GL11.GL_ONE;
+    }
+
+    public static int alphaDst(int dstRgb) {
+        return dstRgb == GL11.GL_ONE ? GL11.GL_ONE : GL11.GL_ONE_MINUS_SRC_ALPHA;
+    }
+
+    /** Sets the factors on OpenGL whatever GlStateManager remembers (see ScreenTransformer). */
+    public static void glBlend(int srcRgb, int dstRgb, int srcAlpha, int dstAlpha) {
+        OpenGlHelper.glBlendFunc(srcRgb, dstRgb, srcAlpha, dstAlpha);
+    }
+
     /** Draws the HUD through the picture; false if it cannot (no framebuffers), so the caller draws it directly. */
     public static boolean draw(Runnable hud, double refreshRate) {
         return draw(hud, refreshRate, null);
