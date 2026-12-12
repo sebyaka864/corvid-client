@@ -71,8 +71,8 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (transformedName.equals("net.minecraft.client.renderer.entity.RendererLivingEntity")) {
             return corpseNames(bytes);
         }
-        if (transformedName.equals("net.minecraft.server.integrated.IntegratedServer")) {
-            return integratedServer(bytes);
+        if (transformedName.equals("net.minecraft.world.WorldServer") || transformedName.equals("net.minecraft.world.gen.ChunkProviderServer")) {
+            return saveTicks(transformedName, bytes);
         }
         if (transformedName.equals("net.minecraft.client.renderer.entity.layers.LayerArmorBase")) {
             return visuals(armorLayer(bytes));
@@ -501,37 +501,51 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         }
     }
 
-    private static byte[] integratedServer(byte[] bytes) {
+    private static final String SAVE_TICKS = "corvid/feature/SaveTicks";
+
+    private static byte[] saveTicks(String transformedName, byte[] bytes) {
         try {
             ClassNode node = new ClassNode();
-            new ClassReader(bytes).accept(node, 0);
+            new ClassReader(bytes).accept(node, ClassReader.EXPAND_FRAMES);
             int changes = 0;
             for (Object o : node.methods) {
                 MethodNode m = (MethodNode) o;
-                if (!m.name.equals("func_71217_p") || !m.desc.equals("()V")) {
-                    continue;
-                }
-                for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
-                    if (insn.getOpcode() == GETFIELD && ((FieldInsnNode) insn).owner.equals("net/minecraft/client/settings/GameSettings")
-                            && ((FieldInsnNode) insn).name.equals("field_151451_c")) {
-                        MethodInsnNode call = new MethodInsnNode(INVOKESTATIC, "corvid/feature/Watchers", "serverViewDistance",
-                                "(Lnet/minecraft/client/settings/GameSettings;)I", false);
-                        m.instructions.set(insn, call);
-                        insn = call;
-                        changes++;
+                if (m.name.equals("func_175712_a") && m.desc.equals("(Lnet/minecraft/world/gen/structure/StructureBoundingBox;Z)Ljava/util/List;")) {
+                    InsnList list = new InsnList();
+                    LabelNode walk = new LabelNode();
+                    list.add(new VarInsnNode(ALOAD, 0));
+                    list.add(new VarInsnNode(ALOAD, 1));
+                    list.add(new VarInsnNode(ILOAD, 2));
+                    list.add(new MethodInsnNode(INVOKESTATIC, SAVE_TICKS, "indexed",
+                            "(Lnet/minecraft/world/WorldServer;Lnet/minecraft/world/gen/structure/StructureBoundingBox;Z)Z", false));
+                    list.add(new JumpInsnNode(IFEQ, walk));
+                    list.add(new MethodInsnNode(INVOKESTATIC, SAVE_TICKS, "answer", "()Ljava/util/List;", false));
+                    list.add(new InsnNode(ARETURN));
+                    list.add(walk);
+                    list.add(new FrameNode(F_NEW, 3, new Object[] {node.name, "net/minecraft/world/gen/structure/StructureBoundingBox", INTEGER},
+                            0, new Object[0]));
+                    m.instructions.insert(list);
+                    changes++;
+                } else if (m.name.equals("func_73151_a") && m.desc.equals("(ZLnet/minecraft/util/IProgressUpdate;)Z")) {
+                    for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+                        if (insn.getOpcode() == IRETURN) {
+                            m.instructions.insertBefore(insn, new MethodInsnNode(INVOKESTATIC, SAVE_TICKS, "end", "()V", false));
+                        }
                     }
+                    m.instructions.insert(new MethodInsnNode(INVOKESTATIC, SAVE_TICKS, "begin", "()V", false));
+                    changes++;
                 }
             }
             if (changes == 0) {
-                System.out.println("[corvid] IntegratedServer not as expected; its view distance follows the render distance");
+                System.out.println("[corvid] " + transformedName + " not as expected; chunk saves walk block updates as vanilla");
                 return bytes;
             }
             ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
             node.accept(writer);
-            System.out.println("[corvid] singleplayer view distance at most 16 (" + changes + " sites)");
+            System.out.println("[corvid] chunk saves split block updates by chunk in " + transformedName);
             return writer.toByteArray();
         } catch (Throwable t) {
-            System.out.println("[corvid] IntegratedServer left as it was: " + t);
+            System.out.println("[corvid] " + transformedName + " left as it was: " + t);
             return bytes;
         }
     }

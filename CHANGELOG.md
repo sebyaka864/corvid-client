@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.27
+
+### Fixed
+- Saving a singleplayer world no longer slows down with the render distance. To save each chunk, the server walked every pending block update in the world. At render distance 45, saving took 88 seconds and the server fell behind, so blocks did not break. Now, while a save runs, the updates are walked once and split by chunk.
+- The 16-chunk cap on the singleplayer server from 0.10.26 is gone, so the server again loads what the render distance asks for.
+
 ## 0.10.26
 
 ### Fixed
