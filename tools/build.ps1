@@ -33,7 +33,9 @@ $cp = @($mcpJar, $forgeMcp, $asm, $launchwrapper,
   "$L\org\lwjgl\lwjgl\lwjgl\2.9.4-nightly-20150209\lwjgl-2.9.4-nightly-20150209.jar",
   "$L\com\google\code\gson\gson\2.2.4\gson-2.2.4.jar",
   "$L\com\google\guava\guava\17.0\guava-17.0.jar",
-  "$L\org\apache\logging\log4j\log4j-api\2.0-beta9\log4j-api-2.0-beta9.jar") -join ";"
+  "$L\org\apache\logging\log4j\log4j-api\2.0-beta9\log4j-api-2.0-beta9.jar",
+  "$L\com\mojang\authlib\1.5.21\authlib-1.5.21.jar",
+  "$L\io\netty\netty-all\4.0.23.Final\netty-all-4.0.23.Final.jar") -join ";"
 $classes = Join-Path $build "mod-mcp"
 $out = Join-Path $build "mod"
 Remove-Item -Recurse -Force $classes, $out -ErrorAction SilentlyContinue

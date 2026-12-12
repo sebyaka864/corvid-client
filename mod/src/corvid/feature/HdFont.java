@@ -64,8 +64,12 @@ public final class HdFont extends Module {
         category = "Visual";
     }
 
+    /** Set while something draws in one font whatever the HD Font switch says: 1 this font, 2 Minecraft's. */
+    public static int override;
+
     private static boolean applies(FontRenderer renderer) {
-        return Menus.ready && !failed && Modules.hdFont.enabled() && renderer == mc.fontRendererObj && !corvid.feature.Chat.vanillaFont();
+        return Menus.ready && !failed && (Modules.hdFont.enabled() || override == 1) && override != 2 && renderer == mc.fontRendererObj
+                && !corvid.feature.Chat.vanillaFont();
     }
 
     private static boolean wrapped, blendWas, alphaTestWas;
