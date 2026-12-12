@@ -30,7 +30,7 @@ import net.minecraft.util.ResourceLocation;
  */
 public class OptionsScreen extends GuiScreen {
     private static final ResourceLocation EMBLEM = new ResourceLocation("corvid", "textures/gui/emblem.png");
-    private static final String[] PAGES = {"General", "Graphics", "Menus"};
+    private static final String[] PAGES = {"General", "Graphics", "Menus", "Theme"};
     private static final String[] PROFILE_PAGES = {"Profiles", "New Profile", "Profile Settings", "Open Folder"};
     private static final int SIDE = 84, HEADER = 50;
     private static int page;
@@ -75,6 +75,12 @@ public class OptionsScreen extends GuiScreen {
         }
     }
 
+    /** Settings, open at the Theme page. */
+    static OptionsScreen theme(GuiScreen parent) {
+        page = 3;
+        return new OptionsScreen(parent, false);
+    }
+
     public OptionsScreen(GuiScreen parent, boolean profiles) {
         this.parent = parent;
         this.profiles = profiles;
@@ -105,6 +111,19 @@ public class OptionsScreen extends GuiScreen {
         return null;
     }
 
+    /** Every setting of a module, under its own names. */
+    private static Row[] all(String moduleId) {
+        Module m = Modules.get(moduleId);
+        if (m == null) {
+            return new Row[0];
+        }
+        Row[] rows = new Row[m.settings.size()];
+        for (int i = 0; i < rows.length; i++) {
+            rows[i] = new Row(m.settings.get(i).name, null, null, m.settings.get(i), null);
+        }
+        return rows;
+    }
+
     private static Row key(String label, KeyBinding key) {
         return new Row(label, null, null, null, key);
     }
@@ -114,12 +133,15 @@ public class OptionsScreen extends GuiScreen {
         switch (i) {
             case 0:
                 add(list, heading("General"), setting("Hide Mods in F3", "hud", "hideInF3"),
-                        setting("Disable Scroll Wheel", "hotbar keeps its slot", "graphics", "noscroll"));
+                        setting("Disable Scroll Wheel", "hotbar keeps its slot", "graphics", "noscroll"),
+                        setting("Raw Mouse Input", "graphics", "rawinput"),
+                        setting("Corvid Logo Location", "in your inventory", "graphics", "logo"));
                 add(list, heading("Mods"), setting("Mod Text Shadow", "hud", "textshadow"), setting("Font", "hdfont", "font"),
                         setting("Bold Font", "hdfont", "bold"), setting("Font Size", "hdfont", "size"));
                 break;
             case 1:
-                add(list, heading("Render Options"), setting("Centered Potion Inventory", "with Old Animations on", "oldanimations", "inventory"),
+                add(list, heading("Render Options"), setting("Model Bobbing Only", "the hand bobs, the camera stays still", "graphics", "modelbobbing"),
+                        setting("Centered Potion Inventory", "with Old Animations on", "oldanimations", "inventory"),
                         setting("Hide Block Break Particles", "graphics", "breaking"), setting("Hide Lava Particles", "graphics", "lava"),
                         setting("Unfocused FPS Limit", "with Background FPS on", "backgroundfps", "limit"));
                 add(list, heading("Visuals"), setting("Hide Tall Grass", "graphics", "tallgrass"),
@@ -131,15 +153,21 @@ public class OptionsScreen extends GuiScreen {
                         setting("Hide Stuck Arrows", "graphics", "stuckarrows"), setting("Hide Ground Arrows", "graphics", "groundarrows"),
                         setting("Hide Mob in Spawner", "graphics", "spawnermob"));
                 break;
-            default:
+            case 2:
                 add(list, heading("Menus"), setting("Corvid Title Screen and Backgrounds", "theme", "menus"),
                         key("Mod Menu Keybind", Keys.menu),
                         key("HUD Editor Keybind", Keys.hudEditor),
-                        setting("Enhanced Mod Sorting", "enabled modules first", "theme", "sorting"),
-                        setting("Themed Buttons", "theme", "buttons"), setting("Accent Colour", "theme", "hue"),
-                        setting("Rounded Corners", "theme", "rounded"));
+                        setting("Enhanced Mod Sorting", "enabled modules first", "theme", "sorting"));
                 add(list, heading("Animations"), setting("Menu Animations", "theme", "menuanimations"),
                         setting("Menu Animation Speed", "theme", "menuspeed"));
+                if (Modules.nineFix.available()) {
+                    add(list, heading("NineFix (after a restart)"));
+                    add(list, all("ninefix"));
+                }
+                break;
+            default:
+                add(list, heading("Theme"), module("Corvid Theme", "theme"));
+                add(list, all("theme"));
                 break;
         }
         return list;
@@ -151,7 +179,8 @@ public class OptionsScreen extends GuiScreen {
                 setting("Text Colour", "hud", "textcolor"));
         add(list, heading("Background (every HUD module)"), setting("Background", "hud", "background"),
                 setting("Background Colour", "hud", "bgcolor"), setting("Background Opacity", "hud", "bgopacity"),
-                setting("Rounded Corners", "hud", "radius"), setting("Accent Border", "hud", "border"));
+                setting("Rounded Corners", "hud", "radius"), setting("Border", "hud", "border"),
+                setting("Border Colour", "hud", "bordercolor"), setting("Border Width", "hud", "borderwidth"));
         return list;
     }
 
@@ -421,7 +450,7 @@ public class OptionsScreen extends GuiScreen {
     }
 
     private void changed(Setting s) {
-        if (profileLookShown()) {
+        if (profileLookShown() || Modules.style.settings.contains(s)) {
             Modules.style.applyToAll(s);
         }
     }

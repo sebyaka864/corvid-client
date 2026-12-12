@@ -18,13 +18,16 @@ import net.minecraft.util.MovingObjectPosition;
 
 /** The outline of the block you look at, in a colour and width of your own. */
 public final class BlockOutline extends Module {
-    private final Setting color = add(Setting.color("color", "Colour", 0));
-    private final Setting opacity = add(Setting.number("opacity", "Opacity", 60, 10, 100, 5));
-    private final Setting width = add(Setting.number("width", "Line width", 2, 1, 6, 0.5));
-    private final Setting fill = add(Setting.bool("fill", "Fill", false));
+    private final Setting mode = add(Setting.choice("mode", "Mode", 0, "Outline", "Fill", "Outline and Fill"));
+    private final Setting color = add(Setting.color("color", "Outline colour", 0).showIf(() -> mode.index() != 1));
+    private final Setting opacity = add(Setting.number("opacity", "Outline opacity", 60, 10, 100, 5).showIf(() -> mode.index() != 1));
+    private final Setting width = add(Setting.number("width", "Thickness", 2, 1, 10, 0.5).showIf(() -> mode.index() != 1));
+    private final Setting fillColor = add(Setting.colorArgb("fillcolor", "Fill colour", 0x50FFFFFF).showIf(() -> mode.index() != 0));
+    private final Setting focused = add(Setting.bool("focused", "Focused side only", false));
+    private final Setting accurate = add(Setting.bool("accurate", "Accurate block model", false));
 
     public BlockOutline() {
-        super("outline", "Block Outline", "Colour and width of the selected block's outline", false);
+        super("outline", "Block Outline", "Outline or fill of the block you look at, in your colours", false);
     }
 
     /** True when it drew the outline, in place of the vanilla one. */
@@ -40,6 +43,7 @@ public final class BlockOutline extends Module {
         int c = color.color();
         float r = (c >> 16 & 0xFF) / 255f, g = (c >> 8 & 0xFF) / 255f, b = (c & 0xFF) / 255f;
         float a = (float) opacity.get() / 100f;
+        int f = fillColor.color();
         GlStateManager.enableBlend();
         GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
         GL11.glLineWidth((float) width.get());
@@ -49,12 +53,21 @@ public final class BlockOutline extends Module {
         double x = player.lastTickPosX + (player.posX - player.lastTickPosX) * partialTicks;
         double y = player.lastTickPosY + (player.posY - player.lastTickPosY) * partialTicks;
         double z = player.lastTickPosZ + (player.posZ - player.lastTickPosZ) * partialTicks;
-        AxisAlignedBB box = block.getSelectedBoundingBox(mc.theWorld, pos).expand(0.002, 0.002, 0.002).offset(-x, -y, -z);
-        GlStateManager.color(r, g, b, a);
-        RenderGlobal.drawSelectionBoundingBox(box);
-        if (fill.on()) {
-            GlStateManager.color(r, g, b, a * 0.3f);
-            fill(box);
+        int side = focused.on() && target.sideHit != null ? target.sideHit.getIndex() : -1;
+        for (AxisAlignedBB box : boxes(block, pos)) {
+            box = box.expand(0.002, 0.002, 0.002).offset(-x, -y, -z);
+            if (mode.index() != 0) {
+                GlStateManager.color((f >> 16 & 0xFF) / 255f, (f >> 8 & 0xFF) / 255f, (f & 0xFF) / 255f, (f >>> 24) / 255f);
+                faces(box, side, GL11.GL_QUADS);
+            }
+            if (mode.index() != 1) {
+                GlStateManager.color(r, g, b, a);
+                if (side < 0) {
+                    RenderGlobal.drawSelectionBoundingBox(box);
+                } else {
+                    faces(box, side, GL11.GL_LINE_LOOP);
+                }
+            }
         }
         GlStateManager.color(1, 1, 1, 1);
         GlStateManager.depthMask(true);
@@ -63,10 +76,21 @@ public final class BlockOutline extends Module {
         return true;
     }
 
-    private static void fill(AxisAlignedBB b) {
-        Tessellator tessellator = Tessellator.getInstance();
-        WorldRenderer wr = tessellator.getWorldRenderer();
-        wr.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION);
+    /** The block's shape: its selection box, or with Accurate block model its collision boxes (stairs as two steps). */
+    private java.util.List<AxisAlignedBB> boxes(Block block, BlockPos pos) {
+        java.util.List<AxisAlignedBB> list = new java.util.ArrayList<AxisAlignedBB>();
+        if (accurate.on()) {
+            AxisAlignedBB area = new AxisAlignedBB(pos, pos.add(1, 1, 1));
+            block.addCollisionBoxesToList(mc.theWorld, pos, mc.theWorld.getBlockState(pos), area, list, null);
+        }
+        if (list.isEmpty()) {
+            list.add(block.getSelectedBoundingBox(mc.theWorld, pos));
+        }
+        return list;
+    }
+
+    /** The box's six faces (Minecraft's EnumFacing order), or only face `side`, as quads or as line loops. */
+    private static void faces(AxisAlignedBB b, int side, int glMode) {
         double[][] faces = {
             {b.minX, b.minY, b.minZ, b.maxX, b.minY, b.minZ, b.maxX, b.minY, b.maxZ, b.minX, b.minY, b.maxZ},
             {b.minX, b.maxY, b.minZ, b.minX, b.maxY, b.maxZ, b.maxX, b.maxY, b.maxZ, b.maxX, b.maxY, b.minZ},
@@ -74,11 +98,17 @@ public final class BlockOutline extends Module {
             {b.minX, b.minY, b.maxZ, b.maxX, b.minY, b.maxZ, b.maxX, b.maxY, b.maxZ, b.minX, b.maxY, b.maxZ},
             {b.minX, b.minY, b.minZ, b.minX, b.minY, b.maxZ, b.minX, b.maxY, b.maxZ, b.minX, b.maxY, b.minZ},
             {b.maxX, b.minY, b.minZ, b.maxX, b.maxY, b.minZ, b.maxX, b.maxY, b.maxZ, b.maxX, b.minY, b.maxZ}};
-        for (double[] f : faces) {
-            for (int i = 0; i < 12; i += 3) {
-                wr.pos(f[i], f[i + 1], f[i + 2]).endVertex();
+        Tessellator tessellator = Tessellator.getInstance();
+        WorldRenderer wr = tessellator.getWorldRenderer();
+        for (int i = 0; i < faces.length; i++) {
+            if (side >= 0 && i != side) {
+                continue;
             }
+            wr.begin(glMode, DefaultVertexFormats.POSITION);
+            for (int k = 0; k < 12; k += 3) {
+                wr.pos(faces[i][k], faces[i][k + 1], faces[i][k + 2]).endVertex();
+            }
+            tessellator.draw();
         }
-        tessellator.draw();
     }
 }

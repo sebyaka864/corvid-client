@@ -12,10 +12,18 @@ public final class HudStyle extends Module {
     public final Setting backgroundColor = add(Setting.color("bgcolor", "Background colour", 10));
     public final Setting opacity = add(Setting.number("bgopacity", "Background opacity (%)", 40, 0, 100, 5));
     public final Setting radius = add(Setting.number("radius", "Corner radius", 3, 0, 8, 1));
-    public final Setting border = add(Setting.bool("border", "Accent border", false));
+    public final Setting border = add(Setting.bool("border", "Border", false));
+    public final Setting borderColor = add(Setting.colorArgb("bordercolor", "Border colour", 0xFFE8303A));
+    public final Setting borderWidth = add(Setting.number("borderwidth", "Border width", 1, 1, 10, 1));
 
     HudStyle() {
         super("hud", "HUD", "Shows the HUD modules; each has its own colours and background", true);
+    }
+
+    /** The HUD itself is always on: each HUD module has its own switch, and this has no place in the mod menu. */
+    @Override
+    public boolean enabled() {
+        return true;
     }
 
     /** Puts `setting`'s value on the setting of the same id in every HUD module. */

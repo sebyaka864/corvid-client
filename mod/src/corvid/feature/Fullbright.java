@@ -1,13 +1,22 @@
 package corvid.feature;
 
 import corvid.Module;
+import corvid.Setting;
 
-/** Full brightness everywhere, by raising the gamma past the slider's end; the old value comes back when off. */
+/**
+ * Brightness past the slider's end, by raising the gamma: Level 50 is the slider's Bright, 100 full brightness
+ * everywhere. The old value comes back when off. A key of its own (Controls, Corvid) switches it.
+ */
 public final class Fullbright extends Module {
+    private final Setting level = add(Setting.number("level", "Level", 100, 50, 100, 1));
     private float before = -1;
 
     public Fullbright() {
         super("fullbright", "Fullbright", "See in the dark", false);
+    }
+
+    private float gamma() {
+        return (float) Math.pow(100, (level.get() - 50) / 50);
     }
 
     @Override
@@ -15,7 +24,7 @@ public final class Fullbright extends Module {
         if (mc.gameSettings.gammaSetting <= 1f) {
             before = mc.gameSettings.gammaSetting;
         }
-        mc.gameSettings.gammaSetting = 100f;
+        mc.gameSettings.gammaSetting = gamma();
     }
 
     @Override
@@ -25,7 +34,7 @@ public final class Fullbright extends Module {
 
     /**
      * Menus that may save options.txt (Options, the pause menu) get the slider's value back, so the file never keeps
-     * 100; inventories and chat keep full brightness.
+     * the raised value; inventories and chat keep full brightness.
      */
     public static boolean savingScreen(Object screen) {
         return screen != null && !(screen instanceof net.minecraft.client.gui.inventory.GuiContainer)
@@ -45,11 +54,11 @@ public final class Fullbright extends Module {
         if (savingScreen(mc.currentScreen)) {
             return;
         }
-        if (mc.gameSettings.gammaSetting < 100f) {
-            if (mc.gameSettings.gammaSetting <= 1f) {
+        if (mc.gameSettings.gammaSetting != gamma()) {
+            if (mc.gameSettings.gammaSetting <= 1f && before < 0) {
                 before = mc.gameSettings.gammaSetting;
             }
-            mc.gameSettings.gammaSetting = 100f;
+            mc.gameSettings.gammaSetting = gamma();
         }
     }
 

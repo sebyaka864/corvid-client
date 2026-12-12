@@ -109,6 +109,11 @@ public final class Setting {
         return new Setting(id, name, Kind.COLOR, COLORS[def] & 0xFFFFFFFFL, 0, EFFECT * 4 * 22 - 1, 1, null);
     }
 
+    /** A colour setting that starts as any ARGB colour. */
+    public static Setting colorArgb(String id, String name, int argb) {
+        return new Setting(id, name, Kind.COLOR, argb & 0xFFFFFFFFL, 0, EFFECT * 4 * 22 - 1, 1, null);
+    }
+
     public int argb() {
         return (int) ((long) value & 0xFFFFFFFFL);
     }

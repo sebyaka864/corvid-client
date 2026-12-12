@@ -20,6 +20,7 @@ public final class Keys {
     public static final KeyBinding removeWaypoint = new KeyBinding("Remove nearest waypoint", Keyboard.KEY_NONE, CATEGORY);
     public static final KeyBinding toggleChat = new KeyBinding("Toggle chat", Keyboard.KEY_NONE, CATEGORY);
     public static final KeyBinding shareCoordinates = new KeyBinding("Share coordinates", Keyboard.KEY_NONE, CATEGORY);
+    public static final KeyBinding fullbright = new KeyBinding("Toggle Fullbright", Keyboard.KEY_NONE, CATEGORY);
 
     private Keys() {
     }
@@ -28,7 +29,7 @@ public final class Keys {
         ClientRegistry.registerKeyBinding(menu);
         ClientRegistry.registerKeyBinding(zoom);
         ClientRegistry.registerKeyBinding(hudEditor);
-        for (KeyBinding key : new KeyBinding[] {stopwatch, addWaypoint, removeWaypoint, toggleChat, shareCoordinates}) {
+        for (KeyBinding key : new KeyBinding[] {stopwatch, addWaypoint, removeWaypoint, toggleChat, shareCoordinates, fullbright}) {
             ClientRegistry.registerKeyBinding(key);
         }
     }

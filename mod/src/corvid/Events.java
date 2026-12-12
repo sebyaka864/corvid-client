@@ -249,6 +249,9 @@ public final class Events {
         if (Keys.menu.isPressed() && mc.currentScreen == null) {
             mc.displayGuiScreen(new MenuScreen(null));
         }
+        if (Keys.fullbright.isPressed() && mc.currentScreen == null) {
+            Modules.fullbright.setEnabled(!Modules.fullbright.enabled());
+        }
         if (Keys.hudEditor.isPressed() && mc.currentScreen == null) {
             mc.displayGuiScreen(new HudEditorScreen(null));
         }
@@ -280,6 +283,7 @@ public final class Events {
     }
 
     private net.minecraft.world.World lastWorld;
+    private int syncTicks;
 
     @SubscribeEvent
     public void onTick(TickEvent.ClientTickEvent event) {
@@ -292,6 +296,10 @@ public final class Events {
         }
         Combat.tick();
         Modules.discord.update();
+        Modules.visuals.applyRawInput();
+        if (++syncTicks % 40 == 0) {
+            Modules.nineFix.sync();
+        }
         if (mc.theWorld != lastWorld) {
             lastWorld = mc.theWorld;
             corvid.feature.OldAnimations.clearTitles();

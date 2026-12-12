@@ -40,7 +40,12 @@ final class Icons {
         for (int i = 0; i < pairs.length; i += 2) {
             ITEMS.put(pairs[i], pairs[i + 1]);
         }
+        ITEMS.put("+settings", "comparator");
+        ITEMS.put("+disable", "barrier");
     }
+
+    /** Not modules: the HUD editor's settings and switch-off buttons. */
+    static final String SETTINGS = "+settings", DISABLE = "+disable";
 
     private Icons() {
     }

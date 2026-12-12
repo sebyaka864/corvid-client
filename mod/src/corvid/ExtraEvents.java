@@ -22,6 +22,16 @@ public final class ExtraEvents {
     private final Minecraft mc = Minecraft.getMinecraft();
 
     @SubscribeEvent
+    public void onFogColour(EntityViewRenderEvent.FogColors event) {
+        float[] c = Modules.time.fog();
+        if (c != null) {
+            event.red = c[0];
+            event.green = c[1];
+            event.blue = c[2];
+        }
+    }
+
+    @SubscribeEvent
     public void onFog(EntityViewRenderEvent.RenderFogEvent event) {
         if (Modules.fog.enabled()) {
             try {
@@ -199,6 +209,9 @@ public final class ExtraEvents {
         }
         if (event.gui instanceof GuiMainMenu && corvid.theme.TitleScreen.on()) {
             corvid.theme.TitleScreen.draw((GuiMainMenu) event.gui);
+        }
+        if (event.gui instanceof net.minecraft.client.gui.inventory.GuiContainer) {
+            corvid.theme.InventoryLogo.draw((net.minecraft.client.gui.inventory.GuiContainer) event.gui);
         }
     }
 

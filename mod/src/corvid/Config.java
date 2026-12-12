@@ -92,7 +92,7 @@ public final class Config {
                     hud.y = o.get("y").getAsFloat();
                 }
                 if (o.has("scale")) {
-                    hud.scale = Math.max(0.5f, Math.min(3f, o.get("scale").getAsFloat()));
+                    hud.scale = Math.max(0.1f, Math.min(6f, o.get("scale").getAsFloat()));
                 }
             }
             JsonElement settings = o.get("settings");

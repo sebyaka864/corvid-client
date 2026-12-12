@@ -1,8 +1,16 @@
 package corvid;
 
-/** A HUD module that shows one line of text, in the common HUD style. */
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * A HUD module that shows one line of text, in the common HUD style: brackets around it if wanted, each part in its
+ * own colour, and a text size of its own.
+ */
 public abstract class TextHud extends HudModule {
     private final Setting brackets = add(Setting.bool("brackets", "Brackets [ ]", false));
+    private final Setting bracketColor = add(Setting.color("bracketcolor", "Bracket colour", 9).showIf(() -> brackets.on()));
+    private final Setting textSize = add(Setting.number("textsize", "Text size", 1, 0.2, 1.5, 0.05));
 
     protected TextHud(String id, String name, String description, boolean on, float x, float y) {
         super(id, name, description, on, x, y);
@@ -11,12 +19,41 @@ public abstract class TextHud extends HudModule {
     /** The line, or null for nothing to show; `editing` asks for a sample instead of null. */
     protected abstract String text(boolean editing);
 
-    private String shown(boolean editing) {
+    /** The line in parts, each with its colour; by default the whole line in the text colour. */
+    protected List<Part> parts(boolean editing) {
         String text = text(editing);
-        if (text == null) {
+        List<Part> parts = new ArrayList<Part>();
+        if (text != null) {
+            parts.add(new Part(text, textColor()));
+        }
+        return parts;
+    }
+
+    protected static final class Part {
+        final String text;
+        final int color;
+
+        public Part(String text, int color) {
+            this.text = text;
+            this.color = color;
+        }
+    }
+
+    private List<Part> shown(boolean editing) {
+        List<Part> parts = parts(editing);
+        if (parts.isEmpty()) {
             return null;
         }
-        return brackets.on() ? "[" + text + "]" : text;
+        if (brackets.on()) {
+            parts.add(0, new Part("[", bracketColor.color()));
+            parts.add(new Part("]", bracketColor.color()));
+        }
+        return parts;
+    }
+
+    @Override
+    protected float sizeFactor() {
+        return (float) textSize.get();
     }
 
     @Override
@@ -24,10 +61,18 @@ public abstract class TextHud extends HudModule {
         return text(false) != null;
     }
 
+    private int textWidth(List<Part> parts) {
+        int w = 0;
+        for (Part p : parts) {
+            w += mc.fontRendererObj.getStringWidth(p.text);
+        }
+        return w;
+    }
+
     @Override
     public int width() {
-        String text = shown(true);
-        return (text == null ? 40 : mc.fontRendererObj.getStringWidth(text)) + (hasBackground() ? 8 : 0);
+        List<Part> parts = shown(true);
+        return (parts == null ? 40 : textWidth(parts)) + (hasBackground() ? 8 : 0);
     }
 
     @Override
@@ -37,15 +82,18 @@ public abstract class TextHud extends HudModule {
 
     @Override
     public void draw(boolean editing) {
-        String text = shown(editing);
-        if (text == null) {
+        List<Part> parts = shown(editing);
+        if (parts == null) {
             return;
         }
-        int pad = 0;
+        float x = 0;
         if (hasBackground()) {
             background(width(), height());
-            pad = 4;
+            x = 4;
         }
-        text(text, pad, hasBackground() ? 4 : 0, textColor());
+        for (Part p : parts) {
+            text(p.text, x, hasBackground() ? 4 : 0, p.color);
+            x += mc.fontRendererObj.getStringWidth(p.text);
+        }
     }
 }

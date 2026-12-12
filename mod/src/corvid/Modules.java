@@ -85,6 +85,7 @@ import corvid.theme.Theme;
 /** Every module, in the menu's order. */
 public final class Modules {
     public static final Theme theme = new Theme();
+    public static final ArmorHud armor = new ArmorHud();
     public static final HudStyle style = new HudStyle();
     public static final ToggleSprint toggleSprint = new ToggleSprint();
     public static final Zoom zoom = new Zoom();
@@ -132,9 +133,11 @@ public final class Modules {
     public static final LowFire lowFire = new LowFire();
     public static final BossBar bossBar = new BossBar();
     public static final corvid.feature.Visuals visuals = new corvid.feature.Visuals();
+    public static final corvid.feature.NineFixOptions nineFix = new corvid.feature.NineFixOptions();
 
     public static final List<Module> all = Collections.unmodifiableList(new ArrayList<Module>(java.util.Arrays.asList(
-            style, new FpsHud(), new CpsHud(), new KeystrokesHud(), new ArmorHud(), new PotionHud(), new CoordinatesHud(),
+            style, new FpsHud(), new CpsHud(), new KeystrokesHud(), armor, armor.pieces[0], armor.pieces[1],
+            armor.pieces[2], armor.pieces[3], armor.pieces[4], new PotionHud(), new CoordinatesHud(),
             new PingHud(), new ClockHud(), new ServerHud(), new ComboHud(), new ReachHud(), new SpeedHud(),
             new MemoryHud(), new ItemCounterHud(), new CompassHud(), new InventoryHud(), new BowHud(), new SaturationHud(),
             new SessionHud(), stopwatch, new DayHud(), new PackHud(), new BlockInfoHud(), new PlayerCountHud(),
@@ -143,13 +146,15 @@ public final class Modules {
             new Cape(), new HideAchievements(),
             toggleSprint, oldAnimations, hdFont, zoom, staticFov, crosshair, outline, particles, theme, menuBlur, motionBlur, fullbright,
             cleanScreen, damageTint, tntTimer, time, weather, chat,
-            shareCoordinates, nickHider, waypoints, durability, clipboard, new DeathPosition(), new BackgroundFps(), discord, visuals)));
+            shareCoordinates, nickHider, waypoints, durability, clipboard, new DeathPosition(), new BackgroundFps(), discord, visuals, nineFix)));
 
     static {
         for (HudModule h : hud()) {
             h.addStyle();
         }
         style.category = "HUD";
+        style.listed = false;
+        theme.listed = false;
         for (Module m : new Module[] {toggleSprint, zoom, staticFov, crosshair, outline, particles}) {
             m.category = "PvP";
         }

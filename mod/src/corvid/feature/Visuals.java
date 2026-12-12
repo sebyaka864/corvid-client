@@ -48,6 +48,12 @@ public final class Visuals extends Module {
     private final Setting breaking = add(Setting.bool("breaking", "Hide Block Break Particles", false));
     private final Setting spawnerMob = add(Setting.bool("spawnermob", "Hide Mob in Spawner", false));
     public final Setting noScroll = add(Setting.bool("noscroll", "Disable Scroll Wheel", false));
+    private final Setting rawInput = add(Setting.bool("rawinput", "Raw Mouse Input", true));
+    public final Setting logo = add(Setting.choice("logo", "Corvid Logo Location", 1, "Off", "Above Inventory", "Under Inventory",
+            "Bottom Right"));
+    private final Setting modelBobbing = add(Setting.bool("modelbobbing", "Model Bobbing Only", false));
+    private Boolean rawApplied;
+    private java.lang.reflect.Method bobbing;
     private String blocks;
     private Field inGround;
 
@@ -72,6 +78,55 @@ public final class Visuals extends Module {
             mc.renderGlobal.loadRenderers();
         }
         blocks = now;
+    }
+
+    /**
+     * Raw mouse input: the mouse's own movement, without Windows' pointer speed and acceleration, while the cursor is
+     * captured in game. Asked of GLFW, which modern189's LWJGL runs on; nothing happens where it is missing.
+     */
+    public void applyRawInput() {
+        boolean want = rawInput.on();
+        if (rawApplied != null && rawApplied == want) {
+            return;
+        }
+        rawApplied = want;
+        try {
+            Class<?> glfw = Class.forName("org.lwjgl.glfw.GLFW");
+            if (want && !(Boolean) glfw.getMethod("glfwRawMouseMotionSupported").invoke(null)) {
+                System.out.println("[corvid] raw mouse input is not supported here");
+                return;
+            }
+            long window = (Long) glfw.getMethod("glfwGetCurrentContext").invoke(null);
+            if (window != 0) {
+                glfw.getMethod("glfwSetInputMode", long.class, int.class, int.class).invoke(null, window, 0x00033005, want ? 1 : 0);
+            }
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            System.out.println("[corvid] raw mouse input unavailable: " + e);
+        }
+    }
+
+    /** EntityRenderer.setupCameraTransform's view bobbing: skipped with Model Bobbing Only, so only the hand bobs. */
+    public static void cameraBobbing(net.minecraft.client.renderer.EntityRenderer renderer, float partialTicks) {
+        Visuals v = m();
+        if (ready() && v.modelBobbing.on()) {
+            return;
+        }
+        try {
+            if (v.bobbing == null) {
+                for (String name : new String[] {"func_78475_f", "setupViewBobbing"}) {
+                    try {
+                        v.bobbing = net.minecraft.client.renderer.EntityRenderer.class.getDeclaredMethod(name, float.class);
+                        v.bobbing.setAccessible(true);
+                        break;
+                    } catch (NoSuchMethodException e) {
+                        continue;
+                    }
+                }
+            }
+            v.bobbing.invoke(renderer, partialTicks);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            Failures.report(v, e);
+        }
     }
 
     /** BlockRendererDispatcher.renderBlock: true leaves the block out. */

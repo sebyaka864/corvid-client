@@ -57,7 +57,8 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (transformedName.equals("net.minecraft.client.LoadingScreenRenderer")) {
             return loadingScreen(bytes);
         }
-        if (!transformedName.startsWith("net.minecraft.client.gui.") && !forgeButton) {
+        boolean forgeList = transformedName.startsWith("net.minecraftforge.fml.client.Gui");
+        if (!transformedName.startsWith("net.minecraft.client.gui.") && !forgeButton && !forgeList) {
             return bytes;
         }
         try {
@@ -231,7 +232,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
     private static final java.util.Set<String> VISUALS = new java.util.HashSet<String>(java.util.Arrays.asList(
             "net.minecraft.client.renderer.BlockRendererDispatcher", "net.minecraft.client.renderer.entity.RenderManager",
             "net.minecraft.client.renderer.entity.layers.LayerArrow", "net.minecraft.client.renderer.tileentity.TileEntityRendererDispatcher",
-            "net.minecraft.client.particle.EffectRenderer", "net.minecraft.client.renderer.tileentity.RenderItemFrame"));
+            "net.minecraft.client.particle.EffectRenderer", "net.minecraft.client.renderer.tileentity.RenderItemFrame",
+            "net.minecraft.client.renderer.EntityRenderer", "net.minecraft.client.Minecraft",
+            "net.minecraftforge.fml.client.SplashProgress"));
 
     /** The Graphics page's hiding (corvid.feature.Visuals): an early return where each thing is drawn or added. */
     private static byte[] visuals(byte[] bytes) {
@@ -268,6 +271,30 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                     changes++;
                 } else if (is(m, "func_180532_a", "addBlockHitEffects", "(Lnet/minecraft/util/BlockPos;Lnet/minecraft/util/EnumFacing;)V")) {
                     hideIf(m, "breaking", "()Z", -1, false, self, "net/minecraft/util/BlockPos", "net/minecraft/util/EnumFacing");
+                    changes++;
+                } else if (is(m, "func_78479_a", "setupCameraTransform", "(FI)V")) {
+                    for (AbstractInsnNode insn : m.instructions.toArray()) {
+                        if (insn instanceof MethodInsnNode && ((MethodInsnNode) insn).desc.equals("(F)V")
+                                && (((MethodInsnNode) insn).name.equals("func_78475_f") || ((MethodInsnNode) insn).name.equals("setupViewBobbing"))) {
+                            m.instructions.set(insn, new MethodInsnNode(INVOKESTATIC, "corvid/feature/Visuals", "cameraBobbing",
+                                    "(Lnet/minecraft/client/renderer/EntityRenderer;F)V", false));
+                            changes++;
+                        }
+                    }
+                } else if (m.name.equals("<clinit>") && self.equals("net/minecraft/client/Minecraft")) {
+                    // The picture on the screen while the game starts (Mojang's logo) becomes Corvid's.
+                    for (AbstractInsnNode insn : m.instructions.toArray()) {
+                        if (insn instanceof LdcInsnNode && "textures/gui/title/mojang.png".equals(((LdcInsnNode) insn).cst)) {
+                            ((LdcInsnNode) insn).cst = "corvid:textures/gui/splash.png";
+                            changes++;
+                        }
+                    }
+                } else if (m.name.equals("start") && m.desc.equals("()V") && self.equals("net/minecraftforge/fml/client/SplashProgress")
+                        && !"forge".equals(System.getProperty("corvid.splash"))) {
+                    // No Forge loading screen: Minecraft's own one (Corvid's picture) shows while mods load.
+                    InsnList skip = new InsnList();
+                    skip.add(new InsnNode(RETURN));
+                    m.instructions.insert(skip);
                     changes++;
                 } else if (is(m, "func_82402_b", "renderItem", "(Lnet/minecraft/entity/item/EntityItemFrame;)V")) {
                     hideIf(m, "frameItem", "(Lnet/minecraft/entity/item/EntityItemFrame;)Z", 1, false, self,

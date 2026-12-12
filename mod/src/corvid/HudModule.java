@@ -10,7 +10,7 @@ public abstract class HudModule extends Module {
     public float x, y, scale = 1;
     private final float defaultX, defaultY;
     /** Each HUD module's own look, added after its other settings (see {@link #addStyle}). */
-    public Setting textColor, textShadow, background, backgroundColor, opacity, radius, border;
+    public Setting textColor, textShadow, background, backgroundColor, opacity, radius, border, borderColor, borderWidth;
 
     public float defaultX() {
         return defaultX;
@@ -34,7 +34,18 @@ public abstract class HudModule extends Module {
         backgroundColor = add(Setting.color("bgcolor", "Background colour", 10).showIf(() -> background.on()));
         opacity = add(Setting.number("bgopacity", "Background opacity (%)", 40, 0, 100, 5).showIf(() -> background.on()));
         radius = add(Setting.number("radius", "Corner radius", 3, 0, 8, 1).showIf(() -> background.on()));
-        border = add(Setting.bool("border", "Accent border", false).showIf(() -> background.on()));
+        border = add(Setting.bool("border", "Border", false).showIf(() -> background.on()));
+        borderColor = add(Setting.colorArgb("bordercolor", "Border colour", 0xFFE8303A).showIf(() -> background.on() && border.on()));
+        borderWidth = add(Setting.number("borderwidth", "Border width", 1, 1, 10, 1).showIf(() -> background.on() && border.on()));
+    }
+
+    /** How much bigger than its own size it is drawn: the editor's scale, times a module's own size setting. */
+    public float size() {
+        return scale * sizeFactor();
+    }
+
+    protected float sizeFactor() {
+        return 1;
     }
 
     public boolean hasBackground() {
@@ -65,7 +76,9 @@ public abstract class HudModule extends Module {
             net.minecraft.client.gui.Gui.drawRect(x1, y1, x2, y2, argb);
         }
         if (border.on()) {
-            Render.outline(x1, y1, x2, y2, Modules.theme.accent(), r > 0);
+            for (int i = 0; i < borderWidth.get(); i++) {
+                Render.outline(x1 - i, y1 - i, x2 + i, y2 + i, borderColor.color(), r > 0);
+            }
         }
     }
 
@@ -81,21 +94,36 @@ public abstract class HudModule extends Module {
     /** Draws at 0, 0; `editing` draws sample values where there is nothing to show (no server, no effects). */
     public abstract void draw(boolean editing);
 
+    /** False keeps it out of the HUD editor (a part shown only in some layouts). */
+    public boolean inEditor() {
+        return true;
+    }
+
+    /** The HUD editor's switch-off button. */
+    public void switchOff() {
+        setEnabled(false);
+    }
+
+    /** The module whose settings its settings button opens. */
+    public Module settingsModule() {
+        return this;
+    }
+
     /** False hides it, outside the editor. */
     public boolean visible() {
         return true;
     }
 
     public int left(int screenWidth) {
-        return Math.round(x * Math.max(0, screenWidth - width() * scale));
+        return Math.round(x * Math.max(0, screenWidth - width() * size()));
     }
 
     public int top(int screenHeight) {
-        return Math.round(y * Math.max(0, screenHeight - height() * scale));
+        return Math.round(y * Math.max(0, screenHeight - height() * size()));
     }
 
     public void moveTo(int left, int top, int screenWidth, int screenHeight) {
-        float freeX = screenWidth - width() * scale, freeY = screenHeight - height() * scale;
+        float freeX = screenWidth - width() * size(), freeY = screenHeight - height() * size();
         x = freeX <= 0 ? 0 : Math.max(0, Math.min(1, left / freeX));
         y = freeY <= 0 ? 0 : Math.max(0, Math.min(1, top / freeY));
     }
@@ -103,7 +131,7 @@ public abstract class HudModule extends Module {
     public void render(int screenWidth, int screenHeight, boolean editing) {
         GlStateManager.pushMatrix();
         GlStateManager.translate(left(screenWidth), top(screenHeight), 0);
-        GlStateManager.scale(scale, scale, 1);
+        GlStateManager.scale(size(), size(), 1);
         draw(editing);
         GlStateManager.popMatrix();
     }

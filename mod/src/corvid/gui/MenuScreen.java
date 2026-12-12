@@ -232,7 +232,7 @@ public class MenuScreen extends GuiScreen {
         } else if (Header.sideAt(height, 0, mouseX, mouseY)) {
             mc.displayGuiScreen(new HudEditorScreen(this));
         } else if (Header.sideAt(height, 1, mouseX, mouseY)) {
-            mc.displayGuiScreen(new SettingsScreen(this, Modules.theme));
+            mc.displayGuiScreen(OptionsScreen.theme(parent));
         } else if (tabAt(mouseX, mouseY) >= 0) {
             tab = TABS[tabAt(mouseX, mouseY)];
             search.setText("");

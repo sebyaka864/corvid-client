@@ -17,6 +17,8 @@ import net.minecraft.util.ResourceLocation;
 public final class Shaders {
     private static final ResourceLocation BLUR = new ResourceLocation("shaders/post/blur.json");
     private static final ResourceLocation PHOSPHOR = new ResourceLocation("shaders/post/phosphor.json");
+    private static final ResourceLocation ACCUMULATION = new ResourceLocation("shaders/post/corvid_accumulation.json");
+    private static java.lang.reflect.Field passes;
     private static ResourceLocation loaded;
     private static Method load;
 
@@ -30,10 +32,13 @@ public final class Shaders {
             if (mc.currentScreen != null && !(mc.currentScreen instanceof GuiChat) && Modules.menuBlur.enabled()) {
                 wanted = BLUR;
             } else if (mc.currentScreen == null && Modules.motionBlur.enabled()) {
-                wanted = PHOSPHOR;
+                wanted = Modules.motionBlur.mode.index() == 1 ? ACCUMULATION : PHOSPHOR;
             }
         }
         if (wanted == loaded) {
+            if (loaded == PHOSPHOR || loaded == ACCUMULATION) {
+                strength(mc.entityRenderer);
+            }
             return;
         }
         EntityRenderer renderer = mc.entityRenderer;
@@ -57,6 +62,55 @@ public final class Shaders {
         } catch (Exception e) {
             Failures.report(wanted == BLUR ? Modules.menuBlur : Modules.motionBlur, new IllegalStateException(e));
         }
+    }
+
+    /** Motion Blur's strength, given to the loaded shader every frame (it may have just been reloaded). */
+    private static void strength(EntityRenderer renderer) {
+        net.minecraft.client.shader.ShaderGroup group = renderer.getShaderGroup();
+        if (group == null) {
+            return;
+        }
+        float s = (float) Modules.motionBlur.strength.get() / 100;
+        try {
+            if (passes == null) {
+                try {
+                    passes = net.minecraft.client.shader.ShaderGroup.class.getDeclaredField("field_148031_d");
+                } catch (NoSuchFieldException e) {
+                    passes = net.minecraft.client.shader.ShaderGroup.class.getDeclaredField("listShaders");
+                }
+                passes.setAccessible(true);
+            }
+            for (Object o : (java.util.List<?>) passes.get(group)) {
+                net.minecraft.client.shader.ShaderManager manager = ((net.minecraft.client.shader.Shader) o).getShaderManager();
+                Object phosphor = manager.getShaderUniform("Phosphor");
+                if (phosphor != null) {
+                    uniform(phosphor, "func_148095_a", s * 0.97f, s * 0.97f, s * 0.97f);
+                }
+                Object mix = manager.getShaderUniform("Strength");
+                if (mix != null) {
+                    uniform(mix, "func_148090_a", s * 0.92f);
+                }
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            Failures.report(Modules.motionBlur, new IllegalStateException(e));
+        }
+    }
+
+    /** ShaderUniform.set with 1 or 3 floats (called by name: its other overloads need LWJGL classes Corvid does not build with). */
+    private static void uniform(Object uniform, String srg, float... values) throws ReflectiveOperationException {
+        Class<?>[] types = new Class<?>[values.length];
+        Object[] args = new Object[values.length];
+        for (int i = 0; i < values.length; i++) {
+            types[i] = float.class;
+            args[i] = values[i];
+        }
+        Method set;
+        try {
+            set = uniform.getClass().getMethod(srg, types);
+        } catch (NoSuchMethodException e) {
+            set = uniform.getClass().getMethod("set", types);
+        }
+        set.invoke(uniform, args);
     }
 
     private static Method find() throws NoSuchMethodException {

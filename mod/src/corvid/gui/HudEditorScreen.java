@@ -1,23 +1,25 @@
 package corvid.gui;
 
-import java.io.IOException;
 import java.util.List;
 
 import org.lwjgl.input.Keyboard;
-import org.lwjgl.input.Mouse;
 
 import corvid.Config;
 import corvid.HudModule;
 import corvid.Modules;
+import corvid.Render;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiScreen;
 
-/** Drag the HUD modules where you want them; scroll over one to resize it, right-click for its options. */
+/**
+ * Drag the HUD modules where you want them. Over a module: its settings button (bottom left), its switch-off button
+ * (bottom right), and its corners, which resize it from the opposite corner. Right-click opens its settings too.
+ */
 public class HudEditorScreen extends GuiScreen {
-    private static final int SNAP = 4;
+    private static final int SNAP = 4, BUTTON = 10, CORNER = 4;
     private final GuiScreen parent;
-    private HudModule dragging;
-    private int grabX, grabY;
+    private HudModule dragging, resizing;
+    private int grabX, grabY, anchorX, anchorY, corner;
     private int guideX = -1, guideY = -1;
 
     public HudEditorScreen(GuiScreen parent) {
@@ -34,20 +36,58 @@ public class HudEditorScreen extends GuiScreen {
 
     private List<HudModule> shown() {
         List<HudModule> list = Modules.hud();
-        list.removeIf(m -> !m.enabled());
+        list.removeIf(m -> !m.enabled() || !m.inEditor());
         return list;
+    }
+
+    private int x(HudModule m) {
+        return m.left(width);
+    }
+
+    private int y(HudModule m) {
+        return m.top(height);
+    }
+
+    private int w(HudModule m) {
+        return Math.round(m.width() * m.size());
+    }
+
+    private int h(HudModule m) {
+        return Math.round(m.height() * m.size());
     }
 
     private HudModule at(int mouseX, int mouseY) {
         List<HudModule> list = shown();
         for (int i = list.size() - 1; i >= 0; i--) {
             HudModule m = list.get(i);
-            int x = m.left(width), y = m.top(height);
-            if (mouseX >= x && mouseX < x + m.width() * m.scale && mouseY >= y && mouseY < y + m.height() * m.scale) {
+            if (mouseX >= x(m) - CORNER && mouseX < x(m) + w(m) + CORNER && mouseY >= y(m) - CORNER && mouseY < y(m) + h(m) + CORNER) {
                 return m;
             }
         }
         return null;
+    }
+
+    /** 0 to 3 (top left, top right, bottom left, bottom right) when the mouse is on one of m's corners, else -1. */
+    private int cornerAt(HudModule m, int mouseX, int mouseY) {
+        for (int c = 0; c < 4; c++) {
+            int cx = c % 2 == 0 ? x(m) : x(m) + w(m), cy = c < 2 ? y(m) : y(m) + h(m);
+            if (Math.abs(mouseX - cx) <= CORNER && Math.abs(mouseY - cy) <= CORNER) {
+                return c;
+            }
+        }
+        return -1;
+    }
+
+    private boolean onSettings(HudModule m, int mouseX, int mouseY) {
+        return inside(mouseX, mouseY, x(m) + 1, y(m) + h(m) - BUTTON - 1);
+    }
+
+    private boolean onDisable(HudModule m, int mouseX, int mouseY) {
+        return inside(mouseX, mouseY, x(m) + w(m) - BUTTON - 1, y(m) + h(m) - BUTTON - 1);
+    }
+
+    private static boolean inside(int mouseX, int mouseY, int bx, int by) {
+        return mouseX >= bx && mouseX < bx + BUTTON && mouseY >= by && mouseY < by + BUTTON;
     }
 
     @Override
@@ -56,13 +96,17 @@ public class HudEditorScreen extends GuiScreen {
         if (dragging != null) {
             drag(mouseX, mouseY);
         }
+        if (resizing != null) {
+            resize(mouseX, mouseY);
+        }
         if (guideX >= 0) {
-            Draw.rect(guideX, 0, guideX + 1, height, corvid.Render.alpha(Draw.accent(), 0.5f));
+            Draw.rect(guideX, 0, guideX + 1, height, Render.alpha(Draw.accent(), 0.5f));
         }
         if (guideY >= 0) {
-            Draw.rect(0, guideY, width, guideY + 1, corvid.Render.alpha(Draw.accent(), 0.5f));
+            Draw.rect(0, guideY, width, guideY + 1, Render.alpha(Draw.accent(), 0.5f));
         }
-        HudModule hovered = dragging != null ? dragging : at(mouseX, mouseY);
+        HudModule busy = dragging != null ? dragging : resizing;
+        HudModule hovered = busy != null ? busy : at(mouseX, mouseY);
         for (HudModule m : shown()) {
             try {
                 m.render(width, height, true);
@@ -70,23 +114,39 @@ public class HudEditorScreen extends GuiScreen {
                 corvid.Failures.report(m, e);
                 continue;
             }
-            int x = m.left(width), y = m.top(height);
-            int w = Math.round(m.width() * m.scale), h = Math.round(m.height() * m.scale);
+            int x = x(m), y = y(m), w = w(m), h = h(m);
             if (m == hovered) {
-                corvid.Render.glow(x - 1, y - 1, x + w + 1, y + h + 1, Draw.accent(), 3, 0.5f);
+                Render.glow(x - 1, y - 1, x + w + 1, y + h + 1, Draw.accent(), 3, 0.5f);
             }
             Draw.outline(x - 1, y - 1, x + w + 1, y + h + 1, m == hovered ? Draw.accent() : 0x60FFFFFF);
+            if (m == hovered && busy == null) {
+                for (int c = 0; c < 4; c++) {
+                    int cx = c % 2 == 0 ? x : x + w, cy = c < 2 ? y : y + h;
+                    Draw.rect(cx - 2, cy - 2, cx + 2, cy + 2, cornerAt(m, mouseX, mouseY) == c ? 0xFFFFFFFF : Draw.accent());
+                }
+                button(Icons.SETTINGS, x + 1, y + h - BUTTON - 1, onSettings(m, mouseX, mouseY));
+                button(Icons.DISABLE, x + w - BUTTON - 1, y + h - BUTTON - 1, onDisable(m, mouseX, mouseY));
+            }
         }
-        String help = "Drag to move · Scroll to resize · Right-click for options";
+        String help = "Drag to move · Drag a corner to resize · Right-click for options";
         String line = hovered != null ? hovered.name + String.format(" (%.0f%%)", hovered.scale * 100) : help;
+        if (hovered != null && busy == null) {
+            line = onSettings(hovered, mouseX, mouseY) ? "Open " + hovered.name + " settings"
+                    : onDisable(hovered, mouseX, mouseY) ? "Switch " + hovered.name + " off" : line;
+        }
         Draw.rect(width / 2 - Draw.width(line) / 2 - 4, height - 44, width / 2 + Draw.width(line) / 2 + 4, height - 32, 0xA0000000);
         Draw.centered(line, width / 2, height - 42, hovered != null ? Draw.TEXT : 0xFFDDDDDD);
         super.drawScreen(mouseX, mouseY, partialTicks);
     }
 
+    private void button(String icon, int bx, int by, boolean hover) {
+        Render.box(bx, by, bx + BUTTON, by + BUTTON, hover ? 0xE0FFFFFF : 0xC0101014, hover ? 0xE0FFFFFF : 0xC0101014, true);
+        Icons.draw(icon, bx + BUTTON / 2, by + BUTTON / 2, 8);
+    }
+
     /** Follows the mouse, snapping to the screen's edges and centre lines. */
     private void drag(int mouseX, int mouseY) {
-        int w = Math.round(dragging.width() * dragging.scale), h = Math.round(dragging.height() * dragging.scale);
+        int w = w(dragging), h = h(dragging);
         int x = mouseX - grabX, y = mouseY - grabY;
         guideX = guideY = -1;
         if (!isShiftKeyDown()) {
@@ -110,16 +170,34 @@ public class HudEditorScreen extends GuiScreen {
         dragging.moveTo(x, y, width, height);
     }
 
+    /** The grabbed corner follows the mouse; the opposite corner stays where it is and the module keeps its shape. */
+    private void resize(int mouseX, int mouseY) {
+        HudModule m = resizing;
+        float factor = m.size() / m.scale;
+        float wide = Math.abs(mouseX - anchorX) / (float) m.width(), tall = Math.abs(mouseY - anchorY) / (float) m.height();
+        float size = Math.max(0.3f, Math.min(4f, Math.max(wide, tall)));
+        m.scale = Math.round(size / factor * 20) / 20f;
+        int left = corner % 2 == 0 ? anchorX - w(m) : anchorX, top = corner < 2 ? anchorY - h(m) : anchorY;
+        m.moveTo(left, top, width, height);
+    }
+
     @Override
     protected void mouseClicked(int mouseX, int mouseY, int button) {
         HudModule m = at(mouseX, mouseY);
         if (m != null) {
-            if (button == 1) {
-                mc.displayGuiScreen(new SettingsScreen(this, m));
+            if (button == 1 || button == 0 && onSettings(m, mouseX, mouseY)) {
+                mc.displayGuiScreen(new SettingsScreen(this, m.settingsModule()));
+            } else if (button == 0 && onDisable(m, mouseX, mouseY)) {
+                m.switchOff();
+            } else if (button == 0 && cornerAt(m, mouseX, mouseY) >= 0) {
+                resizing = m;
+                corner = cornerAt(m, mouseX, mouseY);
+                anchorX = corner % 2 == 0 ? x(m) + w(m) : x(m);
+                anchorY = corner < 2 ? y(m) + h(m) : y(m);
             } else if (button == 0) {
                 dragging = m;
-                grabX = mouseX - m.left(width);
-                grabY = mouseY - m.top(height);
+                grabX = mouseX - x(m);
+                grabY = mouseY - y(m);
             }
             return;
         }
@@ -128,26 +206,9 @@ public class HudEditorScreen extends GuiScreen {
 
     @Override
     protected void mouseReleased(int mouseX, int mouseY, int state) {
-        dragging = null;
+        dragging = resizing = null;
         guideX = guideY = -1;
         super.mouseReleased(mouseX, mouseY, state);
-    }
-
-    @Override
-    public void handleMouseInput() {
-        super.handleMouseInput();
-        int wheel = Mouse.getEventDWheel();
-        if (wheel == 0) {
-            return;
-        }
-        int mouseX = Mouse.getEventX() * width / mc.displayWidth;
-        int mouseY = height - Mouse.getEventY() * height / mc.displayHeight - 1;
-        HudModule m = at(mouseX, mouseY);
-        if (m != null) {
-            int x = m.left(width), y = m.top(height);
-            m.scale = Math.max(0.5f, Math.min(3f, Math.round((m.scale + (wheel > 0 ? 0.1f : -0.1f)) * 10) / 10f));
-            m.moveTo(x, y, width, height);
-        }
     }
 
     @Override

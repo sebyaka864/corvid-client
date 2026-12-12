@@ -154,3 +154,8 @@ double tall flowers, fences and walls, fence gates, skulls, armor stands, item f
 in players and mobs, arrows on the ground, the mob turning in a spawner, lava particles and block break particles.
 The world itself is unchanged (a hidden fence still blocks you). General has Disable Scroll Wheel, which keeps the
 hotbar slot while you scroll in game.
+
+## HUD editor
+
+Over a module: its settings button bottom left, its switch-off button bottom right, and its corners, which resize it
+from the opposite corner. Right-click opens its settings too. Armor Status in unlocked mode puts each slot on its own.

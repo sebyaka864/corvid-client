@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.10.0
+
+### Added
+
+- Corvid's emblem on a dark background while the game starts, in place of Forge's loading screen and Mojang's logo
+  (`-Dcorvid.splash=forge` keeps Forge's).
+- "CORVID CLIENT" in your inventory, above it, under it or in the bottom right corner (Settings, General).
+- Raw Mouse Input (on by default) and Model Bobbing Only (the hand bobs, the camera stays still).
+- NineFix's switches in Settings → Menus when NineFix is installed (they apply after a restart).
+- HUD editor: over a module, a settings button (bottom left) and a switch-off button (bottom right); drag a corner to
+  resize it. Scrolling no longer resizes.
+- Every HUD module: border colour and width (1 to 10). Text modules: bracket colour and text size (0.2 to 1.5).
+- Armor Status: display mode (durability, bar or both), vertical or horizontal, durability left, right, top or
+  bottom, locked mode (unlocked, each item is placed on its own in the editor), max durability, percentage, item names,
+  colours for item names and for durability above 40%, at 40%, 10% and 0%, a switch per slot, total inventory count
+  and hiding durability on unbreakable items.
+- CPS: LMB, RMB or both, RMB first, without the "CPS" text, separator colour. FPS: "60 FPS" or "FPS: 60".
+- Motion Blur: Corvid or Accumulation, strength 0 to 100 (needs OptiFine's Fast Render off).
+- Block Outline: outline, fill or both, a colour for each, focused side only, accurate block model, thickness 1 to 10.
+- Fullbright: level 50 to 100 and a Toggle Fullbright key (Controls, Corvid; none by default).
+- Time Changer: Nether or End sky in the overworld, time speed 0 to 20 or frozen time with presets (day, night,
+  midnight, sunset).
+
+### Changed
+
+- Theme settings are a Settings page (Theme) and the Theme button opens it; Theme and HUD are no longer in Mods.
+- Forge's mod list uses Corvid's background instead of dirt.
+- Mod Text Shadow (Settings, General) now applies to every HUD module.
+
 ## 0.9.9
 
 ### Fixed
