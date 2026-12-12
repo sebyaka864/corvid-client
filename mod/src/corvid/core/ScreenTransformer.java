@@ -234,6 +234,7 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
     private static final java.util.Set<String> REFLECTED = new java.util.HashSet<String>(java.util.Arrays.asList(
             "net.minecraft.client.renderer.WorldVertexBufferUploader", "net.minecraft.client.renderer.RenderGlobal",
             "net.minecraft.client.renderer.EntityRenderer", "net.minecraft.client.renderer.tileentity.TileEntityRendererDispatcher",
+            "net.minecraft.client.renderer.entity.RenderItem",
             "net.optifine.reflect.Reflector"));
 
     /** Reflector field → the OptiFineCalls method that calls its Forge method directly, and the Reflector call it replaces. */
@@ -248,6 +249,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             {"ForgeHooksClient_onDrawBlockHighlight", "blockHighlight", "callBoolean", "(Lnet/optifine/reflect/ReflectorMethod;[Ljava/lang/Object;)Z"},
             {"MinecraftForgeClient_getRenderPass", "renderPass", "callInt", "(Lnet/optifine/reflect/ReflectorMethod;[Ljava/lang/Object;)I"},
             {"ForgeHooksClient_setRenderPass", "setRenderPass", "callVoid", "(Lnet/optifine/reflect/ReflectorMethod;[Ljava/lang/Object;)V"},
+            {"ForgeHooksClient_handleCameraTransforms", "cameraTransforms", "call", "(Lnet/optifine/reflect/ReflectorMethod;[Ljava/lang/Object;)Ljava/lang/Object;"},
+            {"ForgeHooksClient_onFogRender", "fogRender", "callVoid", "(Lnet/optifine/reflect/ReflectorMethod;[Ljava/lang/Object;)V"},
+            {"ForgeHooksClient_getFogDensity", "fogDensity", "callFloat", "(Lnet/optifine/reflect/ReflectorMethod;[Ljava/lang/Object;)F"},
     };
 
     /**
@@ -262,6 +266,13 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             for (Object o : node.methods) {
                 MethodNode m = (MethodNode) o;
                 for (AbstractInsnNode insn : m.instructions.toArray()) {
+                    if (insn.getOpcode() == INVOKEVIRTUAL && className.equals("net.optifine.reflect.Reflector") && m.name.equals("newInstance")
+                            && ((MethodInsnNode) insn).owner.equals("java/lang/reflect/Constructor") && ((MethodInsnNode) insn).name.equals("newInstance")) {
+                        m.instructions.set(insn, new MethodInsnNode(INVOKESTATIC, "corvid/feature/OptiFineCalls", "construct",
+                                "(Ljava/lang/reflect/Constructor;[Ljava/lang/Object;)Ljava/lang/Object;", false));
+                        changes++;
+                        continue;
+                    }
                     if (insn.getOpcode() != INVOKESTATIC || !((MethodInsnNode) insn).owner.equals("net/optifine/reflect/Reflector")) {
                         continue;
                     }

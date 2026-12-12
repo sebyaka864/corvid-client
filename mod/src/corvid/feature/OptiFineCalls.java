@@ -4,7 +4,11 @@ import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.nio.ByteBuffer;
+import net.minecraft.block.Block;
+import net.minecraft.client.renderer.EntityRenderer;
 import net.minecraft.client.renderer.RenderGlobal;
+import net.minecraft.client.renderer.block.model.ItemCameraTransforms;
+import net.minecraft.client.resources.model.IBakedModel;
 import net.minecraft.client.renderer.vertex.VertexFormat;
 import net.minecraft.client.renderer.vertex.VertexFormatElement;
 import net.minecraft.entity.Entity;
@@ -194,6 +198,160 @@ public final class OptiFineCalls {
         return callBooleanStatic(m, a);
     }
 
+    public static Object cameraTransforms(Object m, Object[] a) {
+        if (!broken && a != null && a.length == 2 && a[0] instanceof IBakedModel && a[1] instanceof ItemCameraTransforms.TransformType) {
+            try {
+                return ForgeHooksClient.handleCameraTransforms((IBakedModel) a[0], (ItemCameraTransforms.TransformType) a[1]);
+            } catch (LinkageError e) {
+                broken(e);
+            } catch (RuntimeException e) {
+                throw e;
+            } catch (Throwable e) {
+                e.printStackTrace();
+                return null;
+            }
+        }
+        return callStatic(m, a);
+    }
+
+    public static void fogRender(Object m, Object[] a) {
+        if (!broken && a != null && a.length == 6 && a[0] instanceof EntityRenderer && a[1] instanceof Entity
+                && (a[2] == null || a[2] instanceof Block) && a[3] instanceof Float && a[4] instanceof Integer && a[5] instanceof Float) {
+            try {
+                ForgeHooksClient.onFogRender((EntityRenderer) a[0], (Entity) a[1], (Block) a[2], (Float) a[3], (Integer) a[4], (Float) a[5]);
+                return;
+            } catch (LinkageError e) {
+                broken(e);
+            } catch (RuntimeException e) {
+                throw e;
+            } catch (Throwable e) {
+                e.printStackTrace();
+                return;
+            }
+        }
+        callVoidStatic(m, a);
+    }
+
+    public static float fogDensity(Object m, Object[] a) {
+        if (!broken && a != null && a.length == 5 && a[0] instanceof EntityRenderer && a[1] instanceof Entity
+                && (a[2] == null || a[2] instanceof Block) && a[3] instanceof Float && a[4] instanceof Float) {
+            try {
+                return ForgeHooksClient.getFogDensity((EntityRenderer) a[0], (Entity) a[1], (Block) a[2], (Float) a[3], (Float) a[4]);
+            } catch (LinkageError e) {
+                broken(e);
+            } catch (RuntimeException e) {
+                throw e;
+            } catch (Throwable e) {
+                e.printStackTrace();
+                return 0;
+            }
+        }
+        return callFloatStatic(m, a);
+    }
+
+    /** Fast constructors for the events OptiFine creates every frame and for every entity; keyed by identity. */
+    private static volatile Object[] constructors = new Object[64];
+    private static final Object SLOW = new Object();
+
+    /** As Constructor.newInstance, through a method handle; anything unusual goes to Constructor.newInstance itself. */
+    public static Object construct(java.lang.reflect.Constructor<?> c, Object[] a)
+            throws InstantiationException, IllegalAccessException, java.lang.reflect.InvocationTargetException {
+        Object h = handle(c);
+        if (h instanceof Object[] && fits((Class<?>[]) ((Object[]) h)[1], (Class<?>[]) ((Object[]) h)[2], a)) {
+            try {
+                return (Object) ((MethodHandle) ((Object[]) h)[0]).invokeExact(a == null ? NONE : a);
+            } catch (Throwable e) {
+                throw new java.lang.reflect.InvocationTargetException(e);
+            }
+        }
+        return c.newInstance(a);
+    }
+
+    private static final Object[] NONE = new Object[0];
+
+    private static boolean fits(Class<?>[] types, Class<?>[] wrapped, Object[] a) {
+        int n = a == null ? 0 : a.length;
+        if (n != types.length) {
+            return false;
+        }
+        for (int i = 0; i < n; i++) {
+            Class<?> t = types[i];
+            Object v = a[i];
+            if (t.isPrimitive()) {
+                if (v == null || v.getClass() != wrapped[i]) {
+                    return false;
+                }
+            } else if (v != null && !t.isInstance(v)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static Object handle(java.lang.reflect.Constructor<?> c) {
+        Object[] t = constructors;
+        int mask = (t.length >> 1) - 1;
+        for (int i = System.identityHashCode(c) & mask;; i = (i + 1) & mask) {
+            Object k = t[2 * i];
+            if (k == c) {
+                return t[2 * i + 1];
+            }
+            if (k == null) {
+                break;
+            }
+        }
+        return add(c);
+    }
+
+    private static synchronized Object add(java.lang.reflect.Constructor<?> c) {
+        Object h;
+        try {
+            if (java.lang.reflect.Modifier.isAbstract(c.getDeclaringClass().getModifiers()) || c.getDeclaringClass().getName().startsWith("java.")) {
+                h = SLOW;
+            } else {
+                Class<?>[] types = c.getParameterTypes();
+                int n = types.length;
+                Class<?>[] wrapped = new Class<?>[n];
+                for (int i = 0; i < n; i++) {
+                    wrapped[i] = types[i].isPrimitive() ? MethodType.methodType(types[i]).wrap().returnType() : types[i];
+                }
+                h = new Object[] {MethodHandles.publicLookup().unreflectConstructor(c).asType(MethodType.genericMethodType(n))
+                        .asSpreader(Object[].class, n), types, wrapped};
+            }
+        } catch (Throwable e) {
+            h = SLOW;
+        }
+        Object[] old = constructors;
+        int count = 0;
+        for (int i = 0; i < old.length; i += 2) {
+            if (old[i] != null) {
+                count++;
+            }
+        }
+        if (count >= 512) {
+            return h;
+        }
+        Object[] t = new Object[count * 4 >= old.length ? old.length * 2 : old.length];
+        int mask = (t.length >> 1) - 1;
+        for (int j = -2; j < old.length; j += 2) {
+            Object k = j < 0 ? c : old[j];
+            if (k == null) {
+                continue;
+            }
+            Object v = j < 0 ? h : old[j + 1];
+            int i = System.identityHashCode(k) & mask;
+            while (t[2 * i] != null && t[2 * i] != k) {
+                i = (i + 1) & mask;
+            }
+            if (t[2 * i] == null) {
+                t[2 * i] = k;
+                t[2 * i + 1] = v;
+            }
+        }
+        constructors = t;
+        return h;
+    }
+
     public static int renderPass(Object m, Object[] a) {
         if (!broken && (a == null || a.length == 0)) {
             try {
@@ -291,6 +449,30 @@ public final class OptiFineCalls {
                 intStatic = reflector("callInt", int.class, false);
             }
             return (int) intStatic.invokeExact(m, a);
+        } catch (Throwable e) {
+            throw rethrow(e);
+        }
+    }
+
+    private static MethodHandle objStatic, floatStatic;
+
+    private static Object callStatic(Object m, Object[] a) {
+        try {
+            if (objStatic == null) {
+                objStatic = reflector("call", Object.class, false);
+            }
+            return (Object) objStatic.invokeExact(m, a);
+        } catch (Throwable e) {
+            throw rethrow(e);
+        }
+    }
+
+    private static float callFloatStatic(Object m, Object[] a) {
+        try {
+            if (floatStatic == null) {
+                floatStatic = reflector("callFloat", float.class, false);
+            }
+            return (float) floatStatic.invokeExact(m, a);
         } catch (Throwable e) {
             throw rethrow(e);
         }

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.18
+
+### Changed
+
+- More of OptiFine's per-frame reflection made direct: the held item's and every item's camera transform, the fog
+  hooks, and the Forge events OptiFine creates every frame and for every entity's name tag (fog colours, living
+  entity name tags) are now built through cached method handles instead of Constructor.newInstance.
+
 ## 0.10.17
 
 ### Changed
