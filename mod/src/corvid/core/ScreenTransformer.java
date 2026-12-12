@@ -62,6 +62,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (transformedName.equals("net.minecraft.client.renderer.ItemRenderer")) {
             return itemRenderer(bytes);
         }
+        if (transformedName.equals("net.minecraft.entity.DataWatcher")) {
+            return dataWatcher(bytes);
+        }
         if (transformedName.equals("net.minecraft.client.renderer.entity.layers.LayerArmorBase")) {
             return visuals(armorLayer(bytes));
         }
@@ -458,6 +461,49 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             "net.minecraft.client.model.ModelBiped"));
 
     /** Xaero's mods bind framebuffers through GL30/ARB/EXT directly; their binds go through HudCache.bindTarget too. */
+    private static byte[] dataWatcher(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, ClassReader.EXPAND_FRAMES);
+            String entry = "L" + node.name + "$WatchableObject;";
+            boolean fields = false;
+            for (Object o : node.fields) {
+                org.objectweb.asm.tree.FieldNode f = (org.objectweb.asm.tree.FieldNode) o;
+                fields |= f.name.equals("field_75695_b") && f.desc.equals("Ljava/util/Map;");
+            }
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (fields && m.name.equals("func_75691_i") && m.desc.equals("(I)" + entry)) {
+                    InsnList list = new InsnList();
+                    LabelNode locked = new LabelNode();
+                    list.add(new VarInsnNode(ALOAD, 0));
+                    list.add(new FieldInsnNode(GETFIELD, node.name, "field_151511_a", "Lnet/minecraft/entity/Entity;"));
+                    list.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/Watchers", "lockFree", "(Lnet/minecraft/entity/Entity;)Z", false));
+                    list.add(new JumpInsnNode(IFEQ, locked));
+                    list.add(new VarInsnNode(ALOAD, 0));
+                    list.add(new FieldInsnNode(GETFIELD, node.name, "field_75695_b", "Ljava/util/Map;"));
+                    list.add(new VarInsnNode(ILOAD, 1));
+                    list.add(new MethodInsnNode(INVOKESTATIC, "java/lang/Integer", "valueOf", "(I)Ljava/lang/Integer;", false));
+                    list.add(new MethodInsnNode(INVOKEINTERFACE, "java/util/Map", "get", "(Ljava/lang/Object;)Ljava/lang/Object;", true));
+                    list.add(new TypeInsnNode(CHECKCAST, node.name + "$WatchableObject"));
+                    list.add(new InsnNode(ARETURN));
+                    list.add(locked);
+                    list.add(new FrameNode(F_NEW, 2, new Object[] {node.name, INTEGER}, 0, new Object[0]));
+                    m.instructions.insert(list);
+                    ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+                    node.accept(writer);
+                    System.out.println("[corvid] entity data read without a lock on the client thread");
+                    return writer.toByteArray();
+                }
+            }
+            System.out.println("[corvid] DataWatcher not as expected; left as it was");
+            return bytes;
+        } catch (Throwable t) {
+            System.out.println("[corvid] DataWatcher left as it was: " + t);
+            return bytes;
+        }
+    }
+
     private static byte[] xaeroFramebuffer(String transformedName, byte[] bytes) {
         try {
             ClassNode node = new ClassNode();

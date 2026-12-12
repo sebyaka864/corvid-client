@@ -4,6 +4,7 @@
 
 ### Performance
 - Armour no longer builds its texture names on every frame: Forge formatted the name of each worn piece with `String.format` every frame. The names are now reused, and Forge's hook for mods' own armour textures still runs each time. Armour drawing takes about a quarter less client time.
+- Entity flags (sneaking, invisible, burning...) are read without a lock on the client thread. Minecraft took a read lock for every one of these reads, many per entity each frame. Only the client thread changes a client entity's data, so the lock guarded nothing there. Other threads and the singleplayer server still take it.
 
 ## 0.10.24
 
