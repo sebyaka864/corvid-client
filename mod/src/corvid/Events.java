@@ -291,6 +291,7 @@ public final class Events {
         if (Keyboard.getEventKeyState()) {
             Modules.toggleSprint.pressed(Keyboard.getEventKey());
         }
+        Modules.zoom.pressed();
         if (Keys.menu.isPressed() && mc.currentScreen == null) {
             mc.displayGuiScreen(new MenuScreen(null));
         }

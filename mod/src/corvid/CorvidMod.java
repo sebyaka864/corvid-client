@@ -18,9 +18,6 @@ import net.minecraftforge.fml.common.event.FMLPreInitializationEvent;
 public final class CorvidMod {
     @Mod.EventHandler
     public void preInit(FMLPreInitializationEvent event) {
-        if (FMLClientHandler.instance().hasOptifine()) {
-            Modules.zoom.setEnabled(false);
-        }
         Config.load(event.getModConfigurationDirectory());
         Modules.waypoints.load(event.getModConfigurationDirectory());
     }
