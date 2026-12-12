@@ -4,7 +4,6 @@ import corvid.Module;
 import corvid.Modules;
 import corvid.Setting;
 import net.minecraft.client.renderer.GlStateManager;
-import net.minecraft.client.renderer.block.model.ItemCameraTransforms;
 import net.minecraft.client.resources.model.IBakedModel;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.item.ItemStack;
@@ -33,8 +32,8 @@ public final class ItemPhysics extends Module {
         }
         int size = stack.stackSize, copies = size > 48 ? 5 : size > 32 ? 4 : size > 16 ? 3 : size > 1 ? 2 : 1;
         boolean block = model.isGui3d();
-        float height = model.getItemCameraTransforms().getTransform(ItemCameraTransforms.TransformType.GROUND).scale.y;
-        GlStateManager.translate((float) x, (float) y + (block ? 0.5f * height : 0.03f), (float) z);
+        // A block's ground model is a quarter block high: half of that lifts its bottom onto the ground.
+        GlStateManager.translate((float) x, (float) y + (block ? 0.125f : 0.03f), (float) z);
         GlStateManager.rotate(item.hoverStart * (180f / (float) Math.PI), 0, 1, 0);
         if (!item.onGround && !item.isInWater()) {
             GlStateManager.rotate((item.getAge() + partialTicks) * 10 * (float) m.speed.get(), 1, 0, 0);
