@@ -6,7 +6,7 @@
 - Armour no longer builds its texture names on every frame: Forge formatted the name of each worn piece with `String.format` every frame. The names are now reused, and Forge's hook for mods' own armour textures still runs each time. Armour drawing takes about a quarter less client time.
 - Entity flags (sneaking, invisible, burning...) are read without a lock on the client thread. Minecraft took a read lock for every one of these reads, many per entity each frame. Only the client thread changes a client entity's data, so the lock guarded nothing there. Other threads and the singleplayer server still take it.
 - OptiFine no longer builds Forge events that nobody listens to. It built four render events for every entity each frame. When a mod listens to one of them, it is built and posted as before.
-- Mobs and armour stands without a custom name skip the Dinnerbone check. Minecraft translated each one's type name on every frame only to see whether it was "Dinnerbone" or "Grumm". Named mobs and players are still turned upside down as before.
+- Mobs and armour stands without a custom name skip the Dinnerbone check. Minecraft translated each one's type name and stripped its colours on every frame only to see whether it was "Dinnerbone" or "Grumm". Named mobs and players are still turned upside down as before.
 
 ## 0.10.24
 

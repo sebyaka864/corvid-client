@@ -16,9 +16,9 @@ public final class Watchers {
 
     /**
      * rotateCorpse turns an entity named Dinnerbone or Grumm upside down; a mob without a custom name cannot be one, so its
-     * translated type name is not looked up and stripped of colours on every frame.
+     * translated type name is not looked up and stripped of colours on every frame (null skips both).
      */
     public static String corpseName(Entity entity) {
-        return entity instanceof net.minecraft.entity.player.EntityPlayer || entity.hasCustomName() ? entity.getName() : "";
+        return entity instanceof net.minecraft.entity.player.EntityPlayer || entity.hasCustomName() ? entity.getName() : null;
     }
 }

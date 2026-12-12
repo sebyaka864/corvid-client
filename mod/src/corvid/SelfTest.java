@@ -698,7 +698,7 @@ final class SelfTest {
                     net.minecraft.entity.monster.EntityZombie named = new net.minecraft.entity.monster.EntityZombie(mc.theWorld);
                     String unnamed = corvid.feature.Watchers.corpseName(named);
                     named.setCustomNameTag("Dinnerbone");
-                    result("dinnerbone", unnamed.isEmpty() && corvid.feature.Watchers.corpseName(named).equals("Dinnerbone")
+                    result("dinnerbone", unnamed == null && corvid.feature.Watchers.corpseName(named).equals("Dinnerbone")
                             && corvid.feature.Watchers.corpseName(mc.thePlayer).equals(mc.thePlayer.getName()),
                             "unnamed mob skipped, a mob named Dinnerbone and the player still checked");
                     break;
