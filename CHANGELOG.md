@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.24
+
+### Added
+- **Open log** next to the launcher's error when the game stops with an error, so a crash's log is one click away.
+
+### Fixed
+- ReplayMod and 3D Skin Layers start with Corvid again, through modern189 1.0.5 and 1.0.6, which the launcher installs.
+
 ## 0.10.23
 
 ### Fixed

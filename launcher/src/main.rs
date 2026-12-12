@@ -1570,7 +1570,12 @@ impl eframe::App for App {
                 let s = self.status.lock().unwrap();
                 ui.with_layout(egui::Layout::bottom_up(egui::Align::LEFT), |ui| {
                     if let Some(error) = &s.error {
-                        ui.colored_label(RED_TEXT, error);
+                        ui.horizontal_wrapped(|ui| {
+                            if ui.button("Open log").clicked() {
+                                open(&launch::log_file(&self.home).display().to_string());
+                            }
+                            ui.colored_label(RED_TEXT, error);
+                        });
                     } else if busy && !running && !s.text.is_empty() {
                         ui.add(egui::ProgressBar::new(s.progress).text(&s.text).fill(ACCENT));
                     } else if !s.text.is_empty() {
