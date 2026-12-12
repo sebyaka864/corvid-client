@@ -419,6 +419,9 @@ final class SelfTest {
                 corvid.feature.HdFont.batch = false;
                 fpsStart();
                 break;
+            case 104:
+                screenshot("corvid-hud-direct.png");
+                break;
             case 138:
                 fps[0] = fpsEnd();
                 corvid.feature.HdFont.batch = true;

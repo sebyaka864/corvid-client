@@ -142,7 +142,7 @@ public class OptionsScreen extends GuiScreen {
             case 1:
                 add(list, heading("Render Options"), setting("Model Bobbing Only", "the hand bobs, the camera stays still", "graphics", "modelbobbing"),
                         setting("Centered Potion Inventory", "with Old Animations on", "oldanimations", "inventory"),
-                        setting("Hide Block Break Particles", "graphics", "breaking"), setting("Hide Lava Particles", "graphics", "lava"),
+                        setting("Hide Block Particles", "breaking, hitting, sprinting, landing", "graphics", "breaking"), setting("Hide Lava Particles", "graphics", "lava"),
                         setting("Unfocused FPS Limit", "with Background FPS on", "backgroundfps", "limit"));
                 add(list, heading("FPS Boost"), setting("Optimized Video Settings", "VBOs, and with OptiFine Render Regions, Fast Math,"
                         + " Smart Animations; off puts yours back", "graphics", "fpspreset"),
@@ -152,7 +152,8 @@ public class OptionsScreen extends GuiScreen {
                         setting("Single Pass Armor Glint", "the enchantment shine drawn once instead of twice; a little fainter",
                                 "graphics", "fastglint"),
                         setting("Entity Culling", "mobs, items and chests behind walls are not drawn", "graphics", "culling"),
-                        setting("GUI Pre Render", "the HUD is redrawn only at its refresh rate", "graphics", "hudcache"),
+                        setting("GUI Pre Render", "the whole HUD (hotbar, chat, scoreboard, modules) is redrawn only at its refresh rate",
+                                "graphics", "hudcache"),
                         setting("HUD Refresh Rate", "graphics", "hudrate"),
                         setting("Entity Render Distance", "128 = all", "graphics", "entitydistance"),
                         setting("Tile Entity Render Distance", "64 = all", "graphics", "tiledistance"),

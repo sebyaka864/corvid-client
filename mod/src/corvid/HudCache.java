@@ -22,9 +22,25 @@ public final class HudCache {
     private HudCache() {
     }
 
+    /**
+     * True while the HUD is drawn into the picture. GlStateManager's blend functions then keep alpha adding up (see
+     * ScreenTransformer), so the picture holds colours multiplied by their alpha whatever the HUD code asks for.
+     */
+    public static boolean capturing;
+
     /** Draws the HUD through the picture; false if it cannot (no framebuffers), so the caller draws it directly. */
     public static boolean draw(Runnable hud, double refreshRate) {
+        return draw(hud, refreshRate, null);
+    }
+
+    /** As above; `under` is drawn every frame straight to the screen, before the picture. */
+    public static boolean draw(Runnable hud, double refreshRate, Runnable under) {
         Minecraft mc = Minecraft.getMinecraft();
+        if (capturing) {
+            // Inside the whole-HUD picture already (Corvid's modules are drawn during the vanilla overlay).
+            hud.run();
+            return true;
+        }
         if (!OpenGlHelper.isFramebufferEnabled()) {
             return false;
         }
@@ -47,9 +63,17 @@ public final class HudCache {
             buffer.bindFramebuffer(false);
             // Colour blends as usual and alpha adds up, so the picture holds colours already multiplied by their alpha.
             GlStateManager.enableBlend();
-            GlStateManager.tryBlendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
-            hud.run();
-            OpenGlHelper.glBindFramebuffer(OpenGlHelper.GL_FRAMEBUFFER, previous);
+            capturing = true;
+            try {
+                GlStateManager.tryBlendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
+                hud.run();
+            } finally {
+                capturing = false;
+                OpenGlHelper.glBindFramebuffer(OpenGlHelper.GL_FRAMEBUFFER, previous);
+            }
+        }
+        if (under != null) {
+            under.run();
         }
         drawPicture(mc);
         return true;

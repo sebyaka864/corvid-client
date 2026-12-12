@@ -15,6 +15,7 @@ import org.objectweb.asm.tree.JumpInsnNode;
 import org.objectweb.asm.tree.LdcInsnNode;
 import org.objectweb.asm.tree.LabelNode;
 import org.objectweb.asm.tree.MethodInsnNode;
+import org.objectweb.asm.tree.IntInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 import org.objectweb.asm.tree.VarInsnNode;
 
@@ -236,7 +237,8 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             "net.minecraft.client.renderer.EntityRenderer", "net.minecraft.client.Minecraft",
             "net.minecraftforge.fml.client.SplashProgress", "net.minecraftforge.client.ForgeHooksClient",
             "net.minecraft.client.renderer.entity.Render", "net.minecraft.client.renderer.RenderGlobal",
-            "net.minecraft.client.renderer.entity.layers.LayerArmorBase", "net.minecraft.client.renderer.entity.RenderItem"));
+            "net.minecraft.client.renderer.entity.layers.LayerArmorBase", "net.minecraft.client.renderer.entity.RenderItem",
+            "net.minecraft.client.renderer.GlStateManager"));
 
     /** The Graphics page's hiding (corvid.feature.Visuals): an early return where each thing is drawn or added. */
     private static byte[] visuals(byte[] bytes) {
@@ -340,6 +342,47 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                             + "Lnet/minecraft/client/resources/model/IBakedModel;ILnet/minecraft/item/ItemStack;)Z", false));
                     returnIf(m, test, self, "net/minecraft/client/resources/model/IBakedModel", INTEGER, "net/minecraft/item/ItemStack");
                     changes++;
+                } else if (is(m, "func_179120_a", "tryBlendFuncSeparate", "(IIII)V") && self.equals("net/minecraft/client/renderer/GlStateManager")) {
+                    // While the HUD is drawn into GUI Pre Render's picture, alpha always adds up (ONE, ONE_MINUS_SRC_ALPHA).
+                    InsnList list = new InsnList();
+                    LabelNode vanilla = new LabelNode();
+                    list.add(new FieldInsnNode(GETSTATIC, "corvid/HudCache", "capturing", "Z"));
+                    list.add(new JumpInsnNode(IFEQ, vanilla));
+                    list.add(new InsnNode(ICONST_1));
+                    list.add(new VarInsnNode(ISTORE, 2));
+                    list.add(new IntInsnNode(SIPUSH, 771));
+                    list.add(new VarInsnNode(ISTORE, 3));
+                    list.add(vanilla);
+                    list.add(new FrameNode(F_NEW, 4, new Object[] {INTEGER, INTEGER, INTEGER, INTEGER}, 0, new Object[0]));
+                    m.instructions.insert(list);
+                    changes++;
+                } else if (is(m, "func_179112_b", "blendFunc", "(II)V") && self.equals("net/minecraft/client/renderer/GlStateManager")) {
+                    InsnList list = new InsnList();
+                    LabelNode vanilla = new LabelNode();
+                    list.add(new FieldInsnNode(GETSTATIC, "corvid/HudCache", "capturing", "Z"));
+                    list.add(new JumpInsnNode(IFEQ, vanilla));
+                    list.add(new VarInsnNode(ILOAD, 0));
+                    list.add(new VarInsnNode(ILOAD, 1));
+                    list.add(new InsnNode(ICONST_1));
+                    list.add(new IntInsnNode(SIPUSH, 771));
+                    list.add(new MethodInsnNode(INVOKESTATIC, self, m.name.equals("blendFunc") ? "tryBlendFuncSeparate" : "func_179120_a", "(IIII)V", false));
+                    list.add(new InsnNode(RETURN));
+                    list.add(vanilla);
+                    list.add(new FrameNode(F_NEW, 2, new Object[] {INTEGER, INTEGER}, 0, new Object[0]));
+                    m.instructions.insert(list);
+                    changes++;
+                } else if (self.equals("net/minecraft/client/renderer/EntityRenderer")
+                        && (m.name.equals("func_181560_a") || m.name.equals("updateCameraAndRender"))) {
+                    for (org.objectweb.asm.tree.AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+                        if (insn instanceof MethodInsnNode && ((MethodInsnNode) insn).owner.equals("net/minecraft/client/gui/GuiIngame")
+                                && (((MethodInsnNode) insn).name.equals("func_175180_a") || ((MethodInsnNode) insn).name.equals("renderGameOverlay"))
+                                && ((MethodInsnNode) insn).desc.equals("(F)V")) {
+                            m.instructions.set(insn, new MethodInsnNode(INVOKESTATIC, "corvid/feature/Visuals", "overlay",
+                                    "(Lnet/minecraft/client/gui/GuiIngame;F)V", false));
+                            changes++;
+                            break;
+                        }
+                    }
                 } else if (m.name.equals("getSkyBlendColour") && self.equals("net/minecraftforge/client/ForgeHooksClient")) {
                     // Forge stores the position's Y where the Z belongs, so its cache never matches and the sky colour
                     // is blended from up to 1681 biomes twice a frame. Storing the Z lets the cache work as intended.

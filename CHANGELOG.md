@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.10.9
+
+### Changed
+
+- GUI Pre Render now covers the whole in-game HUD: hotbar, health, chat, scoreboard, tab list and F3, not only
+  Corvid's modules. The vignette and the crosshair stay live, drawn every frame. With the HUD on: 2405 to 3285 fps
+  (3336 with no HUD at all).
+- Hide Block Particles (was Hide Block Break Particles) hides every block particle: breaking, hitting, sprinting and
+  landing.
+
 ## 0.10.8
 
 ### Added

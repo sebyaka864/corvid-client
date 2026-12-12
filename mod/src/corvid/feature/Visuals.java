@@ -45,7 +45,7 @@ public final class Visuals extends Module {
     private final Setting stuckArrows = add(Setting.bool("stuckarrows", "Hide Stuck Arrows", false));
     private final Setting groundArrows = add(Setting.bool("groundarrows", "Hide Ground Arrows", false));
     private final Setting lava = add(Setting.bool("lava", "Hide Lava Particles", false));
-    private final Setting breaking = add(Setting.bool("breaking", "Hide Block Break Particles", false));
+    private final Setting breaking = add(Setting.bool("breaking", "Hide Block Particles", false));
     private final Setting spawnerMob = add(Setting.bool("spawnermob", "Hide Mob in Spawner", false));
     public final Setting noScroll = add(Setting.bool("noscroll", "Disable Scroll Wheel", false));
     private final Setting rawInput = add(Setting.bool("rawinput", "Raw Mouse Input", true));
@@ -261,6 +261,15 @@ public final class Visuals extends Module {
         }
     }
 
+    /** EntityRenderer.updateCameraAndRender's renderGameOverlay call: the whole overlay through GUI Pre Render. */
+    public static void overlay(net.minecraft.client.gui.GuiIngame gui, float partialTicks) {
+        if (ready() && m().hudCache.on()) {
+            corvid.HudOverlay.render(gui, partialTicks, m().hudRate.get());
+        } else {
+            gui.renderGameOverlay(partialTicks);
+        }
+    }
+
     /** RenderItem.renderModel: true when the model came from Cached Item Models. */
     public static boolean itemModel(net.minecraft.client.renderer.entity.RenderItem renderer, net.minecraft.client.resources.model.IBakedModel model,
             int color, net.minecraft.item.ItemStack stack) {
@@ -309,7 +318,9 @@ public final class Visuals extends Module {
             return false;
         }
         Visuals v = m();
-        return fx instanceof EntityLavaFX && v.lava.on() || v.particleLimit.get() < 4000 && v.particles() >= v.particleLimit.get();
+        // Every block particle (breaking, hitting, sprinting, landing) is an EntityDiggingFX.
+        return fx instanceof EntityLavaFX && v.lava.on() || fx instanceof net.minecraft.client.particle.EntityDiggingFX && v.breaking.on()
+                || v.particleLimit.get() < 4000 && v.particles() >= v.particleLimit.get();
     }
 
     /** How many particles there are now, from EffectRenderer's layers. */
