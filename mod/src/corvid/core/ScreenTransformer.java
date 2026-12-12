@@ -63,6 +63,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             bytes = replaceField(bytes, "func_147939_a", "field_85095_o", "corvid/feature/Hitboxes", "vanillaBoxes",
                     "(Lnet/minecraft/client/renderer/entity/RenderManager;)Z");
         }
+        if (transformedName.equals("net.minecraft.client.renderer.entity.RenderEntityItem")) {
+            bytes = itemPhysics(bytes);
+        }
         if (CHAT_LIMITS.contains(transformedName)) {
             bytes = chatLimits(transformedName, bytes);
         }
@@ -551,6 +554,49 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             return writer.toByteArray();
         } catch (Throwable t) {
             System.out.println("[corvid] RenderGlobal chunk queue left as it was: " + t);
+            return bytes;
+        }
+    }
+
+    /** RenderEntityItem.func_177077_a starts by asking ItemPhysics.place, and returns its answer unless it is -1. */
+    private static byte[] itemPhysics(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, ClassReader.EXPAND_FRAMES);
+            String desc = "(Lnet/minecraft/entity/item/EntityItem;DDDFLnet/minecraft/client/resources/model/IBakedModel;)I";
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (!m.name.equals("func_177077_a") || !m.desc.equals(desc)) {
+                    continue;
+                }
+                int local = m.maxLocals;
+                InsnList list = new InsnList();
+                LabelNode vanilla = new LabelNode();
+                list.add(new VarInsnNode(ALOAD, 1));
+                list.add(new VarInsnNode(DLOAD, 2));
+                list.add(new VarInsnNode(DLOAD, 4));
+                list.add(new VarInsnNode(DLOAD, 6));
+                list.add(new VarInsnNode(FLOAD, 8));
+                list.add(new VarInsnNode(ALOAD, 9));
+                list.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/ItemPhysics", "place", desc, false));
+                list.add(new VarInsnNode(ISTORE, local));
+                list.add(new VarInsnNode(ILOAD, local));
+                list.add(new JumpInsnNode(IFLT, vanilla));
+                list.add(new VarInsnNode(ILOAD, local));
+                list.add(new InsnNode(IRETURN));
+                list.add(vanilla);
+                list.add(new FrameNode(F_NEW, 7, new Object[] {node.name, "net/minecraft/entity/item/EntityItem", DOUBLE, DOUBLE, DOUBLE, FLOAT,
+                    "net/minecraft/client/resources/model/IBakedModel"}, 0, new Object[0]));
+                m.instructions.insert(list);
+                ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+                node.accept(writer);
+                System.out.println("[corvid] item physics hooked");
+                return writer.toByteArray();
+            }
+            System.out.println("[corvid] RenderEntityItem not as expected; no item physics");
+            return bytes;
+        } catch (Throwable t) {
+            System.out.println("[corvid] RenderEntityItem left as it was: " + t);
             return bytes;
         }
     }

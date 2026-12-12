@@ -137,6 +137,7 @@ public final class Modules {
     public static final corvid.feature.HitColor hitColor = new corvid.feature.HitColor();
     public static final corvid.feature.DebugMenu debugMenu = new corvid.feature.DebugMenu();
     public static final corvid.feature.Hitboxes hitboxes = new corvid.feature.Hitboxes();
+    public static final corvid.feature.ItemPhysics itemPhysics = new corvid.feature.ItemPhysics();
 
     public static final List<Module> all = Collections.unmodifiableList(new ArrayList<Module>(java.util.Arrays.asList(
             style, new FpsHud(), new CpsHud(), new KeystrokesHud(), armor, armor.pieces[0], armor.pieces[1],
@@ -147,7 +148,7 @@ public final class Modules {
             new HealthHud(), new CustomTextHud(), new LightLevelHud(), new EntityCountHud(), frameGraph, hitSounds, fog, ownNametag,
             soundFilter, friends, reconnect, new DurabilityWarning(), foodTooltip, scoreboard, tabList, lowFire, bossBar,
             new Cape(), new HideAchievements(),
-            toggleSprint, oldAnimations, hdFont, zoom, staticFov, crosshair, outline, particles, hitColor, hitboxes, debugMenu, theme, menuBlur, motionBlur, fullbright,
+            toggleSprint, oldAnimations, hdFont, zoom, staticFov, crosshair, outline, particles, hitColor, hitboxes, itemPhysics, debugMenu, theme, menuBlur, motionBlur, fullbright,
             cleanScreen, damageTint, tntTimer, time, weather, chat,
             shareCoordinates, nickHider, waypoints, durability, clipboard, new DeathPosition(), new BackgroundFps(), discord, visuals, nineFix)));
 
