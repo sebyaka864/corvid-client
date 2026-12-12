@@ -22,14 +22,12 @@ import net.minecraft.util.ResourceLocation;
 
 /**
  * Right Shift: the Mods tab. Categories on the left, every module as a square with its name, an item as its icon and its
- * switch; a click on the switch turns it on or off, anywhere else opens its options. The lines button beside the
- * search makes the squares small.
+ * switch; a click on the switch turns it on or off, anywhere else opens its options.
  */
 public class MenuScreen extends GuiScreen {
     private static final String[] TABS = {"All", "HUD", "PvP", "Visual", "Chat", "Utility"};
     private static final int GAP = 6;
     private static String tab = "All";
-    private static boolean small;
     private final GuiScreen parent;
     private final long opened = System.currentTimeMillis();
     private GuiTextField search;
@@ -45,7 +43,7 @@ public class MenuScreen extends GuiScreen {
         window.fit(this);
         Keyboard.enableRepeatEvents(true);
         search = Header.search(width, search == null ? "" : search.getText());
-        int min = small ? 92 : 78;
+        int min = 78;
         columns = Math.max(1, (listW() + GAP) / (min + GAP));
         cardW = (listW() - (columns - 1) * GAP) / columns;
         filter();
@@ -64,7 +62,7 @@ public class MenuScreen extends GuiScreen {
     }
 
     private int cardH() {
-        return small ? 26 : Math.min(cardW, 74);
+        return Math.min(cardW, 74);
     }
 
     private void filter() {
@@ -113,10 +111,10 @@ public class MenuScreen extends GuiScreen {
         return -1;
     }
 
-    /** The switch of a square: bottom middle, or the right end of a small one. */
+    /** The switch of a square, at its bottom middle. */
     private boolean onSwitch(int i, int mouseX, int mouseY) {
         int x = cardX(i), y = cardY(i);
-        int sx = small ? x + cardW - 28 : x + cardW / 2 - 10, sy = small ? y + 7 : y + cardH() - 17;
+        int sx = x + cardW / 2 - 10, sy = y + cardH() - 17;
         return mouseX >= sx - 3 && mouseX < sx + 23 && mouseY >= sy - 3 && mouseY < sy + 14;
     }
 
@@ -139,12 +137,9 @@ public class MenuScreen extends GuiScreen {
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
         if (mc.theWorld == null) {
-            int w = width, h = height;
-            width = window.fullWidth;
-            height = window.fullHeight;
+            window.full(this);
             drawDefaultBackground();
-            width = w;
-            height = h;
+            window.inner(this);
         }
         window.begin(this, mc.theWorld != null, 1);
         try {
@@ -161,7 +156,7 @@ public class MenuScreen extends GuiScreen {
         GlStateManager.translate(0, a, 0);
         mouseY -= a;
         int accent = Draw.accent();
-        Header.draw(width, mouseX, mouseY, Header.MODS, search, "Search " + Modules.all.size() + " mods...", true);
+        Header.draw(width, mouseX, mouseY, Header.MODS, search, "Search " + Modules.all.stream().filter(m -> m.listed).count() + " mods...");
 
         Draw.centered("Filter", 12 + Header.SIDE / 2, Header.TOP + 2, Draw.WEAK);
         int hoveredTab = tabAt(mouseX, mouseY);
@@ -189,11 +184,6 @@ public class MenuScreen extends GuiScreen {
             Render.box(x, y, x + cardW, y + h, Render.mix(0x40000000, 0x58FFFFFF, hover), Render.mix(0x50000000, 0x48FFFFFF, hover), true);
             Render.outline(x, y, x + cardW, y + h, Render.mix(m.enabled() ? Render.alpha(accent, 0.35f) : 0x20FFFFFF,
                     Render.alpha(accent, 0.9f), hover), true);
-            if (small) {
-                Draw.text(Draw.fit(m.name, cardW - 40), x + 6, y + 9, Draw.TEXT);
-                Draw.toggle(m, x + cardW - 28, y + 7, m.enabled());
-                continue;
-            }
             Draw.centered(Draw.fit(m.name, cardW - 6), x + cardW / 2, y + 5, Draw.TEXT);
             int size = Math.max(16, Math.min(32, h - 44)), cy = y + 16 + (h - 36) / 2;
             Icons.draw(m.id, x + cardW / 2, cy, size);
@@ -229,6 +219,7 @@ public class MenuScreen extends GuiScreen {
 
     @Override
     protected void mouseClicked(int mouseX, int mouseY, int button) {
+        window.inner(this);
         mouseX -= window.x;
         mouseY -= window.y;
         mouseY -= Math.round((1 - Draw.ease(opened, 200)) * 10);
@@ -238,9 +229,6 @@ public class MenuScreen extends GuiScreen {
             mc.displayGuiScreen(parent);
         } else if (h == Header.SETTINGS || h == Header.PROFILES) {
             mc.displayGuiScreen(new OptionsScreen(parent, h == Header.PROFILES));
-        } else if (h == Header.SIZES) {
-            small = !small;
-            initGui();
         } else if (Header.sideAt(height, 0, mouseX, mouseY)) {
             mc.displayGuiScreen(new HudEditorScreen(this));
         } else if (Header.sideAt(height, 1, mouseX, mouseY)) {
@@ -271,14 +259,11 @@ public class MenuScreen extends GuiScreen {
 
     @Override
     public void handleMouseInput() {
-        int w = width, h = height;
-        width = window.fullWidth;
-        height = window.fullHeight;
+        window.full(this);
         try {
             super.handleMouseInput();
         } finally {
-            width = w;
-            height = h;
+            window.inner(this);
         }
         int wheel = Mouse.getEventDWheel();
         if (wheel != 0) {

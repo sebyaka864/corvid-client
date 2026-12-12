@@ -11,7 +11,7 @@ import net.minecraft.client.renderer.GlStateManager;
  * screens lay themselves out in the window's own size; Window moves drawing and the mouse by its corner.
  */
 final class Window {
-    int x, y, fullWidth, fullHeight;
+    int x, y, fullWidth, fullHeight, width, height;
 
     /** The window's size for the screen's current resolution: written into the screen's width and height. */
     void fit(GuiScreen screen) {
@@ -20,8 +20,23 @@ final class Window {
         fullHeight = res.getScaledHeight();
         x = Math.max(6, fullWidth / 40);
         y = Math.max(6, Math.min(fullHeight / 8, (fullHeight - 250) / 2));
-        screen.width = fullWidth - 2 * x;
-        screen.height = fullHeight - 2 * y;
+        width = fullWidth - 2 * x;
+        height = fullHeight - 2 * y;
+        inner(screen);
+    }
+
+    /**
+     * Minecraft turns the mouse into screen coordinates with the screen's width and height, so they are the whole
+     * screen's while it does (full) and the window's again before the screen handles the click (inner).
+     */
+    void full(GuiScreen screen) {
+        screen.width = fullWidth;
+        screen.height = fullHeight;
+    }
+
+    void inner(GuiScreen screen) {
+        screen.width = width;
+        screen.height = height;
     }
 
     /** Dims the whole screen, draws the window and moves drawing into it; end() undoes the move. */

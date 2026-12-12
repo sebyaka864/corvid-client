@@ -239,12 +239,9 @@ public class OptionsScreen extends GuiScreen {
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
         if (mc.theWorld == null) {
-            int w = width, h = height;
-            width = window.fullWidth;
-            height = window.fullHeight;
+            window.full(this);
             drawDefaultBackground();
-            width = w;
-            height = h;
+            window.inner(this);
         }
         window.begin(this, mc.theWorld != null, 1);
         try {
@@ -261,7 +258,7 @@ public class OptionsScreen extends GuiScreen {
         GlStateManager.translate(0, a, 0);
         mouseY -= a;
 
-        Header.draw(width, mouseX, mouseY, profiles ? Header.PROFILES : Header.SETTINGS, profiles ? null : search, "Search...", false);
+        Header.draw(width, mouseX, mouseY, profiles ? Header.PROFILES : Header.SETTINGS, profiles ? null : search, "Search...");
         String[] side = profiles ? PROFILE_PAGES : PAGES;
         int selected = profiles ? profilePage : search.getText().isEmpty() ? page : -1;
         if (!profiles) {
@@ -431,6 +428,7 @@ public class OptionsScreen extends GuiScreen {
 
     @Override
     protected void mouseClicked(int mouseX, int mouseY, int button) {
+        window.inner(this);
         mouseX -= window.x;
         mouseY -= window.y;
         mouseY -= animTop();
@@ -532,6 +530,7 @@ public class OptionsScreen extends GuiScreen {
 
     @Override
     protected void mouseClickMove(int mouseX, int mouseY, int button, long time) {
+        window.inner(this);
         mouseX -= window.x;
         mouseY -= window.y;
         if (picker != null) {
@@ -544,6 +543,7 @@ public class OptionsScreen extends GuiScreen {
 
     @Override
     protected void mouseReleased(int mouseX, int mouseY, int state) {
+        window.inner(this);
         mouseX -= window.x;
         mouseY -= window.y;
         if (picker != null) {
@@ -599,14 +599,11 @@ public class OptionsScreen extends GuiScreen {
 
     @Override
     public void handleMouseInput() {
-        int w = width, h = height;
-        width = window.fullWidth;
-        height = window.fullHeight;
+        window.full(this);
         try {
             super.handleMouseInput();
         } finally {
-            width = w;
-            height = h;
+            window.inner(this);
         }
         int wheel = Mouse.getEventDWheel();
         if (wheel != 0) {

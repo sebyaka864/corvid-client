@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.9.9
+
+### Fixed
+
+- The close button of the Right Shift menu and Corvid Options did nothing, and clicks on the right side of the window
+  missed: clicks were placed by the whole screen's width instead of the window's.
+
+### Removed
+
+- The button that made mod squares small.
+
 ## 0.9.8
 
 ### Fixed

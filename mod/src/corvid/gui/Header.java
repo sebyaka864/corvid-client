@@ -11,7 +11,7 @@ import net.minecraft.util.ResourceLocation;
 
 /** The top of the Right Shift menu and Corvid Options: emblem and name, close, the Mods / Settings / Profiles tabs, search. */
 final class Header {
-    static final int MODS = 0, SETTINGS = 1, PROFILES = 2, CLOSE = 3, SIZES = 4;
+    static final int MODS = 0, SETTINGS = 1, PROFILES = 2, CLOSE = 3;
     static final int TOP = 50, SIDE = 84;
     private static final String[] TABS = {"Mods", "Settings", "Profiles"};
     private static final ResourceLocation EMBLEM = new ResourceLocation("corvid", "textures/gui/emblem.png");
@@ -27,7 +27,7 @@ final class Header {
         return search;
     }
 
-    static void draw(int width, int mouseX, int mouseY, int active, GuiTextField search, String hint, boolean sizes) {
+    static void draw(int width, int mouseX, int mouseY, int active, GuiTextField search, String hint) {
         Minecraft mc = Minecraft.getMinecraft();
         int accent = Draw.accent();
         GlStateManager.enableBlend();
@@ -55,19 +55,6 @@ final class Header {
             }
             Draw.centered(TABS[i], x + 40, y + 4, Draw.TEXT);
         }
-        if (sizes) {
-            boolean hover = at(width, mouseX, mouseY) == SIZES;
-            Render.box(width - 160, 29, width - 144, 46, hover ? 0x50FFFFFF : 0x50000000, hover ? 0x50FFFFFF : 0x50000000, true);
-            Render.outline(width - 160, 29, width - 144, 46, 0x40FFFFFF, true);
-            for (int i = 0; i < 3; i++) {
-                Draw.rect(width - 156, 33 + i * 4, width - 148, 34 + i * 4, Draw.TEXT);
-            }
-            if (hover) {
-                String tip = "Toggle mod square sizes";
-                Render.box(width - 160, 48, width - 154 + Draw.width(tip), 60, 0xF0101014, 0xF0101014, true);
-                Draw.text(tip, width - 157, 50, Draw.TEXT);
-            }
-        }
         if (search != null) {
             Render.box(width - 140, 29, width - 10, 46, 0x50000000, 0x50000000, true);
             Render.outline(width - 140, 29, width - 10, 46, search.isFocused() ? accent : 0x40FFFFFF, true);
@@ -78,13 +65,10 @@ final class Header {
         }
     }
 
-    /** What is under the mouse: a tab, CLOSE, SIZES, or -1. */
+    /** What is under the mouse: a tab, CLOSE, or -1. */
     static int at(int width, int mouseX, int mouseY) {
         if (mouseX >= width - 24 && mouseX < width - 8 && mouseY >= 6 && mouseY < 22) {
             return CLOSE;
-        }
-        if (mouseY >= 29 && mouseY < 46 && mouseX >= width - 160 && mouseX < width - 144) {
-            return SIZES;
         }
         if (mouseY >= 30 && mouseY < 46 && mouseX >= 12 && mouseX < 12 + 3 * 84 && (mouseX - 12) % 84 < 80) {
             return (mouseX - 12) / 84;
