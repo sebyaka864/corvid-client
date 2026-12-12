@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.10.10
+
+### Fixed
+
+- Entity Culling made big servers lag: every 10 ms it checked every loaded entity and tile entity, behind the camera
+  too, and at low frame rates it did so every frame (90% of the frame on a lobby with many armour stands, signs and
+  heads). Now it checks only what the renderer is about to draw, keeps each answer for 30 ms and spends at most a fifth
+  of the time on it. 1000 armour stands: 775 fps with Entity Culling, 508 without.
+
 ## 0.10.9
 
 ### Changed

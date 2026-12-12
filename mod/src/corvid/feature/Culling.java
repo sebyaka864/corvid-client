@@ -1,8 +1,8 @@
 package corvid.feature;
 
-import java.util.Collections;
 import java.util.IdentityHashMap;
-import java.util.Set;
+import java.util.Iterator;
+import java.util.Map;
 
 import net.minecraft.block.Block;
 import net.minecraft.client.Minecraft;
@@ -16,67 +16,105 @@ import net.minecraft.world.World;
 
 /**
  * Entity Culling: entities and tile entities that solid blocks hide from the camera are not drawn. Minecraft 1.8 draws
- * everything inside the view, walls or not. Each is checked with rays from the eyes to its box's centre and corners
- * through full opaque blocks; the answers are worked out again every 10 ms, so something stepping out from behind a
- * wall shows within a frame or two. Players and entities whose name shows through walls are never left out, since
- * vanilla shows their name tags there.
+ * everything inside the view, walls or not. Each one the renderer is about to draw (so already inside the view) is
+ * checked with rays from the eyes to its box's centre and corners through full opaque blocks, and the answer is kept
+ * for 30 ms; something stepping out from behind a wall shows within a frame or two. The checks get at most a fifth of
+ * the time: past that, what has no answer yet is drawn, and what has an old one keeps it. Players and entities whose
+ * name shows through walls are never left out, since vanilla shows their name tags there.
  */
 public final class Culling {
-    private static final long REFRESH_NANOS = 10_000_000L;
+    private static final long KEEP_NANOS = 30_000_000L;
+    private static final long WINDOW_NANOS = 10_000_000L, BUDGET_NANOS = 2_000_000L;
     private static final double MAX_DISTANCE = 128;
     private static final Minecraft mc = Minecraft.getMinecraft();
-    private static final Set<Object> hidden = Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
+    private static final Map<Object, State> states = new IdentityHashMap<Object, State>();
     private static final BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos();
-    private static long checkedAt;
     private static World checkedWorld;
+    private static long windowStart, spent, purgedAt;
     public static int hiddenCount;
+
+    private static final class State {
+        long at;
+        boolean hidden;
+    }
 
     private Culling() {
     }
 
     public static boolean hidden(Object o) {
-        refresh();
-        return hidden.contains(o);
-    }
-
-    private static void refresh() {
-        long now = System.nanoTime();
-        if (now - checkedAt < REFRESH_NANOS && checkedWorld == mc.theWorld) {
-            return;
-        }
-        checkedAt = now;
-        checkedWorld = mc.theWorld;
-        hidden.clear();
-        chunk = null;
         Entity viewer = mc.getRenderViewEntity();
         World world = mc.theWorld;
         // Third person puts the camera behind the eyes, where the rays do not start.
         if (world == null || viewer == null || mc.gameSettings.thirdPersonView != 0) {
+            return false;
+        }
+        long now = System.nanoTime();
+        if (world != checkedWorld || now - purgedAt > 1_000_000_000L) {
+            purge(world, now);
+        }
+        State state = states.get(o);
+        if (state != null && now - state.at < KEEP_NANOS) {
+            return state.hidden;
+        }
+        if (now - windowStart > WINDOW_NANOS) {
+            windowStart = now;
+            spent = 0;
+        }
+        if (spent > BUDGET_NANOS) {
+            return state != null && state.hidden;
+        }
+        if (state == null) {
+            state = new State();
+            states.put(o, state);
+        }
+        boolean wasHidden = state.hidden;
+        state.hidden = check(o, viewer, world);
+        state.at = System.nanoTime();
+        spent += state.at - now;
+        if (state.hidden != wasHidden) {
+            hiddenCount += state.hidden ? 1 : -1;
+        }
+        return state.hidden;
+    }
+
+    /** Forgets what is gone (or everything, in a new world), so the map holds only what is drawn now. */
+    private static void purge(World world, long now) {
+        purgedAt = now;
+        if (world != checkedWorld) {
+            checkedWorld = world;
+            states.clear();
+            chunk = null;
             hiddenCount = 0;
             return;
         }
+        Iterator<State> it = states.values().iterator();
+        while (it.hasNext()) {
+            State state = it.next();
+            if (now - state.at > 1_000_000_000L) {
+                if (state.hidden) {
+                    hiddenCount--;
+                }
+                it.remove();
+            }
+        }
+        chunk = null;
+    }
+
+    private static boolean check(Object o, Entity viewer, World world) {
         double x = viewer.posX, y = viewer.posY + viewer.getEyeHeight(), z = viewer.posZ;
-        for (Entity e : world.loadedEntityList) {
+        if (o instanceof Entity) {
+            Entity e = (Entity) o;
             if (e == viewer || e == viewer.ridingEntity || e.riddenByEntity == viewer || e instanceof EntityPlayer
                     || e.hasCustomName() && e.getAlwaysRenderNameTag()) {
-                continue;
+                return false;
             }
-            AxisAlignedBB box = e.getEntityBoundingBox().expand(0.5, 0.5, 0.5);
-            if (!visible(world, x, y, z, box)) {
-                hidden.add(e);
-            }
+            return !visible(world, x, y, z, e.getEntityBoundingBox().expand(0.5, 0.5, 0.5));
         }
-        for (TileEntity t : world.loadedTileEntityList) {
-            if (t instanceof TileEntityBeacon) {
-                continue;
-            }
-            BlockPos p = t.getPos();
-            AxisAlignedBB box = new AxisAlignedBB(p.getX() - 1, p.getY() - 1, p.getZ() - 1, p.getX() + 2, p.getY() + 2, p.getZ() + 2);
-            if (!visible(world, x, y, z, box)) {
-                hidden.add(t);
-            }
+        if (o instanceof TileEntity && !(o instanceof TileEntityBeacon)) {
+            BlockPos p = ((TileEntity) o).getPos();
+            return !visible(world, x, y, z, new AxisAlignedBB(p.getX() - 1, p.getY() - 1, p.getZ() - 1, p.getX() + 2, p.getY() + 2, p.getZ() + 2));
         }
-        hiddenCount = hidden.size();
+        return false;
     }
 
     private static boolean visible(World world, double x, double y, double z, AxisAlignedBB box) {

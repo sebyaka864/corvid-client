@@ -103,7 +103,7 @@ final class SelfTest {
     private long fpsFrames, fpsTime;
     private final double[] fps = new double[13];
     private int visibleHidden, shadowQuads;
-    private final double[] glint = new double[4], scenes = new double[4];
+    private final double[] glint = new double[4], scenes = new double[4], lobby = new double[3];
 
     /** Clears every mob and item in front of the wall, then puts 100 dropped stacks (0), 30 named mobs (1) or nothing (2). */
     private void scene(final int kind) {
@@ -136,6 +136,17 @@ final class SelfTest {
                     pig.readFromNBT(tag);
                     pig.setPosition(px - 4.5 + (i % 10), py, pz + 1.5 + (i / 10) * 0.8);
                     w.spawnEntityInWorld(pig);
+                }
+                // A lobby: armour stands in front and behind, a third of them named like holograms.
+                for (int i = 0; kind == 3 && i < 1000; i++) {
+                    net.minecraft.entity.item.EntityArmorStand stand = new net.minecraft.entity.item.EntityArmorStand(w);
+                    if (i % 3 == 0) {
+                        stand.setCustomNameTag("Hologram line " + i);
+                        stand.setAlwaysRenderNameTag(true);
+                    }
+                    int row = (i / 2) / 40, col = (i / 2) % 40;
+                    stand.setPosition(px - 20 + col, py, i % 2 == 0 ? pz + 2 + row : pz - 2 - row);
+                    w.spawnEntityInWorld(stand);
                 }
             }
         });
@@ -657,8 +668,24 @@ final class SelfTest {
                 result("scenes", Failures.count == 0, String.format("5 s each: 100 dropped stacks %.0f fps (%.0f without"
                         + " Cached Item Models, %d models cached), 30 named mobs %.0f, nothing %.0f", scenes[0], scenes[3],
                         corvid.feature.ItemModelCache.size(), scenes[1], scenes[2]));
+                scene(3);
                 break;
-            case 1710: {
+            case 1760:
+                fpsStart();
+                break;
+            case 1860:
+                lobby[0] = fpsEnd();
+                lobby[2] = corvid.feature.Culling.hiddenCount;
+                Modules.visuals.culling.set(0);
+                fpsStart();
+                break;
+            case 1960:
+                lobby[1] = fpsEnd();
+                Modules.visuals.culling.set(1);
+                result("lobby", Failures.count == 0, String.format("1000 armour stands, 5 s each: %.0f fps with Entity Culling (%.0f left out),"
+                        + " %.0f without", lobby[0], lobby[2], lobby[1]));
+                break;
+            case 1970: {
                 mc.displayGuiScreen(null);
                 Modules.fullbright.tick();
                 float bright = mc.gameSettings.gammaSetting;
