@@ -27,6 +27,15 @@ public final class Crosshair extends Module {
         int len = (int) length.get(), g = (int) gap.get(), t = (int) thickness.get();
         int lo = -(t / 2), hi = lo + t;
         int c = color.color();
+        corvid.Render.beginRects();
+        try {
+            shape(cx, cy, len, g, lo, hi, c);
+        } finally {
+            corvid.Render.endRects();
+        }
+    }
+
+    private void shape(int cx, int cy, int len, int g, int lo, int hi, int c) {
         if (outline.on()) {
             int o = 0xFF000000;
             corvid.Render.rect(cx + lo - 1, cy - g - len - 1, cx + hi + 1, cy - g + 1, o);

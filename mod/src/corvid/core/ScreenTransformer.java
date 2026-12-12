@@ -359,14 +359,6 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                         changes++;
                         continue;
                     }
-                    if (insn.getOpcode() == INVOKESTATIC && ((MethodInsnNode) insn).owner.equals("net/optifine/render/ChunkVisibility")
-                            && ((MethodInsnNode) insn).name.equals("getMaxChunkY")
-                            && ((MethodInsnNode) insn).desc.equals("(Lnet/minecraft/world/World;Lnet/minecraft/entity/Entity;I)I")) {
-                        m.instructions.set(insn, new MethodInsnNode(INVOKESTATIC, "corvid/feature/OptiFineCalls", "maxChunkY",
-                                "(Ljava/lang/Object;Ljava/lang/Object;I)I", false));
-                        changes++;
-                        continue;
-                    }
                     if (insn.getOpcode() != INVOKESTATIC || !((MethodInsnNode) insn).owner.equals("net/optifine/reflect/Reflector")) {
                         continue;
                     }

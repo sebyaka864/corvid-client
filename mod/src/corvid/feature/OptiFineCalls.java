@@ -441,43 +441,6 @@ public final class OptiFineCalls {
         }
     }
 
-    private static Object maxWorld, maxEntity;
-    private static int maxDistance, maxValue, maxX, maxZ;
-    private static long maxAt;
-    private static MethodHandle maxChunkY;
-
-    /**
-     * OptiFine's ChunkVisibility.getMaxChunkY scans a quarter of the chunks in view on every call, so above a few hundred
-     * FPS it rescans the same chunks many times a millisecond. Asked again within 4 ms for the same player chunk, the
-     * last answer stands; a new block above the highest one shows at most 16 ms later than before.
-     */
-    public static int maxChunkY(Object world, Object entity, int distance) {
-        long now = System.nanoTime();
-        net.minecraft.entity.Entity e = (net.minecraft.entity.Entity) entity;
-        int x = net.minecraft.util.MathHelper.floor_double(e.posX) >> 4, z = net.minecraft.util.MathHelper.floor_double(e.posZ) >> 4;
-        if (world == maxWorld && entity == maxEntity && distance == maxDistance && x == maxX && z == maxZ && now - maxAt < 4_000_000L) {
-            return maxValue;
-        }
-        try {
-            if (maxChunkY == null) {
-                maxChunkY = MethodHandles.publicLookup().findStatic(
-                        Class.forName("net.optifine.render.ChunkVisibility", false, OptiFineCalls.class.getClassLoader()), "getMaxChunkY",
-                        MethodType.methodType(int.class, net.minecraft.world.World.class, net.minecraft.entity.Entity.class, int.class))
-                        .asType(MethodType.methodType(int.class, Object.class, Object.class, int.class));
-            }
-            maxValue = (int) maxChunkY.invokeExact(world, entity, distance);
-        } catch (Throwable t) {
-            throw rethrow(t);
-        }
-        maxWorld = world;
-        maxEntity = entity;
-        maxDistance = distance;
-        maxX = x;
-        maxZ = z;
-        maxAt = now;
-        return maxValue;
-    }
-
     public static int renderPass(Object m, Object[] a) {
         if (!broken && (a == null || a.length == 0)) {
             try {

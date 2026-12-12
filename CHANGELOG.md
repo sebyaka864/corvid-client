@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.10.21
+
+### Fixed
+
+- In singleplayer, standing still could redo OptiFine's search for visible chunks on every frame for a while after each
+  move: 0.10.19 slowed OptiFine's highest-chunk scan, and OptiFine redoes the search until that scan finishes. The scan
+  runs as OptiFine wrote it again.
+- The crosshair was still drawn one rectangle at a time; 0.10.16 meant to draw it in one go and now does.
+
+### Changed
+
+- The block outline draws its 12 edges in one draw instead of Minecraft's three.
+
 ## 0.10.20
 
 ### Changed

@@ -7,7 +7,6 @@ import corvid.Setting;
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.client.renderer.GlStateManager;
-import net.minecraft.client.renderer.RenderGlobal;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.WorldRenderer;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
@@ -63,7 +62,7 @@ public final class BlockOutline extends Module {
             if (mode.index() != 1) {
                 GlStateManager.color(r, g, b, a);
                 if (side < 0) {
-                    RenderGlobal.drawSelectionBoundingBox(box);
+                    edges(box);
                 } else {
                     faces(box, side, GL11.GL_LINE_LOOP);
                 }
@@ -74,6 +73,25 @@ public final class BlockOutline extends Module {
         GlStateManager.enableTexture2D();
         GlStateManager.disableBlend();
         return true;
+    }
+
+    /** The 12 edges of the box in one draw (Minecraft's own outline takes three). */
+    private static void edges(AxisAlignedBB b) {
+        Tessellator t = Tessellator.getInstance();
+        WorldRenderer w = t.getWorldRenderer();
+        w.begin(GL11.GL_LINES, DefaultVertexFormats.POSITION);
+        double[] xs = {b.minX, b.maxX}, ys = {b.minY, b.maxY}, zs = {b.minZ, b.maxZ};
+        for (int i = 0; i < 2; i++) {
+            for (int j = 0; j < 2; j++) {
+                w.pos(xs[0], ys[i], zs[j]).endVertex();
+                w.pos(xs[1], ys[i], zs[j]).endVertex();
+                w.pos(xs[i], ys[0], zs[j]).endVertex();
+                w.pos(xs[i], ys[1], zs[j]).endVertex();
+                w.pos(xs[i], ys[j], zs[0]).endVertex();
+                w.pos(xs[i], ys[j], zs[1]).endVertex();
+            }
+        }
+        t.draw();
     }
 
     /** The block's shape: its selection box, or with Accurate block model its collision boxes (stairs as two steps). */
