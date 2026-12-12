@@ -63,6 +63,29 @@ public final class Events {
     }
 
     /** After the F3 text and before the scoreboard, chat and tab list, so those stay on top of the HUD. */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void onDebugText(RenderGameOverlayEvent.Text event) {
+        if (Modules.debugMenu.take(event.left, event.right)) {
+            event.setCanceled(true);
+            try {
+                Modules.debugMenu.draw(false);
+            } catch (RuntimeException e) {
+                Failures.report(Modules.debugMenu, e);
+            }
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void onDebugOverMods(RenderGameOverlayEvent.Post event) {
+        if (event.type == RenderGameOverlayEvent.ElementType.TEXT) {
+            try {
+                Modules.debugMenu.draw(true);
+            } catch (RuntimeException e) {
+                Failures.report(Modules.debugMenu, e);
+            }
+        }
+    }
+
     @SubscribeEvent
     public void onOverlayPost(RenderGameOverlayEvent.Post event) {
         if (event.type != RenderGameOverlayEvent.ElementType.TEXT || !Modules.style.enabled()

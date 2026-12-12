@@ -1,0 +1,89 @@
+package corvid.feature;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import org.lwjgl.input.Keyboard;
+
+import corvid.Keys;
+import corvid.Module;
+import corvid.Setting;
+import net.minecraft.client.gui.Gui;
+import net.minecraft.client.gui.ScaledResolution;
+import net.minecraft.client.renderer.GlStateManager;
+
+/** The F3 debug screen in a size and colours of your own, on a key of your own, drawn over the HUD mods if wanted. */
+public final class DebugMenu extends Module {
+    private final Setting scale = add(Setting.choice("scale", "Scale", 0, "Auto", "Small", "Medium", "Large"));
+    private final Setting adjust = add(Setting.number("adjust", "Scale adjustment", 0, -0.5, 0.5, 0.01));
+    private final Setting overMods = add(Setting.bool("overmods", "Render over mods", false));
+    private final Setting mode = add(Setting.choice("mode", "Keybind mode", 0, "Toggle", "Hold"));
+    private final Setting background = add(Setting.colorArgb("bgcolor", "Background colour", 0x90505050));
+    private final Setting text = add(Setting.colorArgb("textcolor", "Text colour", 0xFFE0E0E0));
+    private final Setting shadow = add(Setting.bool("shadow", "Text shadow", false));
+    private List<String> left, right;
+    private boolean shown;
+
+    public DebugMenu() {
+        super("debugmenu", "F3 Menu", "The F3 debug screen: its size, colours, key and place over the mods", false);
+    }
+
+    /** The Show debug menu key (Controls, Corvid): with F3 and Toggle, vanilla's own handling is left as it is. */
+    @Override
+    public void tick() {
+        int key = Keys.debugMenu.getKeyCode();
+        if (mode.index() == 1) {
+            mc.gameSettings.showDebugInfo = key != 0 && Keys.debugMenu.isKeyDown();
+        } else if (key != Keyboard.KEY_F3) {
+            while (Keys.debugMenu.isPressed()) {
+                shown = !shown;
+            }
+            mc.gameSettings.showDebugInfo = shown;
+        } else {
+            shown = mc.gameSettings.showDebugInfo;
+        }
+    }
+
+    /** RenderGameOverlayEvent.Text with F3 open: true when it takes the lines (the event is then cancelled). */
+    public boolean take(List<String> l, List<String> r) {
+        if (!enabled() || !mc.gameSettings.showDebugInfo) {
+            return false;
+        }
+        left = new ArrayList<String>(l);
+        right = new ArrayList<String>(r);
+        return true;
+    }
+
+    /** Draws the lines taken this frame: before the HUD mods (`afterMods` false) or after them. */
+    public void draw(boolean afterMods) {
+        if (left == null || afterMods != overMods.on()) {
+            return;
+        }
+        try {
+            ScaledResolution res = new ScaledResolution(mc);
+            float f = scale.index() == 0 ? 1 : scale.index() / (float) res.getScaleFactor();
+            f *= (float) (1 + adjust.get());
+            GlStateManager.pushMatrix();
+            GlStateManager.scale(f, f, 1);
+            int width = (int) Math.ceil(res.getScaledWidth() / f);
+            lines(left, false, width);
+            lines(right, true, width);
+            GlStateManager.popMatrix();
+        } finally {
+            left = right = null;
+        }
+    }
+
+    private void lines(List<String> lines, boolean rightSide, int width) {
+        for (int i = 0; i < lines.size(); i++) {
+            String line = lines.get(i);
+            if (line == null || line.isEmpty()) {
+                continue;
+            }
+            int w = mc.fontRendererObj.getStringWidth(line), y = 2 + 9 * i;
+            int x = rightSide ? width - 2 - w : 2;
+            Gui.drawRect(x - 1, y - 1, x + w + 1, y + 8, background.color());
+            mc.fontRendererObj.drawString(line, x, y, text.color(), shadow.on());
+        }
+    }
+}

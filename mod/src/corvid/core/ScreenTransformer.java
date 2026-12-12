@@ -72,7 +72,7 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             return dataWatcher(bytes);
         }
         if (transformedName.equals("net.minecraft.client.renderer.entity.RendererLivingEntity")) {
-            return corpseNames(bytes);
+            return corpseNames(hitColor(bytes));
         }
         if (transformedName.equals("net.minecraft.world.WorldServer") || transformedName.equals("net.minecraft.world.gen.ChunkProviderServer")) {
             return saveTicks(transformedName, bytes);
@@ -620,6 +620,59 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             return writer.toByteArray();
         } catch (Throwable t) {
             System.out.println("[corvid] " + transformedName + " chat limits left as they were: " + t);
+            return bytes;
+        }
+    }
+
+    /**
+     * RendererLivingEntity.setBrightness: the hurt colour's four constants (1, 0, 0, 0.3), put in the brightness
+     * buffer and, with OptiFine's shaders, given to Shaders.setEntityColor, come from HitColor.
+     */
+    private static byte[] hitColor(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, 0);
+            int changes = 0;
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (!m.name.equals("func_177092_a")) {
+                    continue;
+                }
+                java.util.List<AbstractInsnNode> consts = new java.util.ArrayList<AbstractInsnNode>();
+                for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+                    if (insn.getOpcode() == FCONST_0 || insn.getOpcode() == FCONST_1
+                            || insn.getOpcode() == LDC && Float.valueOf(0.3f).equals(((LdcInsnNode) insn).cst)) {
+                        consts.add(insn);
+                    } else if (insn instanceof MethodInsnNode || insn instanceof FieldInsnNode || insn.getOpcode() == POP || insn.getOpcode() < 0
+                            || insn.getOpcode() == ALOAD) {
+                        continue;
+                    } else {
+                        consts.clear();
+                    }
+                    int n = consts.size();
+                    if (n >= 4 && consts.get(n - 4).getOpcode() == FCONST_1 && consts.get(n - 3).getOpcode() == FCONST_0
+                            && consts.get(n - 2).getOpcode() == FCONST_0 && consts.get(n - 1).getOpcode() == LDC) {
+                        for (int c = 0; c < 4; c++) {
+                            AbstractInsnNode old = consts.get(n - 4 + c);
+                            m.instructions.insertBefore(old, new InsnNode(ICONST_0 + c));
+                            m.instructions.set(old, new MethodInsnNode(INVOKESTATIC, "corvid/feature/HitColor", "channel", "(I)F", false));
+                        }
+                        consts.clear();
+                        insn = m.instructions.getFirst();
+                        changes++;
+                    }
+                }
+            }
+            if (changes == 0) {
+                System.out.println("[corvid] RendererLivingEntity hurt colour not found; hits flash vanilla red");
+                return bytes;
+            }
+            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            node.accept(writer);
+            System.out.println("[corvid] hit colour at " + changes + " sites");
+            return writer.toByteArray();
+        } catch (Throwable t) {
+            System.out.println("[corvid] RendererLivingEntity hit colour left as it was: " + t);
             return bytes;
         }
     }
