@@ -6,7 +6,6 @@ import org.lwjgl.opengl.GL11;
 
 import corvid.Render;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.entity.AbstractClientPlayer;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiMainMenu;
@@ -144,11 +143,14 @@ public final class TitleScreen {
         Render.outline(x, y, x + w, y + 20, 0x40FFFFFF, true);
         if (!name.equals(skinName)) {
             skinName = name;
-            skin = AbstractClientPlayer.getLocationSkin(name);
-            AbstractClientPlayer.getDownloadImageSkin(skin, name);
+            skin = null;
+        }
+        if (skin == null) {
+            skin = corvid.feature.SkullProfiles.skin(name);
         }
         GlStateManager.color(1, 1, 1, 1);
-        mc.getTextureManager().bindTexture(skin);
+        mc.getTextureManager().bindTexture(skin != null ? skin
+                : net.minecraft.client.resources.DefaultPlayerSkin.getDefaultSkin(net.minecraft.entity.player.EntityPlayer.getOfflineUUID(name)));
         Gui.drawScaledCustomSizeModalRect(x + 3, y + 3, 8, 8, 8, 8, 14, 14, 64, 64);
         Gui.drawScaledCustomSizeModalRect(x + 3, y + 3, 40, 8, 8, 8, 14, 14, 64, 64);
         mc.fontRendererObj.drawStringWithShadow(name, x + 22, y + 6, 0xFFFFFFFF);

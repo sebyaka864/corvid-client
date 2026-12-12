@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.26
+
+### Fixed
+- The account card on the title screen shows your own head again. It asked the old `skins.minecraft.net` address, which no longer exists, so it always fell back to the default skin. It now looks the skin up through Mojang off the client thread, like player heads.
+
 ## 0.10.25
 
 ### Performance

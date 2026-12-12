@@ -62,6 +62,73 @@ public final class SkullProfiles {
         return input;
     }
 
+    private static MethodHandle newProfile, fromCache, loadSkin;
+    private static Object skinType;
+    private static boolean skinsReady, skinsFailed;
+
+    /**
+     * The skin of the player with this name, looked up the way a head's is (the old skins.minecraft.net address that
+     * AbstractClientPlayer.getDownloadImageSkin uses is gone); null until Mojang answers, and for unknown names.
+     */
+    public static net.minecraft.util.ResourceLocation skin(final String playerName) {
+        if (playerName == null || playerName.isEmpty() || !ready() || !skinsReady()) {
+            return null;
+        }
+        final String key = playerName.toLowerCase(Locale.ROOT);
+        Object profile = found.get(key);
+        if (profile == null) {
+            if (asked.add(key)) {
+                lookups.execute(() -> {
+                    try {
+                        Object result = updateGameProfile.invoke(newProfile.invoke((java.util.UUID) null, playerName));
+                        if (result != null && textured(result)) {
+                            found.put(key, result);
+                        }
+                    } catch (Throwable e) {
+                        System.out.println("[corvid] skin lookup for " + key + " failed: " + e);
+                    }
+                });
+            }
+            return null;
+        }
+        try {
+            Object skins = Minecraft.getMinecraft().getSkinManager();
+            Object texture = ((Map<?, ?>) fromCache.invoke(skins, profile)).get(skinType);
+            return texture == null ? null : (net.minecraft.util.ResourceLocation) loadSkin.invoke(skins, texture, skinType);
+        } catch (Throwable e) {
+            return null;
+        }
+    }
+
+    private static boolean skinsReady() {
+        if (!skinsReady) {
+            skinsReady = true;
+            try {
+                Class<?> gameProfile = Class.forName("com.mojang.authlib.GameProfile");
+                Class<?> texture = Class.forName("com.mojang.authlib.minecraft.MinecraftProfileTexture");
+                Class<?> type = Class.forName("com.mojang.authlib.minecraft.MinecraftProfileTexture$Type");
+                MethodHandles.Lookup lookup = MethodHandles.publicLookup();
+                newProfile = lookup.findConstructor(gameProfile, MethodType.methodType(void.class, java.util.UUID.class, String.class));
+                Class<?> manager = net.minecraft.client.resources.SkinManager.class;
+                fromCache = lookup.unreflect(method(manager, "func_152788_a", "loadSkinFromCache", gameProfile));
+                loadSkin = lookup.unreflect(method(manager, "func_152792_a", "loadSkin", texture, type));
+                skinType = type.getField("SKIN").get(null);
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                System.out.println("[corvid] skins by name stay default: " + e);
+                skinsFailed = true;
+            }
+        }
+        return !skinsFailed;
+    }
+
+    private static Method method(Class<?> owner, String srg, String mcp, Class<?>... parameters) throws NoSuchMethodException {
+        try {
+            return owner.getMethod(srg, parameters);
+        } catch (NoSuchMethodException e) {
+            return owner.getMethod(mcp, parameters);
+        }
+    }
+
     /** Names asked for and skins found, for the self-test. */
     public static String counts() {
         return asked.size() + " asked, " + found.size() + " found";
