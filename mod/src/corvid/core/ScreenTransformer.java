@@ -63,8 +63,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             boolean chat = transformedName.equals("net.minecraft.client.gui.GuiNewChat");
             boolean font = transformedName.equals("net.minecraft.client.gui.FontRenderer");
             boolean tab = transformedName.equals("net.minecraft.client.gui.GuiPlayerTabOverlay");
+            boolean lan = transformedName.equals("net.minecraft.client.gui.ServerListEntryLanScan");
             boolean tiled = contains(bytes, "field_110325_k") || contains(bytes, "optionsBackground");
-            if (!button && !screen && !menu && !tiled && !ingame && !chat && !font && !tab) {
+            if (!button && !screen && !menu && !tiled && !ingame && !chat && !font && !tab && !lan) {
                 return bytes;
             }
             ClassNode node = new ClassNode();
@@ -93,6 +94,13 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                             changes++;
                         }
                     }
+                }
+                if (lan && (m.name.equals("func_180790_a") || m.name.equals("drawEntry")) && m.desc.equals("(IIIIIIIZ)V")) {
+                    InsnList test = new InsnList();
+                    test.add(new MethodInsnNode(INVOKESTATIC, MENUS, "art", "()Z", false));
+                    returnIf(m, test, "net/minecraft/client/gui/ServerListEntryLanScan", INTEGER, INTEGER, INTEGER, INTEGER,
+                            INTEGER, INTEGER, INTEGER, INTEGER);
+                    changes++;
                 }
                 if (font && m.name.equals("func_78266_a") && m.desc.equals("(IZ)F")) {
                     m.instructions.insert(fontDrawHook());

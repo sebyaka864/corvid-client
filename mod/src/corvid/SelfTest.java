@@ -42,6 +42,8 @@ final class SelfTest {
         System.out.println("[corvid] RESULT " + name + " " + (pass ? "PASS" : "FAIL") + " " + detail);
     }
 
+    private net.minecraft.client.gui.GuiScreen multiplayer;
+
     private void screenshot(String name) {
         ScreenShotHelper.saveScreenshot(mc.mcDataDir, name, mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
     }
@@ -170,10 +172,22 @@ final class SelfTest {
                 break;
             case 49:
                 screenshot("corvid-multiplayer.png");
+                multiplayer = mc.currentScreen;
+                mc.displayGuiScreen(new net.minecraft.client.gui.GuiScreenAddServer(multiplayer,
+                        new net.minecraft.client.multiplayer.ServerData("Minecraft Server", "", false)));
+                break;
+            case 51:
+                screenshot("corvid-add-server.png");
+                mc.gameSettings.lastServer = "mc.hypixel.net";
+                mc.displayGuiScreen(new net.minecraft.client.gui.GuiScreenServerList(multiplayer,
+                        new net.minecraft.client.multiplayer.ServerData("", "", false)));
+                break;
+            case 53:
+                screenshot("corvid-direct-connect.png");
                 mc.displayGuiScreen(null);
                 result("screens", Failures.count == 0, "HUD editor, menu and settings drawn, " + Failures.count + " failures");
                 break;
-            case 50: {
+            case 54: {
                 mc.displayGuiScreen(null);
                 KeyBinding sprint = mc.gameSettings.keyBindSprint;
                 Modules.toggleSprint.pressed(sprint.getKeyCode());

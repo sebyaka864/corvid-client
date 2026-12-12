@@ -112,6 +112,12 @@ public final class ExtraEvents {
 
     @SubscribeEvent
     public void onGuiOpen(GuiOpenEvent event) {
+        if (event.gui != null) {
+            net.minecraft.client.gui.GuiScreen replaced = corvid.theme.ServerScreens.replace(event.gui);
+            if (replaced != null) {
+                event.gui = replaced;
+            }
+        }
         if (event.gui instanceof GuiControls) {
             try {
                 Keys.dropEmptyCategories();

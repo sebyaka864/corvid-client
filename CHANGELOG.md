@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.6
+
+### Changed
+
+- **Add Server, Edit Server Info and Direct Connect** in Corvid's style: a title and a close button, labels over
+  wide fields, the resource pack choice, Cancel and an accent Done or Join Server. Direct Connect shows the server
+  (icon, message, players, ping) once you stop typing its address. Saving and joining stay Minecraft's.
+- The multiplayer list no longer shows "Scanning for games on your local network" and its dots.
+
 ## 0.9.5
 
 ### Added

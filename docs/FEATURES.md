@@ -110,6 +110,8 @@ buttons lose Minecraft's trailing "...".
 
 The multiplayer screen gets a **server search** box under its title (or just start typing): the list keeps only the
 servers whose name or address has the text; Esc clears it. Delete and moving servers wait until it is cleared.
+Add Server, Edit Server Info and Direct Connect are Corvid's own (Direct Connect previews the server as you type),
+and the local network scan line is gone.
 
 Every colour setting opens a **colour picker**: saturation and brightness, hue, opacity, ready colours, a hex field,
 and an effect: Static, Breathing (fades in and out), Rainbow (cycles from the colour you picked) or Chroma, with its
