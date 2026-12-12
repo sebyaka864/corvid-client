@@ -217,6 +217,23 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         try {
             ClassNode node = new ClassNode();
             new ClassReader(bytes).accept(node, ClassReader.EXPAND_FRAMES);
+            int formats = 0;
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (!m.name.equals("getArmorResource")) {
+                    continue;
+                }
+                for (java.util.ListIterator<?> it = m.instructions.iterator(); it.hasNext();) {
+                    Object insn = it.next();
+                    if (insn instanceof MethodInsnNode && ((MethodInsnNode) insn).owner.equals("java/lang/String")
+                            && ((MethodInsnNode) insn).name.equals("format")
+                            && ((MethodInsnNode) insn).desc.equals("(Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/String;")) {
+                        ((MethodInsnNode) insn).owner = "corvid/feature/ArmorTextures";
+                        formats++;
+                    }
+                }
+            }
+            System.out.println("[corvid] armour texture names cached at " + formats + " sites");
             for (Object o : node.methods) {
                 MethodNode m = (MethodNode) o;
                 if ((m.name.equals("func_177142_b") || m.name.equals("shouldCombineTextures")) && m.desc.equals("()Z")) {
@@ -235,8 +252,13 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                     return writer.toByteArray();
                 }
             }
-            System.out.println("[corvid] LayerArmorBase left as it was: no shouldCombineTextures");
-            return bytes;
+            System.out.println("[corvid] no shouldCombineTextures in LayerArmorBase: no red armour");
+            if (formats == 0) {
+                return bytes;
+            }
+            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            node.accept(writer);
+            return writer.toByteArray();
         } catch (Throwable t) {
             System.out.println("[corvid] LayerArmorBase left as it was: " + t);
             return bytes;

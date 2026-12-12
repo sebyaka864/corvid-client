@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.25
+
+### Performance
+- Armour no longer builds its texture names on every frame: Forge formatted the name of each worn piece with `String.format` every frame. The names are now reused, and Forge's hook for mods' own armour textures still runs each time. Armour drawing takes about a quarter less client time.
+
 ## 0.10.24
 
 ### Added

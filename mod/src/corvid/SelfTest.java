@@ -691,6 +691,8 @@ final class SelfTest {
                     result("profile", profiles != null && profiles.length > 0, (profiles == null ? 0 : profiles.length) + " FPS profiles saved");
                     result("glint", Failures.count == 0, String.format("20 zombies in enchanted armour, 5 s each: glint twice %.0f and"
                             + " %.0f fps, once %.0f and %.0f", glint[0], glint[2], glint[1], glint[3]));
+                    result("armor-textures", corvid.feature.ArmorTextures.reused > 0, corvid.feature.ArmorTextures.reused
+                            + " armour texture names reused instead of formatted again");
                     break;
                 }
                 Modules.visuals.fastGlint.set(n % 2 == 0 ? 1 : 0);
