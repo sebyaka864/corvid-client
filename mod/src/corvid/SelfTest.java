@@ -449,9 +449,22 @@ final class SelfTest {
                 Modules.visuals.hudCache.set(1);
                 fpsStart();
                 break;
+            case 196: {
+                corvid.HudModule keys = (corvid.HudModule) Modules.get("keystrokes");
+                keys.radius.set(5);
+                keys.border.set(1);
+                keys.borderWidth.set(2);
+                break;
+            }
             case 206:
                 screenshot("corvid-hud-cache.png");
                 break;
+            case 209: {
+                corvid.HudModule keys = (corvid.HudModule) Modules.get("keystrokes");
+                keys.border.set(0);
+                keys.radius.set(0);
+                break;
+            }
             case 210:
                 fps[2] = fpsEnd();
                 for (HudModule m : Modules.HUD) {

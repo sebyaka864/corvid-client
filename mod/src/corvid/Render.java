@@ -118,6 +118,38 @@ public final class Render {
         Gui.drawRect(x2 - 1, y1 + 1, x2, y2 - 1, color);
     }
 
+    /**
+     * A border that follows a round-cornered box of radius r: `width` pixels from 1 inside the box's edge outwards (as
+     * width plain outlines would cover), its corners bent the way the box's are. One strip of triangles.
+     */
+    public static void roundOutline(float x1, float y1, float x2, float y2, float r, float width, int c) {
+        r = Math.max(0, Math.min(r, Math.min(x2 - x1, y2 - y1) / 2));
+        float out = width - 1, in = 1;
+        GlStateManager.disableTexture2D();
+        GlStateManager.enableBlend();
+        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+        Tessellator tessellator = Tessellator.getInstance();
+        WorldRenderer w = tessellator.getWorldRenderer();
+        w.begin(5, DefaultVertexFormats.POSITION_COLOR);
+        int red = c >> 16 & 0xFF, green = c >> 8 & 0xFF, blue = c & 0xFF, alpha = c >>> 24;
+        float[][] centres = {{x2 - r, y1 + r}, {x1 + r, y1 + r}, {x1 + r, y2 - r}, {x2 - r, y2 - r}};
+        int steps = 8;
+        for (int corner = 0; corner <= 4; corner++) {
+            float[] p = centres[corner % 4];
+            for (int i = 0; i <= (corner == 4 ? 0 : steps); i++) {
+                double a = Math.PI / 2 * (corner % 4) + Math.PI / 2 * i / steps;
+                float cos = (float) Math.cos(a), sin = (float) Math.sin(a);
+                float outer = r + out, inner = Math.max(0, r - in);
+                // Inner then outer: the triangles then face the screen like roundRect's, so face culling keeps them.
+                w.pos(p[0] + cos * inner, p[1] - sin * inner, 0).color(red, green, blue, alpha).endVertex();
+                w.pos(p[0] + cos * outer, p[1] - sin * outer, 0).color(red, green, blue, alpha).endVertex();
+            }
+        }
+        tessellator.draw();
+        GlStateManager.enableTexture2D();
+        GlStateManager.disableBlend();
+    }
+
     /** A soft halo around a box: frames that fade out as they go. */
     public static void glow(int x1, int y1, int x2, int y2, int color, int size, float strength) {
         for (int i = 1; i <= size; i++) {

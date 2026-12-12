@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.13
+
+### Fixed
+
+- HUD borders on round-cornered modules (Keystrokes' keys, every module with a corner radius) follow the round corners
+  instead of staying square.
+
 ## 0.10.12
 
 ### Added

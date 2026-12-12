@@ -75,9 +75,11 @@ public abstract class HudModule extends Module {
         } else {
             net.minecraft.client.gui.Gui.drawRect(x1, y1, x2, y2, argb);
         }
-        if (border.on()) {
+        if (border.on() && r > 0) {
+            Render.roundOutline(x1, y1, x2, y2, r, (float) borderWidth.get(), borderColor.color());
+        } else if (border.on()) {
             for (int i = 0; i < borderWidth.get(); i++) {
-                Render.outline(x1 - i, y1 - i, x2 + i, y2 + i, borderColor.color(), r > 0);
+                Render.outline(x1 - i, y1 - i, x2 + i, y2 + i, borderColor.color(), false);
             }
         }
     }
