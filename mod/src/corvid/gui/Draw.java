@@ -51,7 +51,12 @@ final class Draw {
         GlStateManager.popMatrix();
     }
 
-    private static final Map<Object, float[]> MOTION = new WeakHashMap<>();
+    private static final Map<Object, Motion> MOTION = new WeakHashMap<>();
+
+    private static final class Motion {
+        float value;
+        long time;
+    }
 
     /**
      * 0 to 1, following `on` smoothly for whatever `key` stands for (a module, a setting, a card): toggles slide and
@@ -63,18 +68,21 @@ final class Draw {
             return target;
         }
         long now = System.currentTimeMillis();
-        float[] m = MOTION.get(key);
+        Motion m = MOTION.get(key);
         if (m == null) {
-            MOTION.put(key, new float[] {target, now});
+            m = new Motion();
+            m.value = target;
+            m.time = now;
+            MOTION.put(key, m);
             return target;
         }
-        float dt = Math.min(100, now - m[1]) / 1000f * (float) Modules.theme.menuSpeed.get();
-        m[0] += (target - m[0]) * (1 - (float) Math.exp(-dt * 16));
-        if (Math.abs(target - m[0]) < 0.002f) {
-            m[0] = target;
+        float dt = Math.max(0, Math.min(100, now - m.time)) / 1000f * (float) Modules.theme.menuSpeed.get();
+        m.time = now;
+        m.value += (target - m.value) * (1 - (float) Math.exp(-dt * 16));
+        if (Math.abs(target - m.value) < 0.01f) {
+            m.value = target;
         }
-        m[1] = now;
-        return m[0];
+        return m.value;
     }
 
     /** An on/off pill in the accent colour; with a key, its knob slides and its colour fades. */

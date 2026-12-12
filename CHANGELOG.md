@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.8
+
+### Fixed
+
+- Switches in the menus stuck halfway or slid back, so changed settings looked unchanged: the animation's clock lost
+  its milliseconds.
+
 ## 0.9.7
 
 ### Fixed
