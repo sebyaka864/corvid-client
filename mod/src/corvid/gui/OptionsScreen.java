@@ -144,6 +144,11 @@ public class OptionsScreen extends GuiScreen {
                         setting("Centered Potion Inventory", "with Old Animations on", "oldanimations", "inventory"),
                         setting("Hide Block Break Particles", "graphics", "breaking"), setting("Hide Lava Particles", "graphics", "lava"),
                         setting("Unfocused FPS Limit", "with Background FPS on", "backgroundfps", "limit"));
+                add(list, heading("FPS Boost"), setting("GUI Pre Render", "the HUD is redrawn only at its refresh rate", "graphics", "hudcache"),
+                        setting("HUD Refresh Rate", "graphics", "hudrate"),
+                        setting("Entity Render Distance", "128 = all", "graphics", "entitydistance"),
+                        setting("Tile Entity Render Distance", "64 = all", "graphics", "tiledistance"),
+                        setting("Particle Limit", "4000 = no limit", "graphics", "particles"));
                 add(list, heading("Visuals"), setting("Hide Tall Grass", "graphics", "tallgrass"),
                         setting("Hide Double Tall Grass", "graphics", "doublegrass"), setting("Hide Flowers", "graphics", "flowers"),
                         setting("Hide Double Tall Flowers", "graphics", "doubleflowers"),

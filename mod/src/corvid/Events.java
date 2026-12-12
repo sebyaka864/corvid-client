@@ -74,19 +74,24 @@ public final class Events {
             return;
         }
         int w = event.resolution.getScaledWidth(), h = event.resolution.getScaledHeight();
-        for (HudModule module : Modules.hud()) {
-            if (!module.enabled()) {
-                continue;
-            }
-            try {
-                if (module.visible()) {
-                    module.render(w, h, false);
+        Runnable hud = () -> {
+            for (HudModule module : Modules.HUD) {
+                if (!module.enabled()) {
+                    continue;
                 }
-            } catch (RuntimeException e) {
-                Failures.report(module, e);
+                try {
+                    if (module.visible()) {
+                        module.render(w, h, false);
+                    }
+                } catch (RuntimeException e) {
+                    Failures.report(module, e);
+                }
             }
+            GlStateManager.color(1, 1, 1, 1);
+        };
+        if (!Modules.visuals.hudCache.on() || !HudCache.draw(hud, Modules.visuals.hudRate.get())) {
+            hud.run();
         }
-        GlStateManager.color(1, 1, 1, 1);
         hudFrames++;
     }
 

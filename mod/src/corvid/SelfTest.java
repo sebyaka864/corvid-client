@@ -100,6 +100,9 @@ final class SelfTest {
     }
 
     private net.minecraft.client.gui.GuiScreen menu;
+    private int fpsFrames;
+    private long fpsTime;
+    private double fpsDirect;
 
     /** Every row of Controls' key list exists (an empty row crashed the screen when scrolled to the bottom). */
     private void controls() throws ReflectiveOperationException {
@@ -322,7 +325,28 @@ final class SelfTest {
                 result("themed-hotbar", corvid.theme.Hotbar.drawn > 0, corvid.theme.Hotbar.drawn + " themed hotbars drawn");
                 result("rounded-chat", corvid.feature.RoundedChat.drawn > 0, corvid.feature.RoundedChat.drawn + " rounded chat panels");
                 break;
-            case 100: {
+            case 102:
+                Modules.get("backgroundfps").setEnabled(false);
+                Modules.motionBlur.setEnabled(false);
+                mc.gameSettings.limitFramerate = 260;
+                mc.gameSettings.enableVsync = false;
+                Modules.visuals.hudCache.set(0);
+                fpsFrames = Events.hudFrames;
+                fpsTime = System.nanoTime();
+                break;
+            case 140:
+                fpsDirect = (Events.hudFrames - fpsFrames) / ((System.nanoTime() - fpsTime) / 1e9);
+                Modules.visuals.hudCache.set(1);
+                fpsFrames = Events.hudFrames;
+                fpsTime = System.nanoTime();
+                break;
+            case 178: {
+                double cached = (Events.hudFrames - fpsFrames) / ((System.nanoTime() - fpsTime) / 1e9);
+                screenshot("corvid-hud-cache.png");
+                result("hud-cache", cached > 0 && Failures.count == 0, String.format("%.0f fps drawing the HUD directly, %.0f with GUI Pre Render", fpsDirect, cached));
+                break;
+            }
+            case 190: {
                 mc.displayGuiScreen(null);
                 Modules.fullbright.tick();
                 float bright = mc.gameSettings.gammaSetting;

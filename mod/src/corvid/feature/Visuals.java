@@ -52,6 +52,12 @@ public final class Visuals extends Module {
     public final Setting logo = add(Setting.choice("logo", "Corvid Logo Location", 1, "Off", "Above Inventory", "Under Inventory",
             "Bottom Right"));
     private final Setting modelBobbing = add(Setting.bool("modelbobbing", "Model Bobbing Only", false));
+    public final Setting hudCache = add(Setting.bool("hudcache", "GUI Pre Render", true));
+    public final Setting hudRate = add(Setting.number("hudrate", "HUD Refresh Rate (per second)", 60, 10, 240, 10));
+    private final Setting entityDistance = add(Setting.number("entitydistance", "Entity Render Distance (blocks, 128 = all)", 128, 16, 128, 8));
+    private final Setting tileDistance = add(Setting.number("tiledistance", "Tile Entity Render Distance (blocks, 64 = all)", 64, 8, 64, 4));
+    private final Setting particleLimit = add(Setting.number("particles", "Particle Limit (4000 = no limit)", 4000, 100, 4000, 100));
+    private java.lang.reflect.Field layers;
     private Boolean rawApplied;
     private java.lang.reflect.Method bobbing;
     private String blocks;
@@ -159,6 +165,11 @@ public final class Visuals extends Module {
             return false;
         }
         Visuals v = m();
+        Entity viewer = mc.getRenderViewEntity();
+        double d = v.entityDistance.get();
+        if (d < 128 && viewer != null && e != viewer && e.getDistanceSqToEntity(viewer) > d * d) {
+            return true;
+        }
         if (e instanceof EntityArmorStand) {
             return v.armorStands.on();
         }
@@ -198,12 +209,50 @@ public final class Visuals extends Module {
 
     /** TileEntityRendererDispatcher.renderTileEntityAt: skulls, and the mob turning inside a spawner. */
     public static boolean tileEntity(TileEntity t) {
-        return ready() && (t instanceof TileEntitySkull && m().skulls.on() || t instanceof TileEntityMobSpawner && m().spawnerMob.on());
+        if (!ready()) {
+            return false;
+        }
+        Visuals v = m();
+        Entity viewer = mc.getRenderViewEntity();
+        double d = v.tileDistance.get();
+        if (d < 64 && viewer != null && t.getDistanceSq(viewer.posX, viewer.posY, viewer.posZ) > d * d) {
+            return true;
+        }
+        return t instanceof TileEntitySkull && v.skulls.on() || t instanceof TileEntityMobSpawner && v.spawnerMob.on();
     }
 
     /** EffectRenderer.addEffect: true drops the particle. */
     public static boolean particle(EntityFX fx) {
-        return ready() && fx instanceof EntityLavaFX && m().lava.on();
+        if (!ready()) {
+            return false;
+        }
+        Visuals v = m();
+        return fx instanceof EntityLavaFX && v.lava.on() || v.particleLimit.get() < 4000 && v.particles() >= v.particleLimit.get();
+    }
+
+    /** How many particles there are now, from EffectRenderer's layers. */
+    private int particles() {
+        try {
+            if (layers == null) {
+                try {
+                    layers = net.minecraft.client.particle.EffectRenderer.class.getDeclaredField("field_78876_b");
+                } catch (NoSuchFieldException e) {
+                    layers = net.minecraft.client.particle.EffectRenderer.class.getDeclaredField("fxLayers");
+                }
+                layers.setAccessible(true);
+            }
+            int n = 0;
+            for (Object[] layer : (Object[][]) layers.get(mc.effectRenderer)) {
+                for (Object list : layer) {
+                    n += ((java.util.List<?>) list).size();
+                }
+            }
+            return n;
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            Failures.report(this, e);
+            particleLimit.set(4000);
+            return 0;
+        }
     }
 
     /** EffectRenderer.addBlockDestroyEffects / addBlockHitEffects. */

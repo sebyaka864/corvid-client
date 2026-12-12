@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.10.1
+
+### Added
+
+- FPS Boost (Settings → Graphics): GUI Pre Render (on by default; the HUD is drawn into a picture at its refresh rate,
+  60 a second by default, and only the picture every frame: 1757 to 2363 fps in the self-test with every HUD module
+  on), entity and tile entity render distance, and a particle limit.
+
+### Fixed
+
+- In the creative inventory the "CORVID CLIENT" logo sat on the tabs; it now goes above or under them.
+
 ## 0.10.0
 
 ### Added

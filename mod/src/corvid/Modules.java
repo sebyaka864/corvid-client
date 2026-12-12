@@ -166,6 +166,9 @@ public final class Modules {
         }
     }
 
+    /** The HUD modules, for the HUD drawn every frame. */
+    public static final List<HudModule> HUD = Collections.unmodifiableList(hud());
+
     private Modules() {
     }
 

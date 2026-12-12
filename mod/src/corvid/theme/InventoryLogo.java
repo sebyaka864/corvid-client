@@ -40,7 +40,9 @@ public final class InventoryLogo {
                 }
                 int guiTop = top.getInt(screen), ySize = height.getInt(screen);
                 x = (screen.width - w) / 2;
-                y = where == 1 ? guiTop - 22 : guiTop + ySize + 6;
+                // The creative inventory's tabs stand out 28 pixels above and below it.
+                int tabs = screen instanceof GuiContainerCreative ? 30 : 0;
+                y = where == 1 ? guiTop - 22 - tabs : guiTop + ySize + 6 + tabs;
             } catch (ReflectiveOperationException e) {
                 return;
             }
