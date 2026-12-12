@@ -63,6 +63,16 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             bytes = replaceField(bytes, "func_147939_a", "field_85095_o", "corvid/feature/Hitboxes", "vanillaBoxes",
                     "(Lnet/minecraft/client/renderer/entity/RenderManager;)Z");
         }
+        if (transformedName.equals("net.minecraft.entity.Entity")) {
+            bytes = perspectiveTurn(bytes);
+        }
+        if (transformedName.equals("net.minecraft.client.renderer.EntityRenderer")) {
+            String p = "corvid/feature/Perspective", d = "(Lnet/minecraft/entity/Entity;)F";
+            bytes = replaceField(bytes, "func_78467_g", "field_70177_z", p, "yaw", d);
+            bytes = replaceField(bytes, "func_78467_g", "field_70126_B", p, "prevYaw", d);
+            bytes = replaceField(bytes, "func_78467_g", "field_70125_A", p, "pitch", d);
+            bytes = replaceField(bytes, "func_78467_g", "field_70127_C", p, "prevPitch", d);
+        }
         if (transformedName.equals("net.minecraft.client.renderer.entity.RenderEntityItem")) {
             bytes = itemPhysics(bytes);
         }
@@ -554,6 +564,40 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             return writer.toByteArray();
         } catch (Throwable t) {
             System.out.println("[corvid] RenderGlobal chunk queue left as it was: " + t);
+            return bytes;
+        }
+    }
+
+    /** Entity.setAngles starts with `if (Perspective.turn(this, yaw, pitch)) return;`. */
+    private static byte[] perspectiveTurn(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, ClassReader.EXPAND_FRAMES);
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (!m.name.equals("func_70082_c") || !m.desc.equals("(FF)V")) {
+                    continue;
+                }
+                InsnList list = new InsnList();
+                LabelNode go = new LabelNode();
+                list.add(new VarInsnNode(ALOAD, 0));
+                list.add(new VarInsnNode(FLOAD, 1));
+                list.add(new VarInsnNode(FLOAD, 2));
+                list.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/Perspective", "turn", "(Lnet/minecraft/entity/Entity;FF)Z", false));
+                list.add(new JumpInsnNode(IFEQ, go));
+                list.add(new InsnNode(RETURN));
+                list.add(go);
+                list.add(new FrameNode(F_NEW, 3, new Object[] {node.name, FLOAT, FLOAT}, 0, new Object[0]));
+                m.instructions.insert(list);
+                ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+                node.accept(writer);
+                System.out.println("[corvid] perspective turns the camera");
+                return writer.toByteArray();
+            }
+            System.out.println("[corvid] Entity.setAngles not found; no perspective");
+            return bytes;
+        } catch (Throwable t) {
+            System.out.println("[corvid] Entity left as it was: " + t);
             return bytes;
         }
     }

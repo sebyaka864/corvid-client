@@ -384,6 +384,9 @@ public final class Events {
             return;
         }
         renderFrames++;
+        if (Modules.perspective.enabled()) {
+            Modules.perspective.frame();
+        }
         if (spin != 0 && mc.thePlayer != null) {
             mc.thePlayer.rotationYaw += spin;
             mc.thePlayer.prevRotationYaw = mc.thePlayer.rotationYaw;

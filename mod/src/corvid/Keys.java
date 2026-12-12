@@ -21,6 +21,7 @@ public final class Keys {
     public static final KeyBinding toggleChat = new KeyBinding("Toggle chat", Keyboard.KEY_NONE, CATEGORY);
     public static final KeyBinding shareCoordinates = new KeyBinding("Share coordinates", Keyboard.KEY_NONE, CATEGORY);
     public static final KeyBinding fullbright = new KeyBinding("Toggle Fullbright", Keyboard.KEY_NONE, CATEGORY);
+    public static final KeyBinding perspective = new KeyBinding("Perspective", Keyboard.KEY_LMENU, CATEGORY);
     public static final KeyBinding debugMenu = new KeyBinding("Show debug menu", Keyboard.KEY_F3, CATEGORY);
     public static final KeyBinding profile = new KeyBinding("Record FPS Profile (20 s)", Keyboard.KEY_NONE, CATEGORY);
 
@@ -31,7 +32,7 @@ public final class Keys {
         ClientRegistry.registerKeyBinding(menu);
         ClientRegistry.registerKeyBinding(zoom);
         ClientRegistry.registerKeyBinding(hudEditor);
-        for (KeyBinding key : new KeyBinding[] {stopwatch, addWaypoint, removeWaypoint, toggleChat, shareCoordinates, fullbright, profile, debugMenu}) {
+        for (KeyBinding key : new KeyBinding[] {stopwatch, addWaypoint, removeWaypoint, toggleChat, shareCoordinates, fullbright, profile, debugMenu, perspective}) {
             ClientRegistry.registerKeyBinding(key);
         }
     }
