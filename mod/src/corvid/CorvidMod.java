@@ -28,6 +28,13 @@ public final class CorvidMod {
     @Mod.EventHandler
     public void init(FMLInitializationEvent event) {
         Keys.register();
+        ((net.minecraft.client.resources.IReloadableResourceManager) net.minecraft.client.Minecraft.getMinecraft().getResourceManager())
+                .registerReloadListener(new net.minecraft.client.resources.IResourceManagerReloadListener() {
+                    @Override
+                    public void onResourceManagerReload(net.minecraft.client.resources.IResourceManager manager) {
+                        corvid.feature.ItemModelCache.clear();
+                    }
+                });
         Events events = new Events();
         MinecraftForge.EVENT_BUS.register(events);
         if (FMLCommonHandler.instance().bus() != MinecraftForge.EVENT_BUS) {

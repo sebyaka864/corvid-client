@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.10.8
+
+### Added
+
+- Cached Item Models (Settings → Graphics → FPS Boost, on by default): each item model is built once into a display
+  list and replayed after, instead of being rebuilt vertex by vertex every time it is drawn (dropped items, up to five
+  copies per stack; hotbar; inventory). Colours that come from the item (dyed leather, potions) are kept apart. 100
+  dropped stacks in view: 1260 to 2000 fps (2469 with none).
+
 ## 0.10.7
 
 ### Added

@@ -147,6 +147,8 @@ public class OptionsScreen extends GuiScreen {
                 add(list, heading("FPS Boost"), setting("Optimized Video Settings", "VBOs, and with OptiFine Render Regions, Fast Math,"
                         + " Smart Animations; off puts yours back", "graphics", "fpspreset"),
                         setting("Fast Entity Shadows", "the same shadows, all drawn at once", "graphics", "fastshadows"),
+                        setting("Cached Item Models", "each item model is built once, then replayed (dropped items, hotbar, inventory)",
+                                "graphics", "itemcache"),
                         setting("Single Pass Armor Glint", "the enchantment shine drawn once instead of twice; a little fainter",
                                 "graphics", "fastglint"),
                         setting("Entity Culling", "mobs, items and chests behind walls are not drawn", "graphics", "culling"),

@@ -236,7 +236,7 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             "net.minecraft.client.renderer.EntityRenderer", "net.minecraft.client.Minecraft",
             "net.minecraftforge.fml.client.SplashProgress", "net.minecraftforge.client.ForgeHooksClient",
             "net.minecraft.client.renderer.entity.Render", "net.minecraft.client.renderer.RenderGlobal",
-            "net.minecraft.client.renderer.entity.layers.LayerArmorBase"));
+            "net.minecraft.client.renderer.entity.layers.LayerArmorBase", "net.minecraft.client.renderer.entity.RenderItem"));
 
     /** The Graphics page's hiding (corvid.feature.Visuals): an early return where each thing is drawn or added. */
     private static byte[] visuals(byte[] bytes) {
@@ -329,6 +329,17 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                             break;
                         }
                     }
+                } else if (is(m, "func_175045_a", "renderModel",
+                        "(Lnet/minecraft/client/resources/model/IBakedModel;ILnet/minecraft/item/ItemStack;)V")) {
+                    InsnList test = new InsnList();
+                    test.add(new VarInsnNode(ALOAD, 0));
+                    test.add(new VarInsnNode(ALOAD, 1));
+                    test.add(new VarInsnNode(ILOAD, 2));
+                    test.add(new VarInsnNode(ALOAD, 3));
+                    test.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/Visuals", "itemModel", "(Lnet/minecraft/client/renderer/entity/RenderItem;"
+                            + "Lnet/minecraft/client/resources/model/IBakedModel;ILnet/minecraft/item/ItemStack;)Z", false));
+                    returnIf(m, test, self, "net/minecraft/client/resources/model/IBakedModel", INTEGER, "net/minecraft/item/ItemStack");
+                    changes++;
                 } else if (m.name.equals("getSkyBlendColour") && self.equals("net/minecraftforge/client/ForgeHooksClient")) {
                     // Forge stores the position's Y where the Z belongs, so its cache never matches and the sky colour
                     // is blended from up to 1681 biomes twice a frame. Storing the Z lets the cache work as intended.

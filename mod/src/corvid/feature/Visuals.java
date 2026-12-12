@@ -59,6 +59,7 @@ public final class Visuals extends Module {
     private final Setting particleLimit = add(Setting.number("particles", "Particle Limit (4000 = no limit)", 4000, 100, 4000, 100));
     private java.lang.reflect.Field layers;
     public final Setting fastShadows = add(Setting.bool("fastshadows", "Fast Entity Shadows", true));
+    public final Setting itemCache = add(Setting.bool("itemcache", "Cached Item Models", true));
     public final Setting fastGlint = add(Setting.bool("fastglint", "Single Pass Armor Glint", false));
     public final Setting culling = add(Setting.bool("culling", "Entity Culling", true));
     public final Setting fpsPreset = add(Setting.bool("fpspreset", "Optimized Video Settings", false));
@@ -258,6 +259,12 @@ public final class Visuals extends Module {
             groundArrows.set(0);
             return false;
         }
+    }
+
+    /** RenderItem.renderModel: true when the model came from Cached Item Models. */
+    public static boolean itemModel(net.minecraft.client.renderer.entity.RenderItem renderer, net.minecraft.client.resources.model.IBakedModel model,
+            int color, net.minecraft.item.ItemStack stack) {
+        return ready() && m().itemCache.on() && ItemModelCache.draw(renderer, model, color, stack);
     }
 
     /** LayerArmorBase.renderGlint: how many times the enchantment glint is drawn over each armour piece (vanilla 2). */

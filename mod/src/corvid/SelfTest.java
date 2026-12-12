@@ -103,7 +103,43 @@ final class SelfTest {
     private long fpsFrames, fpsTime;
     private final double[] fps = new double[13];
     private int visibleHidden, shadowQuads;
-    private final double[] glint = new double[4];
+    private final double[] glint = new double[4], scenes = new double[4];
+
+    /** Clears every mob and item in front of the wall, then puts 100 dropped stacks (0), 30 named mobs (1) or nothing (2). */
+    private void scene(final int kind) {
+        final int px = (int) Math.floor(mc.thePlayer.posX), py = (int) Math.floor(mc.thePlayer.posY), pz = (int) Math.floor(mc.thePlayer.posZ);
+        final net.minecraft.server.MinecraftServer server = mc.getIntegratedServer();
+        server.addScheduledTask(new Runnable() {
+            public void run() {
+                net.minecraft.world.WorldServer w = server.worldServerForDimension(0);
+                for (Object o : new java.util.ArrayList<Object>(w.loadedEntityList)) {
+                    if (!(o instanceof net.minecraft.entity.player.EntityPlayer)) {
+                        ((net.minecraft.entity.Entity) o).setDead();
+                    }
+                }
+                for (int i = 0; kind == 0 && i < 100; i++) {
+                    net.minecraft.item.ItemStack stack = i % 2 == 0 ? new net.minecraft.item.ItemStack(net.minecraft.init.Blocks.cobblestone, 64)
+                            : new net.minecraft.item.ItemStack(net.minecraft.init.Items.golden_apple, 64);
+                    net.minecraft.entity.item.EntityItem item = new net.minecraft.entity.item.EntityItem(w, px - 4.5 + (i % 10), py + 0.5,
+                            pz + 1.5 + (i / 10) * 0.25, stack);
+                    item.setInfinitePickupDelay();
+                    item.motionX = item.motionY = item.motionZ = 0;
+                    w.spawnEntityInWorld(item);
+                }
+                for (int i = 0; kind == 1 && i < 30; i++) {
+                    net.minecraft.entity.passive.EntityPig pig = new net.minecraft.entity.passive.EntityPig(w);
+                    net.minecraft.nbt.NBTTagCompound tag = new net.minecraft.nbt.NBTTagCompound();
+                    pig.writeToNBT(tag);
+                    tag.setBoolean("NoAI", true);
+                    tag.setString("CustomName", "Player" + i + " [12.5]");
+                    tag.setBoolean("CustomNameVisible", true);
+                    pig.readFromNBT(tag);
+                    pig.setPosition(px - 4.5 + (i % 10), py, pz + 1.5 + (i / 10) * 0.8);
+                    w.spawnEntityInWorld(pig);
+                }
+            }
+        });
+    }
     private Object profile;
 
     /** A Java Flight Recorder recording sampling every millisecond (-Dcorvid.profile=true only), or null. */
@@ -578,7 +614,48 @@ final class SelfTest {
                 fpsStart();
                 break;
             }
-            case 1150: {
+            case 1150:
+                scene(0);
+                break;
+            case 1200:
+                profile = profileStart();
+                fpsStart();
+                break;
+            case 1300:
+                scenes[0] = fpsEnd();
+                profileEnd(profile, "corvid-items.jfr");
+                screenshot("corvid-items.png");
+                Modules.visuals.itemCache.set(0);
+                fpsStart();
+                break;
+            case 1340:
+                screenshot("corvid-items-vanilla.png");
+                break;
+            case 1400:
+                scenes[3] = fpsEnd();
+                Modules.visuals.itemCache.set(1);
+                scene(1);
+                break;
+            case 1450:
+                profile = profileStart();
+                fpsStart();
+                break;
+            case 1550:
+                scenes[1] = fpsEnd();
+                profileEnd(profile, "corvid-names.jfr");
+                screenshot("corvid-names.png");
+                scene(2);
+                break;
+            case 1600:
+                fpsStart();
+                break;
+            case 1700:
+                scenes[2] = fpsEnd();
+                result("scenes", Failures.count == 0, String.format("5 s each: 100 dropped stacks %.0f fps (%.0f without"
+                        + " Cached Item Models, %d models cached), 30 named mobs %.0f, nothing %.0f", scenes[0], scenes[3],
+                        corvid.feature.ItemModelCache.size(), scenes[1], scenes[2]));
+                break;
+            case 1710: {
                 mc.displayGuiScreen(null);
                 Modules.fullbright.tick();
                 float bright = mc.gameSettings.gammaSetting;
