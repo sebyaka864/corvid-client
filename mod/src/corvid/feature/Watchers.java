@@ -21,4 +21,13 @@ public final class Watchers {
     public static String corpseName(Entity entity) {
         return entity instanceof net.minecraft.entity.player.EntityPlayer || entity.hasCustomName() ? entity.getName() : null;
     }
+
+    /**
+     * The singleplayer server's view distance: the render distance, at most vanilla's 16. Every loaded chunk is saved
+     * through a scan of all pending block ticks, so at OptiFine's 32+ saving takes minutes and the server falls behind
+     * (blocks do not break, joining is slow).
+     */
+    public static int serverViewDistance(net.minecraft.client.settings.GameSettings settings) {
+        return Math.min(settings.renderDistanceChunks, 16);
+    }
 }

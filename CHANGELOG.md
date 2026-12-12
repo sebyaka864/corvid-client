@@ -3,6 +3,7 @@
 ## 0.10.26
 
 ### Fixed
+- Singleplayer no longer falls behind at big render distances. The built-in server loaded as many chunks as the render distance asked for, and saving each one scans every pending block update. At 45 chunks, saving took 88 seconds, joining was slow, and blocks did not break. The server now loads at most vanilla's 16.
 - The account card on the title screen shows your own head again. It asked the old `skins.minecraft.net` address, which no longer exists, so it always fell back to the default skin. It now looks the skin up through Mojang off the client thread, like player heads.
 
 ## 0.10.25

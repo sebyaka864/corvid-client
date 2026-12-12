@@ -71,6 +71,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (transformedName.equals("net.minecraft.client.renderer.entity.RendererLivingEntity")) {
             return corpseNames(bytes);
         }
+        if (transformedName.equals("net.minecraft.server.integrated.IntegratedServer")) {
+            return integratedServer(bytes);
+        }
         if (transformedName.equals("net.minecraft.client.renderer.entity.layers.LayerArmorBase")) {
             return visuals(armorLayer(bytes));
         }
@@ -494,6 +497,41 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             return bytes;
         } catch (Throwable t) {
             System.out.println("[corvid] OptiFine's Reflector events left as they were: " + t);
+            return bytes;
+        }
+    }
+
+    private static byte[] integratedServer(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, 0);
+            int changes = 0;
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (!m.name.equals("func_71217_p") || !m.desc.equals("()V")) {
+                    continue;
+                }
+                for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+                    if (insn.getOpcode() == GETFIELD && ((FieldInsnNode) insn).owner.equals("net/minecraft/client/settings/GameSettings")
+                            && ((FieldInsnNode) insn).name.equals("field_151451_c")) {
+                        MethodInsnNode call = new MethodInsnNode(INVOKESTATIC, "corvid/feature/Watchers", "serverViewDistance",
+                                "(Lnet/minecraft/client/settings/GameSettings;)I", false);
+                        m.instructions.set(insn, call);
+                        insn = call;
+                        changes++;
+                    }
+                }
+            }
+            if (changes == 0) {
+                System.out.println("[corvid] IntegratedServer not as expected; its view distance follows the render distance");
+                return bytes;
+            }
+            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            node.accept(writer);
+            System.out.println("[corvid] singleplayer view distance at most 16 (" + changes + " sites)");
+            return writer.toByteArray();
+        } catch (Throwable t) {
+            System.out.println("[corvid] IntegratedServer left as it was: " + t);
             return bytes;
         }
     }
