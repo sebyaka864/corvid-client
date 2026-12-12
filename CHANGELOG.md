@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+### Added
+- Hit Color: the colour (and opacity) entities flash when hurt. Default red at 30%.
+- F3 Menu: scale (Auto, Small, Medium, Large) with a fine adjustment, drawn over mods, its own key (default F3, hold or toggle), background and text colours, text shadow.
+- Hitbox: hide arrows stuck in players, plus a colour and line width for the main hitbox and for each kind (players, passive mobs, item drops, XP orbs, arrows, projectiles, fireballs, wither skulls, snowballs, fireworks, item frames), each with its own switch.
+- Item Physics: dropped items lie flat on the ground and tumble while they fall, at an adjustable speed.
+- Perspective: hold (or toggle) Alt to look around your player in third person while it keeps facing ahead. Starts from behind or in front, with optional smooth camera, and can be added to the F5 cycle.
+
+### Changed
+- HUD mods: a "Rounded corners" switch replaces the corner radius. The background opacity is now the background colour's own alpha. Border, brackets and text each have a colour. FPS, CPS, Ping and Armor Status list only their own settings, in a set order.
+- CPS: choose LMB, RMB or both, with a separator colour.
+- Ping: optional "Ping:" prefix with its own colon colour. It can measure the ping itself instead of using the server's.
+- Armor Status: colours for the background, item names and each durability level.
+- Block Overlay: Outline and Fill switches, each with its own colour, replace the mode.
+- Chat: 24-hour and bold timestamps with their own colour, anti-spam (hides repeated messages), history of 10 to 500 lines or infinite, background colour, and highlighting your name (bold, underline, italic, colour, sound). Also vanilla font, chat above the hearts, keep the chat open, smooth chat speed, the 1.11 message length on Hypixel and very long messages in singleplayer.
+- Crosshair: 9 shapes, width, height, gap, thickness, outline, centre dot, size multiplier, health colour shift and target colours (players, hostile, passive). Can be shown with F3, in spectator, with F1 and in third person.
+- Tab List: drawn by Corvid with 19 settings, including no header, footer or heads, ping as numbers with colours, text shadows, fonts, yourself on top, your name highlighted, scale, rounded corners and colours for background, border and rows.
+- Toggle Sprint: its own keys for sprint, sneak and fly boost (unbound uses the game's keys), editable status texts and a creative fly speed.
+- Zoom: toggle zoom, scroll to zoom farther at an adjustable speed, default zoom 1 to 20, mouse sensitivity while zoomed, smooth zoom. With OptiFine, its zoom key is turned off unless "Use OptiFine zoom" is on.
+
+### Fixed
+- The HUD no longer flashes purple at random. After an enchanted item's glint was drawn, the HUD could inherit its colour.
+
 ### Performance
 - The chunk update queue is no longer copied every frame. At high render distances, thousands of chunks waiting to be rebuilt were copied into a new set each frame; now only the chunks seen that frame move to the front, in the same order as before.
 
