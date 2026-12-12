@@ -144,6 +144,12 @@ final class SelfTest {
                         stand.setCustomNameTag("Hologram line " + i);
                         stand.setAlwaysRenderNameTag(true);
                     }
+                    if (i % 50 == 0) {
+                        net.minecraft.item.ItemStack head = new net.minecraft.item.ItemStack(net.minecraft.init.Items.skull, 1, 3);
+                        head.setTagCompound(new net.minecraft.nbt.NBTTagCompound());
+                        head.getTagCompound().setString("SkullOwner", i % 100 == 0 ? "Notch" : "jeb_");
+                        stand.setCurrentItemOrArmor(4, head);
+                    }
                     int row = (i / 2) / 40, col = (i / 2) % 40;
                     stand.setPosition(px - 20 + col, py, i % 2 == 0 ? pz + 2 + row : pz - 2 - row);
                     w.spawnEntityInWorld(stand);
@@ -683,7 +689,8 @@ final class SelfTest {
                 lobby[1] = fpsEnd();
                 Modules.visuals.culling.set(1);
                 result("lobby", Failures.count == 0, String.format("1000 armour stands, 5 s each: %.0f fps with Entity Culling (%.0f left out),"
-                        + " %.0f without", lobby[0], lobby[2], lobby[1]));
+                        + " %.0f without; worn heads' skins looked up off the client thread: %s", lobby[0], lobby[2], lobby[1],
+                        corvid.feature.SkullProfiles.counts()));
                 break;
             case 1970: {
                 mc.displayGuiScreen(null);

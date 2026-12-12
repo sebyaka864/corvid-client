@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.11
+
+### Fixed
+
+- Freezes near player heads: Minecraft 1.8.9 looks up a worn or placed head's skin from Mojang on the render thread
+  and waits for the answer. The lookup now runs on a thread of its own; the head shows the default skin for a moment,
+  then its own.
+
 ## 0.10.10
 
 ### Fixed

@@ -15,6 +15,7 @@ import org.objectweb.asm.tree.JumpInsnNode;
 import org.objectweb.asm.tree.LdcInsnNode;
 import org.objectweb.asm.tree.LabelNode;
 import org.objectweb.asm.tree.MethodInsnNode;
+import org.objectweb.asm.tree.TypeInsnNode;
 import org.objectweb.asm.tree.IntInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 import org.objectweb.asm.tree.VarInsnNode;
@@ -238,7 +239,8 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             "net.minecraftforge.fml.client.SplashProgress", "net.minecraftforge.client.ForgeHooksClient",
             "net.minecraft.client.renderer.entity.Render", "net.minecraft.client.renderer.RenderGlobal",
             "net.minecraft.client.renderer.entity.layers.LayerArmorBase", "net.minecraft.client.renderer.entity.RenderItem",
-            "net.minecraft.client.renderer.GlStateManager"));
+            "net.minecraft.client.renderer.GlStateManager", "net.minecraft.tileentity.TileEntitySkull",
+            "net.minecraft.client.resources.SkinManager"));
 
     /** The Graphics page's hiding (corvid.feature.Visuals): an early return where each thing is drawn or added. */
     private static byte[] visuals(byte[] bytes) {
@@ -341,6 +343,32 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                     test.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/Visuals", "itemModel", "(Lnet/minecraft/client/renderer/entity/RenderItem;"
                             + "Lnet/minecraft/client/resources/model/IBakedModel;ILnet/minecraft/item/ItemStack;)Z", false));
                     returnIf(m, test, self, "net/minecraft/client/resources/model/IBakedModel", INTEGER, "net/minecraft/item/ItemStack");
+                    changes++;
+                } else if (is(m, "func_174884_b", "updateGameProfile", "(Lcom/mojang/authlib/GameProfile;)Lcom/mojang/authlib/GameProfile;")
+                        && self.equals("net/minecraft/tileentity/TileEntitySkull")) {
+                    InsnList list = new InsnList();
+                    LabelNode vanilla = new LabelNode();
+                    list.add(new VarInsnNode(ALOAD, 0));
+                    list.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/SkullProfiles", "update",
+                            "(Ljava/lang/Object;)Ljava/lang/Object;", false));
+                    list.add(new InsnNode(DUP));
+                    list.add(new JumpInsnNode(IFNULL, vanilla));
+                    list.add(new TypeInsnNode(CHECKCAST, "com/mojang/authlib/GameProfile"));
+                    list.add(new InsnNode(ARETURN));
+                    list.add(vanilla);
+                    list.add(new FrameNode(F_NEW, 1, new Object[] {"com/mojang/authlib/GameProfile"}, 1, new Object[] {"java/lang/Object"}));
+                    list.add(new InsnNode(POP));
+                    m.instructions.insert(list);
+                    changes++;
+                } else if (is(m, "func_152788_a", "loadSkinFromCache", "(Lcom/mojang/authlib/GameProfile;)Ljava/util/Map;")
+                        && self.equals("net/minecraft/client/resources/SkinManager")) {
+                    InsnList list = new InsnList();
+                    list.add(new VarInsnNode(ALOAD, 1));
+                    list.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/SkullProfiles", "complete",
+                            "(Ljava/lang/Object;)Ljava/lang/Object;", false));
+                    list.add(new TypeInsnNode(CHECKCAST, "com/mojang/authlib/GameProfile"));
+                    list.add(new VarInsnNode(ASTORE, 1));
+                    m.instructions.insert(list);
                     changes++;
                 } else if (is(m, "func_179120_a", "tryBlendFuncSeparate", "(IIII)V") && self.equals("net/minecraft/client/renderer/GlStateManager")) {
                     // While the HUD is drawn into GUI Pre Render's picture, alpha always adds up (ONE, ONE_MINUS_SRC_ALPHA).
