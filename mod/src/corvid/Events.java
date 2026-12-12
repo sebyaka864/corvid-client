@@ -347,7 +347,12 @@ public final class Events {
 
     @SubscribeEvent
     public void onRenderTick(TickEvent.RenderTickEvent event) {
-        if (event.phase != TickEvent.Phase.START) {
+        if (event.phase == TickEvent.Phase.END) {
+            try {
+                Modules.crosshair.drawHidden();
+            } catch (RuntimeException e) {
+                Failures.report(Modules.crosshair, e);
+            }
             return;
         }
         renderFrames++;
