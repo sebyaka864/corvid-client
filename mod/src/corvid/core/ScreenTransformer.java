@@ -42,7 +42,7 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             return itemRenderer(bytes);
         }
         if (transformedName.equals("net.minecraft.client.renderer.entity.layers.LayerArmorBase")) {
-            return armorLayer(bytes);
+            return visuals(armorLayer(bytes));
         }
         if (VISUALS.contains(transformedName)) {
             bytes = visuals(bytes);
@@ -235,7 +235,8 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             "net.minecraft.client.particle.EffectRenderer", "net.minecraft.client.renderer.tileentity.RenderItemFrame",
             "net.minecraft.client.renderer.EntityRenderer", "net.minecraft.client.Minecraft",
             "net.minecraftforge.fml.client.SplashProgress", "net.minecraftforge.client.ForgeHooksClient",
-            "net.minecraft.client.renderer.entity.Render", "net.minecraft.client.renderer.RenderGlobal"));
+            "net.minecraft.client.renderer.entity.Render", "net.minecraft.client.renderer.RenderGlobal",
+            "net.minecraft.client.renderer.entity.layers.LayerArmorBase"));
 
     /** The Graphics page's hiding (corvid.feature.Visuals): an early return where each thing is drawn or added. */
     private static byte[] visuals(byte[] bytes) {
@@ -255,7 +256,8 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                     hideIf(m, "entity", "(Lnet/minecraft/entity/Entity;)Z", 1, true, self, "net/minecraft/entity/Entity", DOUBLE, DOUBLE,
                             DOUBLE, FLOAT, FLOAT, INTEGER);
                     changes++;
-                } else if (is(m, "func_177141_a", "doRenderLayer", "(Lnet/minecraft/entity/EntityLivingBase;FFFFFFF)V")) {
+                } else if (is(m, "func_177141_a", "doRenderLayer", "(Lnet/minecraft/entity/EntityLivingBase;FFFFFFF)V")
+                        && self.equals("net/minecraft/client/renderer/entity/layers/LayerArrow")) {
                     hideIf(m, "stuckArrows", "()Z", -1, false, self, "net/minecraft/entity/EntityLivingBase", FLOAT, FLOAT, FLOAT,
                             FLOAT, FLOAT, FLOAT, FLOAT);
                     changes++;
@@ -318,6 +320,15 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                         }
                     }
                     changes++;
+                } else if (is(m, "func_177183_a", "renderGlint", "(Lnet/minecraft/entity/EntityLivingBase;Lnet/minecraft/client/model/ModelBase;FFFFFFF)V")) {
+                    // The glint's two passes: `i < 2` asks Visuals how many.
+                    for (org.objectweb.asm.tree.AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+                        if (insn.getOpcode() == ICONST_2 && insn.getNext() != null && insn.getNext().getOpcode() == IF_ICMPGE) {
+                            m.instructions.set(insn, new MethodInsnNode(INVOKESTATIC, "corvid/feature/Visuals", "glintPasses", "()I", false));
+                            changes++;
+                            break;
+                        }
+                    }
                 } else if (m.name.equals("getSkyBlendColour") && self.equals("net/minecraftforge/client/ForgeHooksClient")) {
                     // Forge stores the position's Y where the Z belongs, so its cache never matches and the sky colour
                     // is blended from up to 1681 biomes twice a frame. Storing the Z lets the cache work as intended.

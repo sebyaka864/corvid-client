@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.10.7
+
+### Added
+
+- Single Pass Armor Glint (Settings → Graphics → FPS Boost, off by default): the enchantment shine on armour is drawn
+  once instead of twice, a little fainter. 20 mobs in enchanted diamond armour: about 1446 to 1587 fps.
+- Record FPS Profile (Controls → Corvid, no key by default): 20 seconds of where the frame time goes, saved to
+  `corvid/profiles` in the game folder, to find what costs frames in a real game. Nothing is sent anywhere.
+
+### Fixed
+
+- Hide Stuck Arrows' hook matched any layer with the same method, so it could also have caught the armour layer.
+
 ## 0.10.6
 
 ### Changed

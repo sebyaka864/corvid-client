@@ -257,6 +257,9 @@ public final class Events {
         if (Keys.fullbright.isPressed() && mc.currentScreen == null) {
             Modules.fullbright.setEnabled(!Modules.fullbright.enabled());
         }
+        if (Keys.profile.isPressed()) {
+            Profiler.record();
+        }
         if (Keys.hudEditor.isPressed() && mc.currentScreen == null) {
             mc.displayGuiScreen(new HudEditorScreen(null));
         }

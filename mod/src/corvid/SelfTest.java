@@ -101,8 +101,9 @@ final class SelfTest {
 
     private net.minecraft.client.gui.GuiScreen menu;
     private long fpsFrames, fpsTime;
-    private final double[] fps = new double[11];
+    private final double[] fps = new double[13];
     private int visibleHidden, shadowQuads;
+    private final double[] glint = new double[4];
     private Object profile;
 
     /** A Java Flight Recorder recording sampling every millisecond (-Dcorvid.profile=true only), or null. */
@@ -430,6 +431,9 @@ final class SelfTest {
                 System.out.println("[corvid] preset: " + Modules.visuals.applyPreset(true));
                 break;
             }
+            case 380:
+                Profiler.record();
+                break;
             case 420:
                 fpsStart();
                 break;
@@ -525,6 +529,56 @@ final class SelfTest {
                         + " (%d left out)", fps[4], fps[7], visibleHidden, shadowQuads, fps[10], fps[8], fps[9], corvid.feature.Culling.hiddenCount));
                 break;
             case 700: {
+                final int px = (int) Math.floor(mc.thePlayer.posX), py = (int) Math.floor(mc.thePlayer.posY),
+                        pz = (int) Math.floor(mc.thePlayer.posZ);
+                final net.minecraft.server.MinecraftServer server = mc.getIntegratedServer();
+                server.addScheduledTask(new Runnable() {
+                    public void run() {
+                        net.minecraft.world.WorldServer w = server.worldServerForDimension(0);
+                        net.minecraft.item.Item[] armor = {net.minecraft.init.Items.diamond_boots, net.minecraft.init.Items.diamond_leggings,
+                            net.minecraft.init.Items.diamond_chestplate, net.minecraft.init.Items.diamond_helmet};
+                        for (int i = 0; i < 20; i++) {
+                            net.minecraft.entity.monster.EntityZombie zombie = new net.minecraft.entity.monster.EntityZombie(w);
+                            for (int slot = 0; slot < 4; slot++) {
+                                net.minecraft.item.ItemStack stack = new net.minecraft.item.ItemStack(armor[slot]);
+                                stack.addEnchantment(net.minecraft.enchantment.Enchantment.protection, 4);
+                                zombie.setCurrentItemOrArmor(slot + 1, stack);
+                            }
+                            net.minecraft.nbt.NBTTagCompound tag = new net.minecraft.nbt.NBTTagCompound();
+                            zombie.writeToNBT(tag);
+                            tag.setBoolean("NoAI", true);
+                            tag.setBoolean("PersistenceRequired", true);
+                            zombie.readFromNBT(tag);
+                            zombie.setPosition(px - 4.5 + (i % 10), py, pz + 2 + (i / 10) * 0.8);
+                            w.spawnEntityInWorld(zombie);
+                        }
+                    }
+                });
+                break;
+            }
+            case 740:
+                fpsStart();
+                break;
+            case 840:
+            case 940:
+            case 1040:
+            case 1140: {
+                int n = (step - 840) / 100;
+                glint[n] = fpsEnd();
+                if (n == 3) {
+                    Modules.visuals.fastGlint.set(0);
+                    screenshot("corvid-glint.png");
+                    File[] profiles = new File(mc.mcDataDir, "corvid/profiles").listFiles();
+                    result("profile", profiles != null && profiles.length > 0, (profiles == null ? 0 : profiles.length) + " FPS profiles saved");
+                    result("glint", Failures.count == 0, String.format("20 zombies in enchanted armour, 5 s each: glint twice %.0f and"
+                            + " %.0f fps, once %.0f and %.0f", glint[0], glint[2], glint[1], glint[3]));
+                    break;
+                }
+                Modules.visuals.fastGlint.set(n % 2 == 0 ? 1 : 0);
+                fpsStart();
+                break;
+            }
+            case 1150: {
                 mc.displayGuiScreen(null);
                 Modules.fullbright.tick();
                 float bright = mc.gameSettings.gammaSetting;

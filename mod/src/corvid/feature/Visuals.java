@@ -59,6 +59,7 @@ public final class Visuals extends Module {
     private final Setting particleLimit = add(Setting.number("particles", "Particle Limit (4000 = no limit)", 4000, 100, 4000, 100));
     private java.lang.reflect.Field layers;
     public final Setting fastShadows = add(Setting.bool("fastshadows", "Fast Entity Shadows", true));
+    public final Setting fastGlint = add(Setting.bool("fastglint", "Single Pass Armor Glint", false));
     public final Setting culling = add(Setting.bool("culling", "Entity Culling", true));
     public final Setting fpsPreset = add(Setting.bool("fpspreset", "Optimized Video Settings", false));
     private Boolean presetWas;
@@ -257,6 +258,11 @@ public final class Visuals extends Module {
             groundArrows.set(0);
             return false;
         }
+    }
+
+    /** LayerArmorBase.renderGlint: how many times the enchantment glint is drawn over each armour piece (vanilla 2). */
+    public static int glintPasses() {
+        return ready() && m().fastGlint.on() ? 1 : 2;
     }
 
     /** Render.renderShadow: true when Fast Entity Shadows drew it. */
