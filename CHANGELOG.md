@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Performance
+- The chunk update queue is no longer copied every frame. At high render distances, thousands of chunks waiting to be rebuilt were copied into a new set each frame; now only the chunks seen that frame move to the front, in the same order as before.
+
 ## 0.10.27
 
 ### Fixed

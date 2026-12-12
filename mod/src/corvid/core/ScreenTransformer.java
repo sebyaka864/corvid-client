@@ -74,6 +74,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (transformedName.equals("net.minecraft.world.WorldServer") || transformedName.equals("net.minecraft.world.gen.ChunkProviderServer")) {
             return saveTicks(transformedName, bytes);
         }
+        if (transformedName.equals("net.minecraft.client.renderer.RenderGlobal")) {
+            bytes = chunkQueue(bytes);
+        }
         if (transformedName.equals("net.minecraft.client.renderer.entity.layers.LayerArmorBase")) {
             return visuals(armorLayer(bytes));
         }
@@ -497,6 +500,50 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             return bytes;
         } catch (Throwable t) {
             System.out.println("[corvid] OptiFine's Reflector events left as they were: " + t);
+            return bytes;
+        }
+    }
+
+    private static byte[] chunkQueue(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, 0);
+            int changes = 0;
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (!m.name.equals("func_174970_a")) {
+                    continue;
+                }
+                for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+                    if (insn.getOpcode() != INVOKEINTERFACE || !((MethodInsnNode) insn).name.equals("addAll")
+                            || insn.getNext().getOpcode() != POP) {
+                        continue;
+                    }
+                    AbstractInsnNode old = insn.getPrevious(), field = old.getPrevious(), self = field.getPrevious();
+                    if (old.getOpcode() != ALOAD || field.getOpcode() != GETFIELD || !((FieldInsnNode) field).name.equals("field_175009_l")
+                            || self.getOpcode() != ALOAD || ((VarInsnNode) self).var != 0) {
+                        continue;
+                    }
+                    m.instructions.insertBefore(self, new VarInsnNode(ALOAD, 0));
+                    m.instructions.remove(insn.getNext());
+                    MethodInsnNode call = new MethodInsnNode(INVOKESTATIC, "corvid/feature/ChunkQueue", "merge",
+                            "(Ljava/util/Set;Ljava/util/Set;)Ljava/util/Set;", false);
+                    m.instructions.set(insn, call);
+                    m.instructions.insert(call, new FieldInsnNode(PUTFIELD, node.name, "field_175009_l", "Ljava/util/Set;"));
+                    changes++;
+                    break;
+                }
+            }
+            if (changes == 0) {
+                System.out.println("[corvid] RenderGlobal not as expected; the chunk update queue is copied every frame");
+                return bytes;
+            }
+            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            node.accept(writer);
+            System.out.println("[corvid] chunk update queue kept between frames");
+            return writer.toByteArray();
+        } catch (Throwable t) {
+            System.out.println("[corvid] RenderGlobal chunk queue left as it was: " + t);
             return bytes;
         }
     }
