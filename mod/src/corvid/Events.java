@@ -44,16 +44,6 @@ public final class Events {
             event.setCanceled(true);
             return;
         }
-        if (Modules.cleanScreen.enabled()) {
-            try {
-                if (Modules.cleanScreen.hides(event.type)) {
-                    event.setCanceled(true);
-                    return;
-                }
-            } catch (RuntimeException e) {
-                Failures.report(Modules.cleanScreen, e);
-            }
-        }
         if (event.type != RenderGameOverlayEvent.ElementType.CROSSHAIRS || !Modules.crosshair.replaces()) {
             return;
         }
@@ -141,6 +131,21 @@ public final class Events {
             }
         } catch (ReflectiveOperationException | RuntimeException e) {
             Failures.report(Modules.lowFire, e);
+        }
+    }
+
+    /** Last, so other mods drawing on the same element (Xaero's Minimap on HELMET) still draw. */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void onCleanScreen(RenderGameOverlayEvent.Pre event) {
+        if (!Modules.cleanScreen.enabled()) {
+            return;
+        }
+        try {
+            if (Modules.cleanScreen.hides(event.type)) {
+                event.setCanceled(true);
+            }
+        } catch (RuntimeException e) {
+            Failures.report(Modules.cleanScreen, e);
         }
     }
 

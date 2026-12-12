@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.23
+
+### Fixed
+- HUD text flickered with Xaero's Minimap and GUI Pre Render on. The minimap binds the screen back after drawing its map, so the rest of the HUD skipped the picture. Binds back to the screen now stay in the picture while it is drawn.
+- Clean Screen hid Xaero's Minimap: it cancelled the whole helmet layer, where the minimap draws. It now hides that layer only while you wear a pumpkin, and after other mods have drawn.
+
 ## 0.10.22
 
 ### Fixed

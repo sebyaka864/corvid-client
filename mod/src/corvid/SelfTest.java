@@ -886,6 +886,10 @@ final class SelfTest {
                 break;
             case 2540: {
                 mc.displayGuiScreen(null);
+                boolean xaero = net.minecraftforge.fml.common.Loader.isModLoaded("XaeroMinimap");
+                result("hud-binds", corvid.HudCache.leaks == 0 && (!xaero || corvid.HudCache.redirects > 0), corvid.HudCache.leaks
+                        + " HUD pictures ended outside their framebuffer, " + corvid.HudCache.redirects + " binds back to the screen kept in the picture"
+                        + (xaero ? " (Xaero's Minimap loaded)" : ""));
                 Modules.fullbright.tick();
                 float bright = mc.gameSettings.gammaSetting;
                 for (Module module : Modules.all) {

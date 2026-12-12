@@ -56,6 +56,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (REFLECTED.contains(transformedName)) {
             bytes = directCalls(transformedName, bytes);
         }
+        if (transformedName.startsWith("xaero.") && transformedName.endsWith(".ImprovedFramebuffer")) {
+            return xaeroFramebuffer(transformedName, bytes);
+        }
         if (transformedName.equals("net.minecraft.client.renderer.ItemRenderer")) {
             return itemRenderer(bytes);
         }
@@ -432,7 +435,38 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             "net.minecraft.client.renderer.entity.RenderItem", "net.minecraft.client.renderer.entity.RenderSnowball",
             "net.minecraft.client.model.ModelBiped"));
 
-    private static final java.util.Set<String> VISUALS = new java.util.HashSet<String>(java.util.Arrays.asList(
+    /** Xaero's mods bind framebuffers through GL30/ARB/EXT directly; their binds go through HudCache.bindTarget too. */
+    private static byte[] xaeroFramebuffer(String transformedName, byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, 0);
+            int changes = 0;
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (m.name.equals("bindFramebuffer") && m.desc.equals("(III)V") && (m.access & ACC_STATIC) != 0) {
+                    InsnList list = new InsnList();
+                    list.add(new VarInsnNode(ILOAD, 2));
+                    list.add(new MethodInsnNode(INVOKESTATIC, "corvid/HudCache", "bindTarget", "(I)I", false));
+                    list.add(new VarInsnNode(ISTORE, 2));
+                    m.instructions.insert(list);
+                    changes++;
+                }
+            }
+            if (changes == 0) {
+                System.out.println("[corvid] " + transformedName + " not as expected; its binds are not redirected");
+                return bytes;
+            }
+            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            node.accept(writer);
+            System.out.println("[corvid] framebuffer binds redirected in " + transformedName);
+            return writer.toByteArray();
+        } catch (Throwable t) {
+            System.out.println("[corvid] " + transformedName + " left as it was: " + t);
+            return bytes;
+        }
+    }
+
+    private static final java.util.Set<String> VISUALS =new java.util.HashSet<String>(java.util.Arrays.asList(
             "net.minecraft.client.renderer.BlockRendererDispatcher", "net.minecraft.client.renderer.entity.RenderManager",
             "net.minecraft.client.renderer.entity.layers.LayerArrow", "net.minecraft.client.renderer.tileentity.TileEntityRendererDispatcher",
             "net.minecraft.client.particle.EffectRenderer", "net.minecraft.client.renderer.tileentity.RenderItemFrame",
@@ -631,6 +665,13 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                     list.add(new VarInsnNode(ISTORE, 3));
                     list.add(vanilla);
                     list.add(new FrameNode(F_NEW, 4, new Object[] {INTEGER, INTEGER, INTEGER, INTEGER}, 0, new Object[0]));
+                    m.instructions.insert(list);
+                    changes++;
+                } else if (is(m, "func_153171_g", "glBindFramebuffer", "(II)V") && self.equals("net/minecraft/client/renderer/OpenGlHelper")) {
+                    InsnList list = new InsnList();
+                    list.add(new VarInsnNode(ILOAD, 1));
+                    list.add(new MethodInsnNode(INVOKESTATIC, "corvid/HudCache", "bindTarget", "(I)I", false));
+                    list.add(new VarInsnNode(ISTORE, 1));
                     m.instructions.insert(list);
                     changes++;
                 } else if (is(m, "func_179112_b", "blendFunc", "(II)V") && self.equals("net/minecraft/client/renderer/GlStateManager")) {

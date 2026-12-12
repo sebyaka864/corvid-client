@@ -21,6 +21,8 @@ public final class HudCache {
     private static long drawnAt;
     /** Pictures drawn and frames shown through them, for the self-test. */
     public static int pictures, frames;
+    /** Pictures whose drawing ended with another framebuffer bound: the HUD after that point missed them. */
+    public static int leaks, redirects;
 
     private HudCache() {
     }
@@ -43,6 +45,20 @@ public final class HudCache {
 
     public static int alphaDst(int dstRgb) {
         return dstRgb == GL11.GL_ONE ? GL11.GL_ONE : GL11.GL_ONE_MINUS_SRC_ALPHA;
+    }
+
+    private static int screen;
+
+    /**
+     * The framebuffer a bind really goes to. Mods with a framebuffer of their own (Xaero's Minimap) bind the game's back
+     * when done; while capturing, that has to be the picture, or the rest of the HUD skips it and flickers.
+     */
+    public static int bindTarget(int framebuffer) {
+        if (capturing && (framebuffer == screen || framebuffer == 0)) {
+            redirects++;
+            return fbo;
+        }
+        return framebuffer;
     }
 
     /** Sets the factors on OpenGL whatever GlStateManager remembers (see ScreenTransformer). */
@@ -77,6 +93,7 @@ public final class HudCache {
             // With OptiFine's Fast Render the game draws straight to the screen, not into Minecraft's framebuffer, so
             // whatever was bound before is what gets bound back.
             int previous = GL11.glGetInteger(0x8CA6);
+            screen = previous;
             OpenGlHelper.glBindFramebuffer(OpenGlHelper.GL_FRAMEBUFFER, fbo);
             GlStateManager.clearColor(0, 0, 0, 0);
             GlStateManager.clearDepth(1);
@@ -87,6 +104,9 @@ public final class HudCache {
             try {
                 GlStateManager.tryBlendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
                 hud.run();
+                if (GL11.glGetInteger(0x8CA6) != fbo) {
+                    leaks++;
+                }
             } finally {
                 capturing = false;
                 OpenGlHelper.glBindFramebuffer(OpenGlHelper.GL_FRAMEBUFFER, previous);

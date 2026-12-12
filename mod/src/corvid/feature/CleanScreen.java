@@ -20,7 +20,9 @@ public final class CleanScreen extends Module {
     public boolean hides(ElementType type) {
         switch (type) {
             case HELMET:
-                return pumpkin.on();
+                net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getMinecraft();
+                net.minecraft.item.ItemStack head = mc.thePlayer == null ? null : mc.thePlayer.inventory.armorItemInSlot(3);
+                return pumpkin.on() && head != null && head.getItem() == net.minecraft.item.Item.getItemFromBlock(net.minecraft.init.Blocks.pumpkin);
             case PORTAL:
                 return portal.on();
             case BOSSHEALTH:
