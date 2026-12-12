@@ -39,10 +39,17 @@ public final class Events {
                 Failures.report(Modules.damageTint, e);
             }
         }
+        if (event.type == RenderGameOverlayEvent.ElementType.ALL) {
+            corvid.feature.Chat.frame();
+        }
         if (event.type == RenderGameOverlayEvent.ElementType.CHAT && Modules.chatToggle.enabled()
                 && Modules.chatToggle.hides()) {
             event.setCanceled(true);
             return;
+        }
+        if (event instanceof RenderGameOverlayEvent.Chat) {
+            RenderGameOverlayEvent.Chat chat = (RenderGameOverlayEvent.Chat) event;
+            chat.posY -= Modules.chat.lift(chat.posY, event.resolution.getScaledHeight());
         }
         if (event.type != RenderGameOverlayEvent.ElementType.CROSSHAIRS || !Modules.crosshair.replaces()) {
             return;

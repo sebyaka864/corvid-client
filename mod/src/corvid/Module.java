@@ -35,6 +35,10 @@ public abstract class Module {
     protected void migrate(com.google.gson.JsonObject settings) {
     }
 
+    public void migrateSettings(com.google.gson.JsonObject settings) {
+        migrate(settings);
+    }
+
     /** Folds a separate opacity (0-100) into a colour setting's alpha. */
     protected static void foldAlpha(com.google.gson.JsonObject settings, String opacityId, String colorId) {
         if (settings.has(opacityId) && settings.has(colorId)) {

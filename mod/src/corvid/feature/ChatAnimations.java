@@ -20,10 +20,10 @@ import net.minecraft.client.renderer.GlStateManager;
  * bar says "Message". Messages need Rounded Chat, which draws the chat here.
  */
 public final class ChatAnimations extends Module {
-    private final Setting messages = add(Setting.bool("messages", "Messages rise in", true));
+    private final Setting messages = add(Setting.bool("messages", "Smooth chat", true));
     private final Setting typing = add(Setting.bool("typing", "Typing animation", true));
     private final Setting bar = add(Setting.bool("bar", "Chat bar slides up", true));
-    private final Setting speed = add(Setting.number("speed", "Animation speed", 1, 0.5, 2, 0.1));
+    private final Setting speed = add(Setting.number("smoothspeed", "Smooth chat speed", 0.25, 0.05, 1, 0.05));
 
     private Object newest;
     private long arrived;
@@ -44,6 +44,15 @@ public final class ChatAnimations extends Module {
         category = "Chat";
     }
 
+    /** Before 0.11: an animation speed from 0.5 to 2 (1 the default), now 0.05 to 1 (0.25). */
+    @Override
+    protected void migrate(com.google.gson.JsonObject settings) {
+        if (settings.has("speed") && !settings.has("smoothspeed")) {
+            settings.addProperty("smoothspeed", Math.max(0.05, Math.min(1, settings.get("speed").getAsDouble() / 4)));
+        }
+        settings.remove("speed");
+    }
+
     /** iOS-like spring: quick, a small overshoot, then settles at 1. */
     private static float spring(float x) {
         if (x >= 1) {
@@ -53,7 +62,7 @@ public final class ChatAnimations extends Module {
     }
 
     private float duration(float ms) {
-        return ms / (float) speed.get();
+        return ms / (float) (speed.get() * 4);
     }
 
     private static Field field(Class<?> owner, String srg, String name) {

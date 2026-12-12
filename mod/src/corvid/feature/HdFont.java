@@ -65,7 +65,7 @@ public final class HdFont extends Module {
     }
 
     private static boolean applies(FontRenderer renderer) {
-        return Menus.ready && !failed && Modules.hdFont.enabled() && renderer == mc.fontRendererObj;
+        return Menus.ready && !failed && Modules.hdFont.enabled() && renderer == mc.fontRendererObj && !corvid.feature.Chat.vanillaFont();
     }
 
     private static boolean wrapped, blendWas, alphaTestWas;

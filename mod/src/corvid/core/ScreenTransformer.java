@@ -59,6 +59,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (transformedName.equals("net.optifine.reflect.Reflector")) {
             bytes = unheardEvents(bytes);
         }
+        if (CHAT_LIMITS.contains(transformedName)) {
+            bytes = chatLimits(transformedName, bytes);
+        }
         if (transformedName.startsWith("xaero.") && transformedName.endsWith(".ImprovedFramebuffer")) {
             return xaeroFramebuffer(transformedName, bytes);
         }
@@ -544,6 +547,79 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             return writer.toByteArray();
         } catch (Throwable t) {
             System.out.println("[corvid] RenderGlobal chunk queue left as it was: " + t);
+            return bytes;
+        }
+    }
+
+    private static final java.util.Set<String> CHAT_LIMITS = new java.util.HashSet<String>(java.util.Arrays.asList(
+            "net.minecraft.client.gui.GuiNewChat", "net.minecraft.client.gui.GuiChat",
+            "net.minecraft.network.play.client.C01PacketChatMessage", "net.minecraft.client.entity.EntityPlayerSP"));
+
+    /**
+     * Chat's limits through corvid.feature.Chat: the 100 lines of history (GuiNewChat.setChatLine), the 100 letters of
+     * a message (GuiChat's input, C01PacketChatMessage), the vanilla font while chat is drawn, and a server closing chat
+     * (EntityPlayerSP.closeScreenAndDropStack).
+     */
+    private static byte[] chatLimits(String transformedName, byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, ClassReader.EXPAND_FRAMES);
+            int changes = 0;
+            String chat = "corvid/feature/Chat";
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                String limit = null;
+                if (transformedName.endsWith("GuiNewChat") && m.name.equals("func_146237_a")) {
+                    limit = "history";
+                } else if (transformedName.endsWith("GuiChat") && m.name.equals("func_73866_w_")
+                        || transformedName.endsWith("C01PacketChatMessage") && (m.name.equals("<init>") || m.name.equals("func_148837_a"))) {
+                    limit = "maxLength";
+                }
+                if (limit != null) {
+                    for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+                        if (insn.getOpcode() == BIPUSH && ((IntInsnNode) insn).operand == 100) {
+                            MethodInsnNode call = new MethodInsnNode(INVOKESTATIC, chat, limit, "()I", false);
+                            m.instructions.set(insn, call);
+                            insn = call;
+                            changes++;
+                        }
+                    }
+                }
+                if (transformedName.endsWith("GuiNewChat") && (m.name.equals("func_146230_a") || m.name.equals("func_146237_a"))) {
+                    for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+                        if (insn.getOpcode() == RETURN) {
+                            m.instructions.insertBefore(insn, new InsnNode(ICONST_0));
+                            m.instructions.insertBefore(insn, new MethodInsnNode(INVOKESTATIC, chat, "drawing", "(Z)V", false));
+                        }
+                    }
+                    InsnList start = new InsnList();
+                    start.add(new InsnNode(ICONST_1));
+                    start.add(new MethodInsnNode(INVOKESTATIC, chat, "drawing", "(Z)V", false));
+                    m.instructions.insert(start);
+                    changes++;
+                }
+                if (transformedName.endsWith("EntityPlayerSP") && m.name.equals("func_175159_q") && m.desc.equals("()V")) {
+                    InsnList list = new InsnList();
+                    LabelNode go = new LabelNode();
+                    list.add(new MethodInsnNode(INVOKESTATIC, chat, "keepOpen", "()Z", false));
+                    list.add(new JumpInsnNode(IFEQ, go));
+                    list.add(new InsnNode(RETURN));
+                    list.add(go);
+                    list.add(new FrameNode(F_NEW, 1, new Object[] {node.name}, 0, new Object[0]));
+                    m.instructions.insert(list);
+                    changes++;
+                }
+            }
+            if (changes == 0) {
+                System.out.println("[corvid] " + transformedName + " not as expected; chat keeps its vanilla limits");
+                return bytes;
+            }
+            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            node.accept(writer);
+            System.out.println("[corvid] chat limits in " + transformedName + " (" + changes + ")");
+            return writer.toByteArray();
+        } catch (Throwable t) {
+            System.out.println("[corvid] " + transformedName + " chat limits left as they were: " + t);
             return bytes;
         }
     }

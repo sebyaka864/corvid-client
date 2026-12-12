@@ -18,8 +18,8 @@ import net.minecraft.client.renderer.GlStateManager;
  * corvid.core.ScreenTransformer): its line backgrounds, text and scroll bar are collected, then drawn panel first.
  */
 public final class RoundedChat extends Module {
-    private final Setting opacity = add(Setting.number("opacity", "Background opacity (%)", 100, 0, 200, 10));
-    private final Setting radius = add(Setting.number("radius", "Corner radius", 4, 0, 10, 1));
+    private final Setting background = add(Setting.colorArgb("bgcolor", "Background colour", 0x80000000));
+    private final Setting rounded = add(Setting.bool("rounded", "Rounded corners", true));
     private final Setting padding = add(Setting.number("padding", "Padding", 2, 0, 6, 1));
     private final Setting outline = add(Setting.bool("outline", "Accent outline", false));
     private final Setting shadow = add(Setting.bool("shadow", "Text shadow", true));
@@ -34,8 +34,25 @@ public final class RoundedChat extends Module {
     public static int drawn;
 
     public RoundedChat() {
-        super("roundedchat", "Rounded Chat", "Chat on one rounded panel; opacity, corners, padding, outline", true);
+        super("roundedchat", "Rounded Chat", "Chat on one rounded panel; colour, corners, padding, outline", true);
         category = "Chat";
+    }
+
+    /** Before 0.11: an opacity (100% the vanilla strength, up to 200%) and a corner radius. */
+    @Override
+    protected void migrate(com.google.gson.JsonObject settings) {
+        if (settings.has("opacity") && !settings.has("bgcolor")) {
+            long alpha = Math.min(255, Math.round(settings.get("opacity").getAsDouble() * 1.28));
+            settings.addProperty("bgcolor", (double) (alpha << 24));
+        }
+        settings.remove("opacity");
+        if (settings.has("radius") && !settings.has("rounded")) {
+            settings.addProperty("rounded", settings.get("radius").getAsDouble() > 0 ? 1 : 0);
+        }
+    }
+
+    private float radius() {
+        return rounded.on() ? 4 : 0;
     }
 
     private static boolean active() {
@@ -103,12 +120,13 @@ public final class RoundedChat extends Module {
                 }
                 drawn++;
                 float pad = (float) m.padding.get();
-                int a = Math.min(255, (int) Math.round(alpha * m.opacity.get() / 100));
-                Render.roundRect(left - pad, top - pad, right + pad, bottom + pad, 0, (float) m.radius.get(), a << 24);
+                int bg = m.background.color();
+                int a = Math.min(255, (int) Math.round(alpha * (bg >>> 24) / 128.0));
+                Render.roundRect(left - pad, top - pad, right + pad, bottom + pad, 0, m.radius(), a << 24 | bg & 0xFFFFFF);
                 if (m.outline.on() && a > 0) {
                     int accent = Render.withAlpha(Modules.theme.accent(), Math.min(255, a * 2));
                     Render.gradient((int) (left - pad), (int) (bottom + pad - 1),
-                            (int) (right + pad - m.radius.get()), (int) (bottom + pad), accent, accent);
+                            (int) (right + pad - m.radius()), (int) (bottom + pad), accent, accent);
                 }
             }
             for (int i = 0; i < texts.size(); i++) {
