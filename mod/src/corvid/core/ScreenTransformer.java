@@ -159,13 +159,7 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                             "(Lnet/minecraft/client/gui/GuiPlayerTabOverlay;ILnet/minecraft/scoreboard/Scoreboard;Lnet/minecraft/scoreboard/ScoreObjective;)Z", false));
                     returnIf(m, test, "net/minecraft/client/gui/GuiPlayerTabOverlay", INTEGER, "net/minecraft/scoreboard/Scoreboard",
                             "net/minecraft/scoreboard/ScoreObjective");
-                    for (AbstractInsnNode insn : m.instructions.toArray()) {
-                        if (insn instanceof MethodInsnNode && isRect((MethodInsnNode) insn)) {
-                            ((MethodInsnNode) insn).owner = "corvid/feature/TabList";
-                            ((MethodInsnNode) insn).name = "rect";
-                            changes++;
-                        }
-                    }
+                    changes++;
                 }
                 if (lan && (m.name.equals("func_180790_a") || m.name.equals("drawEntry")) && m.desc.equals("(IIIIIIIZ)V")) {
                     InsnList test = new InsnList();

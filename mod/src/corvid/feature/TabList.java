@@ -93,11 +93,6 @@ public final class TabList extends Module {
         }
     }
 
-    /** GuiPlayerTabOverlay's background and row rectangles while vanilla draws the list (this module off). */
-    public static void rect(int left, int top, int right, int bottom, int color) {
-        Gui.drawRect(left, top, right, bottom, color);
-    }
-
     private static Field field(String... names) throws NoSuchFieldException {
         for (String name : names) {
             try {
