@@ -68,7 +68,7 @@ public final class HdFont extends Module {
         return Menus.ready && !failed && Modules.hdFont.enabled() && renderer == mc.fontRendererObj;
     }
 
-    private static boolean wrapped, blendWas;
+    private static boolean wrapped, blendWas, alphaTestWas;
     private static int srcRgb, dstRgb, srcAlpha, dstAlpha, alphaFunc;
     private static float alphaRef;
 
@@ -84,13 +84,27 @@ public final class HdFont extends Module {
             return color;
         }
         wrapped = true;
-        blendWas = GL11.glIsEnabled(GL11.GL_BLEND);
-        srcRgb = GL11.glGetInteger(0x80C9);
-        dstRgb = GL11.glGetInteger(0x80C8);
-        srcAlpha = GL11.glGetInteger(0x80CB);
-        dstAlpha = GL11.glGetInteger(0x80CA);
-        alphaFunc = GL11.glGetInteger(GL11.GL_ALPHA_TEST_FUNC);
-        alphaRef = GL11.glGetFloat(GL11.GL_ALPHA_TEST_REF);
+        float[] ref = new float[1];
+        int[] state = corvid.GlCache.blendAndAlpha(ref);
+        if (state != null) {
+            blendWas = state[0] != 0;
+            srcRgb = state[1];
+            dstRgb = state[2];
+            srcAlpha = state[3];
+            dstAlpha = state[4];
+            alphaTestWas = state[5] != 0;
+            alphaFunc = state[6];
+            alphaRef = ref[0];
+        } else {
+            blendWas = GL11.glIsEnabled(GL11.GL_BLEND);
+            srcRgb = GL11.glGetInteger(0x80C9);
+            dstRgb = GL11.glGetInteger(0x80C8);
+            srcAlpha = GL11.glGetInteger(0x80CB);
+            dstAlpha = GL11.glGetInteger(0x80CA);
+            alphaTestWas = GL11.glIsEnabled(GL11.GL_ALPHA_TEST);
+            alphaFunc = GL11.glGetInteger(GL11.GL_ALPHA_TEST_FUNC);
+            alphaRef = GL11.glGetFloat(GL11.GL_ALPHA_TEST_REF);
+        }
         if (!blendWas) {
             GlStateManager.disableBlend();
         }
@@ -98,7 +112,7 @@ public final class HdFont extends Module {
         GlStateManager.tryBlendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ZERO);
         GlStateManager.alphaFunc(GL11.GL_GREATER, 0.004f);
         if (!blendWas && (color & 0xFC000000) != 0) {
-            boolean passes = !GL11.glIsEnabled(GL11.GL_ALPHA_TEST) || (color >>> 24) / 255f > alphaRef;
+            boolean passes = !alphaTestWas || (color >>> 24) / 255f > alphaRef;
             return passes ? color | 0xFF000000 : color & 0x00FFFFFF | 0x01000000;
         }
         return color;
@@ -109,12 +123,30 @@ public final class HdFont extends Module {
         if (!wrapped) {
             return;
         }
+        flush();
         wrapped = false;
         GlStateManager.alphaFunc(alphaFunc, alphaRef);
         GlStateManager.tryBlendFuncSeparate(srcRgb, dstRgb, srcAlpha, dstAlpha);
         if (!blendWas) {
             GlStateManager.disableBlend();
         }
+    }
+
+    /** Off only to measure the difference (self-test). */
+    public static boolean batch = true;
+    private static final net.minecraft.client.renderer.Tessellator BATCH = new net.minecraft.client.renderer.Tessellator(0x40000);
+    private static boolean batching;
+
+    /** Draws the letters collected for the string, then gives OpenGL back the colour GlStateManager thinks is set. */
+    private static void flush() {
+        if (!batching) {
+            return;
+        }
+        batching = false;
+        GlStateManager.bindTexture(texture);
+        BATCH.draw();
+        int c = corvid.GlCache.color();
+        GL11.glColor4f((c >> 16 & 0xFF) / 255f, (c >> 8 & 0xFF) / 255f, (c & 0xFF) / 255f, (c >>> 24) / 255f);
     }
 
     /** FontRenderer.getCharWidth: the width in font units, or FALLBACK for Minecraft's own. */
@@ -150,6 +182,20 @@ public final class HdFont extends Module {
         float u = (index % 16) * CELL / (float) SIZE, v = (index / 16) * CELL / (float) SIZE, t = CELL / (float) SIZE;
         float left = x - PAD / (float) UNIT, side = CELL / (float) UNIT, skew = italic ? 1 : 0;
         y -= (BASE - 7 * UNIT) / (float) UNIT;
+        if (wrapped && batch) {
+            // Inside a string the letters are collected and drawn at once when it ends (see flush).
+            net.minecraft.client.renderer.WorldRenderer w = BATCH.getWorldRenderer();
+            if (!batching) {
+                w.begin(GL11.GL_QUADS, net.minecraft.client.renderer.vertex.DefaultVertexFormats.POSITION_TEX_COLOR);
+                batching = true;
+            }
+            int c = corvid.GlCache.color(), r = c >> 16 & 0xFF, g = c >> 8 & 0xFF, b = c & 0xFF, a = c >>> 24;
+            w.pos(left + skew, y, 0).tex(u, v).color(r, g, b, a).endVertex();
+            w.pos(left - skew, y + side, 0).tex(u, v + t).color(r, g, b, a).endVertex();
+            w.pos(left + side - skew, y + side, 0).tex(u + t, v + t).color(r, g, b, a).endVertex();
+            w.pos(left + side + skew, y, 0).tex(u + t, v).color(r, g, b, a).endVertex();
+            return widths[index];
+        }
         GlStateManager.bindTexture(texture);
         GL11.glBegin(GL11.GL_TRIANGLE_STRIP);
         GL11.glTexCoord2f(u, v);

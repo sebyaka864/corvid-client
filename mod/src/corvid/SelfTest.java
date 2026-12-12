@@ -100,9 +100,22 @@ final class SelfTest {
     }
 
     private net.minecraft.client.gui.GuiScreen menu;
-    private int fpsFrames;
-    private long fpsTime;
-    private double fpsDirect;
+    private long fpsFrames, fpsTime;
+    private final double[] fps = new double[4];
+
+    private void fpsStart() {
+        fpsFrames = frames();
+        fpsTime = System.nanoTime();
+    }
+
+    private double fpsEnd() {
+        return (frames() - fpsFrames) / ((System.nanoTime() - fpsTime) / 1e9);
+    }
+
+    /** Frames drawn so far, counted by Minecraft's own counter in its debug line. */
+    private long frames() {
+        return Events.renderFrames;
+    }
 
     /** Every row of Controls' key list exists (an empty row crashed the screen when scrolled to the bottom). */
     private void controls() throws ReflectiveOperationException {
@@ -331,22 +344,35 @@ final class SelfTest {
                 mc.gameSettings.limitFramerate = 260;
                 mc.gameSettings.enableVsync = false;
                 Modules.visuals.hudCache.set(0);
-                fpsFrames = Events.hudFrames;
-                fpsTime = System.nanoTime();
+                corvid.feature.HdFont.batch = false;
+                fpsStart();
                 break;
-            case 140:
-                fpsDirect = (Events.hudFrames - fpsFrames) / ((System.nanoTime() - fpsTime) / 1e9);
+            case 138:
+                fps[0] = fpsEnd();
+                corvid.feature.HdFont.batch = true;
+                fpsStart();
+                break;
+            case 174:
+                fps[1] = fpsEnd();
                 Modules.visuals.hudCache.set(1);
-                fpsFrames = Events.hudFrames;
-                fpsTime = System.nanoTime();
+                fpsStart();
                 break;
-            case 178: {
-                double cached = (Events.hudFrames - fpsFrames) / ((System.nanoTime() - fpsTime) / 1e9);
+            case 206:
                 screenshot("corvid-hud-cache.png");
-                result("hud-cache", cached > 0 && Failures.count == 0, String.format("%.0f fps drawing the HUD directly, %.0f with GUI Pre Render", fpsDirect, cached));
                 break;
-            }
-            case 190: {
+            case 210:
+                fps[2] = fpsEnd();
+                for (HudModule m : Modules.HUD) {
+                    m.setEnabled(false);
+                }
+                fpsStart();
+                break;
+            case 246:
+                fps[3] = fpsEnd();
+                result("fps", fps[2] > 0 && Failures.count == 0, String.format("HUD drawn directly %.0f fps, letters batched %.0f,"
+                        + " with GUI Pre Render %.0f, no HUD %.0f", fps[0], fps[1], fps[2], fps[3]));
+                break;
+            case 250: {
                 mc.displayGuiScreen(null);
                 Modules.fullbright.tick();
                 float bright = mc.gameSettings.gammaSetting;

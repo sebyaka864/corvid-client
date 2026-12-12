@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.2
+
+### Changed
+
+- HD Font draws all the letters of a piece of text at once instead of one by one, and reads the blending state from
+  Minecraft instead of asking the graphics card, which made it wait. In the self-test with every HUD module on and
+  GUI Pre Render off: 1412 to 1588 fps; with GUI Pre Render 2245, against 2251 with no HUD at all.
+
 ## 0.10.1
 
 ### Added

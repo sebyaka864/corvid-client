@@ -324,11 +324,15 @@ public final class Events {
         }
     }
 
+    /** Every frame, counted for the self-test's frame rates (hudFrames stops when the HUD is off). */
+    public static long renderFrames;
+
     @SubscribeEvent
     public void onRenderTick(TickEvent.RenderTickEvent event) {
         if (event.phase != TickEvent.Phase.START) {
             return;
         }
+        renderFrames++;
         try {
             Shaders.update();
         } catch (RuntimeException e) {
