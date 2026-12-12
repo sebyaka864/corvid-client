@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.10.17
+
+### Changed
+
+- Faster with OptiFine: OptiFine calls Forge through Java reflection on every draw, entity, tile entity and event
+  (vertex format setup, render pass checks, tile entity bounds, the block highlight event, the event bus). Those calls
+  are now direct, which took the reflection's share of a frame from about 7% to about 3%. Arguments of an unexpected
+  shape, or a Forge without one of the methods, still go through OptiFine's own path, and errors behave as before.
+
 ## 0.10.16
 
 ### Changed

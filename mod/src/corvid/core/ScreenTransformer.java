@@ -41,6 +41,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (bytes == null || transformedName == null) {
             return bytes;
         }
+        if (REFLECTED.contains(transformedName)) {
+            bytes = directCalls(transformedName, bytes);
+        }
         if (transformedName.equals("net.minecraft.client.renderer.ItemRenderer")) {
             return itemRenderer(bytes);
         }
@@ -226,6 +229,76 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
     }
 
     private static final String OA = "corvid/feature/OldAnimations";
+
+    /** Classes where OptiFine calls Forge through its Reflector on every draw, entity, tile entity or event. */
+    private static final java.util.Set<String> REFLECTED = new java.util.HashSet<String>(java.util.Arrays.asList(
+            "net.minecraft.client.renderer.WorldVertexBufferUploader", "net.minecraft.client.renderer.RenderGlobal",
+            "net.minecraft.client.renderer.EntityRenderer", "net.minecraft.client.renderer.tileentity.TileEntityRendererDispatcher",
+            "net.optifine.reflect.Reflector"));
+
+    /** Reflector field → the OptiFineCalls method that calls its Forge method directly, and the Reflector call it replaces. */
+    private static final String[][] DIRECT = {
+            {"ForgeVertexFormatElementEnumUseage_preDraw", "preDraw", "callVoid", "(Ljava/lang/Object;Lnet/optifine/reflect/ReflectorMethod;[Ljava/lang/Object;)V"},
+            {"ForgeVertexFormatElementEnumUseage_postDraw", "postDraw", "callVoid", "(Ljava/lang/Object;Lnet/optifine/reflect/ReflectorMethod;[Ljava/lang/Object;)V"},
+            {"ForgeEntity_shouldRenderInPass", "entityInPass", "callBoolean", "(Ljava/lang/Object;Lnet/optifine/reflect/ReflectorMethod;[Ljava/lang/Object;)Z"},
+            {"ForgeTileEntity_shouldRenderInPass", "tileInPass", "callBoolean", "(Ljava/lang/Object;Lnet/optifine/reflect/ReflectorMethod;[Ljava/lang/Object;)Z"},
+            {"ForgeTileEntity_getRenderBoundingBox", "tileBox", "call", "(Ljava/lang/Object;Lnet/optifine/reflect/ReflectorMethod;[Ljava/lang/Object;)Ljava/lang/Object;"},
+            {"EventBus_post", "busPost", "callBoolean", "(Ljava/lang/Object;Lnet/optifine/reflect/ReflectorMethod;[Ljava/lang/Object;)Z"},
+            {"EventBus_post", "busPostObject", "call", "(Ljava/lang/Object;Lnet/optifine/reflect/ReflectorMethod;[Ljava/lang/Object;)Ljava/lang/Object;"},
+            {"ForgeHooksClient_onDrawBlockHighlight", "blockHighlight", "callBoolean", "(Lnet/optifine/reflect/ReflectorMethod;[Ljava/lang/Object;)Z"},
+            {"MinecraftForgeClient_getRenderPass", "renderPass", "callInt", "(Lnet/optifine/reflect/ReflectorMethod;[Ljava/lang/Object;)I"},
+            {"ForgeHooksClient_setRenderPass", "setRenderPass", "callVoid", "(Lnet/optifine/reflect/ReflectorMethod;[Ljava/lang/Object;)V"},
+    };
+
+    /**
+     * Each Reflector.callX whose method field (the nearest Reflector field read before it) is one of DIRECT becomes the
+     * matching OptiFineCalls method: same arguments, with ReflectorMethod passed as Object.
+     */
+    private static byte[] directCalls(String className, byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, 0);
+            int changes = 0;
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                for (AbstractInsnNode insn : m.instructions.toArray()) {
+                    if (insn.getOpcode() != INVOKESTATIC || !((MethodInsnNode) insn).owner.equals("net/optifine/reflect/Reflector")) {
+                        continue;
+                    }
+                    MethodInsnNode call = (MethodInsnNode) insn;
+                    String field = null;
+                    AbstractInsnNode back = insn.getPrevious();
+                    for (int i = 0; back != null && i < 40; i++, back = back.getPrevious()) {
+                        if (back instanceof MethodInsnNode && ((MethodInsnNode) back).owner.equals("net/optifine/reflect/Reflector")) {
+                            break;
+                        }
+                        if (back.getOpcode() == GETSTATIC && ((FieldInsnNode) back).owner.equals("net/optifine/reflect/Reflector")
+                                && ((FieldInsnNode) back).desc.equals("Lnet/optifine/reflect/ReflectorMethod;")) {
+                            field = ((FieldInsnNode) back).name;
+                            break;
+                        }
+                    }
+                    for (String[] d : DIRECT) {
+                        if (d[0].equals(field) && d[2].equals(call.name) && d[3].equals(call.desc)) {
+                            String desc = d[3].replace("Lnet/optifine/reflect/ReflectorMethod;", "Ljava/lang/Object;");
+                            m.instructions.set(insn, new MethodInsnNode(INVOKESTATIC, "corvid/feature/OptiFineCalls", d[1], desc, false));
+                            changes++;
+                        }
+                    }
+                }
+            }
+            if (changes == 0) {
+                return bytes;
+            }
+            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            node.accept(writer);
+            System.out.println("[corvid] direct Forge calls in " + className + " (" + changes + ")");
+            return writer.toByteArray();
+        } catch (Throwable t) {
+            System.out.println("[corvid] direct Forge calls skipped in " + className + ": " + t);
+            return bytes;
+        }
+    }
     private static final java.util.Set<String> OLD = new java.util.HashSet<String>(java.util.Arrays.asList(
             "net.minecraft.client.renderer.EntityRenderer", "net.minecraft.client.renderer.entity.RenderManager",
             "net.minecraft.client.renderer.InventoryEffectRenderer", "net.minecraftforge.client.GuiIngameForge",
