@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.10.6
+
+### Changed
+
+- Fast Entity Shadows reads blocks through the chunk at hand, looks up each block's light once instead of twice and
+  writes the shadow squares straight into the buffer. 60 slimes in view: 1601 to 1764 fps (1413 with vanilla shadows;
+  2435 with no slimes).
+- Model Bobbing Only calls Minecraft's view bobbing through a method handle instead of reflection every frame.
+
 ## 0.10.5
 
 ### Added

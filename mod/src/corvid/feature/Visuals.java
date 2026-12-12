@@ -118,7 +118,7 @@ public final class Visuals extends Module {
         return changed;
     }
     private Boolean rawApplied;
-    private java.lang.reflect.Method bobbing;
+    private java.lang.invoke.MethodHandle bobbing;
     private String blocks;
     private Field inGround;
 
@@ -180,17 +180,19 @@ public final class Visuals extends Module {
             if (v.bobbing == null) {
                 for (String name : new String[] {"func_78475_f", "setupViewBobbing"}) {
                     try {
-                        v.bobbing = net.minecraft.client.renderer.EntityRenderer.class.getDeclaredMethod(name, float.class);
-                        v.bobbing.setAccessible(true);
+                        java.lang.reflect.Method m = net.minecraft.client.renderer.EntityRenderer.class.getDeclaredMethod(name, float.class);
+                        m.setAccessible(true);
+                        v.bobbing = java.lang.invoke.MethodHandles.lookup().unreflect(m)
+                                .asType(java.lang.invoke.MethodType.methodType(void.class, Object.class, float.class));
                         break;
                     } catch (NoSuchMethodException e) {
                         continue;
                     }
                 }
             }
-            v.bobbing.invoke(renderer, partialTicks);
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            Failures.report(v, e);
+            v.bobbing.invokeExact((Object) renderer, partialTicks);
+        } catch (Throwable e) {
+            Failures.report(v, e instanceof RuntimeException ? (RuntimeException) e : new RuntimeException(e));
         }
     }
 

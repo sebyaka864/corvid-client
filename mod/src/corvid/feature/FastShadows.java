@@ -66,6 +66,8 @@ public final class FastShadows {
             frame = Events.renderFrames;
         }
         World world = Minecraft.getMinecraft().theWorld;
+        float[] brightness = world.provider.getLightBrightnessTable();
+        chunk = null;
         double ex = e.lastTickPosX + (e.posX - e.lastTickPosX) * partialTicks;
         double ey = e.lastTickPosY + (e.posY - e.lastTickPosY) * partialTicks;
         double ez = e.lastTickPosZ + (e.posZ - e.lastTickPosZ) * partialTicks;
@@ -76,11 +78,20 @@ public final class FastShadows {
         for (int bx = x0; bx <= x1; bx++) {
             for (int by = y0; by <= y1; by++) {
                 for (int bz = z0; bz <= z1; bz++) {
-                    Block block = world.getBlockState(pos.set(bx, by - 1, bz)).getBlock();
-                    if (block.getRenderType() == -1 || !block.isFullCube() || world.getLightFromNeighbors(pos.set(bx, by, bz)) <= 3) {
+                    if (chunk == null || chunkX != bx >> 4 || chunkZ != bz >> 4) {
+                        chunkX = bx >> 4;
+                        chunkZ = bz >> 4;
+                        chunk = world.getChunkFromChunkCoords(chunkX, chunkZ);
+                    }
+                    Block block = by < 1 || by > 256 ? null : chunk.getBlockState(pos.set(bx, by - 1, bz)).getBlock();
+                    if (block == null || block.getRenderType() == -1 || !block.isFullCube()) {
                         continue;
                     }
-                    double a = (alpha - (y - (by + oy)) / 2.0) * 0.5 * world.getLightBrightness(pos);
+                    int light = world.getLightFromNeighbors(pos.set(bx, by, bz));
+                    if (light <= 3) {
+                        continue;
+                    }
+                    double a = (alpha - (y - (by + oy)) / 2.0) * 0.5 * brightness[light];
                     if (a < 0) {
                         continue;
                     }
@@ -90,14 +101,40 @@ public final class FastShadows {
                     double front = bz + block.getBlockBoundsMinZ() + oz, back = bz + block.getBlockBoundsMaxZ() + oz;
                     float u0 = (float) ((x - left) / 2.0 / size + 0.5), u1 = (float) ((x - right) / 2.0 / size + 0.5);
                     float v0 = (float) ((z - front) / 2.0 / size + 0.5), v1 = (float) ((z - back) / 2.0 / size + 0.5);
-                    wr.pos(left, h, front).tex(u0, v0).color(1, 1, 1, fade).endVertex();
-                    wr.pos(left, h, back).tex(u0, v1).color(1, 1, 1, fade).endVertex();
-                    wr.pos(right, h, back).tex(u1, v1).color(1, 1, 1, fade).endVertex();
-                    wr.pos(right, h, front).tex(u1, v0).color(1, 1, 1, fade).endVertex();
+                    // Written as raw vertex data: WorldRenderer's pos/tex/color look up the vertex format for every value.
+                    int c = color(fade);
+                    float fh = (float) h;
+                    vertex(0, left, fh, front, u0, v0, c);
+                    vertex(1, left, fh, back, u0, v1, c);
+                    vertex(2, right, fh, back, u1, v1, c);
+                    vertex(3, right, fh, front, u1, v0, c);
+                    wr.addVertexData(QUAD);
                 }
             }
         }
         return true;
+    }
+
+    private static final int[] QUAD = new int[24];
+    private static net.minecraft.world.chunk.Chunk chunk;
+    private static int chunkX, chunkZ;
+    private static final boolean LITTLE = java.nio.ByteOrder.nativeOrder() == java.nio.ByteOrder.LITTLE_ENDIAN;
+
+    /** POSITION_TEX_COLOR: three floats, two floats, then the colour's bytes in RGBA order. */
+    private static void vertex(int i, double x, float y, double z, float u, float v, int color) {
+        int o = i * 6;
+        QUAD[o] = Float.floatToRawIntBits((float) x);
+        QUAD[o + 1] = Float.floatToRawIntBits(y);
+        QUAD[o + 2] = Float.floatToRawIntBits((float) z);
+        QUAD[o + 3] = Float.floatToRawIntBits(u);
+        QUAD[o + 4] = Float.floatToRawIntBits(v);
+        QUAD[o + 5] = color;
+    }
+
+    /** White with this alpha, as the bytes R, G, B, A in memory. */
+    private static int color(float alpha) {
+        int a = (int) (alpha * 255);
+        return LITTLE ? a << 24 | 0xFFFFFF : 0xFFFFFF00 | a;
     }
 
     /** RenderGlobal.renderEntities, before it returns: every shadow collected, in one draw. */
