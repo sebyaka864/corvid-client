@@ -302,6 +302,7 @@ public final class Events {
         Combat.tick();
         Modules.discord.update();
         Modules.visuals.applyRawInput();
+        Modules.visuals.tickPreset();
         if (++syncTicks % 40 == 0) {
             Modules.nineFix.sync();
         }

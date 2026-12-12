@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.10.4
+
+### Added
+
+- Optimized Video Settings (Settings → Graphics → FPS Boost): switches on VBOs and, with OptiFine, Render Regions, Fast
+  Math and Smart Animations; switching it off puts your earlier values back. Fast Render is left alone, since it turns
+  off post shaders (menu blur, Motion Blur).
+
+### Fixed
+
+- With OptiFine's Fast Render on, GUI Pre Render sent everything drawn after the HUD (chat, tab list, screens) into a
+  picture that never reached the screen.
+
 ## 0.10.3
 
 ### Fixed

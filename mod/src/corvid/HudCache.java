@@ -40,13 +40,16 @@ public final class HudCache {
         }
         if (resized || now - drawnAt >= 1e9 / refreshRate) {
             drawnAt = now;
+            // With OptiFine's Fast Render the game draws straight to the screen, not into Minecraft's framebuffer, so
+            // whatever was bound before is what gets bound back.
+            int previous = GL11.glGetInteger(0x8CA6);
             buffer.framebufferClear();
             buffer.bindFramebuffer(false);
             // Colour blends as usual and alpha adds up, so the picture holds colours already multiplied by their alpha.
             GlStateManager.enableBlend();
             GlStateManager.tryBlendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
             hud.run();
-            mc.getFramebuffer().bindFramebuffer(false);
+            OpenGlHelper.glBindFramebuffer(OpenGlHelper.GL_FRAMEBUFFER, previous);
         }
         drawPicture(mc);
         return true;

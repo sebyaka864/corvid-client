@@ -58,6 +58,63 @@ public final class Visuals extends Module {
     private final Setting tileDistance = add(Setting.number("tiledistance", "Tile Entity Render Distance (blocks, 64 = all)", 64, 8, 64, 4));
     private final Setting particleLimit = add(Setting.number("particles", "Particle Limit (4000 = no limit)", 4000, 100, 4000, 100));
     private java.lang.reflect.Field layers;
+    public final Setting fpsPreset = add(Setting.bool("fpspreset", "Optimized Video Settings", false));
+    private Boolean presetWas;
+    private final java.util.Map<String, Boolean> beforePreset = new java.util.HashMap<String, Boolean>();
+    /** Option (GameSettings.Options name) and the field holding it: vanilla's VBO, then OptiFine's, skipped without it. */
+    private static final String[][] PRESET = {{"USE_VBO", "field_178881_t", "useVbo"}, {"RENDER_REGIONS", "ofRenderRegions", "ofRenderRegions"}, {"FAST_MATH", "ofFastMath", "ofFastMath"},
+        {"SMART_ANIMATIONS", "ofSmartAnimations", "ofSmartAnimations"}};
+
+    /** Every tick: Optimized Video Settings switched on applies the preset, switched off puts the earlier values back. */
+    public void tickPreset() {
+        boolean on = fpsPreset.on();
+        if (presetWas == null || presetWas == on) {
+            presetWas = on;
+            return;
+        }
+        presetWas = on;
+        applyPreset(on);
+    }
+
+    /**
+     * Switches each option through GameSettings.setOptionValue, as the video settings screen does, so the game reloads
+     * what each needs. Not Fast Render: it turns post shaders off (menu blur, Motion Blur). Returns what changed.
+     */
+    public java.util.List<String> applyPreset(boolean on) {
+        java.util.List<String> changed = new java.util.ArrayList<String>();
+        net.minecraft.client.settings.GameSettings gs = mc.gameSettings;
+        for (String[] option : PRESET) {
+            try {
+                java.lang.reflect.Field field;
+                try {
+                    field = gs.getClass().getDeclaredField(option[1]);
+                } catch (NoSuchFieldException e) {
+                    field = gs.getClass().getDeclaredField(option[2]);
+                }
+                field.setAccessible(true);
+                boolean now = field.getBoolean(gs);
+                if (on) {
+                    beforePreset.put(option[0], now);
+                }
+                boolean want = on || (beforePreset.containsKey(option[0]) ? beforePreset.get(option[0]) : now);
+                if (want == now) {
+                    continue;
+                }
+                for (net.minecraft.client.settings.GameSettings.Options o : net.minecraft.client.settings.GameSettings.Options.values()) {
+                    if (o.name().equals(option[0])) {
+                        gs.setOptionValue(o, 1);
+                        changed.add(option[0] + (field.getBoolean(gs) ? " on" : " off"));
+                    }
+                }
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                continue;
+            }
+        }
+        if (!changed.isEmpty()) {
+            gs.saveOptions();
+        }
+        return changed;
+    }
     private Boolean rawApplied;
     private java.lang.reflect.Method bobbing;
     private String blocks;

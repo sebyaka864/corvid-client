@@ -101,7 +101,40 @@ final class SelfTest {
 
     private net.minecraft.client.gui.GuiScreen menu;
     private long fpsFrames, fpsTime;
-    private final double[] fps = new double[4];
+    private final double[] fps = new double[7];
+    private Object profile;
+
+    /** A Java Flight Recorder recording sampling every millisecond (-Dcorvid.profile=true only), or null. */
+    private static Object profileStart() {
+        if (!Boolean.getBoolean("corvid.profile")) {
+            return null;
+        }
+        try {
+            Class<?> recording = Class.forName("jdk.jfr.Recording"), settings = Class.forName("jdk.jfr.EventSettings");
+            Object r = recording.getConstructor().newInstance();
+            for (String event : new String[] {"jdk.ExecutionSample", "jdk.NativeMethodSample"}) {
+                Object s = recording.getMethod("enable", String.class).invoke(r, event);
+                settings.getMethod("withPeriod", java.time.Duration.class).invoke(s, java.time.Duration.ofMillis(1));
+            }
+            recording.getMethod("start").invoke(r);
+            return r;
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            System.out.println("[corvid] no profile: " + e);
+            return null;
+        }
+    }
+
+    private void profileEnd(Object r, String file) {
+        if (r == null) {
+            return;
+        }
+        try {
+            r.getClass().getMethod("dump", java.nio.file.Path.class).invoke(r, new File(mc.mcDataDir, file).toPath());
+            r.getClass().getMethod("close").invoke(r);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            System.out.println("[corvid] profile not saved: " + e);
+        }
+    }
 
     private void fpsStart() {
         fpsFrames = frames();
@@ -370,10 +403,46 @@ final class SelfTest {
                 break;
             case 246:
                 fps[3] = fpsEnd();
-                result("fps", fps[2] > 0 && Failures.count == 0, String.format("HUD drawn directly %.0f fps, letters batched %.0f,"
-                        + " with GUI Pre Render %.0f, no HUD %.0f", fps[0], fps[1], fps[2], fps[3]));
+                for (HudModule m : Modules.HUD) {
+                    m.setEnabled(true);
+                }
+                profile = profileStart();
+                fpsStart();
                 break;
-            case 250: {
+            case 282:
+                fps[4] = fpsEnd();
+                profileEnd(profile, "corvid-on.jfr");
+                for (Module module : Modules.all) {
+                    module.setEnabled(false);
+                }
+                profile = profileStart();
+                fpsStart();
+                break;
+            case 318: {
+                fps[5] = fpsEnd();
+                profileEnd(profile, "corvid-off.jfr");
+                for (Module module : Modules.all) {
+                    module.setEnabled(true);
+                }
+                Modules.motionBlur.setEnabled(false);
+                Modules.get("backgroundfps").setEnabled(false);
+                System.out.println("[corvid] preset: " + Modules.visuals.applyPreset(true));
+                break;
+            }
+            case 420:
+                fpsStart();
+                break;
+            case 456:
+                fps[6] = fpsEnd();
+                screenshot("corvid-preset.png");
+                break;
+            case 460:
+                System.out.println("[corvid] preset off: " + Modules.visuals.applyPreset(false));
+                result("fps", fps[2] > 0 && Failures.count == 0, String.format("HUD drawn directly %.0f fps, letters batched %.0f,"
+                        + " with GUI Pre Render %.0f, no HUD %.0f, every module on %.0f, every module off %.0f, optimized video"
+                        + " settings %.0f", fps[0], fps[1], fps[2], fps[3], fps[4], fps[5], fps[6]));
+                break;
+            case 466: {
                 mc.displayGuiScreen(null);
                 Modules.fullbright.tick();
                 float bright = mc.gameSettings.gammaSetting;
