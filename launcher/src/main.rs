@@ -147,11 +147,17 @@ fn get_ready(home: &Home, settings: &Settings, local: &Local, report: Report) ->
     Ok((plan, java))
 }
 
+const OFFLINE_NEEDS_MICROSOFT: &str = "Sign in with a Microsoft account that owns Minecraft first (Accounts): offline names \
+    play only once the game is yours.";
+
 /// Updates, fetches what is missing, signs in again and starts the game. The account comes back refreshed: a
 /// Microsoft refresh token is single use, so the new one must be saved.
 fn play(home: &Home, settings: &Settings, local: &Local, report: Report, extra: &[String])
         -> Result<(std::process::Child, Account)> {
     let account = settings.account().cloned().context("add an account first (Accounts)")?;
+    if !account.microsoft() && !settings.offline_allowed() {
+        anyhow::bail!("{}", OFFLINE_NEEDS_MICROSOFT);
+    }
     let (plan, java) = get_ready(home, settings, local, report)?;
     let account = if account.microsoft() {
         report("Signing in", 1.0);
@@ -1164,12 +1170,15 @@ impl App {
             ui.horizontal(|ui| {
                 ui.add(egui::TextEdit::singleline(&mut self.new_name).hint_text("Name").char_limit(16).desired_width(160.0));
                 let name = self.new_name.trim().to_string();
-                if ui.add_enabled(valid_name(&name), egui::Button::new("+")).clicked() {
+                let allowed = self.settings.offline_allowed();
+                if ui.add_enabled(allowed && valid_name(&name), egui::Button::new("+")).clicked() {
                     self.settings.add_account(Account::offline(&name));
                     self.new_name.clear();
                 }
             });
-            if !self.new_name.is_empty() && !valid_name(self.new_name.trim()) {
+            if !self.settings.offline_allowed() {
+                ui.label(egui::RichText::new(OFFLINE_NEEDS_MICROSOFT).weak());
+            } else if !self.new_name.is_empty() && !valid_name(self.new_name.trim()) {
                 ui.label(egui::RichText::new("3 to 16 letters, digits or _").weak());
             }
         });

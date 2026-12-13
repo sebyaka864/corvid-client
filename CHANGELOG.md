@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.64
+
+### Launcher
+- Following Mojang's rules for launchers that sign in with Microsoft (the game starts only for someone who owns it): once a Microsoft app ID is set, offline names can be added and played only next to a signed-in Microsoft account, whose sign-in checks it owns Minecraft: Java Edition. Without an app ID (as in this release) nothing changes.
+
 ## 0.10.63
 
 ### Changes

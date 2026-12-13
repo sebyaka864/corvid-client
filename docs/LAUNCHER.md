@@ -117,6 +117,9 @@ Everything is in `%APPDATA%\corvid` (`CORVID_HOME` picks another folder):
   registrations → New registration, accounts: personal Microsoft accounts, then Authentication → Allow public client
   flows: Yes), then ask Mojang to allow it for the Minecraft API with the form linked from
   https://aka.ms/mce-reviewappid. Approval can take days.
+- **Offline names and Microsoft**: Mojang approves only launchers that start the game for players who own it. So once a
+  Microsoft app ID is set, an offline name can be added and played only when a Microsoft account is signed in too
+  (signing in checks that the account owns Minecraft: Java Edition). Without an app ID, offline names work as before.
 
 ## Install and updates
 

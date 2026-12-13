@@ -233,6 +233,12 @@ impl Settings {
         self.accounts.get(self.selected).or(self.accounts.first())
     }
 
+    /// Mojang's rules for a launcher that signs in with Microsoft: the game starts only for someone who owns it. Once a
+    /// Microsoft app ID is set, offline names play only next to a Microsoft account (signing one in checks ownership).
+    pub fn offline_allowed(&self) -> bool {
+        self.microsoft_client_id.trim().is_empty() || self.accounts.iter().any(|a| a.microsoft())
+    }
+
     /// Adds or replaces (same UUID) an account and selects it.
     pub fn add_account(&mut self, account: Account) {
         match self.accounts.iter().position(|a| a.uuid == account.uuid) {
@@ -311,6 +317,16 @@ pub fn log_file(home: &Home) -> PathBuf {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn offline_needs_a_microsoft_account_once_microsoft_sign_in_is_set_up() {
+        let mut s = Settings { microsoft_client_id: String::new(), accounts: vec![Account::offline("Steve")], ..Settings::default() };
+        assert!(s.offline_allowed());
+        s.microsoft_client_id = "app".into();
+        assert!(!s.offline_allowed());
+        s.accounts.push(Account { refresh_token: Some("r".into()), ..Account::offline("Alex") });
+        assert!(s.offline_allowed());
+    }
+
     use super::*;
     use crate::system::Memory;
 
