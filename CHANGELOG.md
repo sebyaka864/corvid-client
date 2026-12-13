@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.71
+
+### New mods
+- **Shiny Pots** (Visual): potions in the inventory and hotbar glow over their whole slot, as in 1.7. The glow colour can be changed, and it can cover every enchanted item too.
+
+### Performance
+- Looking for the sections in view no longer calls OptiFine's frustum test for sections at the edge of the screen: the same test is done in place, with the same float steps. In the Bed Wars profile that call was about a fifth of the frame. 0 sections differ from OptiFine's search over 1470 frames; the search went from 24.5 to 21.4 µs a frame at render distance 12.
+
 ## 0.10.70
 
 ### New mods

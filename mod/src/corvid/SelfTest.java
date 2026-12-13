@@ -387,6 +387,7 @@ final class SelfTest {
                     bow.addEnchantment(net.minecraft.enchantment.Enchantment.power, 1);
                     inv.setInventorySlotContents((inv.currentItem + 2) % 9, bow);
                     inv.setInventorySlotContents((inv.currentItem + 3) % 9, new net.minecraft.item.ItemStack(net.minecraft.init.Blocks.cobblestone, 64));
+                    inv.setInventorySlotContents((inv.currentItem + 4) % 9, new net.minecraft.item.ItemStack(net.minecraft.init.Items.potionitem, 1, 16418));
                 }
                 break;
             case 20:
@@ -1396,6 +1397,9 @@ final class SelfTest {
             case 3282: {
                 mc.displayGuiScreen(null);
                 corvid.feature.AutoGG gg = Modules.autoGG;
+                for (Setting setting : gg.settings) {
+                    setting.reset();
+                }
                 boolean ends = gg.ends("                 1st Killer - Tester - 12") && gg.ends("Winner: Red team")
                         && !gg.ends("<Bob> 1st Killer lol") && !gg.ends("[MVP+] Bob: you won the game?") && !gg.ends("Bob joined the lobby");
                 result("autogg", ends, "game end lines found, players' chat and other lines left alone");
@@ -1407,6 +1411,7 @@ final class SelfTest {
                 Modules.cooldowns.threwPearl();
                 Modules.cooldowns.ateApple();
                 result("cooldowns", Modules.cooldowns.visible(), "a pearl thrown shows its timer");
+                result("shiny-pots", corvid.feature.ShinyPots.drawn > 0, corvid.feature.ShinyPots.drawn + " potion slots drawn with the 1.7 glow");
                 break;
             }
             case 3283:

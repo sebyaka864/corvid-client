@@ -575,7 +575,7 @@ public final class ChunkSearch {
                         }
                         if (inView(p, x, y, z)) {
                             quick++;
-                        } else if (!(boolean) H.IN_FRUSTUM.invokeExact(chunks[k], view, frame)) {
+                        } else if (!sectionIn(p, k, vx, vy, vz)) {
                             continue;
                         }
                     } else if (!(boolean) H.IN_FRUSTUM.invokeExact(chunks[k], view, frame)) {
@@ -610,7 +610,7 @@ public final class ChunkSearch {
                     }
                     if (inView(p, x, y, z)) {
                         quick++;
-                    } else if (!(boolean) H.IN_FRUSTUM.invokeExact(chunks[k], view, frame)) {
+                    } else if (!sectionIn(p, k, vx, vy, vz)) {
                         continue;
                     }
                 } else if (!(boolean) H.IN_FRUSTUM.invokeExact(chunks[k], view, frame)) {
@@ -809,6 +809,26 @@ public final class ChunkSearch {
     }
 
     /** The view's planes when it is Minecraft's frustum with OptiFine's test switched on, else null (no quick test). */
+    /**
+     * OptiFine's test for one section, done here with the same float steps as ClippingHelper.isBoxInFrustum, so the answer
+     * is the same: out only when all eight corners are behind one plane. OptiFine first asks whether the 32 block parent is
+     * wholly in view, which only says yes where this does too; that test was a fifth of a Bed Wars frame.
+     */
+    private static boolean sectionIn(float[][] p, int k, double vx, double vy, double vz) {
+        float x0 = (float) (posX[k] - vx), y0 = (float) (posY[k] - vy), z0 = (float) (posZ[k] - vz);
+        float x1 = (float) (posX[k] + 16 - vx), y1 = (float) (posY[k] + 16 - vy), z1 = (float) (posZ[k] + 16 - vz);
+        for (int i = 0; i < 6; i++) {
+            float[] q = p[i];
+            float a = q[0], b = q[1], c = q[2], d = q[3];
+            if (a * x0 + b * y0 + c * z0 + d <= 0 && a * x1 + b * y0 + c * z0 + d <= 0 && a * x0 + b * y1 + c * z0 + d <= 0
+                    && a * x1 + b * y1 + c * z0 + d <= 0 && a * x0 + b * y0 + c * z1 + d <= 0 && a * x1 + b * y0 + c * z1 + d <= 0
+                    && a * x0 + b * y1 + c * z1 + d <= 0 && a * x1 + b * y1 + c * z1 + d <= 0) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     private static float[][] planes(ICamera view) throws IllegalAccessException {
         if (view == null || view.getClass() != net.minecraft.client.renderer.culling.Frustum.class) {
             return null;

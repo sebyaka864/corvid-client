@@ -68,6 +68,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (transformedName.equals("net.minecraft.client.renderer.WorldVertexBufferUploader")) {
             bytes = colourAfterDraw(bytes);
         }
+        if (transformedName.equals("net.minecraft.client.renderer.entity.RenderItem")) {
+            bytes = shinyPots(bytes);
+        }
         if (transformedName.equals("net.minecraft.client.renderer.tileentity.TileEntityRendererDispatcher")) {
             bytes = lightCache(bytes, "func_180546_a", "(Lnet/minecraft/tileentity/TileEntity;FI)V");
         }
@@ -745,6 +748,43 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
      * hearts and the XP bar, which draw without setting one, came out purple. corvid.GlCache gives OpenGL the
      * remembered colour back after each such draw.
      */
+    /** Shiny Pots: corvid.feature.ShinyPots.after(stack, x, y) before each return of RenderItem.renderItemAndEffectIntoGUI. */
+    private static byte[] shinyPots(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, 0);
+            int changed = 0;
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (!is(m, "func_180450_b", "renderItemAndEffectIntoGUI", "(Lnet/minecraft/item/ItemStack;II)V")) {
+                    continue;
+                }
+                for (AbstractInsnNode insn : m.instructions.toArray()) {
+                    if (insn.getOpcode() == RETURN) {
+                        InsnList call = new InsnList();
+                        call.add(new VarInsnNode(ALOAD, 1));
+                        call.add(new VarInsnNode(ILOAD, 2));
+                        call.add(new VarInsnNode(ILOAD, 3));
+                        call.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/ShinyPots", "after", "(Lnet/minecraft/item/ItemStack;II)V", false));
+                        m.instructions.insertBefore(insn, call);
+                        changed++;
+                    }
+                }
+            }
+            if (changed == 0) {
+                System.out.println("[corvid] RenderItem.renderItemAndEffectIntoGUI not found; no Shiny Pots");
+                return bytes;
+            }
+            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            node.accept(writer);
+            System.out.println("[corvid] Shiny Pots after items drawn in slots (" + changed + ")");
+            return writer.toByteArray();
+        } catch (Throwable t) {
+            System.out.println("[corvid] RenderItem left as it was for Shiny Pots: " + t);
+            return bytes;
+        }
+    }
+
     private static byte[] colourAfterDraw(byte[] bytes) {
         try {
             ClassNode node = new ClassNode();
