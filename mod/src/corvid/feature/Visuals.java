@@ -48,6 +48,7 @@ public final class Visuals extends Module {
     private final Setting breaking = add(Setting.bool("breaking", "Hide Block Particles", false));
     private final Setting spawnerMob = add(Setting.bool("spawnermob", "Hide Mob in Spawner", false));
     public final Setting noScroll = add(Setting.bool("noscroll", "Disable Scroll Wheel", false));
+    private final Setting lazyChunks = add(Setting.choice("lazychunks", "Lazy Chunk Loading", 0, "Off", "Quality", "Balance", "Performance"));
     private final Setting rawInput = add(Setting.bool("rawinput", "Raw Mouse Input", true));
     public final Setting logo = add(Setting.choice("logo", "Corvid Logo Location", 1, "Off", "Above Inventory", "Under Inventory",
             "Bottom Right"));
@@ -301,6 +302,11 @@ public final class Visuals extends Module {
     }
 
     /** LayerArrow.doRenderLayer: true hides arrows stuck in players and mobs. */
+    /** 0 off, 1 quality, 2 balance, 3 performance. */
+    public static int lazyChunks() {
+        return ready() ? m().lazyChunks.index() : 0;
+    }
+
     public static boolean stuckArrows() {
         return ready() && m().stuckArrows.on();
     }

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.34
+
+### Added
+- Lazy Chunk Loading (Settings, FPS Boost): Off, Quality, Balance or Performance. With OptiFine, every built chunk was sent to the graphics card in the frame it was ready (up to 100 ms), so loading many chunks at once stuttered. Now each frame sends chunks for at most 6, 3 or 1 ms, and the rest follow in the next frames. At least one chunk goes each frame, so loading never stops. Off keeps the old behaviour.
+
 ## 0.10.33
 
 ### Performance

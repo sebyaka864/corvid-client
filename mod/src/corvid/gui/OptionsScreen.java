@@ -162,7 +162,8 @@ public class OptionsScreen extends GuiScreen {
                         setting("HUD Refresh Rate", "graphics", "hudrate"),
                         setting("Entity Render Distance", "128 = all", "graphics", "entitydistance"),
                         setting("Tile Entity Render Distance", "64 = all", "graphics", "tiledistance"),
-                        setting("Particle Limit", "4000 = no limit", "graphics", "particles"));
+                        setting("Particle Limit", "4000 = no limit", "graphics", "particles"),
+                        setting("Lazy Chunk Loading", "new chunks shown over a few frames instead of all at once: no stutter", "graphics", "lazychunks"));
                 add(list, heading("Visuals"), setting("Hide Tall Grass", "graphics", "tallgrass"),
                         setting("Hide Double Tall Grass", "graphics", "doublegrass"), setting("Hide Flowers", "graphics", "flowers"),
                         setting("Hide Double Tall Flowers", "graphics", "doubleflowers"),

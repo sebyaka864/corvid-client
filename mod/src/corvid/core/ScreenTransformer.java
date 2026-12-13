@@ -59,6 +59,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (transformedName.equals("net.minecraft.world.World")) {
             bytes = activeChunks(bytes);
         }
+        if (transformedName.equals("net.minecraft.client.renderer.chunk.ChunkRenderDispatcher")) {
+            bytes = lazyUploads(bytes);
+        }
         if (REFLECTED.contains(transformedName)) {
             bytes = directCalls(transformedName, bytes);
         }
@@ -609,6 +612,34 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         m.instructions.remove(one);
         System.out.println("[corvid] chunk search runs when chunks are built");
         return 1;
+    }
+
+    /** ChunkRenderDispatcher.runChunkUploads starts with `finish = ChunkQueue.uploadDeadline(finish);`. */
+    private static byte[] lazyUploads(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, 0);
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (!m.name.equals("func_178516_a") || !m.desc.equals("(J)Z")) {
+                    continue;
+                }
+                InsnList list = new InsnList();
+                list.add(new VarInsnNode(LLOAD, 1));
+                list.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/ChunkQueue", "uploadDeadline", "(J)J", false));
+                list.add(new VarInsnNode(LSTORE, 1));
+                m.instructions.insert(list);
+                ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+                node.accept(writer);
+                System.out.println("[corvid] lazy chunk uploads hooked");
+                return writer.toByteArray();
+            }
+            System.out.println("[corvid] ChunkRenderDispatcher.runChunkUploads not found; no lazy chunk loading");
+            return bytes;
+        } catch (Throwable t) {
+            System.out.println("[corvid] ChunkRenderDispatcher left as it was: " + t);
+            return bytes;
+        }
     }
 
     /** RenderChunk: the constructor reports the hook, setCompiledChunk that a chunk was built. */
