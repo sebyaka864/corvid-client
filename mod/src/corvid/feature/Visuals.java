@@ -62,6 +62,7 @@ public final class Visuals extends Module {
     public final Setting fastShadows = add(Setting.bool("fastshadows", "Fast Entity Shadows", true));
     public final Setting itemCache = add(Setting.bool("itemcache", "Cached Item Models", true));
     public final Setting fastGlint = add(Setting.bool("fastglint", "Single Pass Armor Glint", false));
+    public final Setting singleItem = add(Setting.bool("singleitem", "Unstacked Items", false));
     public final Setting culling = add(Setting.bool("culling", "Entity Culling", true));
     public final Setting fastTags = add(Setting.bool("fasttags", "Batched Name Tags", true));
     public final Setting biomeBlend = add(Setting.number("biomeblend", "Biome Blend (radius in blocks; 1 is Minecraft's own)", 2, 0, 7, 1));
@@ -286,6 +287,11 @@ public final class Visuals extends Module {
     }
 
     /** LayerArmorBase.renderGlint: how many times the enchantment glint is drawn over each armour piece (vanilla 2). */
+    /** RenderEntityItem: how many copies of a dropped stack's model to draw (Minecraft: up to 5 for a big stack). */
+    public static int itemCopies(int copies) {
+        return ready() && m().singleItem.on() ? Math.min(copies, 1) : copies;
+    }
+
     public static int glintPasses() {
         return ready() && m().fastGlint.on() ? 1 : 2;
     }

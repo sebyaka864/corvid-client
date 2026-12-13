@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.48
+
+### Added
+- Unstacked Items (Options, FPS Boost; off by default): a dropped stack is drawn as one item instead of up to five copies of its model, as in Patcher. This helps at Bedwars and Skywars generators. Item Physics follows it.
+
+### Fixed
+- The self-test's sign now faces the player, so its picture shows the text (checked: coloured lines as before).
+
 ## 0.10.47
 
 ### Performance

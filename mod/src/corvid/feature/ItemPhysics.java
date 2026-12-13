@@ -30,7 +30,7 @@ public final class ItemPhysics extends Module {
         if (stack == null || stack.getItem() == null) {
             return 0;
         }
-        int size = stack.stackSize, copies = size > 48 ? 5 : size > 32 ? 4 : size > 16 ? 3 : size > 1 ? 2 : 1;
+        int size = stack.stackSize, copies = Visuals.itemCopies(size > 48 ? 5 : size > 32 ? 4 : size > 16 ? 3 : size > 1 ? 2 : 1);
         boolean block = model.isGui3d();
         // A block's ground model is a quarter block high: half of that lifts its bottom onto the ground.
         GlStateManager.translate((float) x, (float) y + (block ? 0.125f : 0.03f), (float) z);

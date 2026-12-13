@@ -1036,6 +1036,18 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             String desc = "(Lnet/minecraft/entity/item/EntityItem;DDDFLnet/minecraft/client/resources/model/IBakedModel;)I";
             for (Object o : node.methods) {
                 MethodNode m = (MethodNode) o;
+                if (m.name.equals("func_177078_a") && m.desc.equals("(Lnet/minecraft/item/ItemStack;)I")) {
+                    // How many copies of a stack to draw: Visuals' Unstacked Items has the last word.
+                    for (AbstractInsnNode insn : m.instructions.toArray()) {
+                        if (insn.getOpcode() == IRETURN) {
+                            m.instructions.insertBefore(insn, new MethodInsnNode(INVOKESTATIC, "corvid/feature/Visuals", "itemCopies", "(I)I", false));
+                        }
+                    }
+                    System.out.println("[corvid] dropped stack copies hooked");
+                }
+            }
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
                 if (!m.name.equals("func_177077_a") || !m.desc.equals(desc)) {
                     continue;
                 }

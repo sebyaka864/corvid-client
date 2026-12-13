@@ -154,6 +154,8 @@ public class OptionsScreen extends GuiScreen {
                                 "graphics", "itemcache"),
                         setting("Single Pass Armor Glint", "the enchantment shine drawn once instead of twice; a little fainter",
                                 "graphics", "fastglint"),
+                        setting("Unstacked Items", "a dropped stack is drawn as one item instead of up to five (generators)",
+                                "graphics", "singleitem"),
                         setting("Entity Culling", "mobs, items and chests behind walls are not drawn", "graphics", "culling"),
                         setting("Batched Name Tags", "every name tag and hologram drawn at once", "graphics", "fasttags"),
                         setting("Biome Blend", "how far grass, leaves and water blend between biomes (1 = Minecraft's own)", "graphics", "biomeblend"),
