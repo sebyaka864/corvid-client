@@ -348,6 +348,7 @@ public final class Events {
     @SubscribeEvent
     public void onTick(TickEvent.ClientTickEvent event) {
         if (event.phase == TickEvent.Phase.START) {
+            corvid.theme.Tint.tick();
             Modules.toggleSprint.apply();
             if (mc.currentScreen instanceof net.minecraft.client.gui.GuiMultiplayer) {
                 corvid.theme.ServerSearch.tick();

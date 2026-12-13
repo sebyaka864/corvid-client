@@ -65,31 +65,12 @@ public final class Menus {
         }
     }
 
-    /** The window's title and the crow icon. */
+    /** The window's title and the crow icon (Tint.tick recolours it to the accent later). */
     public static void window() {
         org.lwjgl.opengl.Display.setTitle("Corvid Client 1.8.9");
-        java.util.List<java.nio.ByteBuffer> icons = new java.util.ArrayList<java.nio.ByteBuffer>();
-        for (int size : new int[] {16, 32, 64}) {
-            try (java.io.InputStream in = Menus.class.getResourceAsStream("/assets/corvid/textures/gui/icon_" + size + ".png")) {
-                if (in == null) {
-                    continue;
-                }
-                java.awt.image.BufferedImage image = javax.imageio.ImageIO.read(in);
-                java.nio.ByteBuffer pixels = java.nio.ByteBuffer.allocateDirect(size * size * 4);
-                for (int y = 0; y < size; y++) {
-                    for (int x = 0; x < size; x++) {
-                        int c = image.getRGB(x, y);
-                        pixels.put((byte) (c >> 16)).put((byte) (c >> 8)).put((byte) c).put((byte) (c >>> 24));
-                    }
-                }
-                pixels.flip();
-                icons.add(pixels);
-            } catch (java.io.IOException e) {
-                System.out.println("[corvid] icon " + size + ": " + e);
-            }
-        }
-        if (!icons.isEmpty()) {
-            org.lwjgl.opengl.Display.setIcon(icons.toArray(new java.nio.ByteBuffer[0]));
+        java.nio.ByteBuffer[] icons = Tint.icons(-1);
+        if (icons.length > 0) {
+            org.lwjgl.opengl.Display.setIcon(icons);
         }
     }
 
@@ -102,8 +83,16 @@ public final class Menus {
         }
     }
 
+    private static final ResourceLocation[] TINTED_PANORAMA = new ResourceLocation[6];
+
     public static ResourceLocation[] panorama(ResourceLocation[] minecraft) {
-        return on() ? PANORAMA : minecraft;
+        if (!on()) {
+            return minecraft;
+        }
+        for (int i = 0; i < 6; i++) {
+            TINTED_PANORAMA[i] = Tint.of(PANORAMA[i]);
+        }
+        return TINTED_PANORAMA;
     }
 
     /** Minecraft's logo is blanked: TitleScreen draws Corvid's emblem and wordmark in its place. */
@@ -174,7 +163,7 @@ public final class Menus {
         GlStateManager.disableFog();
         GlStateManager.enableTexture2D();
         GlStateManager.color(1, 1, 1, 1);
-        mc.getTextureManager().bindTexture(BACKGROUND);
+        mc.getTextureManager().bindTexture(Tint.of(BACKGROUND));
         double aspect = 960.0 / 540.0;
         double w = Math.max(width, height * aspect) * 1.08, h = w / aspect;
         double t = System.currentTimeMillis() % 120000 / 120000.0 * Math.PI * 2;

@@ -1,0 +1,205 @@
+package corvid.theme;
+
+import java.awt.Color;
+import java.awt.image.BufferedImage;
+import java.io.InputStream;
+import java.nio.ByteBuffer;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+
+import corvid.Modules;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.util.ResourceLocation;
+
+/**
+ * Corvid's art (panorama, menu background, emblem, wordmark, window icon) in the theme's accent colour. The art is
+ * drawn in the default accent's red; each pixel's hue turns by the accent's difference from it, and its saturation and
+ * (in proportion to how coloured it is) brightness follow the accent's, so greys, black and white stay as they are.
+ * Pictures are recoloured on a background thread and swapped in when ready; with the default accent, or the theme off,
+ * the art is used as it is.
+ */
+public final class Tint {
+    /** The colour the art is drawn in: the theme's default accent (hue 355, saturation 85%, brightness 100%). */
+    private static final float BASE_HUE = 355 / 360f, BASE_SATURATION = 0.85f;
+    private static final ExecutorService WORKER = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "Corvid art colour");
+        t.setDaemon(true);
+        t.setPriority(Thread.MIN_PRIORITY);
+        return t;
+    });
+    private static final Map<ResourceLocation, Entry> ENTRIES = new HashMap<ResourceLocation, Entry>();
+    private static int iconsFor = -1, iconJobFor = -1;
+    private static Future<ByteBuffer[]> iconJob;
+
+    private Tint() {
+    }
+
+    private static final class Entry {
+        final ResourceLocation source, tinted;
+        DynamicTexture texture;
+        int applied = -1, pendingFor = -1;
+        Future<Picture> pending;
+        boolean failed;
+
+        Entry(ResourceLocation source) {
+            this.source = source;
+            this.tinted = new ResourceLocation("corvid", "tinted/" + source.getResourcePath());
+        }
+    }
+
+    private static final class Picture {
+        final int width, height;
+        final int[] argb;
+
+        Picture(int width, int height, int[] argb) {
+            this.width = width;
+            this.height = height;
+            this.argb = argb;
+        }
+    }
+
+    /** The accent the art should be in now, as RGB, or -1 for the art as drawn. */
+    private static int target() {
+        if (!Menus.ready) {
+            return -1;
+        }
+        try {
+            Theme theme = Modules.theme;
+            int rgb = theme.accentColor.argb() & 0xFFFFFF;
+            return !theme.enabled() || rgb == ((int) (long) theme.accentColor.defaultValue & 0xFFFFFF) ? -1 : rgb;
+        } catch (RuntimeException | LinkageError e) {
+            return -1;
+        }
+    }
+
+    /** The texture to bind for one of Corvid's pictures: recoloured, or the picture itself until that is ready. */
+    public static ResourceLocation of(ResourceLocation source) {
+        int want = target();
+        if (want < 0) {
+            return source;
+        }
+        Entry e = ENTRIES.get(source);
+        if (e == null) {
+            e = new Entry(source);
+            ENTRIES.put(source, e);
+        }
+        if (e.applied == want) {
+            return e.tinted;
+        }
+        if (e.pending != null && e.pending.isDone()) {
+            try {
+                upload(e, e.pending.get());
+                e.applied = e.pendingFor;
+            } catch (Exception | LinkageError ex) {
+                e.failed = true;
+                System.out.println("[corvid] " + source + " keeps its colour: " + ex);
+            }
+            e.pending = null;
+            if (e.applied == want) {
+                return e.tinted;
+            }
+        }
+        if (e.pending == null && !e.failed) {
+            final String path = "/assets/" + source.getResourceDomain() + "/" + source.getResourcePath();
+            final int rgb = want;
+            e.pendingFor = want;
+            e.pending = WORKER.submit(() -> {
+                BufferedImage image = read(path);
+                int w = image.getWidth(), h = image.getHeight();
+                int[] argb = image.getRGB(0, 0, w, h, null, 0, w);
+                recolour(argb, rgb);
+                return new Picture(w, h, argb);
+            });
+        }
+        // While the new colour is worked out, the last one stays: dragging the colour picker does not flash red.
+        return e.applied >= 0 ? e.tinted : source;
+    }
+
+    private static void upload(Entry e, Picture p) {
+        if (e.texture == null || e.texture.getTextureData().length != p.argb.length) {
+            e.texture = new DynamicTexture(p.width, p.height);
+            Minecraft.getMinecraft().getTextureManager().loadTexture(e.tinted, e.texture);
+        }
+        System.arraycopy(p.argb, 0, e.texture.getTextureData(), 0, p.argb.length);
+        e.texture.updateDynamicTexture();
+    }
+
+    private static BufferedImage read(String path) throws java.io.IOException {
+        try (InputStream in = Tint.class.getResourceAsStream(path)) {
+            if (in == null) {
+                throw new java.io.FileNotFoundException(path);
+            }
+            return javax.imageio.ImageIO.read(in);
+        }
+    }
+
+    /** Turns art drawn in the default accent into the accent `rgb`, in place. */
+    public static void recolour(int[] argb, int rgb) {
+        float[] accent = Color.RGBtoHSB(rgb >> 16 & 0xFF, rgb >> 8 & 0xFF, rgb & 0xFF, null);
+        float turn = accent[0] - BASE_HUE, saturation = accent[1] / BASE_SATURATION, brightness = accent[2];
+        float[] hsb = new float[3];
+        for (int i = 0; i < argb.length; i++) {
+            int c = argb[i];
+            if (c >>> 24 == 0) {
+                continue;
+            }
+            Color.RGBtoHSB(c >> 16 & 0xFF, c >> 8 & 0xFF, c & 0xFF, hsb);
+            float s = hsb[1];
+            if (s == 0) {
+                continue;
+            }
+            float v = hsb[2] * (1 - s + s * brightness);
+            argb[i] = c & 0xFF000000 | Color.HSBtoRGB(hsb[0] + turn, Math.min(1, s * saturation), v) & 0xFFFFFF;
+        }
+    }
+
+    /** Every client tick: the window icon follows the accent too. */
+    public static void tick() {
+        int want = target();
+        if (iconJob == null && want != iconsFor) {
+            final int rgb = want;
+            iconJobFor = want;
+            iconJob = WORKER.submit(() -> icons(rgb));
+        }
+        if (iconJob != null && iconJob.isDone()) {
+            try {
+                ByteBuffer[] icons = iconJob.get();
+                if (icons.length > 0) {
+                    org.lwjgl.opengl.Display.setIcon(icons);
+                }
+            } catch (Exception | LinkageError e) {
+                System.out.println("[corvid] window icon keeps its colour: " + e);
+            }
+            iconsFor = iconJobFor;
+            iconJob = null;
+        }
+    }
+
+    /** The window icons (16, 32 and 64 pixels) in the accent `rgb`, or as drawn for -1, as LWJGL wants them. */
+    static ByteBuffer[] icons(int rgb) {
+        java.util.List<ByteBuffer> icons = new java.util.ArrayList<ByteBuffer>();
+        for (int size : new int[] {16, 32, 64}) {
+            try {
+                BufferedImage image = read("/assets/corvid/textures/gui/icon_" + size + ".png");
+                int w = image.getWidth(), h = image.getHeight();
+                int[] argb = image.getRGB(0, 0, w, h, null, 0, w);
+                if (rgb >= 0) {
+                    recolour(argb, rgb);
+                }
+                ByteBuffer pixels = ByteBuffer.allocateDirect(w * h * 4);
+                for (int c : argb) {
+                    pixels.put((byte) (c >> 16)).put((byte) (c >> 8)).put((byte) c).put((byte) (c >>> 24));
+                }
+                pixels.flip();
+                icons.add(pixels);
+            } catch (java.io.IOException e) {
+                System.out.println("[corvid] icon " + size + ": " + e);
+            }
+        }
+        return icons.toArray(new ByteBuffer[0]);
+    }
+}

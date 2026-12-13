@@ -434,7 +434,7 @@ public class OptionsScreen extends GuiScreen {
             Draw.centered(Draw.fit(saved.get(i), CARD_W - 8), x + CARD_W / 2, y + 5, Draw.TEXT);
             GlStateManager.enableBlend();
             GlStateManager.color(1, 1, 1, 1);
-            mc.getTextureManager().bindTexture(EMBLEM);
+            mc.getTextureManager().bindTexture(corvid.theme.Tint.of(EMBLEM));
             Gui.drawModalRectWithCustomSizedTexture(x + CARD_W / 2 - 14, y + 17, 0, 0, 28, 28, 28, 28);
             String[] actions = {"Load", "Copy", "Delete"};
             for (int k = 0; k < 3; k++) {

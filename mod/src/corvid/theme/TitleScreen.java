@@ -106,12 +106,12 @@ public final class TitleScreen {
         GlStateManager.enableBlend();
         GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
         GlStateManager.color(1, 1, 1, 1);
-        mc.getTextureManager().bindTexture(EMBLEM);
+        mc.getTextureManager().bindTexture(Tint.of(EMBLEM));
         smooth();
         Gui.drawModalRectWithCustomSizedTexture(cx - e / 2, y, 0, 0, e, e, e, e);
         y += e + 4;
         int h = 20, w = h * 274 / 44;
-        mc.getTextureManager().bindTexture(LOGO);
+        mc.getTextureManager().bindTexture(Tint.of(LOGO));
         smooth();
         int half = w * 155 / 274;
         Gui.drawScaledCustomSizeModalRect(cx - w / 2, y, 0, 0, 155, 44, half, h, 256, 256);

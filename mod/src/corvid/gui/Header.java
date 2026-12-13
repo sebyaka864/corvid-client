@@ -32,7 +32,7 @@ final class Header {
         int accent = Draw.accent();
         GlStateManager.enableBlend();
         GlStateManager.color(1, 1, 1, 1);
-        mc.getTextureManager().bindTexture(EMBLEM);
+        mc.getTextureManager().bindTexture(corvid.theme.Tint.of(EMBLEM));
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
         Gui.drawModalRectWithCustomSizedTexture(10, 6, 0, 0, 20, 20, 20, 20);
         GlStateManager.pushMatrix();

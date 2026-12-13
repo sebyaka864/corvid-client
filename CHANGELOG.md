@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.35
+
+### Added
+- The theme's accent colour now recolours Corvid's art: the title screen panorama, the menu and loading background, the crow emblem (title screen, menus, inventory), the CORVID wordmark and the window icon. Only the red parts change: greys, black, white and the stars stay as they are. Pictures are recoloured in the background and swap in when ready, so dragging the colour picker does not stutter. With the default red, or the theme off, the art is unchanged.
+
 ## 0.10.34
 
 ### Added
