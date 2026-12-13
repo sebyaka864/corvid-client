@@ -11,8 +11,7 @@ import net.minecraft.client.gui.FontRenderer;
  */
 public final class Theme extends Module {
     private static final int DEFAULT_ACCENT = 0xFFE5263C;
-    public final Setting hue = add(Setting.number("hue", "Accent colour (hue)", 355, 0, 360, 5));
-    public final Setting saturation = add(Setting.number("saturation", "Accent saturation", 85, 0, 100, 5));
+    public final Setting accentColor = add(Setting.colorArgb("accent", "Accent colour", Render.hsb(355, 0.85f, 1)));
     public final Setting background = add(Setting.number("background", "Background brightness", 4, 0, 40, 1));
     public final Setting gradient = add(Setting.bool("gradient", "Gradient", true));
     public final Setting gradientStrength = add(Setting.number("gradientstrength", "Gradient strength", 40, 0, 100, 5));
@@ -36,20 +35,44 @@ public final class Theme extends Module {
         super("theme", "Theme", "Black buttons with a glowing red outline and a gradient; every colour is yours to pick", true);
     }
 
+    /** Before 0.10.32 the accent was a hue and a saturation. */
+    @Override
+    protected void migrate(com.google.gson.JsonObject settings) {
+        if (settings.has("hue") && !settings.has("accent")) {
+            float h = settings.get("hue").getAsFloat();
+            float s = settings.has("saturation") ? settings.get("saturation").getAsFloat() / 100 : 0.85f;
+            settings.addProperty("accent", (double) (Render.hsb(h, s, 1) & 0xFFFFFFFFL));
+        }
+    }
+
     private double seconds() {
         return System.nanoTime() / 1e9 * speed.get();
     }
 
-    /** The accent colour, animated (rainbow) if chosen. */
+    /**
+     * The accent colour with the animation applied, so every outline, toggle, slider and glow that uses it moves:
+     * Pulse breathes it darker and back, Rainbow turns its hue all the way round, Wave sways the hue to either side.
+     */
     public int accent() {
         if (!enabled()) {
             return DEFAULT_ACCENT;
         }
-        float h = (float) hue.get();
-        if (animation.index() == 2) {
-            h += (float) (seconds() * 40 % 360);
+        int c = accentColor.color();
+        switch (animation.index()) {
+            case 1:
+                return Render.mix(c, c & 0xFF000000, (float) (0.175 - 0.175 * Math.sin(seconds() * Math.PI)));
+            case 2:
+                return shiftHue(c, (float) (seconds() * 40 % 360));
+            case 3:
+                return shiftHue(c, (float) (28 * Math.sin(seconds() * 2)));
+            default:
+                return c;
         }
-        return Render.hsb(h, (float) saturation.get() / 100, 1);
+    }
+
+    private static int shiftHue(int c, float degrees) {
+        float[] hsb = java.awt.Color.RGBtoHSB(c >> 16 & 0xFF, c >> 8 & 0xFF, c & 0xFF, null);
+        return c & 0xFF000000 | java.awt.Color.HSBtoRGB(hsb[0] + degrees / 360, hsb[1], hsb[2]) & 0xFFFFFF;
     }
 
     /** 0.7 to 1 and back with Pulse, 1 otherwise: how strong the glow is now. */

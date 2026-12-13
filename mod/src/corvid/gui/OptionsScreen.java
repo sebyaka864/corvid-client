@@ -111,17 +111,20 @@ public class OptionsScreen extends GuiScreen {
         return null;
     }
 
-    /** Every setting of a module, under its own names. */
-    private static Row[] all(String moduleId) {
+    /** Every setting of a module, under its own names, but those another page already lists. */
+    private static Row[] all(String moduleId, String... elsewhere) {
         Module m = Modules.get(moduleId);
         if (m == null) {
             return new Row[0];
         }
-        Row[] rows = new Row[m.settings.size()];
-        for (int i = 0; i < rows.length; i++) {
-            rows[i] = new Row(m.settings.get(i).name, null, null, m.settings.get(i), null);
+        List<String> skip = java.util.Arrays.asList(elsewhere);
+        List<Row> rows = new ArrayList<Row>();
+        for (Setting s : m.settings) {
+            if (!skip.contains(s.id)) {
+                rows.add(new Row(s.name, null, null, s, null));
+            }
         }
-        return rows;
+        return rows.toArray(new Row[0]);
     }
 
     private static Row key(String label, KeyBinding key) {
@@ -183,7 +186,7 @@ public class OptionsScreen extends GuiScreen {
                 break;
             default:
                 add(list, heading("Theme"), module("Corvid Theme", "theme"));
-                add(list, all("theme"));
+                add(list, all("theme", "menus", "sorting", "menuanimations", "menuspeed"));
                 break;
         }
         return list;

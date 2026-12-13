@@ -27,7 +27,6 @@ public final class Hitboxes extends Module {
     private static final String[][] KINDS = {{"itemframes", "Item frames"}, {"xporbs", "XP orbs"}, {"fireworks", "Fireworks"},
         {"items", "Item drops"}, {"witherskulls", "Wither skulls"}, {"snowballs", "Snowballs"}, {"fireballs", "Fireballs"},
         {"passive", "Passive"}, {"players", "Players"}, {"arrows", "Arrows"}, {"projectiles", "Projectiles"}};
-    private final Setting hideArrows = add(Setting.bool("hidestuckarrows", "Hide stuck arrows", false));
     private final Setting mainColor = add(Setting.color("maincolor", "Main hitbox colour", 0));
     private final Setting mainSize = add(Setting.number("mainsize", "Main hitbox size", 2, 1, 10, 1));
     private final Setting[] on = new Setting[KINDS.length], color = new Setting[KINDS.length], size = new Setting[KINDS.length];
@@ -45,11 +44,6 @@ public final class Hitboxes extends Module {
     /** RenderManager.doRenderEntity's F3 + B check: off while this module draws the hitboxes itself. */
     public static boolean vanillaBoxes(RenderManager manager) {
         return manager.isDebugBoundingBox() && !Modules.hitboxes.enabled();
-    }
-
-    /** LayerArrow: true hides arrows stuck in players and mobs. */
-    public static boolean hidesStuckArrows() {
-        return Modules.hitboxes.enabled() && Modules.hitboxes.hideArrows.on();
     }
 
     /** The kind (index in KINDS) of an entity, or -1 for the main hitbox. */

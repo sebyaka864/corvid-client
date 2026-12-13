@@ -196,10 +196,6 @@ public class SettingsScreen extends GuiScreen {
                     }
                     Render.box(knob - 3, y + 5, knob + 3, y + 16, 0xFFFFFFFF, 0xFFD0D0D8, true);
                     Draw.text(s.display(), cx + w + 7, y + 6, Draw.WEAK);
-                    if (s.id.equals("hue")) {
-                        Render.box(cx + w + 7 + Draw.width(s.display()) + 4, y + 5, cx + w + 7 + Draw.width(s.display()) + 14,
-                                y + 15, accent, accent, true);
-                    }
             }
         }
         GL11.glDisable(GL11.GL_SCISSOR_TEST);

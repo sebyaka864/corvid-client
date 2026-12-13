@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.10.32
+
+### Changed
+- Theme: the accent colour is picked directly with the colour picker, instead of with hue and saturation sliders. Your current colour is kept.
+- Theme: Pulse, Rainbow and Wave now animate the accent colour itself, so they show everywhere it is used: menus, buttons, switches, sliders, outlines, the hotbar, the compass and waypoints. Pulse breathes the colour, and Wave sways its hue to either side.
+
+### Fixed
+- Duplicate settings removed. The Theme page no longer repeats the Menus and Animations options from the page before it. "Hide stuck arrows" is now only under Visuals (it was also in Hitbox).
+
 ## 0.10.31
 
 ### Fixed
