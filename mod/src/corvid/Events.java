@@ -132,6 +132,13 @@ public final class Events {
                 Failures.report(Modules.tntTimer, e);
             }
         }
+        if (Modules.chunkBorders.enabled()) {
+            try {
+                Modules.chunkBorders.render();
+            } catch (RuntimeException e) {
+                Failures.report(Modules.chunkBorders, e);
+            }
+        }
         if (Modules.waypoints.enabled()) {
             try {
                 Modules.waypoints.render();
@@ -334,6 +341,16 @@ public final class Events {
         if (Keys.shareCoordinates.isPressed() && Modules.shareCoordinates.enabled()) {
             Modules.shareCoordinates.press();
         }
+        if (Keys.chunkBorders.isPressed() && mc.currentScreen == null) {
+            Modules.chunkBorders.setEnabled(!Modules.chunkBorders.enabled());
+        }
+        if (mc.currentScreen == null && Modules.autoText.enabled()) {
+            try {
+                Modules.autoText.keys();
+            } catch (RuntimeException e) {
+                Failures.report(Modules.autoText, e);
+            }
+        }
         Modules.toggleSprint.apply();
     }
 
@@ -356,6 +373,7 @@ public final class Events {
             return;
         }
         Combat.tick();
+        Profiler.tick();
         Modules.discord.update();
         Modules.visuals.applyRawInput();
         Modules.visuals.tickPreset();
@@ -439,6 +457,13 @@ public final class Events {
         if (event.message == null || event.type == 2) {
             return;
         }
+        if (Modules.autoGG.enabled()) {
+            try {
+                Modules.autoGG.chat(event.message.getFormattedText());
+            } catch (RuntimeException e) {
+                Failures.report(Modules.autoGG, e);
+            }
+        }
         if (Modules.clipboard.enabled()) {
             try {
                 Modules.clipboard.chat(event.message);
@@ -510,6 +535,23 @@ public final class Events {
             } catch (RuntimeException e) {
                 Failures.report(Modules.foodTooltip, e);
             }
+        }
+    }
+
+    @SubscribeEvent
+    public void onInteract(net.minecraftforge.event.entity.player.PlayerInteractEvent event) {
+        if (event.entityPlayer == mc.thePlayer && event.action != net.minecraftforge.event.entity.player.PlayerInteractEvent.Action.LEFT_CLICK_BLOCK
+                && Modules.cooldowns.enabled() && event.entityPlayer.getHeldItem() != null
+                && event.entityPlayer.getHeldItem().getItem() == net.minecraft.init.Items.ender_pearl) {
+            Modules.cooldowns.threwPearl();
+        }
+    }
+
+    @SubscribeEvent
+    public void onEaten(net.minecraftforge.event.entity.player.PlayerUseItemEvent.Finish event) {
+        if (event.entityPlayer == mc.thePlayer && Modules.cooldowns.enabled() && event.item != null
+                && event.item.getItem() == net.minecraft.init.Items.golden_apple) {
+            Modules.cooldowns.ateApple();
         }
     }
 

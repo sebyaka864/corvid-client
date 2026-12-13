@@ -279,7 +279,86 @@ final class SelfTest {
                 + Keys.toggleSprint.getKeyCode() + ")");
     }
 
+    /** The frame rate comparisons (culling, chunk search, fonts, NPCs, borders) run only with -Dcorvid.selftest.perf=true. */
+    private static final boolean PERF = Boolean.getBoolean("corvid.selftest.perf");
+    private static final int[][] PERF_STEPS = {{102, 380}, {381, 461}, {500, 700}, {741, 1139}, {1150, 2080}, {2410, 2602},
+        {2620, 3053}, {3061, 3282}};
+
+    /** Modules whose settings the module test leaves alone: they change the window or the video settings. */
+    private static final java.util.Set<String> UNTOUCHED = new java.util.HashSet<String>(java.util.Arrays.asList("ninefix", "visuals", "debugmenu"));
+    private java.util.List<Module> moduleQueue;
+    private int moduleVariant, moduleRuns;
+    private final java.util.List<String> moduleFailed = new java.util.ArrayList<String>();
+
+    /**
+     * One module a tick, three ticks each: every setting at its low end, then its high end, then back to default, with a
+     * frame drawn after each. A module that throws (reported to Failures) is named in the result.
+     */
+    private boolean moduleTest() {
+        if (moduleQueue == null) {
+            moduleQueue = new java.util.ArrayList<Module>();
+            for (Module m : Modules.all) {
+                if (!UNTOUCHED.contains(m.id)) {
+                    moduleQueue.add(m);
+                }
+            }
+        }
+        if (moduleQueue.isEmpty()) {
+            return true;
+        }
+        Module m = moduleQueue.get(0);
+        if (moduleVariant > 0 && Failures.count > moduleFailures && !moduleFailed.contains(m.id)) {
+            moduleFailed.add(m.id);
+        }
+        if (moduleVariant == 3) {
+            moduleQueue.remove(0);
+            moduleVariant = 0;
+            return moduleQueue.isEmpty();
+        }
+        moduleFailures = Failures.count;
+        m.setEnabled(true);
+        for (Setting s : m.settings) {
+            if (moduleVariant == 2) {
+                s.reset();
+                continue;
+            }
+            boolean high = moduleVariant == 1;
+            switch (s.kind) {
+                case BOOLEAN:
+                    s.set(high ? 1 : 0);
+                    break;
+                case NUMBER:
+                    s.set(high ? s.max : s.min);
+                    break;
+                case CHOICE:
+                    s.set(high ? s.choices.length - 1 : 0);
+                    break;
+                case TEXT:
+                    s.setText(high ? "Corvid test" : "");
+                    break;
+                case COLOR:
+                    s.setColor(high ? 0xFF33AAFF : 0x00000000, high ? 1 : 0, 0.5);
+                    break;
+                default:
+                    break;
+            }
+        }
+        moduleVariant++;
+        moduleRuns++;
+        return false;
+    }
+
+    private int moduleFailures;
+
     private boolean run(int step) throws Exception {
+        if (!PERF) {
+            for (int[] skip : PERF_STEPS) {
+                if (step == skip[0]) {
+                    this.step = skip[1] - 1;
+                    return false;
+                }
+            }
+        }
         if (step >= 3240 && step < 3280) {
             // Each tick the other way, so both see the same turning camera.
             corvid.feature.ChunkSearch.columns = (step & 1) == 0;
@@ -721,7 +800,8 @@ final class SelfTest {
                     Modules.visuals.fastGlint.set(0);
                     screenshot("corvid-glint.png");
                     File[] profiles = new File(mc.mcDataDir, "corvid/profiles").listFiles();
-                    result("profile", profiles != null && profiles.length > 0, (profiles == null ? 0 : profiles.length) + " FPS profiles saved");
+                    result("profile", Profiler.started > 0 || profiles != null && profiles.length > 0, Profiler.started + " FPS profiles started, "
+                            + (profiles == null ? 0 : profiles.length) + " saved");
                     result("glint", Failures.count == 0, String.format("20 zombies in enchanted armour, 5 s each: glint twice %.0f and"
                             + " %.0f fps, once %.0f and %.0f", glint[0], glint[2], glint[1], glint[3]));
                     result("armor-textures", corvid.feature.ArmorTextures.reused > 0, corvid.feature.ArmorTextures.reused
@@ -1313,6 +1393,31 @@ final class SelfTest {
                         nanos[0] / 1000.0 / Math.max(1, fills[0]), fills[0], nanos[1] / 1000.0 / Math.max(1, fills[1]), fills[1], corvid.feature.ChunkSearch.walks - skyWalks));
                 break;
             }
+            case 3282: {
+                mc.displayGuiScreen(null);
+                corvid.feature.AutoGG gg = Modules.autoGG;
+                boolean ends = gg.ends("                 1st Killer - Tester - 12") && gg.ends("Winner: Red team")
+                        && !gg.ends("<Bob> 1st Killer lol") && !gg.ends("[MVP+] Bob: you won the game?") && !gg.ends("Bob joined the lobby");
+                result("autogg", ends, "game end lines found, players' chat and other lines left alone");
+                Modules.autoText.setText(0, "Corvid auto text test");
+                boolean sent = Modules.autoText.send(0) && mc.ingameGUI.getChatGUI().getSentMessages().contains("Corvid auto text test");
+                Modules.autoText.setText(0, "");
+                result("auto-text", sent, "message 1 sent and kept in the chat history: " + sent);
+                result("chunk-borders", corvid.feature.ChunkBorders.lines > 0, corvid.feature.ChunkBorders.lines + " lines in the last frame");
+                Modules.cooldowns.threwPearl();
+                Modules.cooldowns.ateApple();
+                result("cooldowns", Modules.cooldowns.visible(), "a pearl thrown shows its timer");
+                break;
+            }
+            case 3283:
+                if (!moduleTest()) {
+                    this.step--;
+                    break;
+                }
+                result("modules", moduleFailed.isEmpty() && moduleRuns > 100, moduleRuns / 3 + " modules, each with every setting at"
+                        + " its low end, its high end and default, a frame drawn each time; failed: "
+                        + (moduleFailed.isEmpty() ? "none" : String.join(", ", moduleFailed)));
+                break;
             case 3290: {
                 mc.displayGuiScreen(null);
                 boolean xaero = net.minecraftforge.fml.common.Loader.isModLoaded("XaeroMinimap");

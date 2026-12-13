@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.10.70
+
+### New mods
+- **AutoGG** (Chat): says gg when a game ends. A server line with one of the end words starts it (1st Killer, Winner, VICTORY, Reward Summary and others, editable); players' own chat never does. Message and delay can be changed.
+- **Auto Text** (Chat): five keys (Controls, Corvid) that each send a message or a command, like `/play bedwars_eight_one`. At most one every half second, so servers do not kick for spam.
+- **Chunk Borders** (Visual): the corners of the chunk you stand in, a grid on its sides and the corners of the chunks around. Its key (Controls, Corvid) switches it.
+- **Cooldowns** (HUD): seconds until you can throw an ender pearl (15 s) or eat a golden apple again. Minecraft 1.8 has no cooldowns of its own and servers do not send theirs, so the lengths are set to match your server.
+
+### Other
+- Record FPS Profile now also says the average FPS and the lowest second when it is done (toast and log).
+- Self-test: the frame rate comparisons are left out unless asked for (`-Dcorvid.selftest.perf=true`); instead every module is run with each setting at its low end, its high end and its default. The test takes about a minute.
+
 ## 0.10.69
 
 ### Launcher

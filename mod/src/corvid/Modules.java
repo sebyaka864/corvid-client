@@ -141,6 +141,10 @@ public final class Modules {
     public static final corvid.feature.ItemPhysics itemPhysics = new corvid.feature.ItemPhysics();
     public static final corvid.feature.Perspective perspective = new corvid.feature.Perspective();
     public static final corvid.feature.Animations animations = new corvid.feature.Animations();
+    public static final corvid.feature.AutoGG autoGG = new corvid.feature.AutoGG();
+    public static final corvid.feature.AutoText autoText = new corvid.feature.AutoText();
+    public static final corvid.feature.ChunkBorders chunkBorders = new corvid.feature.ChunkBorders();
+    public static final corvid.hud.CooldownsHud cooldowns = new corvid.hud.CooldownsHud();
 
     public static final List<Module> all = Collections.unmodifiableList(new ArrayList<Module>(java.util.Arrays.asList(
             style, new FpsHud(), new CpsHud(), new KeystrokesHud(), armor, armor.pieces[0], armor.pieces[1],
@@ -148,7 +152,8 @@ public final class Modules {
             new PingHud(), new ClockHud(), new ServerHud(), new ComboHud(), new ReachHud(), new SpeedHud(),
             new MemoryHud(), new ItemCounterHud(), new CompassHud(), new InventoryHud(), new BowHud(), new SaturationHud(),
             new SessionHud(), stopwatch, new DayHud(), new PackHud(), new BlockInfoHud(), new PlayerCountHud(),
-            new HealthHud(), new CustomTextHud(), new LightLevelHud(), new EntityCountHud(), frameGraph, hitSounds, fog, ownNametag,
+            new HealthHud(), new CustomTextHud(), new LightLevelHud(), new EntityCountHud(), frameGraph, cooldowns, autoGG, autoText,
+            chunkBorders, hitSounds, fog, ownNametag,
             soundFilter, friends, reconnect, new DurabilityWarning(), foodTooltip, scoreboard, tabList, corvidUsers, lowFire, bossBar,
             new Cape(), new HideAchievements(),
             toggleSprint, oldAnimations, hdFont, zoom, staticFov, crosshair, outline, particles, hitColor, hitboxes, itemPhysics, perspective, animations, debugMenu, theme, menuBlur, motionBlur, fullbright,

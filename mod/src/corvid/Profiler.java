@@ -11,7 +11,11 @@ import net.minecraft.client.Minecraft;
  * to corvid/profiles in the game folder, to find what costs frames in a real game. Nothing leaves the computer.
  */
 public final class Profiler {
-    private static long until;
+    private static long until, startFrames, startNanos;
+    private static int lowest;
+    private static boolean measuring;
+    /** Recordings started, for the self-test. */
+    public static int started;
 
     private Profiler() {
     }
@@ -35,10 +39,33 @@ public final class Profiler {
             recording.getMethod("setDuration", java.time.Duration.class).invoke(r, java.time.Duration.ofSeconds(20));
             recording.getMethod("start").invoke(r);
             until = System.currentTimeMillis() + 20_000;
+            startFrames = Events.renderFrames;
+            startNanos = System.nanoTime();
+            lowest = Integer.MAX_VALUE;
+            measuring = true;
+            started++;
             Toasts.show("FPS Profile", "Recording 20 seconds, keep playing");
             System.out.println("[corvid] FPS profile: " + file);
         } catch (ReflectiveOperationException | RuntimeException e) {
             Toasts.show("FPS Profile", "Not available: " + e.getClass().getSimpleName());
+        }
+    }
+
+    /** Every tick: while recording, the lowest FPS of a second; when done, the average and that, in the log and a toast. */
+    static void tick() {
+        if (!measuring) {
+            return;
+        }
+        long nanos = System.nanoTime() - startNanos;
+        if (nanos > 1_500_000_000L) {
+            lowest = Math.min(lowest, Minecraft.getDebugFPS());
+        }
+        if (System.currentTimeMillis() >= until) {
+            measuring = false;
+            String line = Math.round((Events.renderFrames - startFrames) / (nanos / 1e9)) + " FPS on average, lowest second "
+                    + (lowest == Integer.MAX_VALUE ? 0 : lowest);
+            System.out.println("[corvid] FPS profile done: " + line);
+            Toasts.show("FPS Profile", line);
         }
     }
 }

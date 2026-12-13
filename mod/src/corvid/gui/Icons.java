@@ -35,7 +35,8 @@ final class Icons {
             "items", "chest_minecart", "keystrokes", "tripwire_hook", "light", "torch", "memory", "redstone",
             "pack", "painting", "ping", "repeater", "players", "skull:3", "potions", "potion:8193", "reach",
             "stick", "saturation", "cooked_beef", "server", "command_block", "session", "experience_bottle",
-            "speed", "sugar", "stopwatch", "clock", "hud", "item_frame", "theme", "dye:5",
+            "speed", "sugar", "stopwatch", "clock", "hud", "item_frame", "theme", "dye:5", "autogg", "emerald",
+            "autotext", "sign", "chunkborders", "iron_bars", "cooldowns", "ender_pearl",
         };
         for (int i = 0; i < pairs.length; i += 2) {
             ITEMS.put(pairs[i], pairs[i + 1]);
