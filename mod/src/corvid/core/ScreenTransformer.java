@@ -1191,8 +1191,12 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                     }
                 } else if (m.name.equals("func_180510_a") && self.equals("net/minecraft/client/Minecraft")) {
                     // modern189's dark Mojang screen turns black into white: Corvid's picture is read as it is drawn.
+                    // OptiFine swaps any dynamic texture named "logo" for mojang.png: Corvid's goes by another name.
                     for (AbstractInsnNode insn : m.instructions.toArray()) {
-                        if (insn instanceof MethodInsnNode && ((MethodInsnNode) insn).owner.equals("javax/imageio/ImageIO")
+                        if (insn instanceof LdcInsnNode && "logo".equals(((LdcInsnNode) insn).cst)) {
+                            ((LdcInsnNode) insn).cst = "corvid_splash";
+                            changes++;
+                        } else if (insn instanceof MethodInsnNode && ((MethodInsnNode) insn).owner.equals("javax/imageio/ImageIO")
                                 && ((MethodInsnNode) insn).name.equals("read")
                                 && ((MethodInsnNode) insn).desc.equals("(Ljava/io/InputStream;)Ljava/awt/image/BufferedImage;")) {
                             ((MethodInsnNode) insn).owner = "corvid/theme/Menus";

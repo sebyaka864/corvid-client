@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.37
+
+### Fixed
+- The white Mojang screen still showed at startup with OptiFine: OptiFine replaces any texture named "logo" with Mojang's logo. Corvid's startup picture now goes by its own name, so the black crow screen shows.
+
 ## 0.10.36
 
 ### Fixed
