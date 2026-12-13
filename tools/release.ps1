@@ -24,7 +24,7 @@ $cargo = Join-Path $root "launcher/Cargo.toml"
 $jar = Join-Path $root "build/corvid-$Version.jar"
 if (-not (Test-Path $jar)) { throw "mod build failed" }
 
-# Keys built into the launcher (CurseForge, Discord, Microsoft), kept out of git.
+# Keys built into the launcher (CurseForge, Discord), kept out of git.
 $secrets = Join-Path $root "secrets.env"
 if (Test-Path $secrets) {
     foreach ($line in Get-Content $secrets) {

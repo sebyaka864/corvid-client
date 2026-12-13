@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.68
+
+### Launcher
+- CurseForge works out of the box: the launcher has its own CurseForge API key, so mods, resource packs and shaders from CurseForge show up without setting one in Settings → Advanced.
+
 ## 0.10.67
 
 ### Fixes
