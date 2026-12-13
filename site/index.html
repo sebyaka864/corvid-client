@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Corvid Client: Minecraft 1.8.9 PvP client</title>
+<title>Corvid Client: free Minecraft 1.8.9 PvP client</title>
 <meta name="description" content="Corvid is a free Minecraft 1.8.9 PvP client with 75 mods, its own launcher and a modern base: Forge 1.8.9 on Java 25 and LWJGL 3.">
 <meta property="og:title" content="Corvid Client">
 <meta property="og:description" content="A free Minecraft 1.8.9 PvP client. Clever as a crow.">
@@ -11,184 +11,178 @@
 <link rel="icon" href="img/favicon.png">
 <style>
   :root {
-    --bg: #0b0b0d;
-    --panel: #141417;
+    --bg: #0a0a0c;
+    --panel: #131316;
     --line: #26262b;
-    --text: #ececf0;
-    --muted: #9a9aa5;
+    --text: #f1f1f4;
+    --muted: #a0a0ab;
     --accent: #ff2640;
-    --accent-soft: rgba(255, 38, 64, 0.14);
   }
   * { box-sizing: border-box; }
   html { scroll-behavior: smooth; }
-  body {
-    margin: 0;
-    background: var(--bg);
-    color: var(--text);
-    font: 16px/1.6 "Segoe UI", system-ui, -apple-system, sans-serif;
-  }
-  a { color: inherit; }
-  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 "Segoe UI", system-ui, -apple-system, sans-serif; }
+  a { color: inherit; text-decoration: none; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+  .caps { text-transform: uppercase; letter-spacing: 0.06em; font-weight: 800; }
 
-  nav { position: sticky; top: 0; z-index: 10; background: rgba(11, 11, 13, 0.85); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
-  nav .wrap { display: flex; align-items: center; gap: 24px; height: 60px; }
-  nav .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: 0.08em; text-decoration: none; }
-  nav .brand img { width: 30px; height: 30px; }
-  nav .links { margin-left: auto; display: flex; gap: 22px; font-size: 15px; }
-  nav .links a { color: var(--muted); text-decoration: none; }
-  nav .links a:hover { color: var(--text); }
+  /* Top bar */
+  header.bar { position: fixed; inset: 0 0 auto; z-index: 20; display: flex; align-items: stretch; height: 64px;
+    background: rgba(10, 10, 12, 0.72); backdrop-filter: blur(10px); border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+  .bar .brand { display: flex; align-items: center; gap: 12px; padding: 0 24px; font-size: 20px; }
+  .bar .brand img { width: 36px; height: 36px; }
+  .bar nav { display: flex; align-items: center; gap: 28px; margin-left: auto; padding-right: 28px; font-size: 13px; }
+  .bar nav a { color: #d2d2da; }
+  .bar nav a:hover { color: #fff; }
+  .bar .download { display: flex; align-items: center; padding: 0 34px; background: var(--accent); font-size: 18px; color: #fff; transition: background 0.15s; }
+  .bar .download:hover { background: #ff4058; }
 
-  .hero { position: relative; overflow: hidden; padding: 88px 0 72px; text-align: center; }
-  .hero::before {
-    content: ""; position: absolute; inset: -40% -20% auto; height: 640px;
-    background: radial-gradient(closest-side, rgba(255, 38, 64, 0.22), transparent);
-    pointer-events: none;
-  }
-  .hero .wrap { position: relative; }
-  .hero img.emblem { width: 168px; height: 168px; filter: drop-shadow(0 10px 40px rgba(255, 38, 64, 0.35)); }
-  .hero h1 { margin: 18px 0 6px; font-size: clamp(40px, 7vw, 68px); letter-spacing: 0.14em; line-height: 1.1; }
-  .hero .tag { margin: 0; color: var(--muted); font-size: 19px; }
-  .hero .lead { max-width: 620px; margin: 22px auto 0; color: #c9c9d1; }
-  .cta { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-top: 32px; }
-  .btn {
-    display: inline-flex; align-items: center; gap: 10px; padding: 13px 26px; border-radius: 10px;
-    font-weight: 600; text-decoration: none; border: 1px solid var(--line); transition: transform 0.15s, background 0.15s;
-  }
+  /* Hero */
+  .hero { position: relative; min-height: 100vh; display: grid; place-items: center; text-align: center; overflow: hidden;
+    background: url(img/hero.png) center 30% / cover no-repeat; }
+  .hero::after { content: ""; position: absolute; inset: 0;
+    background: linear-gradient(to bottom, rgba(10, 10, 12, 0.25), rgba(10, 10, 12, 0.1) 45%, var(--bg)); }
+  .hero .inner { position: relative; z-index: 1; padding: 120px 24px 80px; }
+  .hero img { width: 132px; height: 132px; filter: drop-shadow(0 12px 40px rgba(255, 38, 64, 0.45)); }
+  .hero h1 { margin: 14px 0 4px; font-size: clamp(44px, 8vw, 84px); line-height: 1.05; text-shadow: 0 6px 30px rgba(0, 0, 0, 0.6); }
+  .hero p { margin: 0; font-size: 19px; color: #e4e4ea; text-shadow: 0 2px 12px rgba(0, 0, 0, 0.7); }
+  .buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-top: 30px; }
+  .btn { display: inline-flex; align-items: center; gap: 10px; padding: 12px 26px; border-radius: 8px; font-size: 14px; transition: transform 0.15s, background 0.15s; }
   .btn:hover { transform: translateY(-2px); }
-  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 8px 30px rgba(255, 38, 64, 0.3); }
-  .btn.primary:hover { background: #ff4058; }
-  .btn.ghost { background: var(--panel); }
-  .btn.ghost:hover { background: #1c1c21; }
-  .meta { margin-top: 14px; color: var(--muted); font-size: 14px; }
+  .btn.red { background: var(--accent); color: #fff; box-shadow: 0 10px 30px rgba(255, 38, 64, 0.35); }
+  .btn.red:hover { background: #ff4058; }
+  .btn.dark { background: rgba(20, 20, 24, 0.85); border: 1px solid rgba(255, 255, 255, 0.12); }
+  .btn svg { width: 16px; height: 16px; fill: currentColor; }
+  .version { margin-top: 14px; font-size: 13px; color: #c3c3cc; }
 
-  section { padding: 72px 0; border-top: 1px solid var(--line); }
-  h2 { margin: 0 0 8px; font-size: 32px; }
-  .sub { margin: 0 0 36px; color: var(--muted); }
+  /* Tiles */
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; border-radius: 16px; overflow: hidden; margin-top: -40px; position: relative; z-index: 2; }
+  .tile { position: relative; aspect-ratio: 16 / 10; display: grid; place-content: center; text-align: center; overflow: hidden; }
+  .tile .sky { position: absolute; inset: -20px; background: center top / cover no-repeat; filter: blur(3px) saturate(1.2); transform: scale(1.05); transition: transform 0.6s; }
+  .tile:hover .sky { transform: scale(1.12); }
+  .tile::after { content: ""; position: absolute; inset: 0; background: radial-gradient(closest-side, rgba(0, 0, 0, 0.05), rgba(0, 0, 0, 0.45)); }
+  .tile div { position: relative; z-index: 1; }
+  .tile small { display: block; font-size: 12px; font-style: italic; letter-spacing: 0.18em; color: #ffd5da; }
+  .tile strong { display: block; font-size: clamp(30px, 4.4vw, 50px); line-height: 1.05; text-shadow: 0 4px 24px rgba(0, 0, 0, 0.6); }
 
-  .shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
-  .shots figure { margin: 0; }
-  .shots img { width: 100%; display: block; border-radius: 12px; border: 1px solid var(--line); }
-  .shots figcaption { margin-top: 10px; color: var(--muted); font-size: 14px; }
-
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; }
+  /* Sections */
+  section { padding: 88px 0; }
+  h2 { margin: 0 0 8px; font-size: 34px; }
+  .lead { margin: 0 0 36px; color: var(--muted); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; }
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 22px; }
-  .card h3 { margin: 0 0 8px; font-size: 18px; }
-  .card h3 span { color: var(--accent); margin-right: 8px; }
-  .card p { margin: 0; color: #b9b9c3; font-size: 15px; }
-
-  .steps { counter-reset: step; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; padding: 0; list-style: none; }
-  .steps li { counter-increment: step; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 22px; color: #b9b9c3; }
-  .steps li::before {
-    content: counter(step); display: grid; place-items: center; width: 34px; height: 34px; margin-bottom: 12px;
-    border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-weight: 700;
-  }
-  .steps strong { color: var(--text); }
+  .card b { display: block; margin-bottom: 6px; font-size: 17px; }
+  .card b::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 10px; border-radius: 2px; background: var(--accent); transform: rotate(45deg) translateY(-2px); }
+  .card p { margin: 0; color: #b8b8c2; font-size: 15px; }
 
   details { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; margin-bottom: 12px; }
   summary { cursor: pointer; font-weight: 600; }
-  details p { margin: 10px 0 0; color: #b9b9c3; }
+  details p { margin: 10px 0 0; color: #b8b8c2; }
 
-  footer { border-top: 1px solid var(--line); padding: 32px 0; color: var(--muted); font-size: 14px; }
-  footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 24px; justify-content: space-between; }
+  /* Closing call */
+  .closing { position: relative; text-align: center; padding: 96px 24px; overflow: hidden; background: url(img/hero.png) center 40% / cover; }
+  .closing::before { content: ""; position: absolute; inset: 0; background: rgba(10, 10, 12, 0.72); }
+  .closing > * { position: relative; }
+  .closing p { max-width: 640px; margin: 0 auto 26px; font-size: 20px; }
 
-  @media (max-width: 640px) {
-    nav .links { display: none; }
-    .hero { padding-top: 56px; }
+  footer { border-top: 1px solid var(--line); padding: 30px 0; color: var(--muted); font-size: 14px; }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 10px 24px; justify-content: space-between; }
+  footer a:hover { color: var(--text); }
+
+  @media (max-width: 760px) {
+    .bar nav { display: none; }
+    .bar .download { margin-left: auto; padding: 0 22px; font-size: 15px; }
+    .tiles { grid-template-columns: 1fr; margin-top: 0; }
   }
   @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
-    .btn { transition: none; }
+    .btn, .tile .sky { transition: none; }
   }
 </style>
 </head>
 <body>
 
-<nav>
-  <div class="wrap">
-    <a class="brand" href="#"><img src="img/emblem.png" alt="">CORVID</a>
-    <div class="links">
-      <a href="#features">Features</a>
-      <a href="#launcher">Launcher</a>
-      <a href="#install">Install</a>
-      <a href="#faq">FAQ</a>
-      <a href="https://github.com/sebyaka864/corvid-client">GitHub</a>
-    </div>
-  </div>
-</nav>
-
-<header class="hero">
-  <div class="wrap">
-    <img class="emblem" src="img/emblem.png" alt="Corvid emblem: a black crow in a red ring">
-    <h1>CORVID</h1>
-    <p class="tag">Clever as a crow!</p>
-    <p class="lead">A free Minecraft 1.8.9 PvP client with 75 mods, a launcher of its own and a modern base underneath: Forge 1.8.9 running on Java 25 and LWJGL 3.</p>
-    <div class="cta">
-      <a class="btn primary" id="download" href="https://github.com/sebyaka864/corvid-client/releases">Download for Windows</a>
-      <a class="btn ghost" href="https://github.com/sebyaka864/corvid-client">View source</a>
-    </div>
-    <p class="meta" id="version">Free and open source (MIT)</p>
-  </div>
+<header class="bar">
+  <a class="brand caps" href="#"><img src="img/emblem.png" alt="">Corvid Client</a>
+  <nav class="caps">
+    <a href="#features">Features</a>
+    <a href="#faq">FAQ</a>
+    <a href="https://github.com/sebyaka864/corvid-client/blob/main/CHANGELOG.md">Changelog</a>
+    <a href="https://github.com/sebyaka864/corvid-client">GitHub</a>
+  </nav>
+  <a class="download caps dl" href="https://github.com/sebyaka864/corvid-client/releases">Download</a>
 </header>
 
-<section>
-  <div class="wrap">
-    <div class="shots">
-      <figure><img src="img/menu.png" alt="Corvid's main menu with the crow logo" loading="lazy"><figcaption>The main menu</figcaption></figure>
-      <figure><img src="img/mods.png" alt="Corvid's mod menu with FPS, CPS, Keystrokes and other mods" loading="lazy"><figcaption>75 mods, each with its own settings</figcaption></figure>
+<main>
+  <div class="hero">
+    <div class="inner">
+      <img src="img/emblem.png" alt="Corvid emblem: a black crow in a red ring">
+      <h1 class="caps">Corvid Client</h1>
+      <p>A free PvP client for Minecraft 1.8.9. Clever as a crow.</p>
+      <div class="buttons caps">
+        <a class="btn red dl" href="https://github.com/sebyaka864/corvid-client/releases">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7 1h2v7.6l2.8-2.8 1.4 1.4L8 12.4 2.8 7.2l1.4-1.4L7 8.6zM2 13h12v2H2z"/></svg>Download for Windows</a>
+        <a class="btn dark" href="https://github.com/sebyaka864/corvid-client">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.5 15.6c.4 0 .5-.2.5-.4v-1.5c-2.2.5-2.7-1-2.7-1-.4-.9-.9-1.2-.9-1.2-.7-.5.1-.5.1-.5.8.1 1.2.8 1.2.8.7 1.3 1.9.9 2.4.7 0-.5.3-.9.5-1.1-1.8-.2-3.6-.9-3.6-4 0-.9.3-1.6.8-2.1-.1-.2-.4-1 .1-2.1 0 0 .7-.2 2.2.8a7.4 7.4 0 0 1 4 0c1.5-1 2.2-.8 2.2-.8.4 1.1.2 1.9.1 2.1.5.6.8 1.3.8 2.1 0 3.1-1.9 3.8-3.6 4 .3.3.6.8.6 1.5v2.2c0 .2.1.5.6.4A8 8 0 0 0 8 0z"/></svg>Source code</a>
+      </div>
+      <div class="version" id="version">Free and open source</div>
     </div>
   </div>
-</section>
 
-<section id="features">
   <div class="wrap">
-    <h2>Features</h2>
-    <p class="sub">Everything a PvP player reaches for, in one menu (Right Shift in game).</p>
-    <div class="grid">
-      <div class="card"><h3><span>◆</span>Built for FPS</h3><p>OptiFine plus Corvid's own render work: entity culling, batched text, faster chunk search, lighter name tags and HUD.</p></div>
-      <div class="card"><h3><span>◆</span>75 mods</h3><p>FPS, CPS, Keystrokes, Armor Status, Potion Effects, Reach, Combo, Ping, Coordinates, Toggle Sprint and many more.</p></div>
-      <div class="card"><h3><span>◆</span>HUD editor</h3><p>Drag every HUD element where you want it and resize it. Each one has its own settings.</p></div>
-      <div class="card"><h3><span>◆</span>Themes</h3><p>Pick an accent colour, glow, gradient and animations. Menus, buttons and the hotbar follow it.</p></div>
-      <div class="card"><h3><span>◆</span>Corvid badges</h3><p>See who else plays with Corvid: a badge in the tab list and on name tags, in their theme colour.</p></div>
-      <div class="card"><h3><span>◆</span>Profiles</h3><p>Save sets of mods and settings and switch between them in a click.</p></div>
+    <div class="tiles caps">
+      <a class="tile" href="#install"><span class="sky" style="background-image:url(img/sky0.png)"></span><div><small>One download, ready to play</small><strong>Single<br>install</strong></div></a>
+      <a class="tile" href="#features"><span class="sky" style="background-image:url(img/sky1.png)"></span><div><small>75 built-in mods</small><strong>Everything<br>for PvP</strong></div></a>
+      <a class="tile" href="#features"><span class="sky" style="background-image:url(img/sky2.png)"></span><div><small>OptiFine plus our own work</small><strong>Built<br>for FPS</strong></div></a>
+      <a class="tile" href="#features"><span class="sky" style="background-image:url(img/sky3.png)"></span><div><small>Java 25 and LWJGL 3</small><strong>Modern<br>under the hood</strong></div></a>
     </div>
   </div>
-</section>
 
-<section id="launcher">
-  <div class="wrap">
-    <h2>The launcher</h2>
-    <p class="sub">A small, fast launcher written in Rust.</p>
-    <div class="grid">
-      <div class="card"><h3><span>◆</span>Updates itself</h3><p>The launcher and the client stay up to date without you doing anything.</p></div>
-      <div class="card"><h3><span>◆</span>Mods, packs and shaders</h3><p>Search Modrinth and CurseForge and install with a click.</p></div>
-      <div class="card"><h3><span>◆</span>Discord presence</h3><p>Show your friends the server you are on, with your own text and buttons.</p></div>
-      <div class="card"><h3><span>◆</span>Java included</h3><p>Downloads Java 25 when your PC does not have it. Nothing to set up.</p></div>
+  <section id="features">
+    <div class="wrap">
+      <h2 class="caps">What you get</h2>
+      <p class="lead">Open the menu in game with Right Shift.</p>
+      <div class="grid">
+        <div class="card"><b>PvP HUD</b><p>FPS, CPS, Keystrokes, Armor Status, Potion Effects, Reach, Combo, Ping, Coordinates and more.</p></div>
+        <div class="card"><b>HUD editor</b><p>Drag every element where you want it and resize it.</p></div>
+        <div class="card"><b>Themes</b><p>Your accent colour, glow, gradient and animations, on menus, buttons and the hotbar.</p></div>
+        <div class="card"><b>Corvid badges</b><p>See who else plays Corvid: a badge in the tab list and on name tags.</p></div>
+        <div class="card"><b>Profiles</b><p>Save sets of mods and settings and switch in one click.</p></div>
+        <div class="card"><b>Smoother game</b><p>Entity culling, batched text, faster chunk search and lighter name tags.</p></div>
+        <div class="card"><b>Updates itself</b><p>The launcher and the client stay up to date on their own.</p></div>
+        <div class="card"><b>Mods, packs, shaders</b><p>Search Modrinth and CurseForge from the launcher and install in one click.</p></div>
+        <div class="card"><b>Discord presence</b><p>Show friends the server you are on, with your own text.</p></div>
+      </div>
     </div>
-  </div>
-</section>
+  </section>
 
-<section id="install">
-  <div class="wrap">
-    <h2>Install</h2>
-    <p class="sub">About 200 MB, a minute or two on a normal connection.</p>
-    <ol class="steps">
-      <li><strong>Download</strong> <code>corvid-launcher.exe</code> from the button above.</li>
-      <li><strong>Run it</strong> and follow the installer: language and folder. It adds Start menu and desktop shortcuts.</li>
-      <li><strong>Add your account</strong> under Accounts and press <strong>Launch game</strong>.</li>
-    </ol>
-  </div>
-</section>
+  <section id="install" style="padding-top:0">
+    <div class="wrap">
+      <h2 class="caps">Install</h2>
+      <p class="lead">About 200 MB. Java is downloaded for you when it is missing.</p>
+      <div class="grid">
+        <div class="card"><b>1. Download</b><p>Get <code>corvid-launcher.exe</code> with the button above.</p></div>
+        <div class="card"><b>2. Run it</b><p>Pick a language and a folder. Shortcuts go on the desktop and in the Start menu.</p></div>
+        <div class="card"><b>3. Play</b><p>Add your account under Accounts and press Launch game.</p></div>
+      </div>
+    </div>
+  </section>
 
-<section id="faq">
-  <div class="wrap">
-    <h2>FAQ</h2>
-    <details><summary>Is Corvid free?</summary><p>Yes. It is open source under the MIT license, and the code is on GitHub.</p></details>
-    <details><summary>Which Minecraft version?</summary><p>1.8.9, the PvP version most servers use.</p></details>
-    <details><summary>Can I get banned for using it?</summary><p>Corvid has no cheats. Some servers have their own rules about client mods such as freelook or fullbright: check the rules of the server you play on.</p></details>
-    <details><summary>Does it run on macOS or Linux?</summary><p>The launcher is for Windows for now.</p></details>
-    <details><summary>How do I uninstall it?</summary><p>Windows Settings → Apps → Corvid → Uninstall.</p></details>
+  <section id="faq" style="padding-top:0">
+    <div class="wrap">
+      <h2 class="caps">FAQ</h2>
+      <details><summary>Is Corvid free?</summary><p>Yes. It is open source under the MIT license.</p></details>
+      <details><summary>Which Minecraft version?</summary><p>1.8.9, the PvP version most servers use.</p></details>
+      <details><summary>Can I get banned for using it?</summary><p>Corvid has no cheats. Some servers have rules about mods such as freelook or fullbright: check the rules of the server you play on.</p></details>
+      <details><summary>Does it run on macOS or Linux?</summary><p>Windows only for now.</p></details>
+      <details><summary>How do I uninstall it?</summary><p>Windows Settings → Apps → Corvid → Uninstall.</p></details>
+    </div>
+  </section>
+
+  <div class="closing">
+    <p>All the PvP mods, a smoother game and a launcher that updates itself. Free.</p>
+    <a class="btn red caps dl" href="https://github.com/sebyaka864/corvid-client/releases">Download now</a>
   </div>
-</section>
+</main>
 
 <footer>
   <div class="wrap">
@@ -204,8 +198,8 @@
     .then(([r]) => {
       if (!r) return;
       const exe = (r.assets || []).find(a => a.name === "corvid-launcher.exe");
-      if (exe) document.getElementById("download").href = exe.browser_download_url;
-      document.getElementById("version").textContent = "Version " + r.tag_name.replace(/^v/, "") + " · Free and open source (MIT)";
+      if (exe) document.querySelectorAll(".dl").forEach(a => a.href = exe.browser_download_url);
+      document.getElementById("version").textContent = "Version " + r.tag_name.replace(/^v/, "") + " · Free and open source";
     })
     .catch(() => {});
 </script>
