@@ -934,9 +934,10 @@ final class SelfTest {
                 result("section-search", Failures.count == 0 && checked > 0 && missing == 0 && corvid.feature.ChunkSearch.mapped == 0
                         && corvid.feature.ChunkSearch.quick > 0, String.format("camera turning every frame,"
                         + " 1.5 s each: OptiFine's search %.0f fps (%.0f us of client thread CPU a frame), sections found once per camera"
-                        + " section %.0f fps (%.0f us), %d walks (%d indexed by identity, %d sections in view without OptiFine's test);"
+                        + " section %.0f fps (%.0f us), %d walks, %d grown from rebuilt sections (%d indexed by identity, %d sections in view without OptiFine's test);"
                         + " %d frames checked against OptiFine's search, %d sections missing", searchFps[0], searchCpu[0], searchFps[1],
-                        searchCpu[1], corvid.feature.ChunkSearch.walks, corvid.feature.ChunkSearch.mapped, corvid.feature.ChunkSearch.quick,
+                        searchCpu[1], corvid.feature.ChunkSearch.walks, corvid.feature.ChunkSearch.grown, corvid.feature.ChunkSearch.mapped,
+                        corvid.feature.ChunkSearch.quick,
                         checked, missing));
                 break;
             }

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.46
+
+### Performance
+- The chunk section search no longer starts over when a section is rebuilt with other open sides (a chunk arriving from the server, a wall broken). It goes on from that section, and the sections it adds are sorted in by distance, so see-through blocks still draw back to front. A side that closed leaves the sections behind it in the list until the camera moves to another section; they are drawn hidden behind the blocks in front. In the self-test, full walks went from 50 to 4 (873 times it went on from a rebuilt section instead), with no section missing next to OptiFine's own search. The walk was 17% of the client thread in the recorded server profile.
+
 ## 0.10.45
 
 ### Performance

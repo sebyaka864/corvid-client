@@ -30,9 +30,11 @@ public final class ChunkSearch {
     public static volatile boolean enabled = true;
     /** Self-test: also run OptiFine's walk on frames drawn from here, and count sections it would draw that are missing. */
     public static volatile boolean check;
-    public static volatile long checkedFrames, missing, walks, filtered, quick;
-    /** Bumped whenever a section is moved or rebuilt with other open sides (see ScreenTransformer#compiledHook). */
+    public static volatile long checkedFrames, missing, walks, filtered, quick, grown;
+    /** Bumped whenever a section is moved (see ScreenTransformer#compiledHook). */
     private static volatile int version;
+    /** Sections rebuilt with other open sides since the last frame: the walk goes on from them instead of starting over. */
+    private static final java.util.concurrent.ConcurrentLinkedQueue<RenderChunk> REBUILT = new java.util.concurrent.ConcurrentLinkedQueue<RenderChunk>();
     private static final int STABLE_FRAMES = 3;
     private static final EnumFacing[] FACINGS = EnumFacing.values();
 
@@ -66,7 +68,7 @@ public final class ChunkSearch {
 
     /**
      * RenderChunk.setCompiledChunk: the walk only reads which sides of a section see which, so a rebuild that keeps
-     * those (a block placed or broken inside) does not make it walk again.
+     * those (a block placed or broken inside) changes nothing; otherwise the walk goes on from the section.
      */
     public static void compiled(RenderChunk c, CompiledChunk next) {
         CompiledChunk old = c.compiledChunk;
@@ -74,13 +76,13 @@ public final class ChunkSearch {
             return;
         }
         if (old == null || next == null) {
-            version++;
+            REBUILT.add(c);
             return;
         }
         for (EnumFacing a : FACINGS) {
             for (EnumFacing b : FACINGS) {
                 if (old.isVisible(a, b) != next.isVisible(a, b)) {
-                    version++;
+                    REBUILT.add(c);
                     return;
                 }
             }
@@ -172,6 +174,7 @@ public final class ChunkSearch {
         try {
             if (!enabled || queue.size() != 1 || !ready()) {
                 stable = 0;
+                REBUILT.clear();
                 return;
             }
             RenderChunk seed = (RenderChunk) H.INFO_CHUNK.invokeExact(queue.peek());
@@ -181,6 +184,7 @@ public final class ChunkSearch {
                 // Seeded from somewhere else (the camera above or below the world): OptiFine's search.
                 stable = 0;
                 cacheValid = false;
+                REBUILT.clear();
                 return;
             }
             boolean same = seed == keySeed && viewFrustum == keyFrustum && sx == keySx && sy == keySy && sz == keySz
@@ -198,15 +202,19 @@ public final class ChunkSearch {
                 keyVersion = v;
                 cacheValid = false;
                 stable = 0;
+                REBUILT.clear();
                 return;
             }
             if (!cacheValid) {
+                REBUILT.clear();
                 if (++stable < STABLE_FRAMES) {
                     return;
                 }
                 walk(viewFrustum, seed, sx, sz, renderDistanceSq, occlusion, fog, maxY);
                 cacheValid = true;
                 walks++;
+            } else if (!REBUILT.isEmpty()) {
+                grow();
             }
             fill(infos, entities, tiles, camera, view, frame, renderDistanceSq, fog);
             filtered++;
@@ -259,11 +267,67 @@ public final class ChunkSearch {
             throw new IllegalStateException("camera section not in the view frustum");
         }
         BlockPos origin = seed.getPosition();
-        int ox = origin.getX(), oy = origin.getY(), oz = origin.getZ();
-        int head = 0, tail = 0;
+        ox = origin.getX();
+        oy = origin.getY();
+        oz = origin.getZ();
+        wAll = all;
+        wOcclusion = occlusion;
+        wFog = fog;
+        wMaxY = maxY;
+        wCx = cx;
+        wCz = cz;
+        wReachSq = reachSq;
         seen[seedIndex] = (byte) 0x40;
         add(seed);
-        queue[tail++] = seedIndex << 3 | 6;
+        queue[0] = seedIndex << 3 | 6;
+        expand(1);
+    }
+
+    private static RenderChunk[] wAll;
+    private static boolean wOcclusion, wFog;
+    private static int ox, oy, oz, wMaxY, wCx, wCz;
+    private static double wReachSq;
+
+    /**
+     * Sections rebuilt with other open sides: the walk goes on from every way each was entered. A side that closed
+     * leaves what it led to in the list (drawn behind other blocks, as if seen) until the next walk.
+     */
+    private static void grow() throws Throwable {
+        int before = count, tail = 0;
+        RenderChunk c;
+        while ((c = REBUILT.poll()) != null) {
+            int i = indexOf(wAll, c);
+            int was = i < 0 ? 0 : seen[i];
+            if (was == 0 || (was & 0x80) != 0) {
+                continue;
+            }
+            seen[i] = (byte) (was | 0x80);
+            for (int side = 0; side < 7; side++) {
+                if ((was & 1 << side) != 0) {
+                    queue[tail++] = i << 3 | side;
+                }
+            }
+        }
+        for (int k = 0; k < tail; k++) {
+            seen[queue[k] >>> 3] &= 0x7F;
+        }
+        if (tail == 0) {
+            return;
+        }
+        grown++;
+        expand(tail);
+        if (count > before) {
+            byDistance();
+        }
+    }
+
+    /** The walk's queue, the first tail entries waiting, run until empty. */
+    private static void expand(int tail) throws Throwable {
+        RenderChunk[] all = wAll;
+        boolean occlusion = wOcclusion, fog = wFog;
+        int maxY = wMaxY, cx = wCx, cz = wCz;
+        double reachSq = wReachSq;
+        int head = 0;
         while (head < tail) {
             int state = queue[head++], at = state >>> 3, entered = state & 7;
             RenderChunk from = all[at];
@@ -308,6 +372,41 @@ public final class ChunkSearch {
                 queue[tail++] = i << 3 | side.ordinal();
             }
         }
+    }
+
+    /**
+     * Back in the walk's order: a walk only steps away from the camera's section, so it reaches sections in order of
+     * their distance in steps (which the draw order of see-through blocks needs); sections added later are sorted in.
+     */
+    private static void byDistance() {
+        int max = 0;
+        int[] d = new int[count];
+        for (int k = 0; k < count; k++) {
+            d[k] = (Math.abs(posX[k] - ox) + Math.abs(posY[k] - oy) + Math.abs(posZ[k] - oz)) >> 4;
+            max = Math.max(max, d[k]);
+        }
+        int[] start = new int[max + 2];
+        for (int k = 0; k < count; k++) {
+            start[d[k] + 1]++;
+        }
+        for (int i = 1; i < start.length; i++) {
+            start[i] += start[i - 1];
+        }
+        RenderChunk[] c = new RenderChunk[count];
+        int[] x = new int[count], y = new int[count], z = new int[count], col = new int[count];
+        for (int k = 0; k < count; k++) {
+            int to = start[d[k]]++;
+            c[to] = chunks[k];
+            x[to] = posX[k];
+            y[to] = posY[k];
+            z[to] = posZ[k];
+            col[to] = colOf[k];
+        }
+        System.arraycopy(c, 0, chunks, 0, count);
+        System.arraycopy(x, 0, posX, 0, count);
+        System.arraycopy(y, 0, posY, 0, count);
+        System.arraycopy(z, 0, posZ, 0, count);
+        System.arraycopy(col, 0, colOf, 0, count);
     }
 
     /**
