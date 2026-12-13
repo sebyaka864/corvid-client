@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.54
+
+### Interface
+- The resource pack screen no longer shows "(Place resource pack files here)" under its buttons.
+
 ## 0.10.53
 
 ### Fixes

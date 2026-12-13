@@ -340,11 +340,12 @@ final class SelfTest {
                 break;
             case 53:
                 screenshot("corvid-direct-connect.png");
-                mc.displayGuiScreen(null);
-                result("screens", Failures.count == 0, "HUD editor, menu and settings drawn, " + Failures.count + " failures");
+                mc.displayGuiScreen(new net.minecraft.client.gui.GuiScreenResourcePacks(null));
                 break;
             case 54: {
+                screenshot("corvid-resource-packs.png");
                 mc.displayGuiScreen(null);
+                result("screens", Failures.count == 0, "HUD editor, menu and settings drawn, " + Failures.count + " failures");
                 KeyBinding sprint = mc.gameSettings.keyBindSprint;
                 Modules.toggleSprint.pressed(sprint.getKeyCode());
                 Modules.toggleSprint.apply();

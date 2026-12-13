@@ -97,6 +97,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (transformedName.equals("net.minecraft.client.renderer.entity.RenderEntityItem")) {
             bytes = itemPhysics(bytes);
         }
+        if (transformedName.equals("net.minecraft.client.gui.GuiScreenResourcePacks")) {
+            bytes = noFolderInfo(bytes);
+        }
         if (CHAT_LIMITS.contains(transformedName)) {
             bytes = chatLimits(transformedName, bytes);
         }
@@ -1034,6 +1037,28 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             System.out.println("[corvid] Entity left as it was: " + t);
             return bytes;
         }
+    }
+
+    /** GuiScreenResourcePacks.drawScreen: the "(Place resource pack files here)" line under the buttons draws an empty string. */
+    private static byte[] noFolderInfo(byte[] bytes) {
+        ClassNode node = new ClassNode();
+        new ClassReader(bytes).accept(node, 0);
+        int n = 0;
+        for (Object o : node.methods) {
+            for (AbstractInsnNode insn : ((MethodNode) o).instructions.toArray()) {
+                if (insn instanceof LdcInsnNode && "resourcePack.folderInfo".equals(((LdcInsnNode) insn).cst)) {
+                    ((LdcInsnNode) insn).cst = "";
+                    n++;
+                }
+            }
+        }
+        System.out.println("[corvid] resource pack folder hint removed (" + n + ")");
+        if (n == 0) {
+            return bytes;
+        }
+        ClassWriter writer = new ClassWriter(0);
+        node.accept(writer);
+        return writer.toByteArray();
     }
 
     /** RenderEntityItem.func_177077_a starts by asking ItemPhysics.place, and returns its answer unless it is -1. */
