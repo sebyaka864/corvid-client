@@ -104,7 +104,7 @@ final class SelfTest {
     private final double[] fps = new double[13];
     private int visibleHidden, shadowQuads;
     private final int[] turningScans = new int[4];
-    private final double[] searchFps = new double[2], searchCpu = new double[2];
+    private final double[] searchFps = new double[2], searchCpu = new double[2], regionFps = new double[2];
     private final double[] turning = new double[4], turningCpu = new double[4], glint = new double[4], scenes = new double[4], lobby = new double[5], entityMs = new double[2], noFbo = new double[2];
     private String pictures = "";
 
@@ -985,7 +985,38 @@ final class SelfTest {
                         + " behind: %d drawn, %d out of view not drawn; sign lines reused %d times", drawn, culled, reused));
                 break;
             }
-            case 2620: {
+            case 2620:
+                // Paused (nothing moves), looking over the world: solid and cutout drawn by distance, then grouped by region.
+                mc.gameSettings.hideGUI = true;
+                mc.thePlayer.rotationPitch = 20;
+                mc.displayGuiScreen(new net.minecraft.client.gui.GuiScreen() {
+                    @Override
+                    public boolean doesGuiPauseGame() {
+                        return true;
+                    }
+                });
+                corvid.feature.ChunkSearch.regions = false;
+                break;
+            case 2624:
+                fpsStart();
+                break;
+            case 2654:
+                regionFps[0] = fpsEnd();
+                corvid.feature.ChunkSearch.regions = true;
+                break;
+            case 2658:
+                fpsStart();
+                break;
+            case 2688:
+                regionFps[1] = fpsEnd();
+                screenshot("corvid-regions.png");
+                mc.displayGuiScreen(null);
+                mc.gameSettings.hideGUI = false;
+                mc.thePlayer.rotationPitch = 0;
+                result("region-groups", Failures.count == 0 && corvid.feature.ChunkSearch.layerMismatch == 0, String.format(
+                        "1.5 s each, paused: by distance %.0f fps, grouped by region %.0f fps", regionFps[0], regionFps[1]));
+                break;
+            case 2700: {
                 mc.displayGuiScreen(null);
                 boolean xaero = net.minecraftforge.fml.common.Loader.isModLoaded("XaeroMinimap");
                 result("hud-binds", corvid.HudCache.leaks == 0 && (!xaero || corvid.HudCache.redirects > 0), corvid.HudCache.leaks

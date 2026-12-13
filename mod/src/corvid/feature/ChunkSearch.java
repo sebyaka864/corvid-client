@@ -64,6 +64,12 @@ public final class ChunkSearch {
     /** A section was rebuilt after the lists were made (chunk uploads come after the search in a frame). */
     private static volatile boolean layersStale = true;
     public static volatile long layersServed, layerMismatch;
+    /** Each entry's OptiFine render region (256 blocks square), per layer list. */
+    private static int[][] layerRegion = new int[4][0];
+    /** Self-test: off to measure the draws without grouping. */
+    public static volatile boolean regions = true;
+    private static Object[] groupTemp = new Object[0];
+    private static int[] groupKey = new int[64], groupStart = new int[65];
 
     private static Object indexedFrustum;
     private static int countX, countY, countZ;
@@ -514,8 +520,14 @@ public final class ChunkSearch {
             if (!compiled.isEmpty() || c.isNeedsUpdate()) {
                 infos.add(info);
                 if (layered) {
+                    int region = (posX[k] >> 8 & 0xFFFF) << 16 | (posZ[k] >> 8 & 0xFFFF);
                     for (int l = 0; l < LAYERS.length; l++) {
                         if (!compiled.isLayerEmpty(LAYER_VALUES[l])) {
+                            int at = LAYERS[l].size();
+                            if (layerRegion[l].length <= at) {
+                                layerRegion[l] = java.util.Arrays.copyOf(layerRegion[l], Math.max(1024, at * 2));
+                            }
+                            layerRegion[l][at] = region;
                             LAYERS[l].add(info);
                         }
                     }
@@ -533,7 +545,58 @@ public final class ChunkSearch {
                 tiles.add(info);
             }
         }
+        if (layered && regions) {
+            // Solid and cutout: OptiFine draws once each time the next section is in another region, so sections of one
+            // region go together (depth decides what is seen there, not order). Translucent keeps the far-to-near order.
+            for (int l = 0; l < LAYERS.length; l++) {
+                if (LAYER_VALUES[l] != net.minecraft.util.EnumWorldBlockLayer.TRANSLUCENT) {
+                    byRegion(LAYERS[l], layerRegion[l]);
+                }
+            }
+        }
         return layered;
+    }
+
+    /**
+     * The list reordered so entries of one region are together: regions in the order they first come, entries of a
+     * region in their own order. Gives up (list as it was) past 64 regions.
+     */
+    static void byRegion(java.util.ArrayList<Object> list, int[] region) {
+        int n = list.size(), groups = 0;
+        if (groupTemp.length < n) {
+            groupTemp = new Object[Math.max(1024, n * 2)];
+        }
+        java.util.Arrays.fill(groupStart, 0);
+        for (int i = 0; i < n; i++) {
+            int g = 0;
+            while (g < groups && groupKey[g] != region[i]) {
+                g++;
+            }
+            if (g == groups) {
+                if (groups == groupKey.length) {
+                    return;
+                }
+                groupKey[groups++] = region[i];
+            }
+            groupStart[g + 1]++;
+        }
+        if (groups < 2) {
+            return;
+        }
+        for (int g = 1; g <= groups; g++) {
+            groupStart[g] += groupStart[g - 1];
+        }
+        for (int i = 0; i < n; i++) {
+            int g = 0;
+            while (groupKey[g] != region[i]) {
+                g++;
+            }
+            groupTemp[groupStart[g]++] = list.get(i);
+        }
+        for (int i = 0; i < n; i++) {
+            list.set(i, groupTemp[i]);
+            groupTemp[i] = null;
+        }
     }
 
     /**
@@ -595,6 +658,17 @@ public final class ChunkSearch {
         return true;
     }
 
+    private static boolean sameMembers(List<Object> a, List<Object> b) {
+        java.util.Set<Object> s = java.util.Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
+        s.addAll(a);
+        for (Object o : b) {
+            if (!s.remove(o)) {
+                return false;
+            }
+        }
+        return s.isEmpty();
+    }
+
     /** Self-test: OptiFine's walk for this frame, counting the sections it reaches that the lists here lack. */
     @SuppressWarnings("rawtypes")
     private static void compare(List infos, RenderChunk seed, BlockPos camera, ICamera view, int frame, boolean occlusion, boolean fog,
@@ -644,7 +718,9 @@ public final class ChunkSearch {
                         want.add(info);
                     }
                 }
-                if (!want.equals(LAYERS[l])) {
+                boolean same = LAYER_VALUES[l] == net.minecraft.util.EnumWorldBlockLayer.TRANSLUCENT ? want.equals(LAYERS[l])
+                        : sameMembers(want, LAYERS[l]);
+                if (!same) {
                     layerMismatch++;
                 }
             }

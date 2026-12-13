@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.50
+
+### Performance
+- Solid and cutout blocks: sections of one OptiFine render region (256 blocks square) are drawn together. OptiFine sends a draw to the GPU each time the next section is in another region, and sorting by distance mixed regions up, so the same region was drawn many times a frame. Translucent blocks keep their far-to-near order. Self-test, same paused scene: 2240 fps before, 2545 fps grouped.
+
 ## 0.10.49
 
 ### Performance
