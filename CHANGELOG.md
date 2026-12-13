@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.31
+
+### Fixed
+- Armor Status: with the durability above or below the items, every item and its text are centred in the panel, instead of each lining up with its own text from the left edge.
+
 ## 0.10.30
 
 ### Added

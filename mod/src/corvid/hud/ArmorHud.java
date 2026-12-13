@@ -213,7 +213,7 @@ public final class ArmorHud extends HudModule {
         int w = width(items) - 2 * pad(), x = pad(), y = pad();
         for (int i = 0; i < items.size(); i++) {
             ItemStack stack = items.get(i);
-            int cx = vertical && position.index() == 0 ? x + w - cellWidth(stack) : x;
+            int cx = !vertical ? x : position.index() == 0 ? x + w - cellWidth(stack) : position.index() >= 2 ? x + (w - cellWidth(stack)) / 2 : x;
             if (only < 0 || only == i) {
                 drawCell(stack, cx, y);
             }
