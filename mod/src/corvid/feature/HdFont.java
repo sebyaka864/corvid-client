@@ -212,6 +212,18 @@ public final class HdFont extends Module {
         return first < 0 || last < 0 ? 0 : (inkShift[first] + inkShift[last]) / 2;
     }
 
+    private static final int[] QUAD = new int[24];
+
+    private static int quadVertex(int p, float x, float y, float u, float v, int color) {
+        QUAD[p] = Float.floatToRawIntBits(x);
+        QUAD[p + 1] = Float.floatToRawIntBits(y);
+        QUAD[p + 2] = 0;
+        QUAD[p + 3] = Float.floatToRawIntBits(u);
+        QUAD[p + 4] = Float.floatToRawIntBits(v);
+        QUAD[p + 5] = color;
+        return p + 6;
+    }
+
     /** FontRenderer.renderDefaultChar: draws character index at x, y and returns its width, or -1 for Minecraft's. */
     public static float draw(FontRenderer renderer, float x, float y, int index, boolean italic) {
         if (index < 0 || index > 255 || TABLE.charAt(index) == 0 || !applies(renderer) || !ensure()) {
@@ -233,6 +245,16 @@ public final class HdFont extends Module {
                 batching = true;
             }
             int c = corvid.GlCache.color(), r = c >> 16 & 0xFF, g = c >> 8 & 0xFF, b = c & 0xFF, a = c >>> 24;
+            if ((w.getVertexCount() + 4) * 6 <= w.getByteBuffer().capacity() / 4) {
+                // The same bytes as the four vertices below (see NameTags.Letters), in one copy.
+                int packed = a << 24 | b << 16 | g << 8 | r, p = 0;
+                p = quadVertex(p, left + skew, y, u, v, packed);
+                p = quadVertex(p, left - skew, y + side, u, v + t, packed);
+                p = quadVertex(p, left + side - skew, y + side, u + t, v + t, packed);
+                quadVertex(p, left + side + skew, y, u + t, v, packed);
+                w.addVertexData(QUAD);
+                return widths[index];
+            }
             w.pos(left + skew, y, 0).tex(u, v).color(r, g, b, a).endVertex();
             w.pos(left - skew, y + side, 0).tex(u, v + t).color(r, g, b, a).endVertex();
             w.pos(left + side - skew, y + side, 0).tex(u + t, v + t).color(r, g, b, a).endVertex();

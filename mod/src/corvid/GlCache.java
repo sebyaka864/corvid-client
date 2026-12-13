@@ -79,26 +79,44 @@ public final class GlCache {
         }
     }
 
-    private static Object color;
-    private static java.lang.invoke.MethodHandle r, g, bl, al;
+    /** The colour's getters as constants, so the JIT reads the fields directly; all null if they cannot be read. */
+    private static final class Color {
+        static final Object STATE;
+        static final java.lang.invoke.MethodHandle R, G, B, A;
+
+        static {
+            Object state = null;
+            java.lang.invoke.MethodHandle r = null, g = null, b = null, a = null;
+            try {
+                if (ready()) {
+                    java.lang.invoke.MethodHandles.Lookup lookup = java.lang.invoke.MethodHandles.lookup();
+                    java.lang.invoke.MethodType type = java.lang.invoke.MethodType.methodType(float.class, Object.class);
+                    r = lookup.unreflectGetter(red).asType(type);
+                    g = lookup.unreflectGetter(green).asType(type);
+                    b = lookup.unreflectGetter(blue).asType(type);
+                    a = lookup.unreflectGetter(alpha).asType(type);
+                    state = colorState.get(null);
+                }
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                state = null;
+            }
+            STATE = state;
+            R = r;
+            G = g;
+            B = b;
+            A = a;
+        }
+    }
 
     /** The colour last set, as ARGB; -1 (white) if unreadable. Called for every letter, so it avoids plain reflection. */
     public static int color() {
+        Object c = Color.STATE;
+        if (c == null) {
+            return -1;
+        }
         try {
-            if (color == null) {
-                if (!ready()) {
-                    return -1;
-                }
-                java.lang.invoke.MethodHandles.Lookup lookup = java.lang.invoke.MethodHandles.lookup();
-                java.lang.invoke.MethodType type = java.lang.invoke.MethodType.methodType(float.class, Object.class);
-                r = lookup.unreflectGetter(red).asType(type);
-                g = lookup.unreflectGetter(green).asType(type);
-                bl = lookup.unreflectGetter(blue).asType(type);
-                al = lookup.unreflectGetter(alpha).asType(type);
-                color = colorState.get(null);
-            }
-            return Math.round((float) al.invokeExact(color) * 255) << 24 | Math.round((float) r.invokeExact(color) * 255) << 16
-                    | Math.round((float) g.invokeExact(color) * 255) << 8 | Math.round((float) bl.invokeExact(color) * 255);
+            return Math.round((float) Color.A.invokeExact(c) * 255) << 24 | Math.round((float) Color.R.invokeExact(c) * 255) << 16
+                    | Math.round((float) Color.G.invokeExact(c) * 255) << 8 | Math.round((float) Color.B.invokeExact(c) * 255);
         } catch (Throwable e) {
             return -1;
         }

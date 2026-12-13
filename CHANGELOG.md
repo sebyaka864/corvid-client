@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.40
+
+### Performance
+- Text in the Custom Font (HUD, chat, scoreboard, menus) puts each letter into the batch with one copy instead of sixteen vertex-builder calls; the bytes are the same (checked against the old path).
+- Reading the current text colour for each letter is now a direct field read the JIT can inline, instead of a call through non-constant method handles.
+
 ## 0.10.39
 
 ### Performance
