@@ -100,6 +100,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (transformedName.equals("net.minecraft.client.entity.AbstractClientPlayer")) {
             bytes = playerInfoTick(bytes);
         }
+        if (MODEL_BATCH.contains(transformedName)) {
+            bytes = modelBatch(transformedName, bytes);
+        }
         if (transformedName.equals("net.minecraft.client.gui.GuiScreenResourcePacks")) {
             bytes = noFolderInfo(bytes);
         }
@@ -1097,6 +1100,67 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             return bytes;
         } catch (Throwable t) {
             System.out.println("[corvid] AbstractClientPlayer left as it was: " + t);
+            return bytes;
+        }
+    }
+
+    private static final java.util.List<String> MODEL_BATCH = java.util.Arrays.asList("net.minecraft.client.renderer.GlStateManager",
+            "net.minecraft.client.renderer.OpenGlHelper", "net.minecraft.client.renderer.Tessellator",
+            "net.minecraft.client.renderer.WorldVertexBufferUploader", "net.minecraft.client.model.ModelRenderer",
+            "net.minecraft.client.renderer.entity.RenderManager");
+    private static int modelBatchHooks;
+
+    /**
+     * corvid.feature.ModelBatch: ModelRenderer.render hands the part to the batch, RenderManager.doRenderEntity marks
+     * where it may, and every way to OpenGL that matters (GlStateManager, OpenGlHelper, Tessellator, the uploader) draws
+     * the batch first. The batch is switched on only once all six hooks are in.
+     */
+    private static byte[] modelBatch(String className, byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, ClassReader.EXPAND_FRAMES);
+            String self = node.name, batch = "corvid/feature/ModelBatch";
+            int at = MODEL_BATCH.indexOf(className), changes = 0;
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (m.name.startsWith("<")) {
+                    continue;
+                }
+                if (at <= 1 || at == 2 && is(m, "func_78381_a", "draw", "()V")
+                        || at == 3 && is(m, "func_181679_a", "draw", "(Lnet/minecraft/client/renderer/WorldRenderer;)V")) {
+                    m.instructions.insert(new MethodInsnNode(INVOKESTATIC, batch, "flush", "()V", false));
+                    changes++;
+                } else if (at == 4 && is(m, "func_78785_a", "render", "(F)V")) {
+                    InsnList test = new InsnList();
+                    test.add(new VarInsnNode(ALOAD, 0));
+                    test.add(new VarInsnNode(FLOAD, 1));
+                    test.add(new MethodInsnNode(INVOKESTATIC, batch, "take", "(Lnet/minecraft/client/model/ModelRenderer;F)Z", false));
+                    returnIf(m, test, self, FLOAT);
+                    changes++;
+                } else if (at == 5 && is(m, "func_147939_a", "doRenderEntity", "(Lnet/minecraft/entity/Entity;DDDFFZ)Z")) {
+                    for (AbstractInsnNode insn : m.instructions.toArray()) {
+                        if (insn.getOpcode() == IRETURN) {
+                            m.instructions.insertBefore(insn, new MethodInsnNode(INVOKESTATIC, batch, "exit", "()V", false));
+                        }
+                    }
+                    m.instructions.insert(new MethodInsnNode(INVOKESTATIC, batch, "enter", "()V", false));
+                    changes++;
+                }
+            }
+            if (changes == 0) {
+                System.out.println("[corvid] " + className + " not as expected; entity models drawn part by part");
+                return bytes;
+            }
+            modelBatchHooks |= 1 << at;
+            if (modelBatchHooks == 63) {
+                System.setProperty("corvid.modelBatchHooked", "true");
+            }
+            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            node.accept(writer);
+            System.out.println("[corvid] entity model batch hooked in " + className + " (" + changes + ")");
+            return writer.toByteArray();
+        } catch (Throwable t) {
+            System.out.println("[corvid] " + className + " left as it was; entity models drawn part by part: " + t);
             return bytes;
         }
     }

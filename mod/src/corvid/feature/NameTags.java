@@ -282,7 +282,7 @@ public final class NameTags {
     }
 
     /** OptiFine's shaders draw tags in their own passes: those stay vanilla. */
-    private static boolean shaders() {
+    static boolean shaders() {
         if (!shadersLooked) {
             shadersLooked = true;
             try {

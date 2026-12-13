@@ -397,6 +397,7 @@ public final class Events {
             return;
         }
         renderFrames++;
+        corvid.feature.ModelBatch.depth = 0;
         if (Modules.perspective.enabled()) {
             Modules.perspective.frame();
         }

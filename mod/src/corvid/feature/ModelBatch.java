@@ -1,0 +1,291 @@
+package corvid.feature;
+
+import java.lang.reflect.Field;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.FloatBuffer;
+import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
+
+import net.minecraft.client.model.ModelBox;
+import net.minecraft.client.model.ModelRenderer;
+import net.minecraft.client.model.PositionTextureVertex;
+import net.minecraft.client.model.TexturedQuad;
+import net.minecraft.client.renderer.OpenGlHelper;
+import net.minecraft.util.Vec3;
+
+import org.lwjgl.opengl.GL11;
+
+/**
+ * Entity models in one draw: while an entity is drawn, each ModelRenderer.render puts its boxes, already turned and moved
+ * on the CPU, into one buffer instead of a push, translate, rotate, display list and pop per part. The buffer is drawn
+ * before anything else touches OpenGL (every GlStateManager and OpenGlHelper call, Tessellator and the vertex uploader
+ * flush it first), so it is drawn under the same matrix, texture, colour and state the parts would have had.
+ */
+public final class ModelBatch {
+    public static volatile boolean enabled = true;
+    public static int depth;
+    public static long draws, parts;
+
+    private static final int FLOATS = 8;
+    private static ByteBuffer bytes = ByteBuffer.allocateDirect(1 << 20).order(ByteOrder.nativeOrder());
+    private static FloatBuffer buffer = bytes.asFloatBuffer();
+    private static int vertices;
+    private static final Map<ModelRenderer, Mesh> MESHES = new WeakHashMap<ModelRenderer, Mesh>();
+
+    private ModelBatch() {
+    }
+
+    /** RenderManager.doRenderEntity, first. */
+    public static void enter() {
+        depth++;
+    }
+
+    /** RenderManager.doRenderEntity, before it returns. */
+    public static void exit() {
+        flush();
+        if (depth > 0) {
+            depth--;
+        }
+    }
+
+    /** ModelRenderer.render, first: true when the part and its children went into the buffer. */
+    public static boolean take(ModelRenderer part, float scale) {
+        if (depth == 0 || !enabled || !R.OK || NameTags.shaders() || !plain(part)) {
+            return false;
+        }
+        emit(part, scale, IDENTITY);
+        return true;
+    }
+
+    private static final double[] IDENTITY = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
+
+    /** Only parts drawn the plain way: no OptiFine custom model texture, animation, sprites or scale. */
+    private static boolean plain(ModelRenderer part) {
+        try {
+            if (R.TEXTURE != null && (R.TEXTURE.get(part) != null || R.UPDATER.get(part) != null || !((List<?>) R.SPRITES.get(part)).isEmpty()
+                    || R.SCALE_X.getFloat(part) != 1 || R.SCALE_Y.getFloat(part) != 1 || R.SCALE_Z.getFloat(part) != 1)) {
+                return false;
+            }
+        } catch (IllegalAccessException | RuntimeException e) {
+            return false;
+        }
+        if (part.childModels != null) {
+            for (ModelRenderer child : part.childModels) {
+                if (!plain(child)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /** ModelRenderer.render's transforms in order: offset, rotation point, then Z, Y, X turns; children inherit them. */
+    private static void emit(ModelRenderer part, float scale, double[] parent) {
+        if (part.isHidden || !part.showModel) {
+            return;
+        }
+        double[] m = multiply(parent, part.offsetX + part.rotationPointX * scale, part.offsetY + part.rotationPointY * scale,
+                part.offsetZ + part.rotationPointZ * scale, part.rotateAngleX, part.rotateAngleY, part.rotateAngleZ);
+        Mesh mesh = MESHES.get(part);
+        if (mesh == null || mesh.scale != scale || mesh.boxes != part.cubeList.size()) {
+            mesh = new Mesh(part, scale);
+            MESHES.put(part, mesh);
+        }
+        float[] v = mesh.data;
+        int n = v.length / FLOATS;
+        if (n > 0) {
+            reserve(n);
+            float[] out = scratch(v.length);
+            for (int i = 0; i < v.length; i += FLOATS) {
+                double x = v[i], y = v[i + 1], z = v[i + 2], nx = v[i + 5], ny = v[i + 6], nz = v[i + 7];
+                out[i] = (float) (m[0] * x + m[1] * y + m[2] * z + m[3]);
+                out[i + 1] = (float) (m[4] * x + m[5] * y + m[6] * z + m[7]);
+                out[i + 2] = (float) (m[8] * x + m[9] * y + m[10] * z + m[11]);
+                out[i + 3] = v[i + 3];
+                out[i + 4] = v[i + 4];
+                out[i + 5] = (float) (m[0] * nx + m[1] * ny + m[2] * nz);
+                out[i + 6] = (float) (m[4] * nx + m[5] * ny + m[6] * nz);
+                out[i + 7] = (float) (m[8] * nx + m[9] * ny + m[10] * nz);
+            }
+            buffer.position(vertices * FLOATS);
+            buffer.put(out, 0, v.length);
+            vertices += n;
+        }
+        parts++;
+        if (part.childModels != null) {
+            for (ModelRenderer child : part.childModels) {
+                emit(child, scale, m);
+            }
+        }
+    }
+
+    /** parent × translate(t) × rotZ × rotY × rotX, as 3×4 row-major. */
+    private static double[] multiply(double[] p, double tx, double ty, double tz, float ax, float ay, float az) {
+        double cx = Math.cos(ax), sx = Math.sin(ax), cy = Math.cos(ay), sy = Math.sin(ay), cz = Math.cos(az), sz = Math.sin(az);
+        // Rz·Ry·Rx
+        double r00 = cz * cy, r01 = cz * sy * sx - sz * cx, r02 = cz * sy * cx + sz * sx;
+        double r10 = sz * cy, r11 = sz * sy * sx + cz * cx, r12 = sz * sy * cx - cz * sx;
+        double r20 = -sy, r21 = cy * sx, r22 = cy * cx;
+        double[] m = new double[12];
+        for (int row = 0; row < 3; row++) {
+            double a = p[row * 4], b = p[row * 4 + 1], c = p[row * 4 + 2];
+            m[row * 4] = a * r00 + b * r10 + c * r20;
+            m[row * 4 + 1] = a * r01 + b * r11 + c * r21;
+            m[row * 4 + 2] = a * r02 + b * r12 + c * r22;
+            m[row * 4 + 3] = a * tx + b * ty + c * tz + p[row * 4 + 3];
+        }
+        return m;
+    }
+
+    private static float[] scratch = new float[1024];
+
+    private static float[] scratch(int n) {
+        if (scratch.length < n) {
+            scratch = new float[n * 2];
+        }
+        return scratch;
+    }
+
+    private static void reserve(int more) {
+        int need = (vertices + more) * FLOATS;
+        if (need > buffer.capacity()) {
+            ByteBuffer bigger = ByteBuffer.allocateDirect(need * 8).order(ByteOrder.nativeOrder());
+            FloatBuffer floats = bigger.asFloatBuffer();
+            buffer.position(0).limit(vertices * FLOATS);
+            floats.put(buffer);
+            bytes = bigger;
+            buffer = floats;
+            buffer.limit(buffer.capacity());
+        }
+    }
+
+    /** Draws what is in the buffer, the way WorldVertexBufferUploader draws position, texture and normal vertices. */
+    public static void flush() {
+        int n = vertices;
+        if (n == 0) {
+            return;
+        }
+        vertices = 0;
+        draws++;
+        int stride = FLOATS * 4;
+        bytes.position(0);
+        GL11.glVertexPointer(3, GL11.GL_FLOAT, stride, bytes);
+        GL11.glEnableClientState(GL11.GL_VERTEX_ARRAY);
+        OpenGlHelper.setClientActiveTexture(OpenGlHelper.defaultTexUnit);
+        bytes.position(12);
+        GL11.glTexCoordPointer(2, GL11.GL_FLOAT, stride, bytes);
+        GL11.glEnableClientState(GL11.GL_TEXTURE_COORD_ARRAY);
+        bytes.position(20);
+        GL11.glNormalPointer(GL11.GL_FLOAT, stride, bytes);
+        GL11.glEnableClientState(GL11.GL_NORMAL_ARRAY);
+        GL11.glDrawArrays(GL11.GL_QUADS, 0, n);
+        GL11.glDisableClientState(GL11.GL_VERTEX_ARRAY);
+        GL11.glDisableClientState(GL11.GL_TEXTURE_COORD_ARRAY);
+        GL11.glDisableClientState(GL11.GL_NORMAL_ARRAY);
+        bytes.position(0);
+    }
+
+    /** A part's boxes at a scale, before its own turn: x y z u v and the normal TexturedQuad.draw works out, per corner. */
+    private static final class Mesh {
+        final float scale;
+        final int boxes;
+        final float[] data;
+
+        Mesh(ModelRenderer part, float scale) {
+            this.scale = scale;
+            this.boxes = part.cubeList.size();
+            java.util.ArrayList<Float> out = new java.util.ArrayList<Float>();
+            try {
+                for (ModelBox box : part.cubeList) {
+                    TexturedQuad[] quads = (TexturedQuad[]) R.QUADS.get(box);
+                    if (quads == null) {
+                        continue;
+                    }
+                    for (TexturedQuad quad : quads) {
+                        if (quad == null) {
+                            continue;
+                        }
+                        PositionTextureVertex[] p = quad.vertexPositions;
+                        Vec3 a = p[1].vector3D.subtractReverse(p[0].vector3D), b = p[1].vector3D.subtractReverse(p[2].vector3D);
+                        Vec3 normal = b.crossProduct(a).normalize();
+                        float nx = (float) normal.xCoord, ny = (float) normal.yCoord, nz = (float) normal.zCoord;
+                        if (R.INVERT.getBoolean(quad)) {
+                            nx = -nx;
+                            ny = -ny;
+                            nz = -nz;
+                        }
+                        for (int i = 0; i < 4; i++) {
+                            PositionTextureVertex c = p[i];
+                            out.add((float) (c.vector3D.xCoord * scale));
+                            out.add((float) (c.vector3D.yCoord * scale));
+                            out.add((float) (c.vector3D.zCoord * scale));
+                            out.add(c.texturePositionX);
+                            out.add(c.texturePositionY);
+                            out.add(nx);
+                            out.add(ny);
+                            out.add(nz);
+                        }
+                    }
+                }
+            } catch (IllegalAccessException e) {
+                throw new IllegalStateException(e);
+            }
+            data = new float[out.size()];
+            for (int i = 0; i < data.length; i++) {
+                data[i] = out.get(i);
+            }
+        }
+    }
+
+    /** ModelBox's quads, TexturedQuad's flip and OptiFine's extra part fields. */
+    private static final class R {
+        static final boolean OK;
+        static final Field QUADS, INVERT, TEXTURE, UPDATER, SPRITES, SCALE_X, SCALE_Y, SCALE_Z;
+
+        static {
+            Field quads = null, invert = null, texture = null, updater = null, sprites = null, sx = null, sy = null, sz = null;
+            boolean ok = false;
+            try {
+                quads = field(ModelBox.class, "field_78254_i", "quadList");
+                invert = field(TexturedQuad.class, "field_78238_c", "invertNormal");
+                try {
+                    texture = field(ModelRenderer.class, "textureLocation");
+                    updater = field(ModelRenderer.class, "modelUpdater");
+                    sprites = field(ModelRenderer.class, "spriteList");
+                    sx = field(ModelRenderer.class, "scaleX");
+                    sy = field(ModelRenderer.class, "scaleY");
+                    sz = field(ModelRenderer.class, "scaleZ");
+                } catch (NoSuchFieldException e) {
+                    texture = null;
+                }
+                ok = Boolean.getBoolean("corvid.modelBatchHooked");
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                System.out.println("[corvid] entity models drawn part by part: " + e);
+            }
+            OK = ok;
+            QUADS = quads;
+            INVERT = invert;
+            TEXTURE = texture;
+            UPDATER = updater;
+            SPRITES = sprites;
+            SCALE_X = sx;
+            SCALE_Y = sy;
+            SCALE_Z = sz;
+        }
+
+        private static Field field(Class<?> owner, String... names) throws NoSuchFieldException {
+            for (String name : names) {
+                try {
+                    Field f = owner.getDeclaredField(name);
+                    f.setAccessible(true);
+                    return f;
+                } catch (NoSuchFieldException e) {
+                    continue;
+                }
+            }
+            throw new NoSuchFieldException(owner.getName() + "." + names[0]);
+        }
+    }
+}

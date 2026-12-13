@@ -140,6 +140,7 @@ public final class ItemModelCache {
                 return false;
             }
             int id = GLAllocation.generateDisplayLists(1);
+            ModelBatch.flush();
             GL11.glNewList(id, GL11.GL_COMPILE);
             compiling = true;
             try {
@@ -149,6 +150,7 @@ public final class ItemModelCache {
                 failed = true;
             } finally {
                 compiling = false;
+                ModelBatch.flush();
                 GL11.glEndList();
             }
             if (failed) {

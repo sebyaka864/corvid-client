@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.58
+
+### Performance
+- Mobs and players are drawn in one draw per model instead of one per body part. Before, each part (head, body, arms, legs, the skin's second layer, each armour piece) cost a push, a move, up to three turns, a display list and a pop. Now the parts are turned and moved on the CPU into one buffer, which is drawn before anything else touches OpenGL, so it is drawn with the same texture, colour and state. Parts from OptiFine's custom entity models, and everything while shaders are on, are drawn the old way. Self-test, 100 players, half in enchanted armour: 513 fps before, 680 fps after (+33%). The screenshots before and after differ only at the edges of the models and in the moving glint.
+
 ## 0.10.57
 
 ### Performance

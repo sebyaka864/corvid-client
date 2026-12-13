@@ -106,7 +106,7 @@ final class SelfTest {
     private final int[] turningScans = new int[4];
     private final double[] searchFps = new double[2], searchCpu = new double[2], regionFps = new double[2], fontFps = new double[2], identityFps = new double[2];
     private double bulkFps;
-    private final double[] npcFps = new double[2];
+    private final double[] npcFps = new double[3];
     private boolean fontBlur, fontHd;
     private final double[] turning = new double[4], turningCpu = new double[4], glint = new double[4], scenes = new double[4], lobby = new double[5], entityMs = new double[2], noFbo = new double[2];
     private String pictures = "";
@@ -1129,6 +1129,15 @@ final class SelfTest {
                     net.minecraft.client.entity.EntityOtherPlayerMP npc = new net.minecraft.client.entity.EntityOtherPlayerMP(mc.theWorld,
                             new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "Npc" + i));
                     npc.setPositionAndRotation(px - 4.5 + (i % 10), py, pz + 2 + (i / 10) * 0.8, 180, 0);
+                    if (i % 2 == 0) {
+                        net.minecraft.item.Item[] armor = {net.minecraft.init.Items.diamond_boots, net.minecraft.init.Items.diamond_leggings,
+                            net.minecraft.init.Items.diamond_chestplate, net.minecraft.init.Items.diamond_helmet};
+                        for (int slot = 0; slot < 4; slot++) {
+                            net.minecraft.item.ItemStack piece = new net.minecraft.item.ItemStack(armor[slot]);
+                            piece.addEnchantment(net.minecraft.enchantment.Enchantment.protection, 1);
+                            npc.setCurrentItemOrArmor(slot + 1, piece);
+                        }
+                    }
                     mc.theWorld.addEntityToWorld(-5000 - i, npc);
                 }
                 mc.thePlayer.rotationYaw = 0;
@@ -1142,6 +1151,7 @@ final class SelfTest {
                 });
                 Modules.menuBlur.setEnabled(false);
                 corvid.feature.PlayerInfoTick.enabled = false;
+                corvid.feature.ModelBatch.enabled = false;
                 break;
             }
             case 2888:
@@ -1156,8 +1166,19 @@ final class SelfTest {
             case 2922:
                 fpsStart();
                 break;
-            case 2952: {
+            case 2952:
                 npcFps[1] = fpsEnd();
+                corvid.feature.ModelBatch.enabled = true;
+                corvid.feature.ModelBatch.draws = 0;
+                corvid.feature.ModelBatch.parts = 0;
+                break;
+            case 2954:
+                screenshot("corvid-npcs-batched.png");
+                fpsStart();
+                break;
+            case 2984: {
+                npcFps[2] = fpsEnd();
+                long draws = corvid.feature.ModelBatch.draws, parts = corvid.feature.ModelBatch.parts;
                 mc.displayGuiScreen(null);
                 mc.gameSettings.hideGUI = false;
                 Modules.menuBlur.setEnabled(fontBlur);
@@ -1167,9 +1188,11 @@ final class SelfTest {
                 long skipped = corvid.feature.PlayerInfoTick.skipped;
                 result("npc-lookups", Failures.count == 0 && skipped > 0, String.format("100 players without a tab entry, paused, 1.5 s"
                         + " each: looked up every call %.0f fps, once a tick %.0f fps (%d lookups skipped)", npcFps[0], npcFps[1], skipped));
+                result("model-batch", Failures.count == 0 && draws > 0, String.format("same players, half in enchanted armour: model"
+                        + " parts one by one %.0f fps, in one draw each %.0f fps (%d parts in %d draws)", npcFps[1], npcFps[2], parts, draws));
                 break;
             }
-            case 2960: {
+            case 2992: {
                 mc.displayGuiScreen(null);
                 boolean xaero = net.minecraftforge.fml.common.Loader.isModLoaded("XaeroMinimap");
                 result("hud-binds", corvid.HudCache.leaks == 0 && (!xaero || corvid.HudCache.redirects > 0), corvid.HudCache.leaks
