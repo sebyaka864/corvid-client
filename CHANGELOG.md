@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.33
+
+### Performance
+- The search for visible chunks no longer runs every frame just because some chunks wait to be built. At high render distances some chunks always wait, so the search ran even standing still. In the render distance 45 profile it took 73% of the frame. It now runs when the camera moves or when a chunk is actually built, the two things that can change what is visible.
+- The client no longer rebuilds its set of chunks around the players every tick. At render distance 45 that was 8281 new objects 20 times a second, about 12% of the client thread. The set is rebuilt only when a player moves to another chunk, the render distance changes, or the world changes.
+
 ## 0.10.32
 
 ### Changed

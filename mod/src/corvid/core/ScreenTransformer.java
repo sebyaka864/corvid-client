@@ -53,6 +53,12 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                 || transformedName.equals("net.minecraft.client.multiplayer.ChunkProviderClient")) {
             bytes = emptyChunks(transformedName, bytes);
         }
+        if (transformedName.equals("net.minecraft.client.renderer.chunk.RenderChunk")) {
+            bytes = compiledHook(bytes);
+        }
+        if (transformedName.equals("net.minecraft.world.World")) {
+            bytes = activeChunks(bytes);
+        }
         if (REFLECTED.contains(transformedName)) {
             bytes = directCalls(transformedName, bytes);
         }
@@ -556,6 +562,7 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                     changes++;
                     break;
                 }
+                changes += searchWhenBuilt(node, m);
             }
             if (changes == 0) {
                 System.out.println("[corvid] RenderGlobal not as expected; the chunk update queue is copied every frame");
@@ -567,6 +574,127 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             return writer.toByteArray();
         } catch (Throwable t) {
             System.out.println("[corvid] RenderGlobal chunk queue left as it was: " + t);
+            return bytes;
+        }
+    }
+
+    /**
+     * setupTerrain: the search is due when a chunk was built (ChunkQueue.settled) instead of whenever chunks wait, and
+     * the loop over the seen chunks no longer marks it due for each one waiting (ChunkQueue.unhooked).
+     */
+    private static int searchWhenBuilt(ClassNode node, MethodNode m) {
+        AbstractInsnNode empty = null, due = null;
+        for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+            if (empty == null && insn.getOpcode() == INVOKEINTERFACE && ((MethodInsnNode) insn).name.equals("isEmpty")
+                    && insn.getPrevious().getOpcode() == GETFIELD && ((FieldInsnNode) insn.getPrevious()).name.equals("field_175009_l")) {
+                empty = insn;
+            }
+            if (insn.getOpcode() == PUTFIELD && ((FieldInsnNode) insn).name.equals("field_147595_R")
+                    && insn.getPrevious().getOpcode() == ICONST_1 && insn.getPrevious().getPrevious().getOpcode() == ALOAD) {
+                due = insn;
+            }
+        }
+        if (empty == null || due == null) {
+            System.out.println("[corvid] setupTerrain not as expected; the chunk search runs while chunks wait");
+            return 0;
+        }
+        m.instructions.set(empty, new MethodInsnNode(INVOKESTATIC, "corvid/feature/ChunkQueue", "settled", "(Ljava/util/Set;)Z", false));
+        InsnList keep = new InsnList();
+        keep.add(new VarInsnNode(ALOAD, 0));
+        keep.add(new FieldInsnNode(GETFIELD, node.name, "field_147595_R", "Z"));
+        keep.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/ChunkQueue", "unhooked", "()Z", false));
+        keep.add(new InsnNode(IOR));
+        AbstractInsnNode one = due.getPrevious();
+        m.instructions.insertBefore(one, keep);
+        m.instructions.remove(one);
+        System.out.println("[corvid] chunk search runs when chunks are built");
+        return 1;
+    }
+
+    /** RenderChunk: the constructor reports the hook, setCompiledChunk that a chunk was built. */
+    private static byte[] compiledHook(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, 0);
+            MethodNode set = null;
+            java.util.List<MethodNode> inits = new java.util.ArrayList<MethodNode>();
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (m.name.equals("func_178580_a") && m.desc.equals("(Lnet/minecraft/client/renderer/chunk/CompiledChunk;)V")) {
+                    set = m;
+                } else if (m.name.equals("<init>")) {
+                    inits.add(m);
+                }
+            }
+            if (set == null || inits.isEmpty()) {
+                System.out.println("[corvid] RenderChunk not as expected; the chunk search runs while chunks wait");
+                return bytes;
+            }
+            set.instructions.insert(new MethodInsnNode(INVOKESTATIC, "corvid/feature/ChunkQueue", "compiled", "()V", false));
+            for (MethodNode init : inits) {
+                for (AbstractInsnNode insn : init.instructions.toArray()) {
+                    if (insn.getOpcode() == RETURN) {
+                        init.instructions.insertBefore(insn, new MethodInsnNode(INVOKESTATIC, "corvid/feature/ChunkQueue", "hooked", "()V", false));
+                    }
+                }
+            }
+            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            node.accept(writer);
+            System.out.println("[corvid] chunk builds reported");
+            return writer.toByteArray();
+        } catch (Throwable t) {
+            System.out.println("[corvid] RenderChunk builds not reported: " + t);
+            return bytes;
+        }
+    }
+
+    /**
+     * World.setActivePlayerChunksAndCheckLight: `if (ActiveChunks.unchanged(this))` skips clearing and refilling the
+     * chunk set and its profiler section, straight to the light check after it.
+     */
+    private static byte[] activeChunks(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, ClassReader.EXPAND_FRAMES);
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (!m.name.equals("func_72903_x") || !m.desc.equals("()V")) {
+                    continue;
+                }
+                AbstractInsnNode first = m.instructions.getFirst();
+                while (first != null && first.getOpcode() < 0) {
+                    first = first.getNext();
+                }
+                AbstractInsnNode field = first == null ? null : first.getNext();
+                AbstractInsnNode clear = field == null ? null : field.getNext();
+                AbstractInsnNode end = null;
+                for (AbstractInsnNode insn = clear; insn != null; insn = insn.getNext()) {
+                    if (insn.getOpcode() == INVOKEVIRTUAL && ((MethodInsnNode) insn).name.equals("func_76319_b")) {
+                        end = insn;
+                        break;
+                    }
+                }
+                if (first.getOpcode() != ALOAD || field.getOpcode() != GETFIELD || !((FieldInsnNode) field).name.equals("field_72993_I")
+                        || clear.getOpcode() != INVOKEINTERFACE || !((MethodInsnNode) clear).name.equals("clear") || end == null) {
+                    break;
+                }
+                LabelNode skip = new LabelNode();
+                m.instructions.insert(end, skip);
+                m.instructions.insert(skip, new FrameNode(F_NEW, 1, new Object[] {node.name}, 0, new Object[0]));
+                InsnList test = new InsnList();
+                test.add(new VarInsnNode(ALOAD, 0));
+                test.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/ActiveChunks", "unchanged", "(Lnet/minecraft/world/World;)Z", false));
+                test.add(new JumpInsnNode(IFNE, skip));
+                m.instructions.insert(test);
+                ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+                node.accept(writer);
+                System.out.println("[corvid] active chunks kept while players stay in their chunk");
+                return writer.toByteArray();
+            }
+            System.out.println("[corvid] World not as expected; active chunks rebuilt every tick");
+            return bytes;
+        } catch (Throwable t) {
+            System.out.println("[corvid] World active chunks left as they were: " + t);
             return bytes;
         }
     }
