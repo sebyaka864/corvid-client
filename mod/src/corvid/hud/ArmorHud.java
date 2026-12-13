@@ -6,6 +6,8 @@ import java.util.List;
 import corvid.HudModule;
 import corvid.Module;
 import corvid.Setting;
+import org.lwjgl.opengl.GL11;
+
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.init.Items;
@@ -13,7 +15,8 @@ import net.minecraft.item.ItemStack;
 
 /**
  * Your armour and held item. Locked, they move as one group in the HUD editor; unlocked, each is its own piece
- * (ArmorHud.Piece) placed on its own, all drawn with this module's settings.
+ * (ArmorHud.Piece) placed on its own, all drawn with this module's settings. Unlocking leaves every piece where it
+ * was in the group, and each piece draws its own slice of the group, so side by side they look like the group.
  */
 public final class ArmorHud extends HudModule {
     static final String[] SLOTS = {"Helmet", "Chestplate", "Leggings", "Boots", "Main Hand"};
@@ -40,6 +43,7 @@ public final class ArmorHud extends HudModule {
     private final Setting total = add(Setting.bool("total", "Show total inventory item count", false));
     private final Setting hideUnbreakable = add(Setting.bool("unbreakable", "Hide durability for unbreakable items", true));
     public final Piece[] pieces = new Piece[SLOTS.length];
+    private Boolean wasLocked;
 
     public ArmorHud() {
         super("armor", "Armor Status", "Your armour and held item with their durability", true, 1.0f, 0.75f);
@@ -60,15 +64,62 @@ public final class ArmorHud extends HudModule {
         return stack == null && editing ? SAMPLES[slot] : stack;
     }
 
-    private List<ItemStack> items(boolean editing) {
-        List<ItemStack> items = new ArrayList<ItemStack>();
+    /** The shown slots that hold something (in the editor, all shown slots). */
+    private List<Integer> slots(boolean editing) {
+        List<Integer> slots = new ArrayList<Integer>();
         for (int i = 0; i < SLOTS.length; i++) {
-            ItemStack stack = show[i].on() ? stack(i, editing) : null;
-            if (stack != null) {
-                items.add(stack);
+            if (show[i].on() && stack(i, editing) != null) {
+                slots.add(i);
             }
         }
+        return slots;
+    }
+
+    private List<ItemStack> items(boolean editing) {
+        List<ItemStack> items = new ArrayList<ItemStack>();
+        for (int slot : slots(editing)) {
+            items.add(stack(slot, editing));
+        }
         return items;
+    }
+
+    /** Where each item's slice of the group starts along the list, and the group's end: the slices tile the group. */
+    private int[] cuts(List<ItemStack> items) {
+        boolean vertical = orientation.index() == 0;
+        int[] cuts = new int[items.size() + 1];
+        int at = pad();
+        for (int i = 1; i < items.size(); i++) {
+            at += (vertical ? cellHeight(items.get(i - 1)) : cellWidth(items.get(i - 1))) + 2;
+            cuts[i] = at - 1;
+        }
+        cuts[items.size()] = vertical ? height(items) : width(items);
+        return cuts;
+    }
+
+    /**
+     * Locked mode just switched off, or it is off with every piece still where it starts (never placed): each piece
+     * goes where its item is in the group, at the group's scale.
+     */
+    @Override
+    public void tick() {
+        boolean unplaced = true;
+        for (Piece piece : pieces) {
+            unplaced &= piece.x == piece.defaultX() && piece.y == piece.defaultY();
+        }
+        if (!locked.on() && (wasLocked == null ? unplaced : wasLocked)) {
+            net.minecraft.client.gui.ScaledResolution res = new net.minecraft.client.gui.ScaledResolution(mc);
+            int sw = res.getScaledWidth(), sh = res.getScaledHeight(), left = left(sw), top = top(sh);
+            List<Integer> slots = slots(true);
+            int[] cuts = cuts(items(true));
+            for (int k = 0; k < slots.size(); k++) {
+                Piece piece = pieces[slots.get(k)];
+                piece.scale = scale;
+                int along = Math.round(cuts[k] * size());
+                piece.moveTo(orientation.index() == 0 ? left : left + along, orientation.index() == 0 ? top + along : top, sw, sh);
+            }
+            corvid.Config.save();
+        }
+        wasLocked = locked.on();
     }
 
     private boolean durability(ItemStack stack) {
@@ -153,11 +204,19 @@ public final class ArmorHud extends HudModule {
             return;
         }
         background(width(items), height(items));
+        drawCells(items, -1);
+    }
+
+    /** Every item's cell at its place in the group, or only item `only` (-1 for all). */
+    private void drawCells(List<ItemStack> items, int only) {
         boolean vertical = orientation.index() == 0;
         int w = width(items) - 2 * pad(), x = pad(), y = pad();
-        for (ItemStack stack : items) {
+        for (int i = 0; i < items.size(); i++) {
+            ItemStack stack = items.get(i);
             int cx = vertical && position.index() == 0 ? x + w - cellWidth(stack) : x;
-            drawCell(stack, cx, y);
+            if (only < 0 || only == i) {
+                drawCell(stack, cx, y);
+            }
             if (vertical) {
                 y += cellHeight(stack) + 2;
             } else {
@@ -215,7 +274,7 @@ public final class ArmorHud extends HudModule {
     @Override
     protected String[] layout() {
         return new String[] {"display", "orientation", "position", "locked", "max", "percent", "names", "rounded", "background",
-            "bgcolor", "namecolor", "fullcolor", "color40", "color10", "color0", "helmet", "chestplate", "leggings", "boots", "held"};
+            "bgcolor", "border", "bordercolor", "borderwidth", "namecolor", "fullcolor", "color40", "color10", "color0", "helmet", "chestplate", "leggings", "boots", "held"};
     }
 
     @Override
@@ -245,6 +304,7 @@ public final class ArmorHud extends HudModule {
 
     /** One slot of an unlocked Armor Status, placed on its own. */
     public static final class Piece extends HudModule {
+        private static final java.nio.FloatBuffer MATRIX = org.lwjgl.BufferUtils.createFloatBuffer(16);
         private final ArmorHud armor;
         private final int slot;
 
@@ -256,13 +316,28 @@ public final class ArmorHud extends HudModule {
             listed = false;
         }
 
-        private List<ItemStack> items(boolean editing) {
-            List<ItemStack> items = new ArrayList<ItemStack>();
-            ItemStack stack = armor.show[slot].on() ? armor.stack(slot, editing) : null;
-            if (stack != null) {
-                items.add(stack);
-            }
-            return items;
+        /** Scissors to x, y, w, h here: the group's background (corners, border) shows only over this piece's slice. */
+        private static void clip(int x, int y, int w, int h) {
+            MATRIX.clear();
+            GL11.glGetFloat(GL11.GL_MODELVIEW_MATRIX, MATRIX);
+            float sx = MATRIX.get(0), sy = MATRIX.get(5), tx = MATRIX.get(12), ty = MATRIX.get(13);
+            int f = new net.minecraft.client.gui.ScaledResolution(mc).getScaleFactor();
+            int left = Math.round((tx + x * sx) * f), top = Math.round((ty + y * sy) * f);
+            int right = Math.round((tx + (x + w) * sx) * f), bottom = Math.round((ty + (y + h) * sy) * f);
+            GL11.glEnable(GL11.GL_SCISSOR_TEST);
+            GL11.glScissor(left, mc.displayHeight - bottom, Math.max(0, right - left), Math.max(0, bottom - top));
+        }
+
+        /** This piece's place in the group laid out with every shown slot, so its slice does not depend on what is worn. */
+        private int index() {
+            return armor.slots(true).indexOf(slot);
+        }
+
+        /** The slice's length along the list, and across it the whole group's. */
+        private int along() {
+            int k = index();
+            int[] cuts = armor.cuts(armor.items(true));
+            return k < 0 ? 16 : cuts[k + 1] - cuts[k];
         }
 
         @Override
@@ -288,22 +363,38 @@ public final class ArmorHud extends HudModule {
 
         @Override
         public boolean visible() {
-            return !items(false).isEmpty();
+            return armor.show[slot].on() && armor.stack(slot, false) != null;
         }
 
         @Override
         public int width() {
-            return armor.width(items(true));
+            return armor.orientation.index() == 0 ? armor.width(armor.items(true)) : along();
         }
 
         @Override
         public int height() {
-            return armor.height(items(true));
+            return armor.orientation.index() == 0 ? along() : armor.height(armor.items(true));
         }
 
         @Override
         public void draw(boolean editing) {
-            armor.drawGroup(items(editing));
+            int k = index();
+            if (k < 0 || !editing && armor.stack(slot, false) == null) {
+                return;
+            }
+            List<ItemStack> items = armor.items(true);
+            int[] cuts = armor.cuts(items);
+            boolean vertical = armor.orientation.index() == 0;
+            int cut = cuts[k], edge = armor.border.on() ? (int) armor.borderWidth.get() + 1 : 0;
+            int before = k == 0 ? edge : 0, after = k == items.size() - 1 ? edge : 0;
+            clip(vertical ? -edge : -before, vertical ? -before : -edge, width() + (vertical ? 2 * edge : before + after),
+                    height() + (vertical ? before + after : 2 * edge));
+            GlStateManager.pushMatrix();
+            GlStateManager.translate(vertical ? 0 : -cut, vertical ? -cut : 0, 0);
+            armor.background(armor.width(items), armor.height(items));
+            GL11.glDisable(GL11.GL_SCISSOR_TEST);
+            armor.drawCells(items, k);
+            GlStateManager.popMatrix();
         }
     }
 }

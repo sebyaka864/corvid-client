@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.29
+
+### Fixed
+- Armor Status has the Border setting again, with its colour and width.
+- Switching Locked mode off no longer scatters the items. Each one stays where it was in the group and looks the same (one background, corners and border around the whole list), and can then be moved on its own. Items that were never moved are put back together once.
+
 ## 0.10.28
 
 ### Added
