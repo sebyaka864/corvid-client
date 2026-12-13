@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.65
+
+### Launcher
+- Sign in with Microsoft is on: the launcher has its own Azure application (Corvid Launcher), sent to Mojang for approval. Until Mojang approves it, signing in stops at the Minecraft step with "Invalid app registration".
+- The Microsoft app ID setting is gone (Settings → Advanced): the launcher's own is built in.
+- Offline names need a Microsoft account once a Microsoft sign-in has worked here (Mojang's rule: the game starts only for someone who owns it); until then they work as before.
+
 ## 0.10.64
 
 ### Launcher

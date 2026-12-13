@@ -8,6 +8,8 @@ use serde_json::{Value, json};
 
 const MS: &str = "https://login.microsoftonline.com/consumers/oauth2/v2.0";
 const SCOPE: &str = "XboxLive.signin offline_access";
+/// Corvid Launcher's Azure application (personal Microsoft accounts, public client), sent to Mojang for approval.
+pub const CLIENT_ID: &str = "259e845f-49f0-476a-b921-aae6a078775d";
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Account {

@@ -109,17 +109,14 @@ Everything is in `%APPDATA%\corvid` (`CORVID_HOME` picks another folder):
 ## Accounts
 
 - **Offline name**: singleplayer and offline-mode servers. The UUID is the one vanilla gives the name.
-- **Microsoft**: online servers need a Microsoft sign-in, which needs an Azure application that Mojang has approved
-  for Minecraft. Paste its ID in **Settings → Advanced → Microsoft app ID** (or build with `M189_MS_CLIENT_ID`); the
-  button then shows a code to enter at microsoft.com/link. The refresh token is saved in `launcher.json` so later
-  starts need no sign-in (Microsoft gives a new one each time, and the launcher saves it). The client has no approved
-  application yet, so the button is off by default. To get one: register an application at portal.azure.com (App
-  registrations → New registration, accounts: personal Microsoft accounts, then Authentication → Allow public client
-  flows: Yes), then ask Mojang to allow it for the Minecraft API with the form linked from
-  https://aka.ms/mce-reviewappid. Approval can take days.
-- **Offline names and Microsoft**: Mojang approves only launchers that start the game for players who own it. So once a
-  Microsoft app ID is set, an offline name can be added and played only when a Microsoft account is signed in too
-  (signing in checks that the account owns Minecraft: Java Edition). Without an app ID, offline names work as before.
+- **Microsoft**: online servers need a Microsoft sign-in. The launcher uses its own Azure application, Corvid Launcher
+  (`259e845f-49f0-476a-b921-aae6a078775d`, personal accounts, public client), sent to Mojang for approval: until Mojang
+  approves it, signing in stops at the Minecraft step ("Invalid app registration", HTTP 403). **Sign in with Microsoft**
+  shows a code to enter at microsoft.com/link. The refresh token is saved in `launcher.json` so later starts need no
+  sign-in (Microsoft gives a new one each time, and the launcher saves it).
+- **Offline names and Microsoft**: Mojang approves only launchers that start the game for players who own it. Once a
+  Microsoft sign-in has worked in the launcher (so Mojang has approved it), an offline name can be added and played only
+  when a Microsoft account is signed in too (signing in checks that the account owns Minecraft: Java Edition).
 
 ## Install and updates
 

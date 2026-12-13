@@ -161,7 +161,7 @@ fn play(home: &Home, settings: &Settings, local: &Local, report: Report, extra: 
     let (plan, java) = get_ready(home, settings, local, report)?;
     let account = if account.microsoft() {
         report("Signing in", 1.0);
-        auth::refresh(&net::agent(), &settings.microsoft_client_id, &account)?
+        auth::refresh(&net::agent(), auth::CLIENT_ID, &account)?
     } else {
         account
     };
@@ -510,14 +510,14 @@ impl App {
     }
 
     fn sign_in(&mut self, ctx: &egui::Context) {
-        let client_id = self.settings.microsoft_client_id.trim().to_string();
+        let client_id = auth::CLIENT_ID;
         self.spawn(ctx, move |_, status, report| {
             let agent = net::agent();
             report("Signing in with Microsoft", 0.0);
-            let code = auth::device_code(&agent, &client_id)?;
+            let code = auth::device_code(&agent, client_id)?;
             status.lock().unwrap().device = Some((code.user_code.clone(), code.verification_uri.clone()));
             open(&code.verification_uri);
-            let account = auth::finish(&agent, &client_id, &code)?;
+            let account = auth::finish(&agent, client_id, &code)?;
             report(&format!("Signed in as {}", account.name), 1.0);
             status.lock().unwrap().account = Some(account);
             Ok(())
@@ -1186,13 +1186,8 @@ impl App {
         card(ui, |ui| {
             heading(ui, "Microsoft");
             ui.label(egui::RichText::new("Online servers (Hypixel and others) need it.").weak());
-            let can = !self.settings.microsoft_client_id.trim().is_empty();
-            if ui.add_enabled(can && !busy, egui::Button::new("Sign in with Microsoft")).clicked() {
+            if ui.add_enabled(!busy, egui::Button::new("Sign in with Microsoft")).clicked() {
                 self.sign_in(ctx);
-            }
-            if !can {
-                ui.label(egui::RichText::new("Needs an Azure application ID that Mojang approved for Minecraft: \
-                    Settings → Advanced. See docs/LAUNCHER.md.").weak().small());
             }
             if let Some((code, uri)) = self.status.lock().unwrap().device.clone() {
                 ui.add_space(6.0);
@@ -1459,9 +1454,6 @@ impl App {
                     .unwrap_or_else(|| "downloaded on first launch".into());
                 ui.add(egui::TextEdit::singleline(&mut self.settings.java_path).hint_text(found).desired_width(300.0));
                 ui.end_row();
-                ui.label("Microsoft app ID");
-                ui.add(egui::TextEdit::singleline(&mut self.settings.microsoft_client_id).hint_text("Azure client ID").desired_width(300.0));
-                ui.end_row();
                 ui.label("CurseForge API key");
                 ui.add(egui::TextEdit::singleline(&mut self.settings.curseforge_api_key).hint_text("console.curseforge.com")
                     .password(true).desired_width(300.0));
@@ -1536,6 +1528,7 @@ impl eframe::App for App {
         let (busy, running, exit, hide, reveal) = {
             let mut s = self.status.lock().unwrap();
             if let Some(account) = s.account.take() {
+                self.settings.microsoft_verified |= account.microsoft();
                 self.settings.add_account(account);
             }
             (s.busy, s.running, s.exit, std::mem::take(&mut s.hide), std::mem::take(&mut s.reveal))

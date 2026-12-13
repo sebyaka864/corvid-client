@@ -125,8 +125,8 @@ pub struct Settings {
     pub accounts: Vec<Account>,
     pub selected: usize,
     pub memory_mb: u32,
-    /// An Azure application ID that Mojang allows to sign in to Minecraft; without one, offline names only.
-    pub microsoft_client_id: String,
+    /// A Microsoft sign-in has worked here: from then on offline names need a Microsoft account (see offline_allowed).
+    pub microsoft_verified: bool,
     pub extra_jvm_args: String,
     pub launch: LaunchOptions,
     /// A java (or javaw) of the player's choice instead of the one found or downloaded.
@@ -168,7 +168,7 @@ impl Default for Settings {
             accounts: Vec::new(),
             selected: 0,
             memory_mb: 4096,
-            microsoft_client_id: option_env!("M189_MS_CLIENT_ID").unwrap_or_default().into(),
+            microsoft_verified: false,
             extra_jvm_args: String::new(),
             launch: LaunchOptions::default(),
             java_path: String::new(),
@@ -209,8 +209,7 @@ impl Settings {
             settings.accounts.push(Account::offline(name.trim()));
         }
         let built = Settings::default();
-        for (value, default) in [(&mut settings.microsoft_client_id, built.microsoft_client_id),
-                                 (&mut settings.discord_app_id, built.discord_app_id),
+        for (value, default) in [(&mut settings.discord_app_id, built.discord_app_id),
                                  (&mut settings.curseforge_api_key, built.curseforge_api_key)] {
             if value.trim().is_empty() {
                 *value = default;
@@ -234,9 +233,10 @@ impl Settings {
     }
 
     /// Mojang's rules for a launcher that signs in with Microsoft: the game starts only for someone who owns it. Once a
-    /// Microsoft app ID is set, offline names play only next to a Microsoft account (signing one in checks ownership).
+    /// Microsoft sign-in has worked (Mojang has approved the launcher), offline names play only next to a Microsoft
+    /// account, whose sign-in checks it owns the game.
     pub fn offline_allowed(&self) -> bool {
-        self.microsoft_client_id.trim().is_empty() || self.accounts.iter().any(|a| a.microsoft())
+        !self.microsoft_verified || self.accounts.iter().any(|a| a.microsoft())
     }
 
     /// Adds or replaces (same UUID) an account and selects it.
@@ -319,9 +319,9 @@ pub fn log_file(home: &Home) -> PathBuf {
 mod tests {
     #[test]
     fn offline_needs_a_microsoft_account_once_microsoft_sign_in_is_set_up() {
-        let mut s = Settings { microsoft_client_id: String::new(), accounts: vec![Account::offline("Steve")], ..Settings::default() };
+        let mut s = Settings { accounts: vec![Account::offline("Steve")], ..Settings::default() };
         assert!(s.offline_allowed());
-        s.microsoft_client_id = "app".into();
+        s.microsoft_verified = true;
         assert!(!s.offline_allowed());
         s.accounts.push(Account { refresh_token: Some("r".into()), ..Account::offline("Alex") });
         assert!(s.offline_allowed());
