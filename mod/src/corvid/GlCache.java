@@ -108,13 +108,52 @@ public final class GlCache {
         }
     }
 
-    /** The colour last set, as ARGB; -1 (white) if unreadable. Called for every letter, so it avoids plain reflection. */
+    private static boolean restore;
+    private static float red0, green0, blue0, alpha0;
+
+    /**
+     * Before a Tessellator draw (WorldVertexBufferUploader.draw): OpenGL's colour is undefined after a draw with vertex
+     * colours, and NVIDIA leaves the last vertex's (an enchantment glint's purple) while GlStateManager still remembers
+     * the colour set before. Code that draws without setting a colour (the hearts, hunger and XP bar) then came out
+     * tinted. The remembered colour is kept here and given back to OpenGL in {@link #afterDraw}.
+     */
+    public static void beforeDraw(net.minecraft.client.renderer.WorldRenderer w) {
+        restore = false;
+        Object c = Color.STATE;
+        if (c == null || w.getVertexCount() == 0 || !w.getVertexFormat().hasColor()) {
+            return;
+        }
+        try {
+            red0 = (float) Color.R.invokeExact(c);
+            green0 = (float) Color.G.invokeExact(c);
+            blue0 = (float) Color.B.invokeExact(c);
+            alpha0 = (float) Color.A.invokeExact(c);
+            restore = red0 >= 0 && green0 >= 0 && blue0 >= 0 && alpha0 >= 0;
+        } catch (Throwable e) {
+            restore = false;
+        }
+    }
+
+    public static void afterDraw() {
+        if (restore) {
+            restore = false;
+            org.lwjgl.opengl.GL11.glColor4f(red0, green0, blue0, alpha0);
+        }
+    }
+
+    /**
+     * The colour last set, as ARGB; -1 (white) if unreadable or forgotten (GlStateManager.resetColor). Called for every
+     * letter, so it avoids plain reflection.
+     */
     public static int color() {
         Object c = Color.STATE;
         if (c == null) {
             return -1;
         }
         try {
+            if ((float) Color.R.invokeExact(c) < 0 || (float) Color.A.invokeExact(c) < 0) {
+                return -1;
+            }
             return Math.round((float) Color.A.invokeExact(c) * 255) << 24 | Math.round((float) Color.R.invokeExact(c) * 255) << 16
                     | Math.round((float) Color.G.invokeExact(c) * 255) << 8 | Math.round((float) Color.B.invokeExact(c) * 255);
         } catch (Throwable e) {

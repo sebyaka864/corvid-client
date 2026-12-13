@@ -77,6 +77,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (transformedName.equals("net.optifine.reflect.Reflector")) {
             bytes = unheardEvents(bytes);
         }
+        if (transformedName.equals("net.optifine.CustomItems")) {
+            bytes = customItems(bytes);
+        }
         if (transformedName.equals("net.minecraft.client.renderer.entity.RenderManager")) {
             bytes = replaceField(bytes, "func_147939_a", "field_85095_o", "corvid/feature/Hitboxes", "vanillaBoxes",
                     "(Lnet/minecraft/client/renderer/entity/RenderManager;)Z");
@@ -710,9 +713,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
     /** ChunkRenderDispatcher.runChunkUploads starts with `finish = ChunkQueue.uploadDeadline(finish);`. */
     /**
      * WorldVertexBufferUploader.draw: OpenGL's colour is undefined after a draw with vertex colours, and NVIDIA leaves
-     * the last vertex's (the enchantment glint's purple) while GlStateManager still remembers white and skips the next
-     * color(1, 1, 1, 1): hearts and the XP bar came out purple. Its memory is cleared after each draw, as Minecraft
-     * itself does after drawing chunks (RenderGlobal.renderBlockLayer).
+     * the last vertex's (an enchantment glint's purple) while GlStateManager still remembers the colour before, so
+     * hearts and the XP bar, which draw without setting one, came out purple. corvid.GlCache gives OpenGL the
+     * remembered colour back after each such draw.
      */
     private static byte[] colourAfterDraw(byte[] bytes) {
         try {
@@ -726,11 +729,14 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                 }
                 for (AbstractInsnNode insn : m.instructions.toArray()) {
                     if (insn.getOpcode() == RETURN) {
-                        m.instructions.insertBefore(insn, new MethodInsnNode(INVOKESTATIC, "net/minecraft/client/renderer/GlStateManager",
-                                "func_179117_G", "()V", false));
+                        m.instructions.insertBefore(insn, new MethodInsnNode(INVOKESTATIC, "corvid/GlCache", "afterDraw", "()V", false));
                         changed++;
                     }
                 }
+                InsnList start = new InsnList();
+                start.add(new VarInsnNode(ALOAD, 1));
+                start.add(new MethodInsnNode(INVOKESTATIC, "corvid/GlCache", "beforeDraw", "(Lnet/minecraft/client/renderer/WorldRenderer;)V", false));
+                m.instructions.insert(start);
             }
             if (changed == 0) {
                 System.out.println("[corvid] WorldVertexBufferUploader.draw not found; colour memory kept");
@@ -738,10 +744,89 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             }
             ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
             node.accept(writer);
-            System.out.println("[corvid] colour memory cleared after draws (" + changed + ")");
+            System.out.println("[corvid] colour given back to OpenGL after draws with vertex colours (" + changed + ")");
             return writer.toByteArray();
         } catch (Throwable t) {
             System.out.println("[corvid] WorldVertexBufferUploader colour left as it was: " + t);
+            return bytes;
+        }
+    }
+
+    /**
+     * OptiFine's CustomItems: every getCustomItemProperties call goes through a bridge added to the class, which asks
+     * corvid.feature.CustomItemCache first; update() (resources reloaded) empties that cache.
+     */
+    private static byte[] customItems(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, 0);
+            String desc = null;
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (m.name.equals("getCustomItemProperties") && m.desc.startsWith("(Lnet/minecraft/item/ItemStack;I)")
+                        && (m.access & ACC_STATIC) != 0) {
+                    desc = m.desc;
+                }
+            }
+            if (desc == null) {
+                System.out.println("[corvid] OptiFine's CustomItems not as expected; custom items looked up every frame");
+                return bytes;
+            }
+            String type = Type.getReturnType(desc).getInternalName(), cache = "corvid/feature/CustomItemCache", bridge = "corvid$properties";
+            int changed = 0;
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (m.name.equals("update") && m.desc.equals("()V")) {
+                    m.instructions.insert(new MethodInsnNode(INVOKESTATIC, cache, "clear", "()V", false));
+                }
+                if (m.name.equals("getCustomItemProperties")) {
+                    continue;
+                }
+                for (AbstractInsnNode insn : m.instructions.toArray()) {
+                    if (insn.getOpcode() == INVOKESTATIC && ((MethodInsnNode) insn).owner.equals(node.name)
+                            && ((MethodInsnNode) insn).name.equals("getCustomItemProperties") && ((MethodInsnNode) insn).desc.equals(desc)) {
+                        ((MethodInsnNode) insn).name = bridge;
+                        changed++;
+                    }
+                }
+            }
+            // corvid$properties(stack, type): the rule CustomItemCache kept this tick, else OptiFine's lookup, kept.
+            MethodNode b = new MethodNode(ACC_PRIVATE | ACC_STATIC | ACC_SYNTHETIC, bridge, desc, null, null);
+            LabelNode miss = new LabelNode();
+            InsnList code = b.instructions;
+            code.add(new VarInsnNode(ALOAD, 0));
+            code.add(new VarInsnNode(ILOAD, 1));
+            code.add(new MethodInsnNode(INVOKESTATIC, cache, "get", "(Lnet/minecraft/item/ItemStack;I)Ljava/lang/Object;", false));
+            code.add(new VarInsnNode(ASTORE, 2));
+            code.add(new VarInsnNode(ALOAD, 2));
+            code.add(new FieldInsnNode(GETSTATIC, cache, "MISS", "Ljava/lang/Object;"));
+            code.add(new JumpInsnNode(IF_ACMPEQ, miss));
+            code.add(new VarInsnNode(ALOAD, 2));
+            code.add(new TypeInsnNode(CHECKCAST, type));
+            code.add(new InsnNode(ARETURN));
+            code.add(miss);
+            if ((node.version & 0xFFFF) >= V1_6) {
+                code.add(new FrameNode(F_NEW, 3, new Object[] {"net/minecraft/item/ItemStack", INTEGER, "java/lang/Object"}, 0, new Object[0]));
+            }
+            code.add(new VarInsnNode(ALOAD, 0));
+            code.add(new VarInsnNode(ILOAD, 1));
+            code.add(new MethodInsnNode(INVOKESTATIC, node.name, "getCustomItemProperties", desc, false));
+            code.add(new VarInsnNode(ASTORE, 3));
+            code.add(new VarInsnNode(ALOAD, 0));
+            code.add(new VarInsnNode(ILOAD, 1));
+            code.add(new VarInsnNode(ALOAD, 3));
+            code.add(new MethodInsnNode(INVOKESTATIC, cache, "put", "(Lnet/minecraft/item/ItemStack;ILjava/lang/Object;)V", false));
+            code.add(new VarInsnNode(ALOAD, 3));
+            code.add(new InsnNode(ARETURN));
+            b.maxLocals = 4;
+            b.maxStack = 3;
+            node.methods.add(b);
+            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            node.accept(writer);
+            System.out.println("[corvid] custom items matched once per item per tick (" + changed + ")");
+            return writer.toByteArray();
+        } catch (Throwable t) {
+            System.out.println("[corvid] OptiFine's CustomItems left as it was: " + t);
             return bytes;
         }
     }
@@ -832,6 +917,12 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                 return bytes;
             }
             set.instructions.insert(new MethodInsnNode(INVOKESTATIC, "corvid/feature/ChunkQueue", "compiled", "()V", false));
+            InsnList visibility = new InsnList();
+            visibility.add(new VarInsnNode(ALOAD, 0));
+            visibility.add(new VarInsnNode(ALOAD, 1));
+            visibility.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/ChunkSearch", "compiled",
+                    "(Lnet/minecraft/client/renderer/chunk/RenderChunk;Lnet/minecraft/client/renderer/chunk/CompiledChunk;)V", false));
+            set.instructions.insert(visibility);
             for (MethodNode init : inits) {
                 for (AbstractInsnNode insn : init.instructions.toArray()) {
                     if (insn.getOpcode() == RETURN) {

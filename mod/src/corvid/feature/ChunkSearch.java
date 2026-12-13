@@ -20,8 +20,8 @@ import net.minecraft.util.EnumFacing;
  * sections it reaches hang only on where the camera is, not where it looks, as long as the search does not stop at the
  * edge of the view. So here the walk is done once per camera section without the view, through every way a section can
  * be entered (which reaches every section OptiFine's walk can reach, from any view), and each frame only keeps those in
- * view, in the order the walk found them, with OptiFine's own tests. Whenever a section is built or moved the walk is
- * done again; until the camera's section and the world have stayed the same for a few frames, OptiFine searches as
+ * view, in the order the walk found them, with OptiFine's own tests. Whenever a section moves or is rebuilt with other
+ * open sides the walk is done again; until the camera's section and the world have stayed the same for a few frames, OptiFine searches as
  * before. Hooked in at the start of OptiFine's loop (see ScreenTransformer#chunkSearch), which then finds the queue
  * empty.
  */
@@ -31,7 +31,7 @@ public final class ChunkSearch {
     /** Self-test: also run OptiFine's walk on frames drawn from here, and count sections it would draw that are missing. */
     public static volatile boolean check;
     public static volatile long checkedFrames, missing, walks, filtered;
-    /** Bumped whenever a section is built or moved (see ChunkQueue, ScreenTransformer#compiledHook). */
+    /** Bumped whenever a section is moved or rebuilt with other open sides (see ScreenTransformer#compiledHook). */
     private static volatile int version;
     private static final int STABLE_FRAMES = 3;
     private static final EnumFacing[] FACINGS = EnumFacing.values();
@@ -46,6 +46,9 @@ public final class ChunkSearch {
     private static int count;
 
     private static Object indexedFrustum;
+    private static int countX, countY, countZ;
+    /** How many times the array had to be indexed by identity (0 when the layout is ViewFrustum's). */
+    public static volatile long mapped;
     private static IdentityHashMap<RenderChunk, Integer> index = new IdentityHashMap<RenderChunk, Integer>();
     private static byte[] seen = new byte[0];
     private static int[] queue = new int[0];
@@ -55,6 +58,29 @@ public final class ChunkSearch {
 
     public static void changed() {
         version++;
+    }
+
+    /**
+     * RenderChunk.setCompiledChunk: the walk only reads which sides of a section see which, so a rebuild that keeps
+     * those (a block placed or broken inside) does not make it walk again.
+     */
+    public static void compiled(RenderChunk c, CompiledChunk next) {
+        CompiledChunk old = c.compiledChunk;
+        if (old == next) {
+            return;
+        }
+        if (old == null || next == null) {
+            version++;
+            return;
+        }
+        for (EnumFacing a : FACINGS) {
+            for (EnumFacing b : FACINGS) {
+                if (old.isVisible(a, b) != next.isVisible(a, b)) {
+                    version++;
+                    return;
+                }
+            }
+        }
     }
 
     private static boolean ready() {
@@ -194,11 +220,12 @@ public final class ChunkSearch {
     private static void walk(ViewFrustum viewFrustum, RenderChunk seed, int sx, int sz, int renderDistanceSq, boolean occlusion,
             boolean fog, int maxY) throws Throwable {
         RenderChunk[] all = viewFrustum.renderChunks;
-        if (indexedFrustum != viewFrustum || index.size() != all.length) {
-            index = new IdentityHashMap<RenderChunk, Integer>(all.length * 2);
-            for (int i = 0; i < all.length; i++) {
-                index.put(all[i], i);
-            }
+        if (indexedFrustum != viewFrustum) {
+            Class<?> c = ViewFrustum.class;
+            countX = field(c, "field_178165_d", "countChunksX").getInt(viewFrustum);
+            countY = field(c, "field_178168_c", "countChunksY").getInt(viewFrustum);
+            countZ = field(c, "field_178166_e", "countChunksZ").getInt(viewFrustum);
+            index.clear();
             indexedFrustum = viewFrustum;
         }
         if (seen.length != all.length) {
@@ -218,8 +245,8 @@ public final class ChunkSearch {
         double reachSq = reach * reach;
         int cx = sx * 16 + 8, cz = sz * 16 + 8;
         count = 0;
-        Integer seedIndex = index.get(seed);
-        if (seedIndex == null) {
+        int seedIndex = indexOf(all, seed);
+        if (seedIndex < 0) {
             throw new IllegalStateException("camera section not in the view frustum");
         }
         BlockPos origin = seed.getPosition();
@@ -257,8 +284,8 @@ public final class ChunkSearch {
                         continue;
                     }
                 }
-                Integer i = index.get(next);
-                if (i == null) {
+                int i = indexOf(all, next);
+                if (i < 0) {
                     continue;
                 }
                 int bit = 1 << side.ordinal(), was = seen[i];
@@ -272,6 +299,30 @@ public final class ChunkSearch {
                 queue[tail++] = i << 3 | side.ordinal();
             }
         }
+    }
+
+    /**
+     * The section's place in the view frustum's array, worked out from its position as ViewFrustum.getRenderChunk does;
+     * looked up by identity only if the array is laid out otherwise.
+     */
+    private static int indexOf(RenderChunk[] all, RenderChunk c) {
+        BlockPos p = c.getPosition();
+        int y = p.getY() >> 4;
+        if (countX > 0 && countZ > 0 && y >= 0 && y < countY) {
+            int i = Math.floorMod(p.getX() >> 4, countX) + (Math.floorMod(p.getZ() >> 4, countZ) * countY + y) * countX;
+            if (i < all.length && all[i] == c) {
+                return i;
+            }
+        }
+        if (index.size() != all.length) {
+            index.clear();
+            for (int i = 0; i < all.length; i++) {
+                index.put(all[i], i);
+            }
+            mapped++;
+        }
+        Integer i = index.get(c);
+        return i == null ? -1 : i;
     }
 
     private static void add(RenderChunk c) {

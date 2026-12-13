@@ -474,6 +474,21 @@ final class SelfTest {
                 mc.fontRendererObj.drawStringWithShadow("state", 0, 0, -1);
                 boolean blend = org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL11.GL_BLEND);
                 result("font-gl-state", !blend, "blending is " + (blend ? "left on" : "off again") + " after text drawn with it off");
+                {
+                    net.minecraft.client.renderer.GlStateManager.color(1, 1, 1, 1);
+                    net.minecraft.client.renderer.Tessellator t = net.minecraft.client.renderer.Tessellator.getInstance();
+                    net.minecraft.client.renderer.WorldRenderer w = t.getWorldRenderer();
+                    w.begin(7, net.minecraft.client.renderer.vertex.DefaultVertexFormats.POSITION_COLOR);
+                    for (int i = 0; i < 4; i++) {
+                        w.pos(i == 1 || i == 2 ? 1 : 0, i >= 2 ? 1 : 0, 0).color(128, 64, 204, 255).endVertex();
+                    }
+                    t.draw();
+                    java.nio.FloatBuffer gl = org.lwjgl.BufferUtils.createFloatBuffer(16);
+                    org.lwjgl.opengl.GL11.glGetFloat(org.lwjgl.opengl.GL11.GL_CURRENT_COLOR, gl);
+                    boolean white = gl.get(0) == 1 && gl.get(1) == 1 && gl.get(2) == 1 && gl.get(3) == 1;
+                    result("colour-after-draw", white, String.format("OpenGL's colour after a quad in the glint's purple: %.2f %.2f %.2f %.2f,"
+                            + " remembered white", gl.get(0), gl.get(1), gl.get(2), gl.get(3)));
+                }
                 result("themed-hotbar", corvid.theme.Hotbar.drawn > 0, corvid.theme.Hotbar.drawn + " themed hotbars drawn");
                 result("rounded-chat", corvid.feature.RoundedChat.drawn > 0, corvid.feature.RoundedChat.drawn + " rounded chat panels");
                 break;
@@ -916,10 +931,10 @@ final class SelfTest {
                 corvid.feature.ChunkSearch.check = false;
                 Events.spin = 0;
                 long checked = corvid.feature.ChunkSearch.checkedFrames, missing = corvid.feature.ChunkSearch.missing;
-                result("section-search", Failures.count == 0 && checked > 0 && missing == 0, String.format("camera turning every frame,"
+                result("section-search", Failures.count == 0 && checked > 0 && missing == 0 && corvid.feature.ChunkSearch.mapped == 0, String.format("camera turning every frame,"
                         + " 1.5 s each: OptiFine's search %.0f fps (%.0f us of client thread CPU a frame), sections found once per camera"
-                        + " section %.0f fps (%.0f us), %d walks; %d frames checked against OptiFine's search, %d sections missing",
-                        searchFps[0], searchCpu[0], searchFps[1], searchCpu[1], corvid.feature.ChunkSearch.walks, checked, missing));
+                        + " section %.0f fps (%.0f us), %d walks (%d indexed by identity); %d frames checked against OptiFine's search, %d sections missing",
+                        searchFps[0], searchCpu[0], searchFps[1], searchCpu[1], corvid.feature.ChunkSearch.walks, corvid.feature.ChunkSearch.mapped, checked, missing));
                 break;
             }
             case 2610: {

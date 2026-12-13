@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.10.43
+
+### Fixed
+- The purple tint on the hearts, hunger and XP bar is gone for good. After a draw with per-vertex colours (an enchanted armour piece's glint in the Armor HUD, for one), OpenGL kept the last vertex's colour, and those bars, which draw without setting a colour, took it. 0.10.41 only made the client forget its remembered colour, which did not help them. The remembered colour is now given back to OpenGL after each such draw. A self-test draws a quad in the glint's purple and checks OpenGL is white after it.
+- Typing E in the creative inventory's search closed the inventory (fixed in modern189 1.0.8, which the launcher installs).
+
+### Performance
+- OptiFine's Custom Items (a resource pack's CIT rules) are matched once per item per tick instead of for every armour piece and held item of every player on every frame. That was 16% of the frame in the recorded server profile. A changed item shows from the next tick; reloading resource packs starts over.
+- The chunk section search kept since 0.10.41 finds sections by position instead of a hash lookup (3% of the frame on a server), and is redone only when a section's open sides change, not after every rebuild.
 ## 0.10.42
 
 ### Added
