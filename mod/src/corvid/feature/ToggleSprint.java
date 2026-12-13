@@ -19,6 +19,9 @@ public final class ToggleSprint extends TextHud {
     private final Setting flyText = add(Setting.text("flytext", "Flying text", "Flying"));
     private final Setting sneakText = add(Setting.text("sneaktext", "Sneaking text", "Sneaking"));
     private final Setting flySpeed = add(Setting.number("flyspeed", "Fly boost speed (creative)", 4, 1, 10, 0.5));
+    private final Setting sprintKey = add(Setting.key("sprintkey", "Toggle sprint key (none: the sprint key)", Keys.toggleSprint));
+    private final Setting flyKey = add(Setting.key("flykey", "Fly boost key", Keys.flyBoost));
+    private final Setting sneakKey = add(Setting.key("sneakkey", "Toggle sneak key (none: the sneak key)", Keys.toggleSneak).showIf(() -> sneak.on()));
     public static boolean sprinting, sneaking;
     private boolean boosted;
 
@@ -28,7 +31,8 @@ public final class ToggleSprint extends TextHud {
 
     @Override
     protected String[] layout() {
-        return new String[] {"sneak", "sprinttext", "flytext", "sneaktext", "flyspeed", "rounded", "background", "bgcolor", "textcolor"};
+        return new String[] {"sneak", "sprinttext", "flytext", "sneaktext", "flyspeed", "rounded", "background", "bgcolor", "textcolor",
+            "sprintkey", "flykey", "sneakkey"};
     }
 
     @Override

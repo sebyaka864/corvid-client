@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.10.30
+
+### Added
+- Animations (Visual), each switch on its own:
+  - The hotbar selection glides smoothly between slots.
+  - The newly selected item gives a small bounce.
+  - Inventories and chests spring open, growing from 90% with a soft overshoot.
+  - The hotbar animations work with the themed hotbar and with Minecraft's own.
+- Key settings: a module's keys can be set in its own settings, not only in Controls. Click the key, then press a key or mouse button; Escape clears it.
+
+### Changed
+- Toggle Sprint: the toggle sprint, fly boost and toggle sneak keys are in its settings.
+
 ## 0.10.29
 
 ### Fixed

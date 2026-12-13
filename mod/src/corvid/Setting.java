@@ -1,8 +1,8 @@
 package corvid;
 
-/** One option of a module: on/off, a number in a range, one of a few choices (colours included), or text. */
+/** One option of a module: on/off, a number in a range, one of a few choices (colours included), text, or a key. */
 public final class Setting {
-    public enum Kind { BOOLEAN, NUMBER, CHOICE, TEXT, COLOR }
+    public enum Kind { BOOLEAN, NUMBER, CHOICE, TEXT, COLOR, KEY }
 
     public String id;
     public String name;
@@ -14,6 +14,8 @@ public final class Setting {
     private final String defaultText;
     private String text;
     private java.util.function.BooleanSupplier shownWhen;
+    /** A key setting's key: its value is the key's code, the same key Controls shows. */
+    public net.minecraft.client.settings.KeyBinding binding;
 
     private Setting(String id, String name, Kind kind, double def, double min, double max, double step, String[] choices) {
         this.id = id;
@@ -41,6 +43,13 @@ public final class Setting {
 
     public static Setting text(String id, String name, String def) {
         return new Setting(id, name, def);
+    }
+
+    /** One of Corvid's keys, set from the module's settings as well as from Controls. */
+    public static Setting key(String id, String name, net.minecraft.client.settings.KeyBinding binding) {
+        Setting s = new Setting(id, name, Kind.KEY, binding.getKeyCodeDefault(), -100, 255, 1, null);
+        s.binding = binding;
+        return s;
     }
 
     /** Moves this setting into another module's list: its id gets the part's id first, its name the part's label. */
@@ -71,6 +80,9 @@ public final class Setting {
     public void reset() {
         value = defaultValue;
         text = defaultText;
+        if (binding != null) {
+            set(defaultValue);
+        }
     }
 
     public static Setting bool(String id, String name, boolean def) {
@@ -138,7 +150,7 @@ public final class Setting {
     }
 
     public double get() {
-        return value;
+        return binding != null ? binding.getKeyCode() : value;
     }
 
     public int index() {
@@ -177,6 +189,11 @@ public final class Setting {
     }
 
     public void set(double v) {
+        if (binding != null) {
+            binding.setKeyCode((int) Math.max(min, Math.min(max, v)));
+            net.minecraft.client.settings.KeyBinding.resetKeyBindingArrayAndHash();
+            return;
+        }
         if (kind == Kind.COLOR && v >= 0 && v < COLORS.length && v == Math.floor(v)) {
             v = COLORS[(int) v] & 0xFFFFFFFFL;
         }
@@ -188,7 +205,7 @@ public final class Setting {
 
     /** Next value for a click: on/off flips, a choice moves to the next one. */
     public void cycle(boolean back) {
-        if (kind == Kind.TEXT || kind == Kind.COLOR) {
+        if (kind == Kind.TEXT || kind == Kind.COLOR || kind == Kind.KEY) {
             return;
         }
         if (kind == Kind.BOOLEAN) {
@@ -209,6 +226,8 @@ public final class Setting {
                 return text;
             case COLOR:
                 return String.format("#%06X", argb() & 0xFFFFFF);
+            case KEY:
+                return binding.getKeyCode() == 0 ? "None" : net.minecraft.client.settings.GameSettings.getKeyDisplayString(binding.getKeyCode());
             default:
                 return step >= 1 ? String.valueOf((long) value) : String.format("%.2f", value);
         }

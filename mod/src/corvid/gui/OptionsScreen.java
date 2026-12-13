@@ -59,7 +59,7 @@ public class OptionsScreen extends GuiScreen {
             this.note = note;
             this.module = module;
             this.setting = setting;
-            this.key = key;
+            this.key = key != null ? key : setting != null ? setting.binding : null;
         }
 
         boolean heading() {
@@ -362,7 +362,8 @@ public class OptionsScreen extends GuiScreen {
                 Render.roundRect(kx - 4, by - 3, kx + 4, by + 6, 4, 0xFFFFFFFF);
             } else if (r.key != null) {
                 Draw.text(r.label, x + 4, y + 5, Draw.TEXT);
-                String k = r == binding ? "> press a key <" : r.key.getKeyCode() <= 0 ? "None" : Keyboard.getKeyName(r.key.getKeyCode());
+                String k = r == binding ? "> press a key <" : r.key.getKeyCode() == 0 ? "None"
+                        : net.minecraft.client.settings.GameSettings.getKeyDisplayString(r.key.getKeyCode());
                 int kw = Math.max(70, Draw.width(k) + 12), kx = x + w - 6 - kw;
                 Render.box(kx, y + 1, kx + kw, y + 16, 0x50000000, 0x50000000, true);
                 Render.outline(kx, y + 1, kx + kw, y + 16, r == binding ? accent : 0x50FFFFFF, true);

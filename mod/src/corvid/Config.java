@@ -102,7 +102,7 @@ public final class Config {
             if (settings != null && settings.isJsonObject()) {
                 for (Map.Entry<String, JsonElement> s : settings.getAsJsonObject().entrySet()) {
                     for (Setting setting : module.settings) {
-                        if (!setting.id.equals(s.getKey())) {
+                        if (!setting.id.equals(s.getKey()) || setting.kind == Setting.Kind.KEY) {
                             continue;
                         }
                         if (setting.kind == Setting.Kind.TEXT) {
@@ -135,6 +135,10 @@ public final class Config {
             }
             JsonObject settings = new JsonObject();
             for (Setting setting : module.settings) {
+                // Keys are kept where Controls keeps them, in Minecraft's options.
+                if (setting.kind == Setting.Kind.KEY) {
+                    continue;
+                }
                 if (setting.kind == Setting.Kind.TEXT) {
                     settings.addProperty(setting.id, setting.text());
                 } else {

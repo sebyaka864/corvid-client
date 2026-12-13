@@ -34,6 +34,8 @@ public class SettingsScreen extends GuiScreen {
     private final Setting scale = Setting.number("scale", "Size", 1, 0.5, 3, 0.05);
     private int left, baseTop, top, panelW, panelH, scroll;
     private Setting dragging;
+    /** The key setting waiting for a key (or mouse button); Escape clears it. */
+    private Setting binding;
 
     public SettingsScreen(GuiScreen parent, Module module) {
         this.parent = parent;
@@ -166,6 +168,13 @@ public class SettingsScreen extends GuiScreen {
                     String hex = s.effect() == 0 ? s.display() : Setting.EFFECTS[s.effect()];
                     Draw.text(hex, cx + 94 - Draw.width(hex), y + 6, Draw.WEAK);
                     break;
+                case KEY:
+                    String k = s == binding ? "> press a key <" : s.display();
+                    int kw = Math.max(70, Draw.width(k) + 12), kx = cx + 115 - kw;
+                    Render.box(kx, y + 2, kx + kw, y + 18, 0x60000000, 0x60000000, true);
+                    Render.outline(kx, y + 2, kx + kw, y + 18, s == binding ? accent : hover ? 0x80FFFFFF : 0x40FFFFFF, true);
+                    Draw.centered(k, kx + kw / 2, y + 6, s == binding ? accent : Draw.TEXT);
+                    break;
                 case TEXT:
                     GuiTextField field = fields.get(s);
                     field.yPosition = y + 5;
@@ -216,6 +225,11 @@ public class SettingsScreen extends GuiScreen {
 
     @Override
     protected void mouseClicked(int mouseX, int mouseY, int button) {
+        if (binding != null) {
+            binding.set(button - 100);
+            binding = null;
+            return;
+        }
         if (picker != null) {
             if (!picker.click(mouseX, mouseY)) {
                 picker = null;
@@ -244,6 +258,8 @@ public class SettingsScreen extends GuiScreen {
                 } else if (s.kind == Setting.Kind.COLOR) {
                     int[] at = ColorPicker.place(controlX() + 115 - ColorPicker.W, y, ROW, width, height);
                     picker = new ColorPicker(s, at[0], at[1], null);
+                } else if (s.kind == Setting.Kind.KEY) {
+                    binding = s;
                 } else if (s.kind != Setting.Kind.TEXT) {
                     s.cycle(button == 1);
                 }
@@ -308,6 +324,11 @@ public class SettingsScreen extends GuiScreen {
 
     @Override
     protected void keyTyped(char typed, int key) {
+        if (binding != null) {
+            binding.set(key == Keyboard.KEY_ESCAPE ? Keyboard.KEY_NONE : key);
+            binding = null;
+            return;
+        }
         if (picker != null) {
             if (!picker.key(typed, key) && key == Keyboard.KEY_ESCAPE) {
                 picker = null;
@@ -333,6 +354,7 @@ public class SettingsScreen extends GuiScreen {
     public void onGuiClosed() {
         Keyboard.enableRepeatEvents(false);
         Config.save();
+        mc.gameSettings.saveOptions();
     }
 
     @Override

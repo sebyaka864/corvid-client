@@ -186,16 +186,27 @@ public final class Events {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void onHotbar(RenderGameOverlayEvent.Pre event) {
-        if (event.type != RenderGameOverlayEvent.ElementType.HOTBAR || !Modules.theme.enabled() || !Modules.theme.hotbar.on()) {
+        boolean themed = Modules.theme.enabled() && Modules.theme.hotbar.on();
+        if (event.type != RenderGameOverlayEvent.ElementType.HOTBAR || !themed && !corvid.feature.Animations.hotbar()) {
             return;
         }
         try {
-            if (corvid.theme.Hotbar.draw(event.resolution, event.partialTicks)) {
+            if (corvid.theme.Hotbar.draw(event.resolution, event.partialTicks, themed)) {
                 event.setCanceled(true);
             }
         } catch (RuntimeException e) {
             Failures.report(Modules.theme, e);
         }
+    }
+
+    @SubscribeEvent
+    public void onScreenBackground(net.minecraftforge.client.event.GuiScreenEvent.BackgroundDrawnEvent event) {
+        Modules.animations.inventoryBackground(event.gui);
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void onScreenDrawn(net.minecraftforge.client.event.GuiScreenEvent.DrawScreenEvent.Post event) {
+        Modules.animations.inventoryDone(event.gui);
     }
 
     @SubscribeEvent
