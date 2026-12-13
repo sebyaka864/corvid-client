@@ -156,7 +156,7 @@ public final class HudCache {
         GlStateManager.blendFunc(GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
         GlStateManager.disableAlpha();
         // A draw with vertex colours (the purple enchantment glint of the held item) leaves OpenGL's colour changed on
-        // some drivers (AMD) while GlStateManager still remembers white, so its color() would skip the call.
+        // some drivers (seen on NVIDIA) while GlStateManager still remembers white, so its color() would skip the call.
         GlStateManager.resetColor();
         GlStateManager.color(1, 1, 1, 1);
         GlStateManager.bindTexture(texture);

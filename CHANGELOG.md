@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.10.28
 
 ### Added
 - Hit Color: the colour (and opacity) entities flash when hurt. Default red at 30%.
