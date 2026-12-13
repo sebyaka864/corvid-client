@@ -123,7 +123,7 @@
     <p class="tag">Clever as a crow!</p>
     <p class="lead">A free Minecraft 1.8.9 PvP client with 75 mods, a launcher of its own and a modern base underneath: Forge 1.8.9 running on Java 25 and LWJGL 3.</p>
     <div class="cta">
-      <a class="btn primary" href="https://github.com/sebyaka864/corvid-client/releases/latest/download/corvid-launcher.exe">Download for Windows</a>
+      <a class="btn primary" id="download" href="https://github.com/sebyaka864/corvid-client/releases">Download for Windows</a>
       <a class="btn ghost" href="https://github.com/sebyaka864/corvid-client">View source</a>
     </div>
     <p class="meta" id="version">Free and open source (MIT)</p>
@@ -198,9 +198,15 @@
 </footer>
 
 <script>
-  fetch("https://api.github.com/repos/sebyaka864/corvid-client/releases/latest")
-    .then(r => r.ok ? r.json() : null)
-    .then(r => { if (r && r.tag_name) document.getElementById("version").textContent = "Version " + r.tag_name.replace(/^v/, "") + " · Free and open source (MIT)"; })
+  // Corvid's releases are prereleases, which /releases/latest skips: the newest one is first in the list.
+  fetch("https://api.github.com/repos/sebyaka864/corvid-client/releases?per_page=1")
+    .then(r => r.ok ? r.json() : [])
+    .then(([r]) => {
+      if (!r) return;
+      const exe = (r.assets || []).find(a => a.name === "corvid-launcher.exe");
+      if (exe) document.getElementById("download").href = exe.browser_download_url;
+      document.getElementById("version").textContent = "Version " + r.tag_name.replace(/^v/, "") + " · Free and open source (MIT)";
+    })
     .catch(() => {});
 </script>
 </body>
