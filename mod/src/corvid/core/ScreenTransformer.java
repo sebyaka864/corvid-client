@@ -62,6 +62,12 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (transformedName.equals("net.minecraft.client.renderer.chunk.ChunkRenderDispatcher")) {
             bytes = lazyUploads(bytes);
         }
+        if (transformedName.equals("net.minecraft.entity.Entity")) {
+            bytes = lightCache(bytes, "func_70070_b", "(F)I");
+        }
+        if (transformedName.equals("net.minecraft.client.renderer.tileentity.TileEntityRendererDispatcher")) {
+            bytes = lightCache(bytes, "func_180546_a", "(Lnet/minecraft/tileentity/TileEntity;FI)V");
+        }
         if (REFLECTED.contains(transformedName)) {
             bytes = directCalls(transformedName, bytes);
         }
@@ -615,6 +621,42 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
     }
 
     /** ChunkRenderDispatcher.runChunkUploads starts with `finish = ChunkQueue.uploadDeadline(finish);`. */
+    /** The method's World.getCombinedLight call goes through corvid.feature.LightCache. */
+    private static byte[] lightCache(byte[] bytes, String name, String desc) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, 0);
+            int changed = 0;
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (!m.name.equals(name) || !m.desc.equals(desc)) {
+                    continue;
+                }
+                for (AbstractInsnNode insn : m.instructions.toArray()) {
+                    if (insn.getOpcode() == INVOKEVIRTUAL && ((MethodInsnNode) insn).name.equals("func_175626_b")
+                            && ((MethodInsnNode) insn).desc.equals("(Lnet/minecraft/util/BlockPos;I)I")
+                            && (((MethodInsnNode) insn).owner.equals("net/minecraft/world/World")
+                                    || ((MethodInsnNode) insn).owner.equals("net/minecraft/client/multiplayer/WorldClient"))) {
+                        m.instructions.set(insn, new MethodInsnNode(INVOKESTATIC, "corvid/feature/LightCache", "combinedLight",
+                                "(Lnet/minecraft/world/World;Lnet/minecraft/util/BlockPos;I)I", false));
+                        changed++;
+                    }
+                }
+            }
+            if (changed == 0) {
+                System.out.println("[corvid] no light lookup in " + node.name + "." + name);
+                return bytes;
+            }
+            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            node.accept(writer);
+            System.out.println("[corvid] light cached in " + node.name + "." + name + " (" + changed + ")");
+            return writer.toByteArray();
+        } catch (Throwable t) {
+            System.out.println("[corvid] " + name + " light left as it was: " + t);
+            return bytes;
+        }
+    }
+
     private static byte[] lazyUploads(byte[] bytes) {
         try {
             ClassNode node = new ClassNode();

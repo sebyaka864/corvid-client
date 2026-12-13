@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.38
+
+### Performance
+- The light that entities, particles and tile entities (chests, signs, skulls, banners) are drawn with is looked up once per block per tick instead of once per thing per frame. In the recorded profiles these lookups were about 7% of the frame on a server lobby full of tile entities, and about 7% with many particles. The picture is the same; a light change shows from the next tick (50 ms).
+
 ## 0.10.37
 
 ### Fixed
