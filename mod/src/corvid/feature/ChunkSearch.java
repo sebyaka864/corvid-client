@@ -30,7 +30,7 @@ public final class ChunkSearch {
     public static volatile boolean enabled = true;
     /** Self-test: also run OptiFine's walk on frames drawn from here, and count sections it would draw that are missing. */
     public static volatile boolean check;
-    public static volatile long checkedFrames, missing, walks, filtered;
+    public static volatile long checkedFrames, missing, walks, filtered, quick;
     /** Bumped whenever a section is moved or rebuilt with other open sides (see ScreenTransformer#compiledHook). */
     private static volatile int version;
     private static final int STABLE_FRAMES = 3;
@@ -42,8 +42,12 @@ public final class ChunkSearch {
     private static int keySx, keySy, keySz, keyRsq, keyMaxY, keyVersion, stable;
     private static boolean keyFlag, keyFog, cacheValid;
     private static RenderChunk[] chunks = new RenderChunk[0];
-    private static int[] posX = new int[0], posY = new int[0], posZ = new int[0];
+    private static int[] posX = new int[0], posY = new int[0], posZ = new int[0], colOf = new int[0];
     private static int count;
+    /** Per column of sections, for the frame stamped: wholly out of view, and whether its chunk has entities. */
+    private static int[] colSeen = new int[0], chunkSeen = new int[0];
+    private static boolean[] colOut = new boolean[0], chunkEntities = new boolean[0];
+    private static int stamp;
 
     private static Object indexedFrustum;
     private static int countX, countY, countZ;
@@ -227,6 +231,10 @@ public final class ChunkSearch {
             countZ = field(c, "field_178166_e", "countChunksZ").getInt(viewFrustum);
             index.clear();
             indexedFrustum = viewFrustum;
+            colSeen = new int[countX * countZ];
+            chunkSeen = new int[countX * countZ];
+            colOut = new boolean[countX * countZ];
+            chunkEntities = new boolean[countX * countZ];
         }
         if (seen.length != all.length) {
             seen = new byte[all.length];
@@ -239,6 +247,7 @@ public final class ChunkSearch {
             posX = new int[all.length];
             posY = new int[all.length];
             posZ = new int[all.length];
+            colOf = new int[all.length];
         }
         // The camera may be anywhere in its section: distances are taken from the section's middle, with room to spare.
         double reach = Math.sqrt(renderDistanceSq) + 12;
@@ -331,6 +340,7 @@ public final class ChunkSearch {
         posX[count] = p.getX();
         posY[count] = p.getY();
         posZ[count] = p.getZ();
+        colOf[count] = Math.floorMod(p.getX() >> 4, countX) + Math.floorMod(p.getZ() >> 4, countZ) * countX;
         count++;
     }
 
@@ -345,8 +355,9 @@ public final class ChunkSearch {
             vy = H.Y.getDouble(view);
             vz = H.Z.getDouble(view);
         }
-        int bx = camera.getX(), bz = camera.getZ();
+        int bx = camera.getX(), bz = camera.getZ(), now = ++stamp;
         for (int k = 0; k < count; k++) {
+            int col = colOf[k];
             if (k > 0) {
                 if (fog) {
                     int dx = bx - posX[k], dz = bz - posZ[k];
@@ -354,10 +365,21 @@ public final class ChunkSearch {
                         continue;
                     }
                 }
-                if (p != null && outside(p, posX[k] - vx, posY[k] - vy, posZ[k] - vz)) {
-                    continue;
-                }
-                if (!(boolean) H.IN_FRUSTUM.invokeExact(chunks[k], view, frame)) {
+                if (p != null) {
+                    if (colSeen[col] != now) {
+                        colSeen[col] = now;
+                        colOut[col] = outside(p, posX[k] - vx, -vy, posZ[k] - vz, 256);
+                    }
+                    double x = posX[k] - vx, y = posY[k] - vy, z = posZ[k] - vz;
+                    if (colOut[col] || outside(p, x, y, z, 16)) {
+                        continue;
+                    }
+                    if (inView(p, x, y, z)) {
+                        quick++;
+                    } else if (!(boolean) H.IN_FRUSTUM.invokeExact(chunks[k], view, frame)) {
+                        continue;
+                    }
+                } else if (!(boolean) H.IN_FRUSTUM.invokeExact(chunks[k], view, frame)) {
                     continue;
                 }
             }
@@ -368,7 +390,12 @@ public final class ChunkSearch {
             if (!compiled.isEmpty() || c.isNeedsUpdate()) {
                 infos.add(info);
             }
-            if ((boolean) H.HAS_ENTITIES.invokeExact((net.minecraft.world.chunk.Chunk) H.CHUNK.invokeExact(c))) {
+            // A column's sections share one chunk: looked up once per frame.
+            if (chunkSeen[col] != now) {
+                chunkSeen[col] = now;
+                chunkEntities[col] = (boolean) H.HAS_ENTITIES.invokeExact((net.minecraft.world.chunk.Chunk) H.CHUNK.invokeExact(c));
+            }
+            if (chunkEntities[col]) {
                 entities.add(info);
             }
             if (compiled.getTileEntities().size() > 0) {
@@ -390,11 +417,11 @@ public final class ChunkSearch {
     }
 
     /**
-     * True only when the section (a 16 block cube at x, y, z from the view's origin, taken a block larger) is wholly
-     * behind one plane: OptiFine's own test, run next, would say so too.
+     * True only when the box (16 blocks wide and h high at x, y, z from the view's origin, taken a block larger) is wholly
+     * behind one plane: OptiFine's own test, run next, would say so too for every section in it.
      */
-    private static boolean outside(float[][] p, double x, double y, double z) {
-        double x0 = x - 1, y0 = y - 1, z0 = z - 1, x1 = x + 17, y1 = y + 17, z1 = z + 17;
+    private static boolean outside(float[][] p, double x, double y, double z, int h) {
+        double x0 = x - 1, y0 = y - 1, z0 = z - 1, x1 = x + 17, y1 = y + h + 1, z1 = z + 17;
         // Only the four side planes: OptiFine's test passes a section whose 32 block parent is wholly inside them, even
         // past the far plane.
         for (int i = 0; i < 4; i++) {
@@ -405,6 +432,22 @@ public final class ChunkSearch {
             }
         }
         return false;
+    }
+
+    /**
+     * True only when OptiFine's test passes the section for sure: its own box test (ClippingHelper.isBoxInFrustum) passes a
+     * box with a corner in front of each of the six planes, and here the farthest corner in front is clear by a margin
+     * that float rounding cannot take away.
+     */
+    private static boolean inView(float[][] p, double x, double y, double z) {
+        for (int i = 0; i < 6; i++) {
+            float[] q = p[i];
+            double d = q[0] * (q[0] >= 0 ? x + 16 : x) + q[1] * (q[1] >= 0 ? y + 16 : y) + q[2] * (q[2] >= 0 ? z + 16 : z) + q[3];
+            if (d <= 0.01) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** Self-test: OptiFine's walk for this frame, counting the sections it reaches that the lists here lack. */

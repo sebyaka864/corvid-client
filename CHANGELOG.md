@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.10.45
+
+### Performance
+- The chunk section search's per-frame pass is cheaper: it took 29% of the client thread in the recorded server profile.
+  - A section that clearly passes OptiFine's view test is kept without running it (OptiFine's test still decides at the edges of the view).
+  - A whole column of sections outside the view is skipped with one test.
+  - Each column's chunk is looked up once per frame instead of once per section.
+  - The self-test still finds no section missing next to OptiFine's own search.
+
 ## 0.10.44
 
 ### Fixed
