@@ -74,6 +74,25 @@
   .card b::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 10px; border-radius: 2px; background: var(--accent); transform: rotate(45deg) translateY(-2px); }
   .card p { margin: 0; color: #b8b8c2; font-size: 15px; }
 
+  /* FPS */
+  .fps { display: grid; grid-template-columns: 320px 1fr; gap: 20px; }
+  .rig { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 24px; }
+  .rig h3 { margin: 0 0 14px; font-size: 14px; color: var(--muted); }
+  .rig dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 10px 16px; }
+  .rig dt { color: var(--muted); font-size: 14px; }
+  .rig dd { margin: 0; font-weight: 600; }
+  .bars { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 24px; display: grid; gap: 22px; align-content: center; }
+  .bar .label { display: flex; justify-content: space-between; margin-bottom: 8px; font-weight: 700; }
+  .bar .label span:last-child { font-variant-numeric: tabular-nums; }
+  .bar .track { position: relative; height: 28px; border-radius: 6px; background: #1d1d22; overflow: hidden; }
+  .bar .fill { position: absolute; inset: 0 auto 0 0; border-radius: 6px; }
+  .bar.corvid .fill { width: 100%; background: linear-gradient(90deg, #b3112a, var(--accent)); }
+  .bar.other .fill { width: 77%; background: #5a5a66; }
+  .bar.other .range { position: absolute; inset: 0 auto 0 77%; width: 9%; background: repeating-linear-gradient(135deg, #5a5a66 0 6px, #43434c 6px 12px); }
+  .bar .note { margin-top: 6px; color: var(--muted); font-size: 13px; }
+  .small { margin: 14px 0 0; color: var(--muted); font-size: 13px; }
+  @media (max-width: 760px) { .fps { grid-template-columns: 1fr; } }
+
   details { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; margin-bottom: 12px; }
   summary { cursor: pointer; font-weight: 600; }
   details p { margin: 10px 0 0; color: #b8b8c2; }
@@ -105,6 +124,7 @@
   <a class="brand caps" href="#"><img src="img/emblem.png" alt="">Corvid Client</a>
   <nav class="caps">
     <a href="#features">Features</a>
+    <a href="#fps">FPS</a>
     <a href="#faq">FAQ</a>
     <a href="https://github.com/sebyaka864/corvid-client/blob/main/CHANGELOG.md">Changelog</a>
     <a href="https://github.com/sebyaka864/corvid-client">GitHub</a>
@@ -132,10 +152,41 @@
     <div class="tiles caps">
       <a class="tile" href="#install"><span class="sky" style="background-image:url(img/sky0.png)"></span><div><small>One download, ready to play</small><strong>Single<br>install</strong></div></a>
       <a class="tile" href="#features"><span class="sky" style="background-image:url(img/sky1.png)"></span><div><small>75 built-in mods</small><strong>Everything<br>for PvP</strong></div></a>
-      <a class="tile" href="#features"><span class="sky" style="background-image:url(img/sky2.png)"></span><div><small>OptiFine plus our own work</small><strong>Built<br>for FPS</strong></div></a>
+      <a class="tile" href="#fps"><span class="sky" style="background-image:url(img/sky2.png)"></span><div><small>OptiFine plus our own work</small><strong>Built<br>for FPS</strong></div></a>
       <a class="tile" href="#features"><span class="sky" style="background-image:url(img/sky3.png)"></span><div><small>Java 25 and LWJGL 3</small><strong>Modern<br>under the hood</strong></div></a>
     </div>
   </div>
+
+  <section id="fps">
+    <div class="wrap">
+      <h2 class="caps">FPS: Corvid vs Badlion</h2>
+      <p class="lead">Same PC, same Minecraft 1.8.9, played by the Corvid developer.</p>
+      <div class="fps">
+        <div class="rig">
+          <h3 class="caps">Test PC</h3>
+          <dl>
+            <dt>CPU</dt><dd>AMD Ryzen 7 7800X3D</dd>
+            <dt>GPU</dt><dd>AMD Radeon RX 9060 XT</dd>
+            <dt>RAM</dt><dd>32 GB DDR5-6000</dd>
+            <dt>Game</dt><dd>Minecraft 1.8.9</dd>
+          </dl>
+        </div>
+        <div class="bars">
+          <div class="bar corvid">
+            <div class="label"><span>Corvid</span><span>~3500 FPS</span></div>
+            <div class="track"><div class="fill"></div></div>
+            <div class="note">Steadier too: fewer drops while playing.</div>
+          </div>
+          <div class="bar other">
+            <div class="label"><span>Badlion</span><span>~2700–3000 FPS</span></div>
+            <div class="track"><div class="fill"></div><div class="range"></div></div>
+            <div class="note">500 to 800 FPS less on the same PC.</div>
+          </div>
+        </div>
+      </div>
+      <p class="small">Numbers from playing, not a lab benchmark. Your FPS depends on your PC, your settings and the server.</p>
+    </div>
+  </section>
 
   <section id="features">
     <div class="wrap">
