@@ -3,7 +3,7 @@
 ## 0.10.59
 
 ### Performance
-- OpenGlHelper chose the client texture unit with an OpenGL call every time, even when it was already chosen: twice for every vertex upload and once for every terrain layer. It now remembers the unit and skips the repeat calls (forgotten once a frame, so nothing from another thread lingers). Self-test: 159 calls a frame skipped. Compared with the previous run, the scenes with entities went up (20 armoured zombies 1556 to 1945 fps, 100 players 711 to 947, 30 name tags 2654 to 3382) while the terrain scenes stayed level, so the gain is in the drawing that uploads vertices. Part of it may be run-to-run difference.
+- OpenGlHelper chose the client texture unit with an OpenGL call every time, even when it was already chosen: twice for every vertex upload and once for every terrain layer. It now remembers the unit and skips the repeat calls (forgotten once a frame, so nothing from another thread lingers). Self-test: 160 calls a frame skipped. The FPS rise first reported here was not from this change: in that run the test player stood elsewhere and saw fewer entities. A later run in the same spot shows no measurable FPS change.
 
 ## 0.10.58
 
