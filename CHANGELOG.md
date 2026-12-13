@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.51
+
+### Performance
+- Text in Minecraft's own font (Custom Font off) is drawn one string at a time instead of one letter at a time. Before, every letter was its own glBegin/glEnd, about ten OpenGL calls, and AMD's driver pays for each when the frame is sent. Nametags, signs, the scoreboard and the tab list redraw every frame. The letters keep the same vertices, texture and colour. They are drawn before an underline, a strikethrough, a texture change or the end of the string, so nothing changes order. Self-test: screenshots with and without are the same except for values that change (FPS, memory); 101611 letters in 16144 draws.
+
 ## 0.10.50
 
 ### Performance

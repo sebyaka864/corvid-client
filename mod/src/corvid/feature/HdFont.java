@@ -141,6 +141,11 @@ public final class HdFont extends Module {
     private static final net.minecraft.client.renderer.Tessellator BATCH = new net.minecraft.client.renderer.Tessellator(0x40000);
     private static boolean batching;
 
+    /** FontBatch, before it takes a letter of Minecraft's font: this font's letters of the string go first. */
+    static void flushLetters() {
+        flush();
+    }
+
     /** Draws the letters collected for the string, then gives OpenGL back the colour GlStateManager thinks is set. */
     private static void flush() {
         if (!batching) {
@@ -237,6 +242,7 @@ public final class HdFont extends Module {
             NameTags.letter(left, y, side, skew, u, v, t, corvid.GlCache.color());
             return widths[index];
         }
+        FontBatch.flush();
         if (wrapped && batch) {
             // Inside a string the letters are collected and drawn at once when it ends (see flush).
             net.minecraft.client.renderer.WorldRenderer w = BATCH.getWorldRenderer();

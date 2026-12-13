@@ -104,7 +104,8 @@ final class SelfTest {
     private final double[] fps = new double[13];
     private int visibleHidden, shadowQuads;
     private final int[] turningScans = new int[4];
-    private final double[] searchFps = new double[2], searchCpu = new double[2], regionFps = new double[2];
+    private final double[] searchFps = new double[2], searchCpu = new double[2], regionFps = new double[2], fontFps = new double[2];
+    private boolean fontBlur, fontHd;
     private final double[] turning = new double[4], turningCpu = new double[4], glint = new double[4], scenes = new double[4], lobby = new double[5], entityMs = new double[2], noFbo = new double[2];
     private String pictures = "";
 
@@ -1016,7 +1017,53 @@ final class SelfTest {
                 result("region-groups", Failures.count == 0 && corvid.feature.ChunkSearch.layerMismatch == 0, String.format(
                         "1.5 s each, paused: by distance %.0f fps, grouped by region %.0f fps", regionFps[0], regionFps[1]));
                 break;
-            case 2700: {
+            case 2700:
+                scene(1);
+                mc.thePlayer.rotationYaw = 0;
+                mc.thePlayer.rotationPitch = 15;
+                break;
+            case 2730:
+                // Paused, no blur: the named mobs' tags with Minecraft's font letter by letter, then batched.
+                fontBlur = Modules.menuBlur.enabled();
+                fontHd = Modules.hdFont.enabled();
+                Modules.menuBlur.setEnabled(false);
+                Modules.hdFont.setEnabled(false);
+                mc.gameSettings.hideGUI = true;
+                mc.displayGuiScreen(new net.minecraft.client.gui.GuiScreen() {
+                    @Override
+                    public boolean doesGuiPauseGame() {
+                        return true;
+                    }
+                });
+                corvid.feature.FontBatch.enabled = false;
+                break;
+            case 2734:
+                screenshot("corvid-font-letters.png");
+                fpsStart();
+                break;
+            case 2764:
+                fontFps[0] = fpsEnd();
+                corvid.feature.FontBatch.enabled = true;
+                corvid.feature.FontBatch.letters = corvid.feature.FontBatch.draws = 0;
+                break;
+            case 2768:
+                screenshot("corvid-font-batched.png");
+                fpsStart();
+                break;
+            case 2798: {
+                fontFps[1] = fpsEnd();
+                mc.displayGuiScreen(null);
+                mc.gameSettings.hideGUI = false;
+                Modules.menuBlur.setEnabled(fontBlur);
+                Modules.hdFont.setEnabled(fontHd);
+                long letters = corvid.feature.FontBatch.letters, draws = corvid.feature.FontBatch.draws;
+                result("font-batch", Failures.count == 0 && letters > 0 && draws > 0 && letters > draws * 2, String.format(
+                        "30 named mobs, paused, 1.5 s each: letter by letter %.0f fps, batched %.0f fps (%d letters in %d draws);"
+                        + " compare corvid-font-letters.png and corvid-font-batched.png", fontFps[0], fontFps[1], letters, draws));
+                scene(2);
+                break;
+            }
+            case 2810: {
                 mc.displayGuiScreen(null);
                 boolean xaero = net.minecraftforge.fml.common.Loader.isModLoaded("XaeroMinimap");
                 result("hud-binds", corvid.HudCache.leaks == 0 && (!xaero || corvid.HudCache.redirects > 0), corvid.HudCache.leaks

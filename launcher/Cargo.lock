@@ -822,7 +822,7 @@ dependencies = [
 
 [[package]]
 name = "corvid-launcher"
-version = "0.10.50"
+version = "0.10.51"
 dependencies = [
  "anyhow",
  "eframe",

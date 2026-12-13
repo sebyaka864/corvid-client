@@ -199,16 +199,24 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                 if (font && m.name.equals("func_180455_b") && m.desc.equals("(Ljava/lang/String;FFIZ)I")) {
                     for (AbstractInsnNode insn : m.instructions.toArray()) {
                         if (insn.getOpcode() == IRETURN) {
+                            m.instructions.insertBefore(insn, new MethodInsnNode(INVOKESTATIC, FONT_BATCH, "exit", "()V", false));
                             m.instructions.insertBefore(insn, new MethodInsnNode(INVOKESTATIC, "corvid/feature/HdFont", "end", "()V", false));
                         }
                     }
                     InsnList begin = new InsnList();
+                    begin.add(new MethodInsnNode(INVOKESTATIC, FONT_BATCH, "enter", "()V", false));
                     begin.add(new VarInsnNode(ALOAD, 0));
                     begin.add(new VarInsnNode(ILOAD, 4));
                     begin.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/HdFont", "begin", "(L" + FONT + ";I)I", false));
                     begin.add(new VarInsnNode(ISTORE, 4));
                     m.instructions.insert(begin);
                     changes++;
+                }
+                if (font && (m.name.equals("func_78266_a") && m.desc.equals("(IZ)F") || m.name.equals("func_78277_a") && m.desc.equals("(CZ)F"))) {
+                    changes += fontBatch(m);
+                }
+                if (font && (m.name.equals("func_78255_a") && m.desc.equals("(Ljava/lang/String;Z)V") || m.name.equals("doDraw") && m.desc.equals("(F)V"))) {
+                    changes += fontFlushes(m);
                 }
                 if (font && m.name.equals("getCharWidthFloat") && m.desc.equals("(C)F")) {
                     // OptiFine measures text with its own float widths; without this, text drawn in Corvid's font is
@@ -2205,6 +2213,46 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
     }
 
     private static final String FONT = "net/minecraft/client/gui/FontRenderer";
+    private static final String FONT_BATCH = "corvid/feature/FontBatch";
+
+    /** renderDefaultChar, renderUnicodeChar: their glBegin..glEnd go to FontBatch, which is told each texture bound. */
+    private static int fontBatch(MethodNode m) {
+        int n = 0;
+        for (String[] gl : new String[][] {{"glBegin", "(I)V"}, {"glTexCoord2f", "(FF)V"}, {"glVertex3f", "(FFF)V"}, {"glEnd", "()V"}}) {
+            n += redirect(m, INVOKESTATIC, "org/lwjgl/opengl/GL11", gl[0], gl[0], FONT_BATCH, gl[0], gl[1]);
+        }
+        for (AbstractInsnNode insn : m.instructions.toArray()) {
+            if (insn.getOpcode() == INVOKEVIRTUAL && ((MethodInsnNode) insn).desc.equals("(Lnet/minecraft/util/ResourceLocation;)V")
+                    && (((MethodInsnNode) insn).name.equals("bindTexture") || ((MethodInsnNode) insn).name.equals("func_110577_a"))) {
+                InsnList hook = new InsnList();
+                hook.add(new InsnNode(DUP));
+                hook.add(new MethodInsnNode(INVOKESTATIC, FONT_BATCH, "texture", "(Ljava/lang/Object;)V", false));
+                m.instructions.insertBefore(insn, hook);
+                n++;
+            }
+        }
+        return n;
+    }
+
+    /** renderStringAtPos, doDraw: the letters so far are drawn before any GlStateManager call but the colour, and any tessellator use. */
+    private static int fontFlushes(MethodNode m) {
+        int n = 0;
+        for (AbstractInsnNode insn : m.instructions.toArray()) {
+            if (!(insn instanceof MethodInsnNode)) {
+                continue;
+            }
+            MethodInsnNode call = (MethodInsnNode) insn;
+            boolean state = call.owner.equals("net/minecraft/client/renderer/GlStateManager") && !call.name.equals("func_179131_c")
+                    && !call.name.equals("color");
+            boolean draws = call.owner.equals("net/minecraft/client/renderer/Tessellator") || call.owner.equals("net/minecraft/client/renderer/WorldRenderer")
+                    || call.owner.equals("org/lwjgl/opengl/GL11");
+            if (state || draws) {
+                m.instructions.insertBefore(insn, new MethodInsnNode(INVOKESTATIC, FONT_BATCH, "flush", "()V", false));
+                n++;
+            }
+        }
+        return n;
+    }
 
     /** renderDefaultChar: {@code float w = HdFont.draw(this, posX, posY, ch, italic); if (w >= 0) return w;} */
     private static InsnList fontDrawHook() {

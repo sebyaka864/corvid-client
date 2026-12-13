@@ -141,6 +141,16 @@ public final class GlCache {
         }
     }
 
+    /** Whether color() is the colour OpenGL has (not forgotten by GlStateManager.resetColor, and readable). */
+    public static boolean knowsColor() {
+        Object c = Color.STATE;
+        try {
+            return c != null && (float) Color.R.invokeExact(c) >= 0 && (float) Color.A.invokeExact(c) >= 0;
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
     /**
      * The colour last set, as ARGB; -1 (white) if unreadable or forgotten (GlStateManager.resetColor). Called for every
      * letter, so it avoids plain reflection.
