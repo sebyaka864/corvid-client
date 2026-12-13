@@ -97,6 +97,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (transformedName.equals("net.minecraft.client.renderer.entity.RenderEntityItem")) {
             bytes = itemPhysics(bytes);
         }
+        if (transformedName.equals("net.minecraft.client.entity.AbstractClientPlayer")) {
+            bytes = playerInfoTick(bytes);
+        }
         if (transformedName.equals("net.minecraft.client.gui.GuiScreenResourcePacks")) {
             bytes = noFolderInfo(bytes);
         }
@@ -1035,6 +1038,65 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             return bytes;
         } catch (Throwable t) {
             System.out.println("[corvid] Entity left as it was: " + t);
+            return bytes;
+        }
+    }
+
+    /**
+     * AbstractClientPlayer.getPlayerInfo: while the player has no tab list entry, it returns null without a lookup until
+     * the player's ticksExisted has moved on since the last one (corvid.feature.PlayerInfoTick).
+     */
+    private static byte[] playerInfoTick(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, ClassReader.EXPAND_FRAMES);
+            String self = node.name, info = "Lnet/minecraft/client/network/NetworkPlayerInfo;", flag = "corvid/feature/PlayerInfoTick";
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (!is(m, "func_175155_b", "getPlayerInfo", "()" + info)) {
+                    continue;
+                }
+                node.fields.add(new org.objectweb.asm.tree.FieldNode(ACC_PRIVATE, "corvid$infoTick", "I", null, null));
+                InsnList list = new InsnList();
+                LabelNode lookup = new LabelNode(), vanilla = new LabelNode();
+                list.add(new FieldInsnNode(GETSTATIC, flag, "enabled", "Z"));
+                list.add(new JumpInsnNode(IFEQ, vanilla));
+                list.add(new VarInsnNode(ALOAD, 0));
+                list.add(new FieldInsnNode(GETFIELD, self, "field_175157_a", info));
+                list.add(new JumpInsnNode(IFNONNULL, vanilla));
+                list.add(new VarInsnNode(ALOAD, 0));
+                list.add(new FieldInsnNode(GETFIELD, self, "corvid$infoTick", "I"));
+                list.add(new VarInsnNode(ALOAD, 0));
+                list.add(new FieldInsnNode(GETFIELD, self, "field_70173_aa", "I"));
+                list.add(new InsnNode(ICONST_1));
+                list.add(new InsnNode(IADD));
+                list.add(new JumpInsnNode(IF_ICMPNE, lookup));
+                list.add(new FieldInsnNode(GETSTATIC, flag, "skipped", "J"));
+                list.add(new InsnNode(LCONST_1));
+                list.add(new InsnNode(LADD));
+                list.add(new FieldInsnNode(PUTSTATIC, flag, "skipped", "J"));
+                list.add(new InsnNode(ACONST_NULL));
+                list.add(new InsnNode(ARETURN));
+                list.add(lookup);
+                list.add(new FrameNode(F_NEW, 1, new Object[] {self}, 0, new Object[0]));
+                list.add(new VarInsnNode(ALOAD, 0));
+                list.add(new VarInsnNode(ALOAD, 0));
+                list.add(new FieldInsnNode(GETFIELD, self, "field_70173_aa", "I"));
+                list.add(new InsnNode(ICONST_1));
+                list.add(new InsnNode(IADD));
+                list.add(new FieldInsnNode(PUTFIELD, self, "corvid$infoTick", "I"));
+                list.add(vanilla);
+                list.add(new FrameNode(F_NEW, 1, new Object[] {self}, 0, new Object[0]));
+                m.instructions.insert(list);
+                ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+                node.accept(writer);
+                System.out.println("[corvid] players without a tab entry looked up once a tick");
+                return writer.toByteArray();
+            }
+            System.out.println("[corvid] AbstractClientPlayer not as expected; players looked up every call");
+            return bytes;
+        } catch (Throwable t) {
+            System.out.println("[corvid] AbstractClientPlayer left as it was: " + t);
             return bytes;
         }
     }

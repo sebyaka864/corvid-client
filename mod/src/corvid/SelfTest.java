@@ -106,6 +106,7 @@ final class SelfTest {
     private final int[] turningScans = new int[4];
     private final double[] searchFps = new double[2], searchCpu = new double[2], regionFps = new double[2], fontFps = new double[2], identityFps = new double[2];
     private double bulkFps;
+    private final double[] npcFps = new double[2];
     private boolean fontBlur, fontHd;
     private final double[] turning = new double[4], turningCpu = new double[4], glint = new double[4], scenes = new double[4], lobby = new double[5], entityMs = new double[2], noFbo = new double[2];
     private String pictures = "";
@@ -1121,7 +1122,54 @@ final class SelfTest {
                 scene(2);
                 break;
             }
-            case 2890: {
+            case 2884: {
+                // 100 players the tab list does not have (like lobby NPCs), in front, client side only; paused.
+                int px = (int) Math.floor(mc.thePlayer.posX), py = (int) Math.floor(mc.thePlayer.posY), pz = (int) Math.floor(mc.thePlayer.posZ);
+                for (int i = 0; i < 100; i++) {
+                    net.minecraft.client.entity.EntityOtherPlayerMP npc = new net.minecraft.client.entity.EntityOtherPlayerMP(mc.theWorld,
+                            new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "Npc" + i));
+                    npc.setPositionAndRotation(px - 4.5 + (i % 10), py, pz + 2 + (i / 10) * 0.8, 180, 0);
+                    mc.theWorld.addEntityToWorld(-5000 - i, npc);
+                }
+                mc.thePlayer.rotationYaw = 0;
+                mc.thePlayer.rotationPitch = 15;
+                mc.gameSettings.hideGUI = true;
+                mc.displayGuiScreen(new net.minecraft.client.gui.GuiScreen() {
+                    @Override
+                    public boolean doesGuiPauseGame() {
+                        return true;
+                    }
+                });
+                Modules.menuBlur.setEnabled(false);
+                corvid.feature.PlayerInfoTick.enabled = false;
+                break;
+            }
+            case 2888:
+                screenshot("corvid-npcs.png");
+                fpsStart();
+                break;
+            case 2918:
+                npcFps[0] = fpsEnd();
+                corvid.feature.PlayerInfoTick.enabled = true;
+                corvid.feature.PlayerInfoTick.skipped = 0;
+                break;
+            case 2922:
+                fpsStart();
+                break;
+            case 2952: {
+                npcFps[1] = fpsEnd();
+                mc.displayGuiScreen(null);
+                mc.gameSettings.hideGUI = false;
+                Modules.menuBlur.setEnabled(fontBlur);
+                for (int i = 0; i < 100; i++) {
+                    mc.theWorld.removeEntityFromWorld(-5000 - i);
+                }
+                long skipped = corvid.feature.PlayerInfoTick.skipped;
+                result("npc-lookups", Failures.count == 0 && skipped > 0, String.format("100 players without a tab entry, paused, 1.5 s"
+                        + " each: looked up every call %.0f fps, once a tick %.0f fps (%d lookups skipped)", npcFps[0], npcFps[1], skipped));
+                break;
+            }
+            case 2960: {
                 mc.displayGuiScreen(null);
                 boolean xaero = net.minecraftforge.fml.common.Loader.isModLoaded("XaeroMinimap");
                 result("hud-binds", corvid.HudCache.leaks == 0 && (!xaero || corvid.HudCache.redirects > 0), corvid.HudCache.leaks

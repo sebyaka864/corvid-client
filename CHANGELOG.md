@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.57
+
+### Performance
+- Players the tab list does not have (lobby NPCs) were looked up in it several times a frame each (for their skin and model). They are now looked up at most once a tick until they show up there. Self-test, 100 such players: 980,376 lookups skipped, 1468 to 1487 fps.
+
 ## 0.10.56
 
 ### Performance
