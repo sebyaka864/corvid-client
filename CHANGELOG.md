@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.67
+
+### Fixes
+- Entity Culling: chests and other block entities no longer vanish for a moment when the camera turns back to them. When the culling checks were out of time, an answer up to a second old kept them hidden; now only one from the last 100 ms does.
+
 ## 0.10.66
 
 ### Performance

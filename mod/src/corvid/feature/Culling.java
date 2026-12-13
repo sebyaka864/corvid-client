@@ -19,11 +19,11 @@ import net.minecraft.world.World;
  * everything inside the view, walls or not. Each one the renderer is about to draw (so already inside the view) is
  * checked with rays from the eyes to its box's centre and corners through full opaque blocks, and the answer is kept
  * for 30 ms; something stepping out from behind a wall shows within a frame or two. The checks get at most a fifth of
- * the time: past that, what has no answer yet is drawn, and what has an old one keeps it. Players and entities whose
+ * the time: past that, what has no answer from the last 100 ms is drawn, and what has one keeps it. Players and entities whose
  * name shows through walls are never left out, since vanilla shows their name tags there.
  */
 public final class Culling {
-    private static final long KEEP_NANOS = 30_000_000L;
+    private static final long KEEP_NANOS = 30_000_000L, TRUST_NANOS = 100_000_000L;
     private static final long WINDOW_NANOS = 10_000_000L, BUDGET_NANOS = 2_000_000L;
     private static final double MAX_DISTANCE = 128;
     private static final Minecraft mc = Minecraft.getMinecraft();
@@ -61,7 +61,8 @@ public final class Culling {
             spent = 0;
         }
         if (spent > BUDGET_NANOS) {
-            return state != null && state.hidden;
+            // An answer from before the camera turned away can be a second old: drawn rather than trusted.
+            return state != null && state.hidden && now - state.at < TRUST_NANOS;
         }
         if (state == null) {
             state = new State();
