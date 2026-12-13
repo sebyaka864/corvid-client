@@ -1678,6 +1678,12 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                     list.add(new VarInsnNode(ISTORE, 1));
                     m.instructions.insert(list);
                     changes++;
+                } else if (self.equals("net/minecraft/client/renderer/GlStateManager") && (is(m, "func_179109_b", "translate", "(FFF)V")
+                        || is(m, "func_179137_b", "translate", "(DDD)V") || is(m, "func_179152_a", "scale", "(FFF)V")
+                        || is(m, "func_179139_a", "scale", "(DDD)V") || is(m, "func_179114_b", "rotate", "(FFFF)V"))) {
+                    m.instructions.insert(skipIdentity(m.desc, m.name.equals("func_179152_a") || m.name.equals("func_179139_a")
+                            || m.name.equals("scale")));
+                    changes++;
                 } else if (is(m, "func_179112_b", "blendFunc", "(II)V") && self.equals("net/minecraft/client/renderer/GlStateManager")) {
                     InsnList list = new InsnList();
                     LabelNode vanilla = new LabelNode();
@@ -2214,6 +2220,38 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
 
     private static final String FONT = "net/minecraft/client/gui/FontRenderer";
     private static final String FONT_BATCH = "corvid/feature/FontBatch";
+
+    /** GlStateManager.translate, scale, rotate: {@code if (SkipIdentity.enabled && <no change>) { SkipIdentity.skipped++; return; }} */
+    private static InsnList skipIdentity(String desc, boolean scale) {
+        InsnList list = new InsnList();
+        LabelNode vanilla = new LabelNode();
+        boolean wide = desc.equals("(DDD)V");
+        list.add(new FieldInsnNode(GETSTATIC, "corvid/feature/SkipIdentity", "enabled", "Z"));
+        list.add(new JumpInsnNode(IFEQ, vanilla));
+        int args = desc.equals("(FFFF)V") ? 1 : 3;
+        for (int i = 0; i < args; i++) {
+            if (wide) {
+                list.add(new VarInsnNode(DLOAD, i * 2));
+                list.add(new InsnNode(scale ? DCONST_1 : DCONST_0));
+                list.add(new InsnNode(DCMPL));
+            } else {
+                list.add(new VarInsnNode(FLOAD, i));
+                list.add(new InsnNode(scale ? FCONST_1 : FCONST_0));
+                list.add(new InsnNode(FCMPL));
+            }
+            list.add(new JumpInsnNode(IFNE, vanilla));
+        }
+        list.add(new FieldInsnNode(GETSTATIC, "corvid/feature/SkipIdentity", "skipped", "J"));
+        list.add(new InsnNode(LCONST_1));
+        list.add(new InsnNode(LADD));
+        list.add(new FieldInsnNode(PUTSTATIC, "corvid/feature/SkipIdentity", "skipped", "J"));
+        list.add(new InsnNode(RETURN));
+        list.add(vanilla);
+        Object t = wide ? DOUBLE : FLOAT;
+        Object[] locals = desc.equals("(FFFF)V") ? new Object[] {t, t, t, t} : new Object[] {t, t, t};
+        list.add(new FrameNode(F_NEW, locals.length, locals, 0, new Object[0]));
+        return list;
+    }
 
     /** renderDefaultChar, renderUnicodeChar: their glBegin..glEnd go to FontBatch, which is told each texture bound. */
     private static int fontBatch(MethodNode m) {

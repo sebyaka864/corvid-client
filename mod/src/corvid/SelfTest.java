@@ -104,7 +104,7 @@ final class SelfTest {
     private final double[] fps = new double[13];
     private int visibleHidden, shadowQuads;
     private final int[] turningScans = new int[4];
-    private final double[] searchFps = new double[2], searchCpu = new double[2], regionFps = new double[2], fontFps = new double[2];
+    private final double[] searchFps = new double[2], searchCpu = new double[2], regionFps = new double[2], fontFps = new double[2], identityFps = new double[2];
     private boolean fontBlur, fontHd;
     private final double[] turning = new double[4], turningCpu = new double[4], glint = new double[4], scenes = new double[4], lobby = new double[5], entityMs = new double[2], noFbo = new double[2];
     private String pictures = "";
@@ -1060,10 +1060,45 @@ final class SelfTest {
                 result("font-batch", Failures.count == 0 && letters > 0 && draws > 0 && letters > draws * 2, String.format(
                         "30 named mobs, paused, 1.5 s each: letter by letter %.0f fps, batched %.0f fps (%d letters in %d draws);"
                         + " compare corvid-font-letters.png and corvid-font-batched.png", fontFps[0], fontFps[1], letters, draws));
+                break;
+            }
+            case 2810:
+                // The same 30 mobs, paused: model parts moved by 0 before and after drawing, then those calls skipped.
+                mc.gameSettings.hideGUI = true;
+                mc.displayGuiScreen(new net.minecraft.client.gui.GuiScreen() {
+                    @Override
+                    public boolean doesGuiPauseGame() {
+                        return true;
+                    }
+                });
+                Modules.menuBlur.setEnabled(false);
+                corvid.feature.SkipIdentity.enabled = false;
+                break;
+            case 2814:
+                screenshot("corvid-identity-off.png");
+                fpsStart();
+                break;
+            case 2844:
+                identityFps[0] = fpsEnd();
+                corvid.feature.SkipIdentity.enabled = true;
+                corvid.feature.SkipIdentity.skipped = 0;
+                break;
+            case 2848:
+                screenshot("corvid-identity-on.png");
+                fpsStart();
+                break;
+            case 2878: {
+                identityFps[1] = fpsEnd();
+                mc.displayGuiScreen(null);
+                mc.gameSettings.hideGUI = false;
+                Modules.menuBlur.setEnabled(fontBlur);
+                long skipped = corvid.feature.SkipIdentity.skipped;
+                result("skip-identity", Failures.count == 0 && skipped > 0, String.format("30 mobs, paused, 1.5 s each: every move"
+                        + " %.0f fps, moves by nothing skipped %.0f fps (%d skipped)", identityFps[0], identityFps[1], skipped));
                 scene(2);
                 break;
             }
-            case 2810: {
+            case 2890: {
                 mc.displayGuiScreen(null);
                 boolean xaero = net.minecraftforge.fml.common.Loader.isModLoaded("XaeroMinimap");
                 result("hud-binds", corvid.HudCache.leaks == 0 && (!xaero || corvid.HudCache.redirects > 0), corvid.HudCache.leaks

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.52
+
+### Performance
+- Moves that change nothing (translate by 0, scale by 1, rotate by 0 degrees) no longer reach OpenGL. OptiFine moves every model part by its offset before and after drawing it, and that offset is almost always 0, so each part, armour piece and glint pass had two calls that did nothing. Self-test with 30 mobs, paused: 3847 fps before, 3919 fps after (about 290 calls skipped per frame). The picture is unchanged.
+
 ## 0.10.51
 
 ### Performance
