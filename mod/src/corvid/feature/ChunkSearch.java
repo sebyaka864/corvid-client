@@ -50,6 +50,15 @@ public final class ChunkSearch {
     private static int[] colSeen = new int[0], chunkSeen = new int[0];
     private static boolean[] colOut = new boolean[0], chunkEntities = new boolean[0];
     private static int stamp;
+    /**
+     * The sections by column (colKs, from colStart[col] to colStart[col + 1], in their own order): fill tests a column
+     * once and skips it whole when it is out of view. Off only to measure the difference (self-test).
+     */
+    public static boolean columns = true;
+    public static final long[] fillNanos = new long[2], fills = new long[2];
+    private static int[] colStart = new int[0], colAt = new int[0], colKs = new int[0];
+    private static long[] pass = new long[0];
+    private static boolean sorted;
 
     /**
      * The sections found this frame that have something in each block layer, in the same order as the list they were
@@ -249,7 +258,11 @@ public final class ChunkSearch {
             } else if (!REBUILT.isEmpty()) {
                 grow();
             }
+            int way = columns ? 1 : 0;
+            long start = System.nanoTime();
             boolean layeredFill = fill(infos, entities, tiles, camera, view, frame, renderDistanceSq, fog);
+            fillNanos[way] += System.nanoTime() - start;
+            fills[way]++;
             filtered++;
             if (layeredFill) {
                 layerOwner = infos;
@@ -300,6 +313,7 @@ public final class ChunkSearch {
         double reachSq = reach * reach;
         int cx = sx * 16 + 8, cz = sz * 16 + 8;
         count = 0;
+        sorted = false;
         int seedIndex = indexOf(all, seed);
         if (seedIndex < 0) {
             throw new IllegalStateException("camera section not in the view frustum");
@@ -479,6 +493,31 @@ public final class ChunkSearch {
         posZ[count] = p.getZ();
         colOf[count] = Math.floorMod(p.getX() >> 4, countX) + Math.floorMod(p.getZ() >> 4, countZ) * countX;
         count++;
+        sorted = false;
+    }
+
+    private static void sortByColumn() {
+        int cols = colSeen.length;
+        if (colStart.length != cols + 1) {
+            colStart = new int[cols + 1];
+            colAt = new int[cols];
+        } else {
+            java.util.Arrays.fill(colStart, 0);
+        }
+        if (colKs.length < count) {
+            colKs = new int[chunks.length];
+        }
+        for (int k = 0; k < count; k++) {
+            colStart[colOf[k] + 1]++;
+        }
+        for (int c = 0; c < cols; c++) {
+            colStart[c + 1] += colStart[c];
+            colAt[c] = colStart[c];
+        }
+        for (int k = 0; k < count; k++) {
+            colKs[colAt[colOf[k]]++] = k;
+        }
+        sorted = true;
     }
 
     /** The found sections in view this frame, put in OptiFine's lists as its loop does; the first is the camera's own. */
@@ -497,7 +536,61 @@ public final class ChunkSearch {
             vz = H.Z.getDouble(view);
         }
         int bx = camera.getX(), bz = camera.getZ(), now = ++stamp;
-        for (int k = 0; k < count; k++) {
+        if (columns) {
+            if (!sorted) {
+                sortByColumn();
+            }
+            int words = count + 63 >> 6;
+            if (pass.length < words) {
+                pass = new long[Math.max(words, chunks.length + 63 >> 6)];
+            }
+            java.util.Arrays.fill(pass, 0, words, 0L);
+            if (count > 0) {
+                pass[0] = 1L;
+            }
+            for (int col = 0; col < colAt.length; col++) {
+                int from = colStart[col], to = colStart[col + 1];
+                if (from == to) {
+                    continue;
+                }
+                int k0 = colKs[from];
+                if (fog) {
+                    int dx = bx - posX[k0], dz = bz - posZ[k0];
+                    if (dx * dx + dz * dz > renderDistanceSq) {
+                        continue;
+                    }
+                }
+                if (p != null && outside(p, posX[k0] - vx, -vy, posZ[k0] - vz, 256)) {
+                    continue;
+                }
+                for (int i = from; i < to; i++) {
+                    int k = colKs[i];
+                    if (k == 0) {
+                        continue;
+                    }
+                    if (p != null) {
+                        double x = posX[k] - vx, y = posY[k] - vy, z = posZ[k] - vz;
+                        if (outside(p, x, y, z, 16)) {
+                            continue;
+                        }
+                        if (inView(p, x, y, z)) {
+                            quick++;
+                        } else if (!(boolean) H.IN_FRUSTUM.invokeExact(chunks[k], view, frame)) {
+                            continue;
+                        }
+                    } else if (!(boolean) H.IN_FRUSTUM.invokeExact(chunks[k], view, frame)) {
+                        continue;
+                    }
+                    pass[k >> 6] |= 1L << k;
+                }
+            }
+            for (int w = 0; w < words; w++) {
+                for (long bits = pass[w]; bits != 0; bits &= bits - 1) {
+                    keep(w << 6 | Long.numberOfTrailingZeros(bits), infos, entities, tiles, frame, layered, now);
+                }
+            }
+        }
+        for (int k = 0; k < count && !columns; k++) {
             int col = colOf[k];
             if (k > 0) {
                 if (fog) {
@@ -524,37 +617,7 @@ public final class ChunkSearch {
                     continue;
                 }
             }
-            RenderChunk c = chunks[k];
-            c.setFrameIndex(frame);
-            Object info = H.RENDER_INFO.invokeExact(c);
-            CompiledChunk compiled = c.compiledChunk;
-            if (!compiled.isEmpty() || c.isNeedsUpdate()) {
-                infos.add(info);
-                if (layered) {
-                    int region = (posX[k] >> 8 & 0xFFFF) << 16 | (posZ[k] >> 8 & 0xFFFF);
-                    for (int l = 0; l < LAYERS.length; l++) {
-                        if (!compiled.isLayerEmpty(LAYER_VALUES[l])) {
-                            int at = LAYERS[l].size();
-                            if (layerRegion[l].length <= at) {
-                                layerRegion[l] = java.util.Arrays.copyOf(layerRegion[l], Math.max(1024, at * 2));
-                            }
-                            layerRegion[l][at] = region;
-                            LAYERS[l].add(info);
-                        }
-                    }
-                }
-            }
-            // A column's sections share one chunk: looked up once per frame.
-            if (chunkSeen[col] != now) {
-                chunkSeen[col] = now;
-                chunkEntities[col] = (boolean) H.HAS_ENTITIES.invokeExact((net.minecraft.world.chunk.Chunk) H.CHUNK.invokeExact(c));
-            }
-            if (chunkEntities[col]) {
-                entities.add(info);
-            }
-            if (compiled.getTileEntities().size() > 0) {
-                tiles.add(info);
-            }
+            keep(k, infos, entities, tiles, frame, layered, now);
         }
         if (layered && regions) {
             // Solid and cutout: OptiFine draws once each time the next section is in another region, so sections of one
@@ -569,6 +632,43 @@ public final class ChunkSearch {
             layerVersion++;
         }
         return layered;
+    }
+
+    /** A section in view: put in OptiFine's lists, and in the layer lists when they are built. */
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private static void keep(int k, List infos, List entities, List tiles, int frame, boolean layered, int now) throws Throwable {
+        int col = colOf[k];
+        RenderChunk c = chunks[k];
+        c.setFrameIndex(frame);
+        Object info = H.RENDER_INFO.invokeExact(c);
+        CompiledChunk compiled = c.compiledChunk;
+        if (!compiled.isEmpty() || c.isNeedsUpdate()) {
+            infos.add(info);
+            if (layered) {
+                int region = (posX[k] >> 8 & 0xFFFF) << 16 | (posZ[k] >> 8 & 0xFFFF);
+                for (int l = 0; l < LAYERS.length; l++) {
+                    if (!compiled.isLayerEmpty(LAYER_VALUES[l])) {
+                        int at = LAYERS[l].size();
+                        if (layerRegion[l].length <= at) {
+                            layerRegion[l] = java.util.Arrays.copyOf(layerRegion[l], Math.max(1024, at * 2));
+                        }
+                        layerRegion[l][at] = region;
+                        LAYERS[l].add(info);
+                    }
+                }
+            }
+        }
+        // A column's sections share one chunk: looked up once per frame.
+        if (chunkSeen[col] != now) {
+            chunkSeen[col] = now;
+            chunkEntities[col] = (boolean) H.HAS_ENTITIES.invokeExact((net.minecraft.world.chunk.Chunk) H.CHUNK.invokeExact(c));
+        }
+        if (chunkEntities[col]) {
+            entities.add(info);
+        }
+        if (compiled.getTileEntities().size() > 0) {
+            tiles.add(info);
+        }
     }
 
     /**

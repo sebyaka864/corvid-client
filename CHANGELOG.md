@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.66
+
+### Performance
+- Looking for the sections in view skips whole columns out of view instead of testing each section in them: 29.2 → 25.7 µs a frame at render distance 12 (same run, ticks taking turns).
+
+### Fixes
+- The Corvid Users setting "Let other Corvid players see you use Corvid" was cut off; it is now "Show others you use Corvid".
+
 ## 0.10.65
 
 ### Launcher

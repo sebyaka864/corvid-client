@@ -42,7 +42,7 @@ public final class CorvidUsers extends Module {
 
     private final Setting tab = add(Setting.bool("tab", "Badges in the tab list", true));
     private final Setting tags = add(Setting.bool("nametags", "Badges on name tags", true));
-    private final Setting announce = add(Setting.bool("announce", "Let other Corvid players see you use Corvid", true));
+    private final Setting announce = add(Setting.bool("announce", "Show others you use Corvid", true));
     /** Corvid's own accent, for users whose post has no colour. */
     private static final int DEFAULT_COLOR = 0xFF2640;
     private static volatile java.util.Map<UUID, Integer> users = Collections.emptyMap();

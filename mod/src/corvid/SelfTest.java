@@ -107,6 +107,8 @@ final class SelfTest {
     private final double[] searchFps = new double[2], searchCpu = new double[2], regionFps = new double[2], fontFps = new double[2], identityFps = new double[2];
     private double bulkFps;
     private final double[] npcFps = new double[3], borderFps = new double[2];
+    private int skyDistance;
+    private long skyWalks;
     private boolean fontBlur, fontHd;
     private final double[] turning = new double[4], turningCpu = new double[4], glint = new double[4], scenes = new double[4], lobby = new double[5], entityMs = new double[2], noFbo = new double[2];
     private String pictures = "";
@@ -278,6 +280,10 @@ final class SelfTest {
     }
 
     private boolean run(int step) throws Exception {
+        if (step >= 3240 && step < 3280) {
+            // Each tick the other way, so both see the same turning camera.
+            corvid.feature.ChunkSearch.columns = (step & 1) == 0;
+        }
         switch (step) {
             case 1:
                 mc.gameSettings.pauseOnLostFocus = false;
@@ -940,6 +946,7 @@ final class SelfTest {
             case 2590:
                 searchFps[1] = fpsEnd();
                 searchCpu[1] = cpuEnd();
+                corvid.feature.ChunkSearch.columns = true;
                 corvid.feature.ChunkSearch.check = true;
                 break;
             case 2600: {
@@ -1282,7 +1289,31 @@ final class SelfTest {
                         + " see corvid-users.png", tab, tags, dev, trip));
                 break;
             }
-            case 3060: {
+            case 3061: {
+                // As on a Bed Wars map: render distance 12, the camera turning among the blocks.
+                skyDistance = mc.gameSettings.renderDistanceChunks;
+                mc.gameSettings.renderDistanceChunks = 12;
+                mc.thePlayer.rotationPitch = 10;
+                Events.spin = 3;
+                break;
+            }
+            case 3240:
+                skyWalks = corvid.feature.ChunkSearch.walks;
+                java.util.Arrays.fill(corvid.feature.ChunkSearch.fillNanos, 0);
+                java.util.Arrays.fill(corvid.feature.ChunkSearch.fills, 0);
+                break;
+            case 3280: {
+                corvid.feature.ChunkSearch.columns = true;
+                Events.spin = 0;
+                long[] nanos = corvid.feature.ChunkSearch.fillNanos.clone(), fills = corvid.feature.ChunkSearch.fills.clone();
+                mc.gameSettings.renderDistanceChunks = skyDistance;
+                result("column-skip", Failures.count == 0 && fills[0] > 0 && fills[1] > 0, String.format(
+                        "render distance 12, at the ground, camera turning, 8 s to settle, then ticks taking turns for 2 s: sections tested"
+                        + " one by one %.1f us a frame (%d frames), columns out of view skipped whole %.1f us (%d frames), %d walks",
+                        nanos[0] / 1000.0 / Math.max(1, fills[0]), fills[0], nanos[1] / 1000.0 / Math.max(1, fills[1]), fills[1], corvid.feature.ChunkSearch.walks - skyWalks));
+                break;
+            }
+            case 3290: {
                 mc.displayGuiScreen(null);
                 boolean xaero = net.minecraftforge.fml.common.Loader.isModLoaded("XaeroMinimap");
                 result("hud-binds", corvid.HudCache.leaks == 0 && (!xaero || corvid.HudCache.redirects > 0), corvid.HudCache.leaks
