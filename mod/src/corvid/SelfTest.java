@@ -941,7 +941,49 @@ final class SelfTest {
                         checked, missing));
                 break;
             }
+            case 2602: {
+                // A sign in front, and flames in front and behind: the ones behind are not drawn, the sign's text is kept.
+                mc.displayGuiScreen(null);
+                mc.thePlayer.rotationPitch = 0;
+                net.minecraft.util.Vec3 look = mc.thePlayer.getLook(1);
+                final net.minecraft.util.BlockPos sign = new net.minecraft.util.BlockPos(mc.thePlayer.posX + look.xCoord * 3, mc.thePlayer.posY, mc.thePlayer.posZ + look.zCoord * 3);
+                // Turned to the player, as placing it by hand does: its text faces the camera.
+                final int facing = net.minecraft.util.MathHelper.floor_double((mc.thePlayer.rotationYaw + 180.0F) * 16.0F / 360.0F + 0.5D) & 15;
+                final net.minecraft.server.MinecraftServer server = mc.getIntegratedServer();
+                server.addScheduledTask(new Runnable() {
+                    public void run() {
+                        net.minecraft.world.WorldServer w = server.worldServerForDimension(0);
+                        w.setBlockState(sign, net.minecraft.init.Blocks.standing_sign.getDefaultState()
+                                .withProperty(net.minecraft.block.BlockStandingSign.ROTATION, facing));
+                        net.minecraft.tileentity.TileEntity te = w.getTileEntity(sign);
+                        if (te instanceof net.minecraft.tileentity.TileEntitySign) {
+                            ((net.minecraft.tileentity.TileEntitySign) te).signText[0] = new net.minecraft.util.ChatComponentText("Corvid");
+                            ((net.minecraft.tileentity.TileEntitySign) te).signText[1] = new net.minecraft.util.ChatComponentText("\u00a7csign test");
+                            w.markBlockForUpdate(sign);
+                        }
+                    }
+                });
+                net.minecraft.client.particle.IParticleFactory flame = new net.minecraft.client.particle.EntityFlameFX.Factory();
+                for (int i = 0; i < 50; i++) {
+                    for (int side = -1; side <= 1; side += 2) {
+                        double d = side * (4 + i * 0.1);
+                        mc.effectRenderer.addEffect(flame.getEntityFX(0, mc.theWorld, mc.thePlayer.posX + look.xCoord * d,
+                                mc.thePlayer.posY + 1.5, mc.thePlayer.posZ + look.zCoord * d, 0, 0, 0));
+                    }
+                }
+                corvid.feature.Particles.culled = 0;
+                corvid.feature.Particles.drawn = 0;
+                corvid.feature.SignText.reused = 0;
+                break;
+            }
             case 2610: {
+                long culled = corvid.feature.Particles.culled, drawn = corvid.feature.Particles.drawn, reused = corvid.feature.SignText.reused;
+                screenshot("corvid-sign-particles.png");
+                result("particles-signs", Failures.count == 0 && culled > 0 && drawn > 0 && reused > 0, String.format("flames in front and"
+                        + " behind: %d drawn, %d out of view not drawn; sign lines reused %d times", drawn, culled, reused));
+                break;
+            }
+            case 2620: {
                 mc.displayGuiScreen(null);
                 boolean xaero = net.minecraftforge.fml.common.Loader.isModLoaded("XaeroMinimap");
                 result("hud-binds", corvid.HudCache.leaks == 0 && (!xaero || corvid.HudCache.redirects > 0), corvid.HudCache.leaks

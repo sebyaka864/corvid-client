@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.47
+
+### Performance
+- Particles out of view are no longer drawn. Minecraft and OptiFine draw every particle, even those behind you (hit and critical particles in a fight, explosions, generators). The test is the frame's own view with 4 blocks to spare, more than the biggest particle reaches, so nothing on screen changes. Particles flying into you when you pick up an item are always drawn. In the self-test, 42178 of 88700 particle draws were out of view and skipped.
+- Sign text is worked out once per line instead of on every frame for every sign in view: splitting to the sign's width and building the coloured text were 2% of the client thread in the recorded server profile (lobbies are full of signs). Lines are kept for at most a second, so a sign or font that changes shows within a second.
+
 ## 0.10.46
 
 ### Performance

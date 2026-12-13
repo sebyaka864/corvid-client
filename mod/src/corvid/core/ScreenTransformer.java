@@ -115,6 +115,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (transformedName.equals("net.minecraft.world.WorldServer") || transformedName.equals("net.minecraft.world.gen.ChunkProviderServer")) {
             return saveTicks(transformedName, bytes);
         }
+        if (transformedName.equals("net.minecraft.client.renderer.tileentity.TileEntitySignRenderer")) {
+            return signText(bytes);
+        }
         if (transformedName.equals("net.minecraft.client.renderer.RenderGlobal")) {
             bytes = chunkQueue(bytes);
         }
@@ -1462,6 +1465,11 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                     hideIf(m, "tileEntity", "(Lnet/minecraft/tileentity/TileEntity;)Z", 1, false, self,
                             "net/minecraft/tileentity/TileEntity", DOUBLE, DOUBLE, DOUBLE, FLOAT, INTEGER);
                     changes++;
+                } else if (is(m, "func_78874_a", "renderParticles", "(Lnet/minecraft/entity/Entity;F)V")
+                        || is(m, "func_78872_b", "renderLitParticles", "(Lnet/minecraft/entity/Entity;F)V")) {
+                    changes += redirect(m, INVOKEVIRTUAL, "net/minecraft/client/particle/EntityFX", "func_180434_a", "renderParticle",
+                            "corvid/feature/Particles", "render", "(Lnet/minecraft/client/particle/EntityFX;"
+                            + "Lnet/minecraft/client/renderer/WorldRenderer;Lnet/minecraft/entity/Entity;FFFFFF)V");
                 } else if (is(m, "func_78873_a", "addEffect", "(Lnet/minecraft/client/particle/EntityFX;)V")) {
                     hideIf(m, "particle", "(Lnet/minecraft/client/particle/EntityFX;)Z", 1, false, self,
                             "net/minecraft/client/particle/EntityFX");
@@ -1540,6 +1548,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                 } else if (is(m, "func_180446_a", "renderEntities",
                         "(Lnet/minecraft/entity/Entity;Lnet/minecraft/client/renderer/culling/ICamera;F)V")) {
                     m.instructions.insert(new MethodInsnNode(INVOKESTATIC, "corvid/feature/NameTags", "entitiesStart", "()V", false));
+                    m.instructions.insert(new MethodInsnNode(INVOKESTATIC, "corvid/feature/Particles", "camera",
+                            "(Lnet/minecraft/client/renderer/culling/ICamera;)V", false));
+                    m.instructions.insert(new VarInsnNode(ALOAD, 2));
                     for (org.objectweb.asm.tree.AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
                         if (insn.getOpcode() == RETURN) {
                             m.instructions.insertBefore(insn, new MethodInsnNode(INVOKESTATIC, "corvid/feature/FastShadows", "flush", "()V", false));
@@ -1754,6 +1765,56 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         list.add(new FrameNode(F_NEW, locals.length, locals, 1, new Object[] {INTEGER}));
         list.add(new InsnNode(POP));
         return list;
+    }
+
+    /**
+     * Every call in m to owner's method (by SRG or MCP name) becomes a call to the static method `to` in `into`, whose
+     * arguments are the receiver (unless the call was static) and the call's own; returns how many.
+     */
+    private static int redirect(MethodNode m, int opcode, String owner, String srg, String name, String into, String to, String desc) {
+        int n = 0;
+        for (AbstractInsnNode insn : m.instructions.toArray()) {
+            if (insn.getOpcode() == opcode && insn instanceof MethodInsnNode) {
+                MethodInsnNode call = (MethodInsnNode) insn;
+                if (call.owner.equals(owner) && (call.name.equals(srg) || call.name.equals(name))) {
+                    m.instructions.set(insn, new MethodInsnNode(INVOKESTATIC, into, to, desc, false));
+                    n++;
+                }
+            }
+        }
+        return n;
+    }
+
+    /** TileEntitySignRenderer.renderTileEntityAt: a line's split and formatted text come from corvid.feature.SignText. */
+    private static byte[] signText(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, 0);
+            int changes = 0;
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (!m.name.equals("func_180535_a") && !m.name.equals("renderTileEntityAt")
+                        || !m.desc.equals("(Lnet/minecraft/tileentity/TileEntitySign;DDDFI)V")) {
+                    continue;
+                }
+                changes += redirect(m, INVOKESTATIC, "net/minecraft/client/gui/GuiUtilRenderComponents", "func_178908_a", "splitText",
+                        "corvid/feature/SignText", "split",
+                        "(Lnet/minecraft/util/IChatComponent;ILnet/minecraft/client/gui/FontRenderer;ZZ)Ljava/util/List;");
+                changes += redirect(m, INVOKEINTERFACE, "net/minecraft/util/IChatComponent", "func_150254_d", "getFormattedText",
+                        "corvid/feature/SignText", "formatted", "(Lnet/minecraft/util/IChatComponent;)Ljava/lang/String;");
+            }
+            if (changes < 2) {
+                System.out.println("[corvid] TileEntitySignRenderer not as expected; sign text worked out every frame");
+                return bytes;
+            }
+            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            node.accept(writer);
+            System.out.println("[corvid] sign text kept between frames (" + changes + " calls)");
+            return writer.toByteArray();
+        } catch (Throwable t) {
+            System.out.println("[corvid] TileEntitySignRenderer left as it was: " + t);
+            return bytes;
+        }
     }
 
     private static boolean is(MethodNode m, String srg, String name, String desc) {
