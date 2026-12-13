@@ -63,7 +63,43 @@ public final class Scoreboard extends Module {
         }
     }
 
+    private static final java.util.Set<String> noted = new java.util.HashSet<String>();
+    /** Odd lines written to the log so far. */
+    public static int odd;
+
+    /**
+     * Writes a sidebar line to the log once if its formatting is odd: obfuscated (§k), a § with no known code after it,
+     * or one at the end. Characters outside ASCII are written as \\uXXXX, so the log shows exactly what the server sent.
+     */
+    public static void note(String text) {
+        if (text == null || noted.size() >= 200 || noted.contains(text)) {
+            return;
+        }
+        boolean strange = false;
+        for (int i = 0; i < text.length() && !strange; i++) {
+            if (text.charAt(i) == '\u00a7') {
+                strange = i + 1 == text.length() || "0123456789abcdefklmnor".indexOf(Character.toLowerCase(text.charAt(i + 1))) < 0
+                        || Character.toLowerCase(text.charAt(i + 1)) == 'k';
+            }
+        }
+        noted.add(text);
+        if (!strange) {
+            return;
+        }
+        odd++;
+        StringBuilder s = new StringBuilder();
+        for (char c : text.toCharArray()) {
+            if (c >= 32 && c < 127) {
+                s.append(c);
+            } else {
+                s.append(String.format("\\u%04X", (int) c));
+            }
+        }
+        System.out.println("[corvid] sidebar line with odd formatting: " + s);
+    }
+
     public static int text(FontRenderer font, String text, int x, int y, int color) {
+        note(text);
         if (active() && !Modules.scoreboard.numbers.on() && text != null && text.startsWith("§c")) {
             return 0;
         }

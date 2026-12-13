@@ -1242,6 +1242,10 @@ final class SelfTest {
                 }
                 float back = mc.gameSettings.gammaSetting;
                 result("fullbright", bright >= 100 && back <= 1, "gamma " + bright + " on, " + back + " off");
+                corvid.feature.Scoreboard.note("\u00a79B \u00a7k\u00a7fBlue: \u00a7a\u2714");
+                corvid.feature.Scoreboard.note("\u00a7aG \u00a7fGreen: \u00a7");
+                corvid.feature.Scoreboard.note("\u00a7aPlain line");
+                result("sidebar-notes", corvid.feature.Scoreboard.odd == 2, corvid.feature.Scoreboard.odd + " odd sidebar lines written to the log");
                 result("no-failures", Failures.count == 0, Failures.count + " module failures");
                 return true;
             }

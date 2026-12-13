@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.61
+
+### Fixes (diagnostics)
+- Sidebar lines with odd formatting (obfuscated text, a § with no known code after it, or one at the end) are written to the log once each, with every character outside ASCII as \uXXXX. On some servers (gamster.org Bed Wars) the team rows show random symbols and a stray §; the log shows exactly what the server sent, so it can be fixed.
+
 ## 0.10.60
 
 ### Performance
