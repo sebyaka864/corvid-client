@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.44
+
+### Fixed
+- Zoom from Corvid works whenever the Zoom module is on. The "Use OptiFine zoom" setting turned it off without a sign, and with Corvid's zoom key unbound nothing zoomed. The setting is gone: with Zoom on, Corvid zooms and OptiFine's zoom key is set aside; an unbound Corvid zoom key takes OptiFine's key (C). With Zoom off, OptiFine's zoom gets its key back, even after a restart.
+- Opening and closing the inventory fast while moving the mouse no longer turns the view by itself (fixed in modern189 1.0.9, which the launcher installs).
+
 ## 0.10.43
 
 ### Fixed
