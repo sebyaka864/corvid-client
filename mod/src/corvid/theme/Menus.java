@@ -65,6 +65,11 @@ public final class Menus {
         }
     }
 
+    /** The startup picture (Minecraft.drawSplashScreen), already dark. */
+    public static java.awt.image.BufferedImage splashImage(java.io.InputStream in) throws java.io.IOException {
+        return javax.imageio.ImageIO.read(in);
+    }
+
     /** The window's title and the crow icon (Tint.tick recolours it to the accent later). */
     public static void window() {
         org.lwjgl.opengl.Display.setTitle("Corvid Client 1.8.9");

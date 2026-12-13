@@ -1189,6 +1189,17 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                             changes++;
                         }
                     }
+                } else if (m.name.equals("func_180510_a") && self.equals("net/minecraft/client/Minecraft")) {
+                    // modern189's dark Mojang screen turns black into white: Corvid's picture is read as it is drawn.
+                    for (AbstractInsnNode insn : m.instructions.toArray()) {
+                        if (insn instanceof MethodInsnNode && ((MethodInsnNode) insn).owner.equals("javax/imageio/ImageIO")
+                                && ((MethodInsnNode) insn).name.equals("read")
+                                && ((MethodInsnNode) insn).desc.equals("(Ljava/io/InputStream;)Ljava/awt/image/BufferedImage;")) {
+                            ((MethodInsnNode) insn).owner = "corvid/theme/Menus";
+                            ((MethodInsnNode) insn).name = "splashImage";
+                            changes++;
+                        }
+                    }
                 } else if (m.name.equals("start") && m.desc.equals("()V") && self.equals("net/minecraftforge/fml/client/SplashProgress")
                         && !"forge".equals(System.getProperty("corvid.splash"))) {
                     // No Forge loading screen: Minecraft's own one (Corvid's picture) shows while mods load.

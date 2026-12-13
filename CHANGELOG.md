@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.36
+
+### Fixed
+- The screen shown while the game starts was white instead of Corvid's black crow screen: modern189's dark Mojang screen filter, made for Mojang's white logo, turned Corvid's black background white. Corvid's startup picture is now read as it is drawn.
+
 ## 0.10.35
 
 ### Added
