@@ -118,6 +118,10 @@ pub fn jvm_flags(settings: &Settings, memory: crate::system::Memory) -> Vec<Stri
     flags
 }
 
+/// Corvid's own Discord application and CurseForge key, built in from secrets.env.
+pub const DISCORD_APP_ID: &str = match option_env!("CORVID_DISCORD_APP_ID") { Some(v) => v, None => "" };
+pub const CURSEFORGE_KEY: &str = match option_env!("CORVID_CURSEFORGE_KEY") { Some(v) => v, None => "" };
+
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -151,9 +155,7 @@ pub struct Settings {
     pub auto_update_launcher: bool,
     pub auto_update_game: bool,
     pub discord: bool,
-    pub discord_app_id: String,
     pub presence: crate::discord::Activity,
-    pub curseforge_api_key: String,
     pub servers: Vec<crate::servers::Server>,
     /// Before accounts: a single offline name, moved into `accounts` on load.
     #[serde(skip_serializing)]
@@ -189,9 +191,7 @@ impl Default for Settings {
             auto_update_launcher: true,
             auto_update_game: true,
             discord: true,
-            discord_app_id: option_env!("CORVID_DISCORD_APP_ID").unwrap_or_default().into(),
             presence: crate::discord::Activity::default(),
-            curseforge_api_key: option_env!("CORVID_CURSEFORGE_KEY").unwrap_or_default().into(),
             servers: crate::servers::defaults(),
             name: None,
             account: None,
@@ -207,13 +207,6 @@ impl Settings {
             settings.accounts.push(account);
         } else if let Some(name) = settings.name.take().filter(|n| !n.trim().is_empty()) {
             settings.accounts.push(Account::offline(name.trim()));
-        }
-        let built = Settings::default();
-        for (value, default) in [(&mut settings.discord_app_id, built.discord_app_id),
-                                 (&mut settings.curseforge_api_key, built.curseforge_api_key)] {
-            if value.trim().is_empty() {
-                *value = default;
-            }
         }
         settings
     }
@@ -275,7 +268,7 @@ pub fn start(home: &Home, java: &Path, plan: &Plan, settings: &Settings, account
         "-Dmodern189.launcher=rust".into(),
     ]);
     if settings.discord {
-        args.push(format!("-Dcorvid.discord.app={}", settings.discord_app_id.trim()));
+        args.push(format!("-Dcorvid.discord.app={}", DISCORD_APP_ID));
         args.push(format!("-Dcorvid.presence={}", serde_json::to_string(&settings.presence).unwrap_or_default()));
     } else {
         args.push("-Dcorvid.discord=off".into());

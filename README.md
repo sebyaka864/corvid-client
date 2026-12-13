@@ -1,7 +1,9 @@
 # Corvid Client
 
 A Minecraft 1.8.9 PvP client built on [modern189](https://github.com/sebyaka864/modern189) (Forge 1.8.9 on Java 25),
-with its own launcher. modern189 is the base and stays a plain base for mods; everything a PvP client adds lives here.
+with its own launcher. Website: https://sebyaka864.github.io/corvid-client/
+
+modern189 is the base and stays a plain base for mods; everything a PvP client adds lives here.
 
 ## Install
 

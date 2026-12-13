@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.10.69
+
+### Launcher
+- Settings → Advanced no longer has the CurseForge API key and Discord application ID fields: the launcher's own are built in.
+
+### Fixes
+- The theme setting "Theme Minecraft's buttons and sliders" was cut off; it is now "Theme buttons and sliders".
+
+### Site
+- Corvid has a website: https://sebyaka864.github.io/corvid-client/ (in `site/`, published by GitHub Pages on every push to it).
+
 ## 0.10.68
 
 ### Launcher

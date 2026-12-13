@@ -967,7 +967,7 @@ impl App {
     fn load_catalog(&mut self, ctx: &egui::Context, categories: bool) {
         let (catalog, ctx) = (self.catalog.clone(), ctx.clone());
         let (source, kind, query, sort, category, key) = (self.source, self.kind, self.query.clone(), self.sort,
-            self.category.clone(), self.settings.curseforge_api_key.clone());
+            self.category.clone(), launch::CURSEFORGE_KEY.to_string());
         {
             let mut c = catalog.lock().unwrap();
             c.loading = true;
@@ -1131,7 +1131,7 @@ impl App {
 
     fn install_hit(&mut self, ctx: &egui::Context, hit: browse::Hit) {
         let (catalog, ctx, home) = (self.catalog.clone(), ctx.clone(), self.home.clone());
-        let (source, kind, key) = (self.source, self.kind, self.settings.curseforge_api_key.clone());
+        let (source, kind, key) = (self.source, self.kind, launch::CURSEFORGE_KEY.to_string());
         catalog.lock().unwrap().message = Some(format!("{} …", hit.title));
         std::thread::spawn(move || {
             let text = match browse::install(&home, &net::agent(), source, kind, &hit.id, &key) {
@@ -1414,7 +1414,7 @@ impl App {
         });
         ui.add_space(6.0);
         ui.horizontal(|ui| {
-            let ready = !self.settings.discord_app_id.trim().is_empty();
+            let ready = !launch::DISCORD_APP_ID.is_empty();
             if ui.add_enabled(ready && self.presence_test.is_none(), egui::Button::new("Show in Discord for 15 s")).clicked() {
                 let (settings, ctx2) = (self.settings.clone(), ctx.clone());
                 let status = self.status.clone();
@@ -1423,7 +1423,7 @@ impl App {
                     let version = install::client_installed(&Home::locate()).unwrap_or_default();
                     let name = settings.account().map(|a| a.name.clone()).unwrap_or_else(|| "Steve".into());
                     let context = discord::Context { server: Some("mc.hypixel.net"), name: &name, version: &version };
-                    let text = match discord::Presence::start(&settings.discord_app_id, &settings.presence, &context) {
+                    let text = match discord::Presence::start(launch::DISCORD_APP_ID, &settings.presence, &context) {
                         Ok(presence) => {
                             std::thread::sleep(Duration::from_secs(15));
                             drop(presence);
@@ -1453,13 +1453,6 @@ impl App {
                 let found = java::found(&self.home).map(|(path, major)| format!("Java {major}: {}", path.display()))
                     .unwrap_or_else(|| "downloaded on first launch".into());
                 ui.add(egui::TextEdit::singleline(&mut self.settings.java_path).hint_text(found).desired_width(300.0));
-                ui.end_row();
-                ui.label("CurseForge API key");
-                ui.add(egui::TextEdit::singleline(&mut self.settings.curseforge_api_key).hint_text("console.curseforge.com")
-                    .password(true).desired_width(300.0));
-                ui.end_row();
-                ui.label("Discord application ID");
-                ui.add(egui::TextEdit::singleline(&mut self.settings.discord_app_id).hint_text("discord.com/developers").desired_width(300.0));
                 ui.end_row();
             });
         });
