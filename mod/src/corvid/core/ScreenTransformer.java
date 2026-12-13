@@ -119,7 +119,7 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             return signText(bytes);
         }
         if (transformedName.equals("net.minecraft.client.renderer.RenderGlobal")) {
-            bytes = chunkQueue(bytes);
+            bytes = layerLists(chunkQueue(bytes));
         }
         if (transformedName.equals("net.minecraft.client.renderer.entity.layers.LayerArmorBase")) {
             return visuals(armorLayer(bytes));
@@ -1795,6 +1795,55 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             }
         }
         return n;
+    }
+
+    /**
+     * RenderGlobal.renderBlockLayer: between its "filterempty" and "render_" profiler sections it goes over renderInfos to
+     * keep the sections with something in the layer. There renderInfos becomes ChunkSearch.layerInfos(renderInfos, layer):
+     * the same loop over only those sections (or the whole list when ChunkSearch has none for this frame).
+     */
+    private static byte[] layerLists(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, 0);
+            int changes = 0;
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (!m.name.equals("func_174977_a") || !m.desc.equals("(Lnet/minecraft/util/EnumWorldBlockLayer;DILnet/minecraft/entity/Entity;)I")) {
+                    continue;
+                }
+                boolean inside = false;
+                for (AbstractInsnNode insn : m.instructions.toArray()) {
+                    if (insn instanceof org.objectweb.asm.tree.LdcInsnNode) {
+                        Object c = ((org.objectweb.asm.tree.LdcInsnNode) insn).cst;
+                        if ("filterempty".equals(c)) {
+                            inside = true;
+                        } else if ("render_".equals(c)) {
+                            inside = false;
+                        }
+                    } else if (inside && insn.getOpcode() == GETFIELD && ((FieldInsnNode) insn).owner.equals(node.name)
+                            && ((FieldInsnNode) insn).name.equals("field_72755_R")) {
+                        InsnList call = new InsnList();
+                        call.add(new VarInsnNode(ALOAD, 1));
+                        call.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/ChunkSearch", "layerInfos",
+                                "(Ljava/util/List;Lnet/minecraft/util/EnumWorldBlockLayer;)Ljava/util/List;", false));
+                        m.instructions.insert(insn, call);
+                        changes++;
+                    }
+                }
+            }
+            if (changes == 0) {
+                System.out.println("[corvid] RenderGlobal.renderBlockLayer not as expected; every section looked at for each layer");
+                return bytes;
+            }
+            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            node.accept(writer);
+            System.out.println("[corvid] each block layer goes over only its own sections (" + changes + ")");
+            return writer.toByteArray();
+        } catch (Throwable t) {
+            System.out.println("[corvid] RenderGlobal.renderBlockLayer left as it was: " + t);
+            return bytes;
+        }
     }
 
     /** TileEntitySignRenderer.renderTileEntityAt: a line's split and formatted text come from corvid.feature.SignText. */

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.49
+
+### Performance
+- Each block layer (solid, cutout, translucent...) goes over only the sections that have something in it. Before, every frame went over every section in view once per layer to look for them: about 7% of the client thread in the recorded server profile. The section search makes these lists as it finds the sections, in the same order. If a section is rebuilt later in the frame, that frame goes over every section as before. The self-test compares the lists with the frame's sections on every checked frame: no difference.
+
 ## 0.10.48
 
 ### Added

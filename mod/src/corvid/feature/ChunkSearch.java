@@ -51,6 +51,20 @@ public final class ChunkSearch {
     private static boolean[] colOut = new boolean[0], chunkEntities = new boolean[0];
     private static int stamp;
 
+    /**
+     * The sections found this frame that have something in each block layer, in the same order as the list they were
+     * put in: RenderGlobal.renderBlockLayer goes over these instead of every section once per layer (see layerInfos).
+     */
+    @SuppressWarnings("unchecked")
+    private static final java.util.ArrayList<Object>[] LAYERS = new java.util.ArrayList[] {new java.util.ArrayList<Object>(),
+        new java.util.ArrayList<Object>(), new java.util.ArrayList<Object>(), new java.util.ArrayList<Object>()};
+    private static final net.minecraft.util.EnumWorldBlockLayer[] LAYER_VALUES = net.minecraft.util.EnumWorldBlockLayer.values();
+    private static List<?> layerOwner;
+    private static int layerSize;
+    /** A section was rebuilt after the lists were made (chunk uploads come after the search in a frame). */
+    private static volatile boolean layersStale = true;
+    public static volatile long layersServed, layerMismatch;
+
     private static Object indexedFrustum;
     private static int countX, countY, countZ;
     /** How many times the array had to be indexed by identity (0 when the layout is ViewFrustum's). */
@@ -75,6 +89,7 @@ public final class ChunkSearch {
         if (old == next) {
             return;
         }
+        layersStale = true;
         if (old == null || next == null) {
             REBUILT.add(c);
             return;
@@ -172,6 +187,7 @@ public final class ChunkSearch {
     public static void search(List infos, List entities, List tiles, ViewFrustum viewFrustum, int renderDistanceSq, Deque queue,
             BlockPos camera, ICamera view, int frame, boolean occlusion, boolean fog, int maxY) {
         try {
+            layerOwner = null;
             if (!enabled || queue.size() != 1 || !ready()) {
                 stable = 0;
                 REBUILT.clear();
@@ -216,8 +232,13 @@ public final class ChunkSearch {
             } else if (!REBUILT.isEmpty()) {
                 grow();
             }
-            fill(infos, entities, tiles, camera, view, frame, renderDistanceSq, fog);
+            boolean layeredFill = fill(infos, entities, tiles, camera, view, frame, renderDistanceSq, fog);
             filtered++;
+            if (layeredFill) {
+                layerOwner = infos;
+                layerSize = infos.size();
+                layersStale = false;
+            }
             if (check) {
                 compare(infos, seed, camera, view, frame, occlusion, fog, maxY, renderDistanceSq);
             }
@@ -445,9 +466,13 @@ public final class ChunkSearch {
 
     /** The found sections in view this frame, put in OptiFine's lists as its loop does; the first is the camera's own. */
     @SuppressWarnings({"rawtypes", "unchecked"})
-    private static void fill(List infos, List entities, List tiles, BlockPos camera, ICamera view, int frame, int renderDistanceSq,
+    private static boolean fill(List infos, List entities, List tiles, BlockPos camera, ICamera view, int frame, int renderDistanceSq,
             boolean fog) throws Throwable {
         float[][] p = planes(view);
+        boolean layered = infos.isEmpty() && LAYER_VALUES.length == LAYERS.length;
+        for (java.util.ArrayList<Object> l : LAYERS) {
+            l.clear();
+        }
         double vx = 0, vy = 0, vz = 0;
         if (p != null) {
             vx = H.X.getDouble(view);
@@ -488,6 +513,13 @@ public final class ChunkSearch {
             CompiledChunk compiled = c.compiledChunk;
             if (!compiled.isEmpty() || c.isNeedsUpdate()) {
                 infos.add(info);
+                if (layered) {
+                    for (int l = 0; l < LAYERS.length; l++) {
+                        if (!compiled.isLayerEmpty(LAYER_VALUES[l])) {
+                            LAYERS[l].add(info);
+                        }
+                    }
+                }
             }
             // A column's sections share one chunk: looked up once per frame.
             if (chunkSeen[col] != now) {
@@ -501,6 +533,20 @@ public final class ChunkSearch {
                 tiles.add(info);
             }
         }
+        return layered;
+    }
+
+    /**
+     * RenderGlobal.renderBlockLayer, where it filters the frame's sections by layer: the sections with something in this
+     * layer, when the lists are this frame's and no section was rebuilt since; else the whole list, as before.
+     */
+    @SuppressWarnings("rawtypes")
+    public static List layerInfos(List infos, net.minecraft.util.EnumWorldBlockLayer layer) {
+        if (infos == layerOwner && !layersStale && infos.size() == layerSize) {
+            layersServed++;
+            return LAYERS[layer.ordinal()];
+        }
+        return infos;
     }
 
     /** The view's planes when it is Minecraft's frustum with OptiFine's test switched on, else null (no quick test). */
@@ -590,5 +636,18 @@ public final class ChunkSearch {
             }
         }
         checkedFrames++;
+        if (layerOwner == infos && !layersStale) {
+            for (int l = 0; l < LAYERS.length; l++) {
+                java.util.List<Object> want = new java.util.ArrayList<Object>();
+                for (Object info : infos) {
+                    if (!((RenderChunk) H.INFO_CHUNK.invokeExact(info)).compiledChunk.isLayerEmpty(LAYER_VALUES[l])) {
+                        want.add(info);
+                    }
+                }
+                if (!want.equals(LAYERS[l])) {
+                    layerMismatch++;
+                }
+            }
+        }
     }
 }
