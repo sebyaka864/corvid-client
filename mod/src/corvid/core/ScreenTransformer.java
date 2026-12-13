@@ -65,6 +65,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (transformedName.equals("net.minecraft.entity.Entity")) {
             bytes = lightCache(bytes, "func_70070_b", "(F)I");
         }
+        if (transformedName.equals("net.minecraft.client.renderer.WorldVertexBufferUploader")) {
+            bytes = colourAfterDraw(bytes);
+        }
         if (transformedName.equals("net.minecraft.client.renderer.tileentity.TileEntityRendererDispatcher")) {
             bytes = lightCache(bytes, "func_180546_a", "(Lnet/minecraft/tileentity/TileEntity;FI)V");
         }
@@ -621,6 +624,44 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
     }
 
     /** ChunkRenderDispatcher.runChunkUploads starts with `finish = ChunkQueue.uploadDeadline(finish);`. */
+    /**
+     * WorldVertexBufferUploader.draw: OpenGL's colour is undefined after a draw with vertex colours, and NVIDIA leaves
+     * the last vertex's (the enchantment glint's purple) while GlStateManager still remembers white and skips the next
+     * color(1, 1, 1, 1): hearts and the XP bar came out purple. Its memory is cleared after each draw, as Minecraft
+     * itself does after drawing chunks (RenderGlobal.renderBlockLayer).
+     */
+    private static byte[] colourAfterDraw(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, 0);
+            int changed = 0;
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (!m.name.equals("func_181679_a") || !m.desc.equals("(Lnet/minecraft/client/renderer/WorldRenderer;)V")) {
+                    continue;
+                }
+                for (AbstractInsnNode insn : m.instructions.toArray()) {
+                    if (insn.getOpcode() == RETURN) {
+                        m.instructions.insertBefore(insn, new MethodInsnNode(INVOKESTATIC, "net/minecraft/client/renderer/GlStateManager",
+                                "func_179117_G", "()V", false));
+                        changed++;
+                    }
+                }
+            }
+            if (changed == 0) {
+                System.out.println("[corvid] WorldVertexBufferUploader.draw not found; colour memory kept");
+                return bytes;
+            }
+            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            node.accept(writer);
+            System.out.println("[corvid] colour memory cleared after draws (" + changed + ")");
+            return writer.toByteArray();
+        } catch (Throwable t) {
+            System.out.println("[corvid] WorldVertexBufferUploader colour left as it was: " + t);
+            return bytes;
+        }
+    }
+
     /** The method's World.getCombinedLight call goes through corvid.feature.LightCache. */
     private static byte[] lightCache(byte[] bytes, String name, String desc) {
         try {
