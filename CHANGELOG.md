@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.41
+
+### Fixed
+- A purple flash on the hearts and the experience bar: after any draw with per-vertex colours, OpenGL keeps the last vertex's colour as the current one (on NVIDIA), and the next thing drawn without its own colour picked it up. The colour is now reset after every Tessellator draw, as vanilla already did after terrain.
+
+### Performance
+- With OptiFine, the search for which chunk sections to draw (it ran on every frame the camera turned, so on every frame of a fight, and was the largest cost in the recorded profiles: up to 70% of the client thread at high render distance) is now done once per camera section and kept: each frame only checks which of the found sections are in view, with OptiFine's own tests. It is done again whenever a section is built or moved, and OptiFine's search runs as before until the world has settled. The self-test checks it against OptiFine's search frame by frame: 0 sections missing in 1565 frames.
 ## 0.10.40
 
 ### Performance

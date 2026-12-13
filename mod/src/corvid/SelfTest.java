@@ -104,6 +104,7 @@ final class SelfTest {
     private final double[] fps = new double[13];
     private int visibleHidden, shadowQuads;
     private final int[] turningScans = new int[4];
+    private final double[] searchFps = new double[2], searchCpu = new double[2];
     private final double[] turning = new double[4], turningCpu = new double[4], glint = new double[4], scenes = new double[4], lobby = new double[5], entityMs = new double[2], noFbo = new double[2];
     private String pictures = "";
 
@@ -886,15 +887,39 @@ final class SelfTest {
                 turningCpu[3] = cpuEnd();
                 turningScans[3] = corvid.feature.OptiFineCalls.maxScans;
                 turning[3] = fpsEnd();
-                Events.spin = 0;
                 corvid.feature.OptiFineCalls.maxCache = true;
                 result("turning", Failures.count == 0 && turningScans[2] * 10 < turningScans[1], String.format("camera turning every frame,"
                         + " 1.5 s each: highest section kept 50 ms %.0f and %.0f fps (%.0f and %.0f us of client thread CPU a frame,"
                         + " %d and %d chunk scans), OptiFine's scan on every frame %.0f and %.0f (%.0f and %.0f us, %d and %d scans)",
                         turning[0], turning[2], turningCpu[0], turningCpu[2], turningScans[0], turningScans[2], turning[1], turning[3],
                         turningCpu[1], turningCpu[3], turningScans[1], turningScans[3]));
+                corvid.feature.ChunkSearch.enabled = false;
+                fpsStart();
+                cpuStart();
                 break;
-            case 2540: {
+            case 2560:
+                searchFps[0] = fpsEnd();
+                searchCpu[0] = cpuEnd();
+                corvid.feature.ChunkSearch.enabled = true;
+                fpsStart();
+                cpuStart();
+                break;
+            case 2590:
+                searchFps[1] = fpsEnd();
+                searchCpu[1] = cpuEnd();
+                corvid.feature.ChunkSearch.check = true;
+                break;
+            case 2600: {
+                corvid.feature.ChunkSearch.check = false;
+                Events.spin = 0;
+                long checked = corvid.feature.ChunkSearch.checkedFrames, missing = corvid.feature.ChunkSearch.missing;
+                result("section-search", Failures.count == 0 && checked > 0 && missing == 0, String.format("camera turning every frame,"
+                        + " 1.5 s each: OptiFine's search %.0f fps (%.0f us of client thread CPU a frame), sections found once per camera"
+                        + " section %.0f fps (%.0f us), %d walks; %d frames checked against OptiFine's search, %d sections missing",
+                        searchFps[0], searchCpu[0], searchFps[1], searchCpu[1], corvid.feature.ChunkSearch.walks, checked, missing));
+                break;
+            }
+            case 2610: {
                 mc.displayGuiScreen(null);
                 boolean xaero = net.minecraftforge.fml.common.Loader.isModLoaded("XaeroMinimap");
                 result("hud-binds", corvid.HudCache.leaks == 0 && (!xaero || corvid.HudCache.redirects > 0), corvid.HudCache.leaks

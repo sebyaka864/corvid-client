@@ -50,6 +50,7 @@ public final class ChunkQueue {
 
     /** RenderChunk.setCompiledChunk: a chunk was built, so what can be seen may have changed. */
     public static void compiled() {
+        ChunkSearch.changed();
         COMPILED.set(true);
     }
 

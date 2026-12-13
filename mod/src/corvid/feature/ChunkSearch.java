@@ -1,0 +1,401 @@
+package corvid.feature;
+
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
+import java.util.Deque;
+import java.util.IdentityHashMap;
+import java.util.List;
+
+import net.minecraft.client.renderer.ViewFrustum;
+import net.minecraft.client.renderer.chunk.CompiledChunk;
+import net.minecraft.client.renderer.chunk.RenderChunk;
+import net.minecraft.client.renderer.culling.ICamera;
+import net.minecraft.util.BlockPos;
+import net.minecraft.util.EnumFacing;
+
+/**
+ * OptiFine's search for the sections to draw (RenderGlobal.setupTerrain) walks out from the camera's section through
+ * open sides, keeping only sections in view, and runs again on every frame the view turns: in a fight, every frame. The
+ * sections it reaches hang only on where the camera is, not where it looks, as long as the search does not stop at the
+ * edge of the view. So here the walk is done once per camera section without the view, through every way a section can
+ * be entered (which reaches every section OptiFine's walk can reach, from any view), and each frame only keeps those in
+ * view, in the order the walk found them, with OptiFine's own tests. Whenever a section is built or moved the walk is
+ * done again; until the camera's section and the world have stayed the same for a few frames, OptiFine searches as
+ * before. Hooked in at the start of OptiFine's loop (see ScreenTransformer#chunkSearch), which then finds the queue
+ * empty.
+ */
+public final class ChunkSearch {
+    /** Off: OptiFine's search on every frame (for the self-test's comparison). */
+    public static volatile boolean enabled = true;
+    /** Self-test: also run OptiFine's walk on frames drawn from here, and count sections it would draw that are missing. */
+    public static volatile boolean check;
+    public static volatile long checkedFrames, missing, walks, filtered;
+    /** Bumped whenever a section is built or moved (see ChunkQueue, ScreenTransformer#compiledHook). */
+    private static volatile int version;
+    private static final int STABLE_FRAMES = 3;
+    private static final EnumFacing[] FACINGS = EnumFacing.values();
+
+    private static boolean failed;
+
+    private static Object keyFrustum, keySeed;
+    private static int keySx, keySy, keySz, keyRsq, keyMaxY, keyVersion, stable;
+    private static boolean keyFlag, keyFog, cacheValid;
+    private static RenderChunk[] chunks = new RenderChunk[0];
+    private static int[] posX = new int[0], posY = new int[0], posZ = new int[0];
+    private static int count;
+
+    private static Object indexedFrustum;
+    private static IdentityHashMap<RenderChunk, Integer> index = new IdentityHashMap<RenderChunk, Integer>();
+    private static byte[] seen = new byte[0];
+    private static int[] queue = new int[0];
+
+    private ChunkSearch() {
+    }
+
+    public static void changed() {
+        version++;
+    }
+
+    private static boolean ready() {
+        return !failed && H.OK;
+    }
+
+    /** OptiFine's methods and the frustum's fields, as constants so the JIT calls them directly; OK false if missing. */
+    private static final class H {
+        static final boolean OK;
+        static final MethodHandle NEIGHBOUR, IN_FRUSTUM, RENDER_INFO, CHUNK, HAS_ENTITIES, INFO_CHUNK, NOT_OPPOSITE;
+        static final java.lang.reflect.Field HELPER, X, Y, Z, PLANES, DISABLED;
+
+        static {
+            boolean ok = false;
+            MethodHandle neighbour = null, inFrustum = null, renderInfo = null, chunk = null, hasEntities = null, infoChunk = null,
+                    notOpposite = null;
+            java.lang.reflect.Field helperField = null, x = null, y = null, z = null, planes = null, disabled = null;
+            try {
+                MethodHandles.Lookup lookup = MethodHandles.lookup();
+                Class<?> rc = RenderChunk.class, chunkClass = net.minecraft.world.chunk.Chunk.class;
+                neighbour = lookup.findVirtual(rc, "getRenderChunkNeighbour", MethodType.methodType(rc, EnumFacing.class));
+                inFrustum = lookup.findVirtual(rc, "isBoundingBoxInFrustum", MethodType.methodType(boolean.class, ICamera.class, int.class));
+                chunk = lookup.findVirtual(rc, "getChunk", MethodType.methodType(chunkClass));
+                Class<?> info = Class.forName("net.minecraft.client.renderer.RenderGlobal$ContainerLocalRenderInformation");
+                renderInfo = lookup.findVirtual(rc, "getRenderInfo", MethodType.methodType(info))
+                        .asType(MethodType.methodType(Object.class, rc));
+                hasEntities = lookup.findStatic(Class.forName("net.optifine.util.ChunkUtils"), "hasEntities",
+                        MethodType.methodType(boolean.class, chunkClass));
+                notOpposite = lookup.findStatic(Class.forName("net.optifine.render.ChunkVisibility"), "getFacingsNotOpposite",
+                        MethodType.methodType(EnumFacing[].class, int.class));
+                infoChunk = lookup.unreflectGetter(field(info, "field_178036_a", "renderChunk"))
+                        .asType(MethodType.methodType(RenderChunk.class, Object.class));
+                Class<?> frustum = net.minecraft.client.renderer.culling.Frustum.class;
+                helperField = field(frustum, "field_78552_a", "clippingHelper");
+                x = field(frustum, "field_78550_b", "xPosition");
+                y = field(frustum, "field_78551_c", "yPosition");
+                z = field(frustum, "field_78549_d", "zPosition");
+                Class<?> helper = net.minecraft.client.renderer.culling.ClippingHelper.class;
+                planes = field(helper, "field_78557_a", "frustum");
+                try {
+                    disabled = helper.getDeclaredField("disabled");
+                    disabled.setAccessible(true);
+                } catch (NoSuchFieldException e) {
+                    disabled = null;
+                }
+                ok = true;
+            } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+                System.out.println("[corvid] section search left to OptiFine: " + e);
+            }
+            OK = ok;
+            NEIGHBOUR = neighbour;
+            IN_FRUSTUM = inFrustum;
+            RENDER_INFO = renderInfo;
+            CHUNK = chunk;
+            HAS_ENTITIES = hasEntities;
+            INFO_CHUNK = infoChunk;
+            NOT_OPPOSITE = notOpposite;
+            HELPER = helperField;
+            X = x;
+            Y = y;
+            Z = z;
+            PLANES = planes;
+            DISABLED = disabled;
+        }
+    }
+
+    private static java.lang.reflect.Field field(Class<?> owner, String srg, String name) throws NoSuchFieldException {
+        java.lang.reflect.Field f;
+        try {
+            f = owner.getDeclaredField(srg);
+        } catch (NoSuchFieldException e) {
+            f = owner.getDeclaredField(name);
+        }
+        f.setAccessible(true);
+        return f;
+    }
+
+    /**
+     * Called where OptiFine's loop starts, with its queue holding the camera's section. When the sections are found
+     * here, the lists are filled as OptiFine's loop would and the queue emptied; otherwise nothing is touched.
+     */
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public static void search(List infos, List entities, List tiles, ViewFrustum viewFrustum, int renderDistanceSq, Deque queue,
+            BlockPos camera, ICamera view, int frame, boolean occlusion, boolean fog, int maxY) {
+        try {
+            if (!enabled || queue.size() != 1 || !ready()) {
+                stable = 0;
+                return;
+            }
+            RenderChunk seed = (RenderChunk) H.INFO_CHUNK.invokeExact(queue.peek());
+            int sx = camera.getX() >> 4, sy = camera.getY() >> 4, sz = camera.getZ() >> 4, v = version;
+            BlockPos at = seed.getPosition();
+            if (at.getX() >> 4 != sx || at.getY() >> 4 != sy || at.getZ() >> 4 != sz) {
+                // Seeded from somewhere else (the camera above or below the world): OptiFine's search.
+                stable = 0;
+                cacheValid = false;
+                return;
+            }
+            boolean same = seed == keySeed && viewFrustum == keyFrustum && sx == keySx && sy == keySy && sz == keySz
+                    && renderDistanceSq == keyRsq && maxY == keyMaxY && occlusion == keyFlag && fog == keyFog && v == keyVersion;
+            if (!same) {
+                keySeed = seed;
+                keyFrustum = viewFrustum;
+                keySx = sx;
+                keySy = sy;
+                keySz = sz;
+                keyRsq = renderDistanceSq;
+                keyMaxY = maxY;
+                keyFlag = occlusion;
+                keyFog = fog;
+                keyVersion = v;
+                cacheValid = false;
+                stable = 0;
+                return;
+            }
+            if (!cacheValid) {
+                if (++stable < STABLE_FRAMES) {
+                    return;
+                }
+                walk(viewFrustum, seed, sx, sz, renderDistanceSq, occlusion, fog, maxY);
+                cacheValid = true;
+                walks++;
+            }
+            fill(infos, entities, tiles, camera, view, frame, renderDistanceSq, fog);
+            filtered++;
+            if (check) {
+                compare(infos, seed, camera, view, frame, occlusion, fog, maxY, renderDistanceSq);
+            }
+            queue.clear();
+        } catch (Throwable t) {
+            failed = true;
+            System.out.println("[corvid] section search left to OptiFine: " + t);
+        }
+    }
+
+    /** Every section reachable from the seed, through any side it can be entered by, in the order first reached. */
+    private static void walk(ViewFrustum viewFrustum, RenderChunk seed, int sx, int sz, int renderDistanceSq, boolean occlusion,
+            boolean fog, int maxY) throws Throwable {
+        RenderChunk[] all = viewFrustum.renderChunks;
+        if (indexedFrustum != viewFrustum || index.size() != all.length) {
+            index = new IdentityHashMap<RenderChunk, Integer>(all.length * 2);
+            for (int i = 0; i < all.length; i++) {
+                index.put(all[i], i);
+            }
+            indexedFrustum = viewFrustum;
+        }
+        if (seen.length != all.length) {
+            seen = new byte[all.length];
+            queue = new int[all.length * 7];
+        } else {
+            java.util.Arrays.fill(seen, (byte) 0);
+        }
+        if (chunks.length < all.length) {
+            chunks = new RenderChunk[all.length];
+            posX = new int[all.length];
+            posY = new int[all.length];
+            posZ = new int[all.length];
+        }
+        // The camera may be anywhere in its section: distances are taken from the section's middle, with room to spare.
+        double reach = Math.sqrt(renderDistanceSq) + 12;
+        double reachSq = reach * reach;
+        int cx = sx * 16 + 8, cz = sz * 16 + 8;
+        count = 0;
+        Integer seedIndex = index.get(seed);
+        if (seedIndex == null) {
+            throw new IllegalStateException("camera section not in the view frustum");
+        }
+        BlockPos origin = seed.getPosition();
+        int ox = origin.getX(), oy = origin.getY(), oz = origin.getZ();
+        int head = 0, tail = 0;
+        seen[seedIndex] = (byte) 0x40;
+        add(seed);
+        queue[tail++] = seedIndex << 3 | 6;
+        while (head < tail) {
+            int state = queue[head++], at = state >>> 3, entered = state & 7;
+            RenderChunk from = all[at];
+            CompiledChunk compiled = from.compiledChunk;
+            BlockPos f = from.getPosition();
+            int rx = Integer.signum(f.getX() - ox), ry = Integer.signum(f.getY() - oy), rz = Integer.signum(f.getZ() - oz);
+            for (EnumFacing side : FACINGS) {
+                if (occlusion && entered != 6 && !compiled.isVisible(FACINGS[entered].getOpposite(), side)) {
+                    continue;
+                }
+                // OptiFine never steps back against a way already taken, so a path keeps each axis one way, and the
+                // ways taken are the signs of the section's offset from the camera's.
+                if (occlusion && (rx * side.getFrontOffsetX() < 0 || ry * side.getFrontOffsetY() < 0 || rz * side.getFrontOffsetZ() < 0)) {
+                    continue;
+                }
+                RenderChunk next = (RenderChunk) H.NEIGHBOUR.invokeExact(from, side);
+                if (next == null) {
+                    continue;
+                }
+                BlockPos p = next.getPosition();
+                if (p.getY() > maxY) {
+                    continue;
+                }
+                if (fog) {
+                    double dx = cx - p.getX(), dz = cz - p.getZ();
+                    if (dx * dx + dz * dz > reachSq) {
+                        continue;
+                    }
+                }
+                Integer i = index.get(next);
+                if (i == null) {
+                    continue;
+                }
+                int bit = 1 << side.ordinal(), was = seen[i];
+                if ((was & bit) != 0) {
+                    continue;
+                }
+                seen[i] = (byte) (was | bit);
+                if (was == 0) {
+                    add(next);
+                }
+                queue[tail++] = i << 3 | side.ordinal();
+            }
+        }
+    }
+
+    private static void add(RenderChunk c) {
+        BlockPos p = c.getPosition();
+        chunks[count] = c;
+        posX[count] = p.getX();
+        posY[count] = p.getY();
+        posZ[count] = p.getZ();
+        count++;
+    }
+
+    /** The found sections in view this frame, put in OptiFine's lists as its loop does; the first is the camera's own. */
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private static void fill(List infos, List entities, List tiles, BlockPos camera, ICamera view, int frame, int renderDistanceSq,
+            boolean fog) throws Throwable {
+        float[][] p = planes(view);
+        double vx = 0, vy = 0, vz = 0;
+        if (p != null) {
+            vx = H.X.getDouble(view);
+            vy = H.Y.getDouble(view);
+            vz = H.Z.getDouble(view);
+        }
+        int bx = camera.getX(), bz = camera.getZ();
+        for (int k = 0; k < count; k++) {
+            if (k > 0) {
+                if (fog) {
+                    int dx = bx - posX[k], dz = bz - posZ[k];
+                    if (dx * dx + dz * dz > renderDistanceSq) {
+                        continue;
+                    }
+                }
+                if (p != null && outside(p, posX[k] - vx, posY[k] - vy, posZ[k] - vz)) {
+                    continue;
+                }
+                if (!(boolean) H.IN_FRUSTUM.invokeExact(chunks[k], view, frame)) {
+                    continue;
+                }
+            }
+            RenderChunk c = chunks[k];
+            c.setFrameIndex(frame);
+            Object info = H.RENDER_INFO.invokeExact(c);
+            CompiledChunk compiled = c.compiledChunk;
+            if (!compiled.isEmpty() || c.isNeedsUpdate()) {
+                infos.add(info);
+            }
+            if ((boolean) H.HAS_ENTITIES.invokeExact((net.minecraft.world.chunk.Chunk) H.CHUNK.invokeExact(c))) {
+                entities.add(info);
+            }
+            if (compiled.getTileEntities().size() > 0) {
+                tiles.add(info);
+            }
+        }
+    }
+
+    /** The view's planes when it is Minecraft's frustum with OptiFine's test switched on, else null (no quick test). */
+    private static float[][] planes(ICamera view) throws IllegalAccessException {
+        if (view == null || view.getClass() != net.minecraft.client.renderer.culling.Frustum.class) {
+            return null;
+        }
+        Object helper = H.HELPER.get(view);
+        if (helper == null || H.DISABLED != null && H.DISABLED.getBoolean(helper)) {
+            return null;
+        }
+        return (float[][]) H.PLANES.get(helper);
+    }
+
+    /**
+     * True only when the section (a 16 block cube at x, y, z from the view's origin, taken a block larger) is wholly
+     * behind one plane: OptiFine's own test, run next, would say so too.
+     */
+    private static boolean outside(float[][] p, double x, double y, double z) {
+        double x0 = x - 1, y0 = y - 1, z0 = z - 1, x1 = x + 17, y1 = y + 17, z1 = z + 17;
+        // Only the four side planes: OptiFine's test passes a section whose 32 block parent is wholly inside them, even
+        // past the far plane.
+        for (int i = 0; i < 4; i++) {
+            float[] q = p[i];
+            double d = q[0] * (q[0] >= 0 ? x1 : x0) + q[1] * (q[1] >= 0 ? y1 : y0) + q[2] * (q[2] >= 0 ? z1 : z0) + q[3];
+            if (d < -0.01) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Self-test: OptiFine's walk for this frame, counting the sections it reaches that the lists here lack. */
+    @SuppressWarnings("rawtypes")
+    private static void compare(List infos, RenderChunk seed, BlockPos camera, ICamera view, int frame, boolean occlusion, boolean fog,
+            int maxY, int renderDistanceSq) throws Throwable {
+        java.util.Set<Object> drawn = java.util.Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
+        drawn.addAll(infos);
+        IdentityHashMap<RenderChunk, Integer> setFacing = new IdentityHashMap<RenderChunk, Integer>();
+        java.util.ArrayDeque<Object[]> walk = new java.util.ArrayDeque<Object[]>();
+        setFacing.put(seed, 0);
+        walk.add(new Object[] {seed, null, 0});
+        while (!walk.isEmpty()) {
+            Object[] at = walk.poll();
+            RenderChunk c = (RenderChunk) at[0];
+            EnumFacing entered = (EnumFacing) at[1];
+            int facings = (Integer) at[2];
+            CompiledChunk compiled = c.compiledChunk;
+            if ((!compiled.isEmpty() || c.isNeedsUpdate()) && !drawn.contains((Object) H.RENDER_INFO.invokeExact(c))) {
+                missing++;
+            }
+            EnumFacing[] sides = occlusion ? (EnumFacing[]) H.NOT_OPPOSITE.invokeExact(facings) : FACINGS;
+            for (EnumFacing side : sides) {
+                if (occlusion && entered != null && !compiled.isVisible(entered.getOpposite(), side)) {
+                    continue;
+                }
+                RenderChunk next = (RenderChunk) H.NEIGHBOUR.invokeExact(c, side);
+                if (next == null || next.getPosition().getY() > maxY || setFacing.containsKey(next)) {
+                    continue;
+                }
+                if (fog) {
+                    int dx = camera.getX() - next.getPosition().getX(), dz = camera.getZ() - next.getPosition().getZ();
+                    if (dx * dx + dz * dz > renderDistanceSq) {
+                        continue;
+                    }
+                }
+                setFacing.put(next, 0);
+                if ((boolean) H.IN_FRUSTUM.invokeExact(next, view, frame)) {
+                    walk.add(new Object[] {next, side, facings | 1 << side.ordinal()});
+                }
+            }
+        }
+        checkedFrames++;
+    }
+}

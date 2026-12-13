@@ -575,6 +575,7 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                     break;
                 }
                 changes += searchWhenBuilt(node, m);
+                changes += chunkSearch(node, m);
             }
             if (changes == 0) {
                 System.out.println("[corvid] RenderGlobal not as expected; the chunk update queue is copied every frame");
@@ -588,6 +589,89 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             System.out.println("[corvid] RenderGlobal chunk queue left as it was: " + t);
             return bytes;
         }
+    }
+
+    private static AbstractInsnNode real(AbstractInsnNode insn, boolean back) {
+        do {
+            insn = back ? insn.getPrevious() : insn.getNext();
+        } while (insn != null && insn.getOpcode() < 0);
+        return insn;
+    }
+
+    /**
+     * setupTerrain with OptiFine: corvid.feature.ChunkSearch is called where OptiFine's loop over the queue of sections
+     * starts, with the locals that loop uses (read off its own calls), so when it finds the sections the loop runs zero
+     * times. Without OptiFine, or anything unexpected, nothing is changed.
+     */
+    private static int chunkSearch(ClassNode node, MethodNode m) {
+        MethodInsnNode offset = null, notOpposite = null, fogOn = null, frustum = null;
+        for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+            if (!(insn instanceof MethodInsnNode)) {
+                continue;
+            }
+            MethodInsnNode call = (MethodInsnNode) insn;
+            if (call.name.equals("getRenderChunkOffset") && offset == null) {
+                offset = call;
+            } else if (call.name.equals("getFacingsNotOpposite") && call.owner.equals("net/optifine/render/ChunkVisibility")) {
+                notOpposite = call;
+            } else if (call.name.equals("isFogOn") && call.owner.equals("Config") && call.desc.equals("()Z")) {
+                fogOn = call;
+            } else if (call.name.equals("isBoundingBoxInFrustum") && offset != null && frustum == null) {
+                frustum = call;
+            }
+        }
+        if (offset == null || notOpposite == null || fogOn == null || frustum == null
+                || !offset.desc.equals("(Lnet/minecraft/util/BlockPos;Lnet/minecraft/client/renderer/chunk/RenderChunk;Lnet/minecraft/util/EnumFacing;ZI)Lnet/minecraft/client/renderer/chunk/RenderChunk;")) {
+            System.out.println("[corvid] no OptiFine section search in RenderGlobal; left as it is");
+            return 0;
+        }
+        AbstractInsnNode maxY = real(offset, true), fog = real(maxY, true), facing = real(fog, true), base = real(facing, true),
+                player = real(base, true);
+        AbstractInsnNode store = real(fogOn, false);
+        AbstractInsnNode infoField = real(notOpposite, true), info = real(infoField, true), jump = real(info, true), flag = real(jump, true);
+        AbstractInsnNode frame = real(frustum, true), camera = real(frame, true);
+        if (camera != null && camera.getOpcode() == CHECKCAST) {
+            camera = real(camera, true);
+        }
+        AbstractInsnNode queue = real(store, false);
+        if (maxY.getOpcode() != ILOAD || fog.getOpcode() != ILOAD || player.getOpcode() != ALOAD || store.getOpcode() != ISTORE
+                || ((VarInsnNode) store).var != ((VarInsnNode) fog).var || infoField.getOpcode() != GETFIELD || jump.getOpcode() != IFEQ
+                || flag.getOpcode() != ILOAD || frame.getOpcode() != ILOAD || camera == null || camera.getOpcode() != ALOAD
+                || queue == null || queue.getOpcode() != ALOAD || real(queue, false).getOpcode() != INVOKEINTERFACE
+                || !((MethodInsnNode) real(queue, false)).name.equals("isEmpty")) {
+            System.out.println("[corvid] OptiFine's section search not as expected; left as it is");
+            return 0;
+        }
+        String[][] fields = {{"field_72755_R", "Ljava/util/List;"}, {"renderInfosEntities", "Ljava/util/List;"},
+                {"renderInfosTileEntities", "Ljava/util/List;"}, {"field_175008_n", "Lnet/minecraft/client/renderer/ViewFrustum;"},
+                {"renderDistanceSq", "I"}};
+        InsnList list = new InsnList();
+        for (String[] f : fields) {
+            boolean found = false;
+            for (Object o : node.fields) {
+                org.objectweb.asm.tree.FieldNode fn = (org.objectweb.asm.tree.FieldNode) o;
+                found |= fn.name.equals(f[0]) && fn.desc.equals(f[1]) && (fn.access & ACC_STATIC) == 0;
+            }
+            if (!found) {
+                System.out.println("[corvid] RenderGlobal has no " + f[0] + "; section search left to OptiFine");
+                return 0;
+            }
+            list.add(new VarInsnNode(ALOAD, 0));
+            list.add(new FieldInsnNode(GETFIELD, node.name, f[0], f[1]));
+        }
+        list.add(new VarInsnNode(ALOAD, ((VarInsnNode) queue).var));
+        list.add(new VarInsnNode(ALOAD, ((VarInsnNode) player).var));
+        list.add(new VarInsnNode(ALOAD, ((VarInsnNode) camera).var));
+        list.add(new VarInsnNode(ILOAD, ((VarInsnNode) frame).var));
+        list.add(new VarInsnNode(ILOAD, ((VarInsnNode) flag).var));
+        list.add(new VarInsnNode(ILOAD, ((VarInsnNode) fog).var));
+        list.add(new VarInsnNode(ILOAD, ((VarInsnNode) maxY).var));
+        list.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/ChunkSearch", "search",
+                "(Ljava/util/List;Ljava/util/List;Ljava/util/List;Lnet/minecraft/client/renderer/ViewFrustum;ILjava/util/Deque;"
+                + "Lnet/minecraft/util/BlockPos;Lnet/minecraft/client/renderer/culling/ICamera;IZZI)V", false));
+        m.instructions.insert(store, list);
+        System.out.println("[corvid] sections found once per camera section, kept by view each frame");
+        return 1;
     }
 
     /**
@@ -736,6 +820,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                 MethodNode m = (MethodNode) o;
                 if (m.name.equals("func_178580_a") && m.desc.equals("(Lnet/minecraft/client/renderer/chunk/CompiledChunk;)V")) {
                     set = m;
+                } else if (m.name.equals("func_178576_a") && m.desc.equals("(Lnet/minecraft/util/BlockPos;)V")) {
+                    // setPosition: the section moved, so the sections found from the camera have to be looked for again.
+                    m.instructions.insert(new MethodInsnNode(INVOKESTATIC, "corvid/feature/ChunkSearch", "changed", "()V", false));
                 } else if (m.name.equals("<init>")) {
                     inits.add(m);
                 }
