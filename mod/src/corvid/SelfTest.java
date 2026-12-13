@@ -106,7 +106,7 @@ final class SelfTest {
     private final int[] turningScans = new int[4];
     private final double[] searchFps = new double[2], searchCpu = new double[2], regionFps = new double[2], fontFps = new double[2], identityFps = new double[2];
     private double bulkFps;
-    private final double[] npcFps = new double[3];
+    private final double[] npcFps = new double[3], borderFps = new double[2];
     private boolean fontBlur, fontHd;
     private final double[] turning = new double[4], turningCpu = new double[4], glint = new double[4], scenes = new double[4], lobby = new double[5], entityMs = new double[2], noFbo = new double[2];
     private String pictures = "";
@@ -1192,7 +1192,38 @@ final class SelfTest {
                         + " parts one by one %.0f fps, in one draw each %.0f fps (%d parts in %d draws)", npcFps[1], npcFps[2], parts, draws));
                 break;
             }
-            case 2992: {
+            case 2986: {
+                // A world border on every side, 150 blocks long walls in view as on Bed Wars maps, the nearest 12 blocks
+                // ahead over open ground; first drawn block by block.
+                net.minecraft.world.border.WorldBorder border = mc.theWorld.getWorldBorder();
+                border.setCenter(Math.floor(mc.thePlayer.posX), Math.floor(mc.thePlayer.posZ) - 138);
+                border.setTransition(300);
+                mc.thePlayer.rotationYaw = 180;
+                mc.thePlayer.rotationPitch = 0;
+                corvid.feature.BorderQuads.step = 1;
+                break;
+            }
+            case 2990:
+                screenshot("corvid-border-vanilla.png");
+                fpsStart();
+                break;
+            case 3020:
+                borderFps[0] = fpsEnd();
+                corvid.feature.BorderQuads.step = Double.POSITIVE_INFINITY;
+                break;
+            case 3022:
+                screenshot("corvid-border.png");
+                fpsStart();
+                break;
+            case 3052: {
+                borderFps[1] = fpsEnd();
+                mc.theWorld.getWorldBorder().setCenter(0, 0);
+                mc.theWorld.getWorldBorder().setTransition(6.0E7);
+                result("border-quads", Failures.count == 0, String.format("world border 12 blocks ahead, 1.5 s each: block by block"
+                        + " %.0f fps, one quad a wall %.0f fps; compare corvid-border-vanilla.png and corvid-border.png", borderFps[0], borderFps[1]));
+                break;
+            }
+            case 3060: {
                 mc.displayGuiScreen(null);
                 boolean xaero = net.minecraftforge.fml.common.Loader.isModLoaded("XaeroMinimap");
                 result("hud-binds", corvid.HudCache.leaks == 0 && (!xaero || corvid.HudCache.redirects > 0), corvid.HudCache.leaks

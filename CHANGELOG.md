@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.60
+
+### Performance
+- The world border (close by on Bed Wars maps) was built from one quad per block along every wall in view: thousands of vertices a frame, about 30% of the client thread in a real Bed Wars profile. Each wall is now one quad from end to end, with the same plane and the same texture coordinates (they run straight along the wall), so it looks the same. Self-test, border 12 blocks ahead, same run: 1709 fps block by block, 1849 fps with one quad a wall (+8%; more where the CPU is the limit).
+
 ## 0.10.59
 
 ### Performance

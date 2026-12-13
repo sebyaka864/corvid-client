@@ -103,6 +103,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (transformedName.equals("net.minecraft.client.renderer.OpenGlHelper")) {
             bytes = clientTexture(bytes);
         }
+        if (transformedName.equals("net.minecraft.client.renderer.RenderGlobal")) {
+            bytes = borderQuads(bytes);
+        }
         if (MODEL_BATCH.contains(transformedName)) {
             bytes = modelBatch(transformedName, bytes);
         }
@@ -1142,6 +1145,58 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             return bytes;
         } catch (Throwable t) {
             System.out.println("[corvid] OpenGlHelper client texture left as it was: " + t);
+            return bytes;
+        }
+    }
+
+    /**
+     * RenderGlobal.renderWorldBorder: in each wall's loop, the 1.0 in Math.min(1.0, end - z) and in z += 1.0 become
+     * corvid.feature.BorderQuads.step, so a wall is one quad instead of one a block. Only when all eight are found.
+     */
+    private static byte[] borderQuads(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, 0);
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (!is(m, "func_180449_a", "renderWorldBorder", "(Lnet/minecraft/entity/Entity;F)V")) {
+                    continue;
+                }
+                java.util.List<AbstractInsnNode> ones = new java.util.ArrayList<AbstractInsnNode>();
+                int widths = 0, steps = 0;
+                for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+                    if (insn.getOpcode() != DCONST_1) {
+                        continue;
+                    }
+                    AbstractInsnNode a = insn.getNext(), b = a == null ? null : a.getNext(), c = b == null ? null : b.getNext(),
+                            d = c == null ? null : c.getNext();
+                    AbstractInsnNode before = insn.getPrevious();
+                    if (a != null && b != null && c != null && d != null && a.getOpcode() == DLOAD && b.getOpcode() == DLOAD
+                            && c.getOpcode() == DSUB && d instanceof MethodInsnNode && ((MethodInsnNode) d).owner.equals("java/lang/Math")
+                            && ((MethodInsnNode) d).name.equals("min")) {
+                        ones.add(insn);
+                        widths++;
+                    } else if (before != null && before.getOpcode() == DLOAD && a != null && a.getOpcode() == DADD && b != null
+                            && b.getOpcode() == DSTORE && ((VarInsnNode) before).var == ((VarInsnNode) b).var) {
+                        ones.add(insn);
+                        steps++;
+                    }
+                }
+                if (widths != 4 || steps != 4) {
+                    System.out.println("[corvid] world border not as expected (" + widths + " widths, " + steps + " steps); drawn block by block");
+                    return bytes;
+                }
+                for (AbstractInsnNode insn : ones) {
+                    m.instructions.set(insn, new FieldInsnNode(GETSTATIC, "corvid/feature/BorderQuads", "step", "D"));
+                }
+                ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+                node.accept(writer);
+                System.out.println("[corvid] world border walls drawn as one quad each");
+                return writer.toByteArray();
+            }
+            return bytes;
+        } catch (Throwable t) {
+            System.out.println("[corvid] world border left as it was: " + t);
             return bytes;
         }
     }
