@@ -156,7 +156,7 @@ public final class TabList extends Module {
         }
         int nameW = 0, scoreW = 0, badgeW = 0;
         for (NetworkPlayerInfo info : list) {
-            nameW = Math.max(nameW, fr.getStringWidth(tab.getPlayerName(info)));
+            nameW = Math.max(nameW, fr.getStringWidth(tab.getPlayerName(info) + CorvidUsers.tabSuffix(info.getGameProfile().getId())));
             if (badgeW == 0 && CorvidUsers.tabBadge(info.getGameProfile().getId()) != null) {
                 badgeW = 9;
             }
@@ -209,7 +209,7 @@ public final class TabList extends Module {
             if (badgeW > 0) {
                 net.minecraft.util.ResourceLocation badge = CorvidUsers.tabBadge(profile.getId());
                 if (badge != null) {
-                    CorvidUsers.drawTab(badge, nameX, y);
+                    CorvidUsers.drawTab(badge, profile.getId(), nameX, y);
                 }
                 nameX += badgeW;
             }
@@ -220,6 +220,7 @@ public final class TabList extends Module {
                 name = EnumChatFormatting.getTextWithoutFormattingCodes(name);
                 color = highlightColor.color();
             }
+            name += CorvidUsers.tabSuffix(profile.getId());
             fr.drawString(spectator ? EnumChatFormatting.ITALIC + name : name, nameX, y, color, nameShadow.on());
             if (objective != null && !spectator) {
                 int from = nameX + nameW + 1, to = from + scoreCol;

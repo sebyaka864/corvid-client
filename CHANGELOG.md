@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.63
+
+### Changes
+- Corvid Users: each player's badge is in the colour of their own theme (the accent colour they picked), posted with their UUIDs and posted again when it changes; older posts without a colour show Corvid's red.
+- Developers get "(dev)" after their name, on name tags and in the tab list, next to the gold badge.
+
 ## 0.10.62
 
 ### New

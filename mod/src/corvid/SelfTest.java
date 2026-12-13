@@ -1233,7 +1233,7 @@ final class SelfTest {
                 String[] names = {"alonee", "CorvidFriend", "Stranger"};
                 java.util.UUID[] ids = {java.util.UUID.fromString("3f6a0e0c-dba4-4f95-8446-4fd124e13749"), java.util.UUID.randomUUID(),
                     java.util.UUID.randomUUID()};
-                corvid.feature.CorvidUsers.addForTest(ids[1]);
+                corvid.feature.CorvidUsers.addForTest(ids[1], 0x33AAFF);
                 for (int i = 0; i < 3; i++) {
                     net.minecraft.client.entity.EntityOtherPlayerMP npc = new net.minecraft.client.entity.EntityOtherPlayerMP(mc.theWorld,
                             new com.mojang.authlib.GameProfile(ids[i], names[i]));

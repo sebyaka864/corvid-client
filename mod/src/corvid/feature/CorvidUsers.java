@@ -25,9 +25,10 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.ResourceLocation;
 
 /**
- * A badge next to players who use Corvid, in the tab list and on name tags; Corvid's developers get a gold one. There is
- * no Corvid server: each client posts its account's UUIDs (Mojang's and the offline one for its name) to a public
- * ntfy.sh topic every few hours and reads the topic's last 12 hours. Developers are listed here, not taken from the topic.
+ * A badge next to players who use Corvid, in the tab list and on name tags, in the colour of their theme; Corvid's
+ * developers get a gold one and "(dev)" after their name. There is no Corvid server: each client posts its account's
+ * UUIDs (Mojang's and the offline one for its name) and its theme colour to a public ntfy.sh topic every few hours, or
+ * when the colour changes, and reads the topic's last 12 hours. Developers are listed here, not taken from the topic.
  */
 public final class CorvidUsers extends Module {
     private static final String TOPIC = "https://ntfy.sh/corvid-client-users-v1";
@@ -42,7 +43,9 @@ public final class CorvidUsers extends Module {
     private final Setting tab = add(Setting.bool("tab", "Badges in the tab list", true));
     private final Setting tags = add(Setting.bool("nametags", "Badges on name tags", true));
     private final Setting announce = add(Setting.bool("announce", "Let other Corvid players see you use Corvid", true));
-    private static volatile Set<UUID> users = Collections.emptySet();
+    /** Corvid's own accent, for users whose post has no colour. */
+    private static final int DEFAULT_COLOR = 0xFF2640;
+    private static volatile java.util.Map<UUID, Integer> users = Collections.emptyMap();
     private static Thread worker;
     /** Self-test: badges drawn, and whether a post to the test topic came back. */
     public static long tabBadges, tagBadges, devBadges;
@@ -68,13 +71,16 @@ public final class CorvidUsers extends Module {
 
     private static void run() {
         long announced = 0;
+        int announcedColor = -1;
         boolean logged = false;
         while (true) {
             try {
                 if (m().enabled()) {
-                    if (m().announce.on() && System.currentTimeMillis() - announced > ANNOUNCE_MS) {
-                        post(TOPIC, own());
+                    int color = ownColor();
+                    if (m().announce.on() && (System.currentTimeMillis() - announced > ANNOUNCE_MS || color != announcedColor)) {
+                        post(TOPIC, own() + String.format(" #%06x", color));
                         announced = System.currentTimeMillis();
+                        announcedColor = color;
                     }
                     users = read(TOPIC);
                 }
@@ -95,6 +101,11 @@ public final class CorvidUsers extends Module {
     private static String own() {
         com.mojang.authlib.GameProfile profile = mc.getSession().getProfile();
         return (profile.getId() == null ? "" : profile.getId() + " ") + offline(profile.getName());
+    }
+
+    /** Your theme's accent colour, as RGB. */
+    private static int ownColor() {
+        return corvid.Modules.theme.accentColor.argb() & 0xFFFFFF;
     }
 
     private static UUID offline(String name) {
@@ -122,8 +133,8 @@ public final class CorvidUsers extends Module {
         c.disconnect();
     }
 
-    /** The UUIDs posted to the topic in the last 12 hours; anything else in it is ignored. */
-    private static Set<UUID> read(String topic) throws java.io.IOException {
+    /** The UUIDs posted to the topic in the last 12 hours, with their colour (the newest post's); anything else is ignored. */
+    private static java.util.Map<UUID, Integer> read(String topic) throws java.io.IOException {
         HttpURLConnection c = open(topic + "/json?poll=1&since=12h");
         byte[] data;
         try (InputStream in = c.getInputStream()) {
@@ -134,16 +145,23 @@ public final class CorvidUsers extends Module {
             }
             data = buffer.toByteArray();
         }
-        Set<UUID> found = new HashSet<UUID>();
+        java.util.Map<UUID, Integer> found = new java.util.HashMap<UUID, Integer>();
         for (String line : new String(data, StandardCharsets.UTF_8).split("\n")) {
             try {
                 com.google.gson.JsonObject event = new com.google.gson.JsonParser().parse(line).getAsJsonObject();
                 if (!event.has("message") || !"message".equals(event.get("event").getAsString())) {
                     continue;
                 }
-                for (String word : event.get("message").getAsString().split(" ", 4)) {
+                String[] words = event.get("message").getAsString().split(" ", 4);
+                int color = DEFAULT_COLOR;
+                for (String word : words) {
+                    if (word.length() == 7 && word.charAt(0) == '#') {
+                        color = Integer.parseInt(word.substring(1), 16);
+                    }
+                }
+                for (String word : words) {
                     if (found.size() < MAX_USERS && word.length() == 36) {
-                        found.add(UUID.fromString(word));
+                        found.put(UUID.fromString(word), color);
                     }
                 }
             } catch (RuntimeException e) {
@@ -159,11 +177,11 @@ public final class CorvidUsers extends Module {
             try {
                 String topic = "https://ntfy.sh/corvid-client-selftest-v1";
                 UUID probe = UUID.randomUUID();
-                post(topic, probe.toString());
+                post(topic, probe + " #3355ff");
                 boolean found = false;
                 for (int i = 0; i < 5 && !found; i++) {
                     Thread.sleep(1000);
-                    found = read(topic).contains(probe);
+                    found = Integer.valueOf(0x3355ff).equals(read(topic).get(probe));
                 }
                 roundTrip = found;
             } catch (Exception e) {
@@ -175,11 +193,36 @@ public final class CorvidUsers extends Module {
         t.start();
     }
 
-    /** Self-test: counts the player as a Corvid user. */
-    public static void addForTest(UUID id) {
-        Set<UUID> s = new HashSet<UUID>(users);
-        s.add(id);
+    /** Self-test: counts the player as a Corvid user with this theme colour. */
+    public static void addForTest(UUID id, int color) {
+        java.util.Map<UUID, Integer> s = new java.util.HashMap<UUID, Integer>(users);
+        s.put(id, color);
         users = s;
+    }
+
+    public static boolean isDev(UUID id) {
+        return id != null && DEVS.contains(id);
+    }
+
+    /** The badge's colour: the player's theme (yours for you), white for the gold developer badge. */
+    private static int color(UUID id) {
+        if (isDev(id)) {
+            return 0xFFFFFF;
+        }
+        if (mc.thePlayer != null && id.equals(mc.thePlayer.getUniqueID())) {
+            return ownColor();
+        }
+        Integer c = users.get(id);
+        return c == null ? DEFAULT_COLOR : c;
+    }
+
+    private static void tint(int rgb) {
+        GlStateManager.color((rgb >> 16 & 0xFF) / 255f, (rgb >> 8 & 0xFF) / 255f, (rgb & 0xFF) / 255f, 1);
+    }
+
+    /** TabList: " (dev)" after a developer's name, or nothing. */
+    public static String tabSuffix(UUID id) {
+        return m().enabled() && m().tab.on() && isDev(id) ? " \u00a76(dev)" : "";
     }
 
     /** The badge for this player, or null: gold for a developer, Corvid's for a user (and for you). */
@@ -191,7 +234,7 @@ public final class CorvidUsers extends Module {
             return DEV;
         }
         boolean self = mc.thePlayer != null && id.equals(mc.thePlayer.getUniqueID());
-        return self || users.contains(id) ? USER : null;
+        return self || users.containsKey(id) ? USER : null;
     }
 
     /** TabList: the badge to draw in front of this player's name, or null (also when this is off). */
@@ -199,11 +242,12 @@ public final class CorvidUsers extends Module {
         return m().enabled() && m().tab.on() ? badge(id) : null;
     }
 
-    /** TabList: an 8 pixel badge at x, y. */
-    public static void drawTab(ResourceLocation badge, int x, int y) {
+    /** TabList: the player's 8 pixel badge at x, y. */
+    public static void drawTab(ResourceLocation badge, UUID id, int x, int y) {
         mc.getTextureManager().bindTexture(badge);
-        GlStateManager.color(1, 1, 1, 1);
+        tint(color(id));
         Gui.drawModalRectWithCustomSizedTexture(x, y, 0, 0, 8, 8, 8, 8);
+        GlStateManager.color(1, 1, 1, 1);
         tabBadges++;
         if (badge == DEV) {
             devBadges++;
@@ -212,7 +256,7 @@ public final class CorvidUsers extends Module {
 
     /**
      * Render.renderLivingLabel, for every name tag: a player's own tag (the one with their name) gets the badge left of
-     * its background, in the tag's plane as vanilla lays it out.
+     * its background, and a developer's "(dev)" right of it, in the tag's plane as vanilla lays it out.
      */
     public static void tag(Entity entity, String text, double x, double y, double z, int maxDistance) {
         if (!(entity instanceof EntityPlayer) || !m().enabled() || !m().tags.on() || !text.contains(entity.getName())) {
@@ -223,7 +267,7 @@ public final class CorvidUsers extends Module {
         if (badge == null || rm.livingPlayer == null || entity.getDistanceSqToEntity(rm.livingPlayer) > maxDistance * maxDistance) {
             return;
         }
-        int left = -mc.fontRendererObj.getStringWidth(text) / 2 - 11;
+        int half = mc.fontRendererObj.getStringWidth(text) / 2, left = -half - 11;
         float s = 0.016666668f * 1.6f;
         GlStateManager.pushMatrix();
         GlStateManager.translate(x, y + entity.height + 0.5, z);
@@ -235,7 +279,7 @@ public final class CorvidUsers extends Module {
         GlStateManager.enableBlend();
         GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
         GlStateManager.enableTexture2D();
-        GlStateManager.color(1, 1, 1, 1);
+        tint(color(entity.getUniqueID()));
         mc.getTextureManager().bindTexture(badge);
         WorldRenderer w = Tessellator.getInstance().getWorldRenderer();
         w.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX);
@@ -244,6 +288,16 @@ public final class CorvidUsers extends Module {
         w.pos(left + 9, 8, 0).tex(1, 1).endVertex();
         w.pos(left + 9, -1, 0).tex(1, 0).endVertex();
         Tessellator.getInstance().draw();
+        GlStateManager.color(1, 1, 1, 1);
+        if (badge == DEV) {
+            String dev = "(dev)";
+            int x0 = half + 2, x1 = x0 + mc.fontRendererObj.getStringWidth(dev) + 2;
+            GlStateManager.depthMask(false);
+            Gui.drawRect(x0, -1, x1, 8, 0x40000000);
+            GlStateManager.depthMask(true);
+            mc.fontRendererObj.drawString(dev, x0 + 1, 0, 0xFFFFAA00);
+            GlStateManager.enableBlend();
+        }
         GlStateManager.enableLighting();
         GlStateManager.disableBlend();
         GlStateManager.popMatrix();
