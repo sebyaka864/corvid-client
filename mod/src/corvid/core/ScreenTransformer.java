@@ -107,7 +107,7 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             return dataWatcher(bytes);
         }
         if (transformedName.equals("net.minecraft.client.renderer.entity.RendererLivingEntity")) {
-            return corpseNames(hitColor(bytes));
+            return displayNames(corpseNames(hitColor(bytes)));
         }
         if (transformedName.equals("net.minecraft.world.WorldServer") || transformedName.equals("net.minecraft.world.gen.ChunkProviderServer")) {
             return saveTicks(transformedName, bytes);
@@ -1182,6 +1182,45 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             return writer.toByteArray();
         } catch (Throwable t) {
             System.out.println("[corvid] " + transformedName + " left as it was: " + t);
+            return bytes;
+        }
+    }
+
+    /** RendererLivingEntity.renderName: entity.getDisplayName().getFormattedText() through DisplayNames, once a tick. */
+    private static byte[] displayNames(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, 0);
+            int changes = 0;
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (!m.name.equals("func_177067_a")) {
+                    continue;
+                }
+                for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+                    AbstractInsnNode next = insn.getNext();
+                    if (insn.getOpcode() == INVOKEVIRTUAL && ((MethodInsnNode) insn).name.equals("func_145748_c_")
+                            && ((MethodInsnNode) insn).desc.equals("()Lnet/minecraft/util/IChatComponent;")
+                            && next != null && next.getOpcode() == INVOKEINTERFACE && ((MethodInsnNode) next).name.equals("func_150254_d")) {
+                        MethodInsnNode call = new MethodInsnNode(INVOKESTATIC, "corvid/feature/DisplayNames", "formatted",
+                                "(Lnet/minecraft/entity/Entity;)Ljava/lang/String;", false);
+                        m.instructions.remove(next);
+                        m.instructions.set(insn, call);
+                        insn = call;
+                        changes++;
+                    }
+                }
+            }
+            if (changes == 0) {
+                System.out.println("[corvid] RendererLivingEntity.renderName not as expected; names over heads built every frame");
+                return bytes;
+            }
+            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            node.accept(writer);
+            System.out.println("[corvid] names over heads built once a tick (" + changes + ")");
+            return writer.toByteArray();
+        } catch (Throwable t) {
+            System.out.println("[corvid] RendererLivingEntity names left as they were: " + t);
             return bytes;
         }
     }

@@ -9,6 +9,7 @@ import net.minecraft.util.MathHelper;
 
 /** Hold (or toggle) the Perspective key to look around your player in third person while it keeps facing ahead. */
 public final class Perspective extends Module {
+    private final Setting key = add(Setting.key("key", "Perspective key", Keys.perspective));
     private final Setting toggle = add(Setting.bool("toggle", "Toggle perspective", false));
     private final Setting smooth = add(Setting.bool("smooth", "Smooth camera", false));
     private final Setting start = add(Setting.choice("start", "Perspective start", 0, "Back", "Front"));

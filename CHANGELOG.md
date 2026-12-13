@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.42
+
+### Added
+- Perspective: its key can be set from the module's own settings (the same key as in Controls).
+
+### Performance
+- The name over each player's and mob's head is built once per tick instead of every frame. For a player this was Forge's name event, the team prefix and suffix and a new NBT tag for the hover text, per player in view, per frame (about 2% of the frame in the recorded server profile). A changed name shows from the next tick (50 ms).
 ## 0.10.41
 
 ### Fixed

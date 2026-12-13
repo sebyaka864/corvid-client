@@ -781,6 +781,9 @@ final class SelfTest {
                         + " %.0f name tags in one batch), %.0f with vanilla name tags, %.0f without Entity Culling; worn heads' skins looked"
                         + " up off the client thread: %s; drawing the entities took %.2f ms a frame, %.2f with vanilla name tags", lobby[0], lobby[2],
                         lobby[4], lobby[3], lobby[1], corvid.feature.SkullProfiles.counts(), entityMs[0], entityMs[1]));
+                String name = corvid.feature.DisplayNames.formatted(mc.thePlayer);
+                result("display-names", corvid.feature.DisplayNames.reused > 0 && name.equals(mc.thePlayer.getDisplayName().getFormattedText()),
+                        corvid.feature.DisplayNames.reused + " names over heads reused within their tick, the player's \"" + name + "\" as vanilla");
                 scene(2);
                 // The game's framebuffers off, as with Use Framebuffers off or OptiFine's Fast Render.
                 mc.gameSettings.fboEnable = false;
