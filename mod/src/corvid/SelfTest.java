@@ -694,6 +694,7 @@ final class SelfTest {
             }
             case 740:
                 fpsStart();
+                GlCount.reset();
                 break;
             case 840:
             case 940:
@@ -701,6 +702,9 @@ final class SelfTest {
             case 1140: {
                 int n = (step - 840) / 100;
                 glint[n] = fpsEnd();
+                if (n == 0) {
+                    GlCount.dump("20 zombies in enchanted armour");
+                }
                 if (n == 3) {
                     Modules.visuals.fastGlint.set(0);
                     screenshot("corvid-glint.png");
@@ -758,9 +762,11 @@ final class SelfTest {
                 break;
             case 1600:
                 fpsStart();
+                GlCount.reset();
                 break;
             case 1700:
                 scenes[2] = fpsEnd();
+                GlCount.dump("the world, no mobs");
                 result("scenes", Failures.count == 0, String.format("5 s each: 100 dropped stacks %.0f fps (%.0f without"
                         + " Cached Item Models, %d models cached), 30 named mobs %.0f, nothing %.0f", scenes[0], scenes[3],
                         corvid.feature.ItemModelCache.size(), scenes[1], scenes[2]));
@@ -768,10 +774,12 @@ final class SelfTest {
                 break;
             case 1760:
                 fpsStart();
+                GlCount.reset();
                 corvid.feature.NameTags.entityNanos = corvid.feature.NameTags.entityFrames = 0;
                 break;
             case 1860:
                 lobby[0] = fpsEnd();
+                GlCount.dump("lobby, 1000 armour stands");
                 lobby[2] = corvid.feature.Culling.hiddenCount;
                 lobby[4] = corvid.feature.NameTags.lastTags;
                 entityMs[0] = corvid.feature.NameTags.entityNanos / 1e6 / Math.max(1, corvid.feature.NameTags.entityFrames);

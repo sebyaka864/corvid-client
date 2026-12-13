@@ -12,7 +12,8 @@ import net.minecraftforge.fml.relauncher.IFMLLoadingPlugin;
 public class CorvidPlugin implements IFMLLoadingPlugin {
     @Override
     public String[] getASMTransformerClass() {
-        return new String[] {"corvid.core.ScreenTransformer"};
+        return Boolean.getBoolean("corvid.glcount") ? new String[] {"corvid.core.ScreenTransformer", "corvid.core.GlCountTransformer"}
+                : new String[] {"corvid.core.ScreenTransformer"};
     }
 
     @Override

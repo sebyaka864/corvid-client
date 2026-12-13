@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.53
+
+### Fixes
+- Item Physics: dropped items now keep turning while they lie on the ground or float in water, as fast as vanilla items spin times the Rotate speed (0 keeps them still). Before, they only moved while falling.
+
+### Development
+- `-Dcorvid.glcount=true` counts every OpenGL call per call site during the self-test and logs the top ones a frame (empty world about 1,850, 20 armoured zombies about 4,800, a 1,000 armour stand lobby about 11,900).
+
 ## 0.10.52
 
 ### Performance
