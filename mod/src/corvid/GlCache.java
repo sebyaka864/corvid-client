@@ -10,6 +10,10 @@ import net.minecraft.client.renderer.GlStateManager;
  * Null when the fields cannot be read; callers then ask OpenGL.
  */
 public final class GlCache {
+    /** The unit OpenGlHelper.setClientActiveTexture last chose (-1: unknown); a call for the same unit is skipped. */
+    public static int clientTexture = -1;
+    public static long clientTextureSkipped;
+
     private static Field blendState, alphaState, colorState, blend, src, dst, srcAlpha, dstAlpha, alphaTest, func, ref, on,
             red, green, blue, alpha;
     private static boolean failed;

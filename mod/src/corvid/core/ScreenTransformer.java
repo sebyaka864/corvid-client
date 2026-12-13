@@ -100,6 +100,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (transformedName.equals("net.minecraft.client.entity.AbstractClientPlayer")) {
             bytes = playerInfoTick(bytes);
         }
+        if (transformedName.equals("net.minecraft.client.renderer.OpenGlHelper")) {
+            bytes = clientTexture(bytes);
+        }
         if (MODEL_BATCH.contains(transformedName)) {
             bytes = modelBatch(transformedName, bytes);
         }
@@ -1100,6 +1103,45 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             return bytes;
         } catch (Throwable t) {
             System.out.println("[corvid] AbstractClientPlayer left as it was: " + t);
+            return bytes;
+        }
+    }
+
+    /** OpenGlHelper.setClientActiveTexture: the only caller of glClientActiveTexture; a call for the unit already chosen returns. */
+    private static byte[] clientTexture(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, ClassReader.EXPAND_FRAMES);
+            String cache = "corvid/GlCache";
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (!is(m, "func_77472_b", "setClientActiveTexture", "(I)V")) {
+                    continue;
+                }
+                InsnList list = new InsnList();
+                LabelNode set = new LabelNode();
+                list.add(new VarInsnNode(ILOAD, 0));
+                list.add(new FieldInsnNode(GETSTATIC, cache, "clientTexture", "I"));
+                list.add(new JumpInsnNode(IF_ICMPNE, set));
+                list.add(new FieldInsnNode(GETSTATIC, cache, "clientTextureSkipped", "J"));
+                list.add(new InsnNode(LCONST_1));
+                list.add(new InsnNode(LADD));
+                list.add(new FieldInsnNode(PUTSTATIC, cache, "clientTextureSkipped", "J"));
+                list.add(new InsnNode(RETURN));
+                list.add(set);
+                list.add(new FrameNode(F_NEW, 1, new Object[] {INTEGER}, 0, new Object[0]));
+                list.add(new VarInsnNode(ILOAD, 0));
+                list.add(new FieldInsnNode(PUTSTATIC, cache, "clientTexture", "I"));
+                m.instructions.insert(list);
+                ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+                node.accept(writer);
+                System.out.println("[corvid] client texture unit remembered");
+                return writer.toByteArray();
+            }
+            System.out.println("[corvid] OpenGlHelper.setClientActiveTexture not found; unit set every call");
+            return bytes;
+        } catch (Throwable t) {
+            System.out.println("[corvid] OpenGlHelper client texture left as it was: " + t);
             return bytes;
         }
     }

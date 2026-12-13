@@ -1198,6 +1198,8 @@ final class SelfTest {
                 result("hud-binds", corvid.HudCache.leaks == 0 && (!xaero || corvid.HudCache.redirects > 0), corvid.HudCache.leaks
                         + " HUD pictures ended outside their framebuffer, " + corvid.HudCache.redirects + " binds back to the screen kept in the picture"
                         + (xaero ? " (Xaero's Minimap loaded)" : ""));
+                result("client-texture", corvid.GlCache.clientTextureSkipped > 0, String.format("%.1f glClientActiveTexture calls a frame skipped"
+                        + " (unit already chosen)", corvid.GlCache.clientTextureSkipped / (double) Math.max(1, Events.renderFrames)));
                 if (corvid.feature.SmoothColors.hits + corvid.feature.SmoothColors.misses > 0) {
                     result("smooth-colors", corvid.feature.SmoothColors.hits > 0, corvid.feature.SmoothColors.hits + " sky and fog colours reused, "
                             + corvid.feature.SmoothColors.misses + " worked out");

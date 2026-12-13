@@ -398,6 +398,7 @@ public final class Events {
         }
         renderFrames++;
         corvid.feature.ModelBatch.depth = 0;
+        corvid.GlCache.clientTexture = -1;
         if (Modules.perspective.enabled()) {
             Modules.perspective.frame();
         }
