@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.55
+
+### Performance
+- Resource packs with custom sky and fog colours (OptiFine colormaps): the colour, an average over the 7x7 columns around the camera, was worked out several times every frame. It is now kept for the rest of the world tick while the camera stays in the same block; in the self-test 708,916 of 714,390 lookups were reused.
+
 ## 0.10.54
 
 ### Interface

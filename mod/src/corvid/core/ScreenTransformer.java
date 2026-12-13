@@ -1627,6 +1627,8 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                         && self.equals("net/minecraft/world/biome/BiomeColorHelper")) {
                     m.instructions.insert(blend(0, 1, 2, "vanilla", m.desc));
                     changes++;
+                } else if (self.equals("net/optifine/CustomColors") && smoothColors(m) > 0) {
+                    changes++;
                 } else if (m.name.equals("getSmoothColorMultiplier") && self.equals("net/optifine/CustomColors")
                         && Type.getArgumentTypes(m.desc).length == 5 && Type.getReturnType(m.desc) == Type.INT_TYPE) {
                     m.instructions.insert(blend(1, 2, 3, "optifine", m.desc));
@@ -2186,6 +2188,21 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             System.out.println("[corvid] LoadingScreenRenderer left as it is: " + e);
             return bytes;
         }
+    }
+
+    /** CustomColors' sky, fog and under-fluid colours ask corvid.feature.SmoothColors instead of CustomColormap.getColorSmooth. */
+    private static int smoothColors(MethodNode m) {
+        int n = 0;
+        for (AbstractInsnNode insn : m.instructions.toArray()) {
+            if (insn.getOpcode() == INVOKEVIRTUAL && ((MethodInsnNode) insn).owner.equals("net/optifine/CustomColormap")
+                    && ((MethodInsnNode) insn).name.equals("getColorSmooth")
+                    && ((MethodInsnNode) insn).desc.equals("(Lnet/minecraft/world/IBlockAccess;DDDI)I")) {
+                m.instructions.set(insn, new MethodInsnNode(INVOKESTATIC, "corvid/feature/SmoothColors", "get",
+                        "(Ljava/lang/Object;Lnet/minecraft/world/IBlockAccess;DDDI)I", false));
+                n++;
+            }
+        }
+        return n;
     }
 
     /** Every read of the static field `names` goes through Menus.`method`, which may hand back Corvid's art. */
