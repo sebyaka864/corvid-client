@@ -1,0 +1,255 @@
+package corvid.feature;
+
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
+
+import org.lwjgl.opengl.GL11;
+
+import corvid.Module;
+import corvid.Setting;
+import net.minecraft.client.gui.Gui;
+import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.client.renderer.Tessellator;
+import net.minecraft.client.renderer.WorldRenderer;
+import net.minecraft.client.renderer.entity.RenderManager;
+import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.util.ResourceLocation;
+
+/**
+ * A badge next to players who use Corvid, in the tab list and on name tags; Corvid's developers get a gold one. There is
+ * no Corvid server: each client posts its account's UUIDs (Mojang's and the offline one for its name) to a public
+ * ntfy.sh topic every few hours and reads the topic's last 12 hours. Developers are listed here, not taken from the topic.
+ */
+public final class CorvidUsers extends Module {
+    private static final String TOPIC = "https://ntfy.sh/corvid-client-users-v1";
+    private static final ResourceLocation USER = new ResourceLocation("corvid", "textures/gui/badge_user.png");
+    private static final ResourceLocation DEV = new ResourceLocation("corvid", "textures/gui/badge_dev.png");
+    /** alonee: Mojang's UUID and the offline one (offline servers give the name's, which anyone named so gets). */
+    private static final Set<UUID> DEVS = new HashSet<UUID>(java.util.Arrays.asList(UUID.fromString("3f6a0e0c-dba4-4f95-8446-4fd124e13749"),
+            offline("alonee")));
+    private static final long POLL_MS = 5 * 60_000L, ANNOUNCE_MS = 6 * 3_600_000L;
+    private static final int MAX_USERS = 20000, MAX_BYTES = 4 << 20;
+
+    private final Setting tab = add(Setting.bool("tab", "Badges in the tab list", true));
+    private final Setting tags = add(Setting.bool("nametags", "Badges on name tags", true));
+    private final Setting announce = add(Setting.bool("announce", "Let other Corvid players see you use Corvid", true));
+    private static volatile Set<UUID> users = Collections.emptySet();
+    private static Thread worker;
+    /** Self-test: badges drawn, and whether a post to the test topic came back. */
+    public static long tabBadges, tagBadges, devBadges;
+    public static volatile Boolean roundTrip;
+
+    public CorvidUsers() {
+        super("corvidusers", "Corvid Users", "A badge on players who use Corvid (tab list and name tags), gold for developers", true);
+        category = "Visual";
+    }
+
+    @Override
+    public void tick() {
+        if (worker == null) {
+            worker = new Thread(CorvidUsers::run, "Corvid users");
+            worker.setDaemon(true);
+            worker.start();
+        }
+    }
+
+    private static CorvidUsers m() {
+        return corvid.Modules.corvidUsers;
+    }
+
+    private static void run() {
+        long announced = 0;
+        boolean logged = false;
+        while (true) {
+            try {
+                if (m().enabled()) {
+                    if (m().announce.on() && System.currentTimeMillis() - announced > ANNOUNCE_MS) {
+                        post(TOPIC, own());
+                        announced = System.currentTimeMillis();
+                    }
+                    users = read(TOPIC);
+                }
+            } catch (Exception e) {
+                if (!logged) {
+                    System.out.println("[corvid] Corvid users not reached: " + e);
+                    logged = true;
+                }
+            }
+            try {
+                Thread.sleep(POLL_MS);
+            } catch (InterruptedException e) {
+                return;
+            }
+        }
+    }
+
+    private static String own() {
+        com.mojang.authlib.GameProfile profile = mc.getSession().getProfile();
+        return (profile.getId() == null ? "" : profile.getId() + " ") + offline(profile.getName());
+    }
+
+    private static UUID offline(String name) {
+        return UUID.nameUUIDFromBytes(("OfflinePlayer:" + name).getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static HttpURLConnection open(String url) throws java.io.IOException {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        c.setConnectTimeout(10_000);
+        c.setReadTimeout(15_000);
+        c.setRequestProperty("User-Agent", "Corvid");
+        return c;
+    }
+
+    private static void post(String topic, String body) throws java.io.IOException {
+        HttpURLConnection c = open(topic);
+        c.setRequestMethod("POST");
+        c.setDoOutput(true);
+        try (OutputStream out = c.getOutputStream()) {
+            out.write(body.getBytes(StandardCharsets.UTF_8));
+        }
+        if (c.getResponseCode() != 200) {
+            throw new java.io.IOException("post answered " + c.getResponseCode());
+        }
+        c.disconnect();
+    }
+
+    /** The UUIDs posted to the topic in the last 12 hours; anything else in it is ignored. */
+    private static Set<UUID> read(String topic) throws java.io.IOException {
+        HttpURLConnection c = open(topic + "/json?poll=1&since=12h");
+        byte[] data;
+        try (InputStream in = c.getInputStream()) {
+            java.io.ByteArrayOutputStream buffer = new java.io.ByteArrayOutputStream();
+            byte[] chunk = new byte[8192];
+            for (int n; (n = in.read(chunk)) > 0 && buffer.size() < MAX_BYTES;) {
+                buffer.write(chunk, 0, n);
+            }
+            data = buffer.toByteArray();
+        }
+        Set<UUID> found = new HashSet<UUID>();
+        for (String line : new String(data, StandardCharsets.UTF_8).split("\n")) {
+            try {
+                com.google.gson.JsonObject event = new com.google.gson.JsonParser().parse(line).getAsJsonObject();
+                if (!event.has("message") || !"message".equals(event.get("event").getAsString())) {
+                    continue;
+                }
+                for (String word : event.get("message").getAsString().split(" ", 4)) {
+                    if (found.size() < MAX_USERS && word.length() == 36) {
+                        found.add(UUID.fromString(word));
+                    }
+                }
+            } catch (RuntimeException e) {
+                // Not a message of ours.
+            }
+        }
+        return found;
+    }
+
+    /** Self-test: posts a made-up UUID to a test topic and looks for it there. */
+    public static void testRoundTrip() {
+        Thread t = new Thread(() -> {
+            try {
+                String topic = "https://ntfy.sh/corvid-client-selftest-v1";
+                UUID probe = UUID.randomUUID();
+                post(topic, probe.toString());
+                boolean found = false;
+                for (int i = 0; i < 5 && !found; i++) {
+                    Thread.sleep(1000);
+                    found = read(topic).contains(probe);
+                }
+                roundTrip = found;
+            } catch (Exception e) {
+                System.out.println("[corvid] Corvid users test topic not reached: " + e);
+                roundTrip = false;
+            }
+        }, "Corvid users test");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    /** Self-test: counts the player as a Corvid user. */
+    public static void addForTest(UUID id) {
+        Set<UUID> s = new HashSet<UUID>(users);
+        s.add(id);
+        users = s;
+    }
+
+    /** The badge for this player, or null: gold for a developer, Corvid's for a user (and for you). */
+    public static ResourceLocation badge(UUID id) {
+        if (id == null) {
+            return null;
+        }
+        if (DEVS.contains(id)) {
+            return DEV;
+        }
+        boolean self = mc.thePlayer != null && id.equals(mc.thePlayer.getUniqueID());
+        return self || users.contains(id) ? USER : null;
+    }
+
+    /** TabList: the badge to draw in front of this player's name, or null (also when this is off). */
+    public static ResourceLocation tabBadge(UUID id) {
+        return m().enabled() && m().tab.on() ? badge(id) : null;
+    }
+
+    /** TabList: an 8 pixel badge at x, y. */
+    public static void drawTab(ResourceLocation badge, int x, int y) {
+        mc.getTextureManager().bindTexture(badge);
+        GlStateManager.color(1, 1, 1, 1);
+        Gui.drawModalRectWithCustomSizedTexture(x, y, 0, 0, 8, 8, 8, 8);
+        tabBadges++;
+        if (badge == DEV) {
+            devBadges++;
+        }
+    }
+
+    /**
+     * Render.renderLivingLabel, for every name tag: a player's own tag (the one with their name) gets the badge left of
+     * its background, in the tag's plane as vanilla lays it out.
+     */
+    public static void tag(Entity entity, String text, double x, double y, double z, int maxDistance) {
+        if (!(entity instanceof EntityPlayer) || !m().enabled() || !m().tags.on() || !text.contains(entity.getName())) {
+            return;
+        }
+        ResourceLocation badge = badge(entity.getUniqueID());
+        RenderManager rm = mc.getRenderManager();
+        if (badge == null || rm.livingPlayer == null || entity.getDistanceSqToEntity(rm.livingPlayer) > maxDistance * maxDistance) {
+            return;
+        }
+        int left = -mc.fontRendererObj.getStringWidth(text) / 2 - 11;
+        float s = 0.016666668f * 1.6f;
+        GlStateManager.pushMatrix();
+        GlStateManager.translate(x, y + entity.height + 0.5, z);
+        GL11.glNormal3f(0, 1, 0);
+        GlStateManager.rotate(-rm.playerViewY, 0, 1, 0);
+        GlStateManager.rotate(rm.playerViewX, 1, 0, 0);
+        GlStateManager.scale(-s, -s, s);
+        GlStateManager.disableLighting();
+        GlStateManager.enableBlend();
+        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+        GlStateManager.enableTexture2D();
+        GlStateManager.color(1, 1, 1, 1);
+        mc.getTextureManager().bindTexture(badge);
+        WorldRenderer w = Tessellator.getInstance().getWorldRenderer();
+        w.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX);
+        w.pos(left, -1, 0).tex(0, 0).endVertex();
+        w.pos(left, 8, 0).tex(0, 1).endVertex();
+        w.pos(left + 9, 8, 0).tex(1, 1).endVertex();
+        w.pos(left + 9, -1, 0).tex(1, 0).endVertex();
+        Tessellator.getInstance().draw();
+        GlStateManager.enableLighting();
+        GlStateManager.disableBlend();
+        GlStateManager.popMatrix();
+        tagBadges++;
+        if (badge == DEV) {
+            devBadges++;
+        }
+    }
+}

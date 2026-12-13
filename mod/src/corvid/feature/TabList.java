@@ -154,9 +154,12 @@ public final class TabList extends Module {
                 }
             }
         }
-        int nameW = 0, scoreW = 0;
+        int nameW = 0, scoreW = 0, badgeW = 0;
         for (NetworkPlayerInfo info : list) {
             nameW = Math.max(nameW, fr.getStringWidth(tab.getPlayerName(info)));
+            if (badgeW == 0 && CorvidUsers.tabBadge(info.getGameProfile().getId()) != null) {
+                badgeW = 9;
+            }
             if (objective != null && objective.getRenderType() != IScoreObjectiveCriteria.EnumRenderType.HEARTS) {
                 scoreW = Math.max(scoreW, fr.getStringWidth(" " + scoreboard.getValueFromObjective(info.getGameProfile().getName(), objective).getScorePoints()));
             }
@@ -170,7 +173,7 @@ public final class TabList extends Module {
         boolean heads = (mc.isIntegratedServerRunning() || mc.getNetHandler().getNetworkManager().getIsencrypted()) && !noHeads.on();
         int scoreCol = objective == null ? 0 : objective.getRenderType() == IScoreObjectiveCriteria.EnumRenderType.HEARTS ? 90 : scoreW;
         int pingW = hidePing.on() ? 0 : numbers.on() ? fr.getStringWidth("999ms") + 2 : 10;
-        int colW = Math.min(cols * ((heads ? 9 : 0) + nameW + scoreCol + 3 + pingW), width - 50) / cols;
+        int colW = Math.min(cols * ((heads ? 9 : 0) + badgeW + nameW + scoreCol + 3 + pingW), width - 50) / cols;
         int left = width / 2 - (colW * cols + (cols - 1) * 5) / 2, top = 10, boxW = colW * cols + (cols - 1) * 5;
         List<String> header = lines(noHeader.on() ? null : (IChatComponent) headerField.get(tab), width);
         List<String> footer = lines(noFooter.on() ? null : (IChatComponent) footerField.get(tab), width);
@@ -202,6 +205,13 @@ public final class TabList extends Module {
             if (heads) {
                 head(info, profile, x, y);
                 nameX += 9;
+            }
+            if (badgeW > 0) {
+                net.minecraft.util.ResourceLocation badge = CorvidUsers.tabBadge(profile.getId());
+                if (badge != null) {
+                    CorvidUsers.drawTab(badge, nameX, y);
+                }
+                nameX += badgeW;
             }
             String name = tab.getPlayerName(info);
             boolean spectator = info.getGameType() == WorldSettings.GameType.SPECTATOR;

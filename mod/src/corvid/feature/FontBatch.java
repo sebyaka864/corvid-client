@@ -41,8 +41,12 @@ public final class FontBatch {
         active = false;
     }
 
-    /** FontRenderer.bindTexture, before it binds: letters of another picture wait for nothing. */
+    /**
+     * FontRenderer.bindTexture (and loadGlyphTexture's, for unicode letters), before it binds: letters of another picture
+     * wait for nothing. Corvid's font goes first too, as it binds its own picture to draw.
+     */
     public static void texture(Object location) {
+        HdFont.flushLetters();
         if (location != texture) {
             flush();
             texture = location;
@@ -114,15 +118,19 @@ public final class FontBatch {
         letters++;
     }
 
-    /** Draws the letters collected, then gives OpenGL back the colour GlStateManager thinks is set. */
+    /** Draws the letters collected, then sets again the colour GlStateManager had. */
     public static void flush() {
         if (!pending) {
             return;
         }
         pending = false;
+        // The draw makes GlStateManager forget the colour (resetColor): taken before, set again after.
+        int c = corvid.GlCache.color();
+        boolean known = corvid.GlCache.knowsColor();
         BATCH.draw();
         draws++;
-        int c = corvid.GlCache.color();
-        GL11.glColor4f((c >> 16 & 0xFF) / 255f, (c >> 8 & 0xFF) / 255f, (c & 0xFF) / 255f, (c >>> 24) / 255f);
+        if (known) {
+            GlStateManager.color((c >> 16 & 0xFF) / 255f, (c >> 8 & 0xFF) / 255f, (c & 0xFF) / 255f, (c >>> 24) / 255f);
+        }
     }
 }

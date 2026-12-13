@@ -123,6 +123,7 @@ public final class Modules {
     public static final ChatCopy chatCopy = new ChatCopy();
     public static final Scoreboard scoreboard = new Scoreboard();
     public static final TabList tabList = new TabList();
+    public static final corvid.feature.CorvidUsers corvidUsers = new corvid.feature.CorvidUsers();
     public static final OldAnimations oldAnimations = new OldAnimations();
     public static final RoundedChat roundedChat = new RoundedChat();
     public static final ChatAnimations chatAnimations = new ChatAnimations();
@@ -148,7 +149,7 @@ public final class Modules {
             new MemoryHud(), new ItemCounterHud(), new CompassHud(), new InventoryHud(), new BowHud(), new SaturationHud(),
             new SessionHud(), stopwatch, new DayHud(), new PackHud(), new BlockInfoHud(), new PlayerCountHud(),
             new HealthHud(), new CustomTextHud(), new LightLevelHud(), new EntityCountHud(), frameGraph, hitSounds, fog, ownNametag,
-            soundFilter, friends, reconnect, new DurabilityWarning(), foodTooltip, scoreboard, tabList, lowFire, bossBar,
+            soundFilter, friends, reconnect, new DurabilityWarning(), foodTooltip, scoreboard, tabList, corvidUsers, lowFire, bossBar,
             new Cape(), new HideAchievements(),
             toggleSprint, oldAnimations, hdFont, zoom, staticFov, crosshair, outline, particles, hitColor, hitboxes, itemPhysics, perspective, animations, debugMenu, theme, menuBlur, motionBlur, fullbright,
             cleanScreen, damageTint, tntTimer, time, weather, chat,

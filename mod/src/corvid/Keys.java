@@ -31,12 +31,43 @@ public final class Keys {
     private Keys() {
     }
 
+    /** Keys whose saved choice was put back at start (they were still at their default), for the self-test. */
+    public static int restored;
+
     static void register() {
-        ClientRegistry.registerKeyBinding(menu);
-        ClientRegistry.registerKeyBinding(zoom);
-        ClientRegistry.registerKeyBinding(hudEditor);
-        for (KeyBinding key : new KeyBinding[] {stopwatch, addWaypoint, removeWaypoint, toggleChat, shareCoordinates, fullbright, profile, debugMenu, perspective, toggleSprint, toggleSneak, flyBoost}) {
+        KeyBinding[] all = {menu, zoom, hudEditor, stopwatch, addWaypoint, removeWaypoint, toggleChat, shareCoordinates, fullbright, profile,
+            debugMenu, perspective, toggleSprint, toggleSneak, flyBoost};
+        for (KeyBinding key : all) {
             ClientRegistry.registerKeyBinding(key);
+        }
+        loadSaved(all);
+    }
+
+    /**
+     * options.txt was read before these keys existed, so they start at their defaults and the game would save those over
+     * your choice when it closes: their lines are read here.
+     */
+    private static void loadSaved(KeyBinding[] keys) {
+        java.io.File file = new java.io.File(Minecraft.getMinecraft().mcDataDir, "options.txt");
+        if (!file.isFile()) {
+            return;
+        }
+        try {
+            for (String line : java.nio.file.Files.readAllLines(file.toPath(), java.nio.charset.StandardCharsets.ISO_8859_1)) {
+                for (KeyBinding key : keys) {
+                    String prefix = "key_" + key.getKeyDescription() + ":";
+                    if (line.startsWith(prefix)) {
+                        int code = Integer.parseInt(line.substring(prefix.length()).trim());
+                        if (code != key.getKeyCode()) {
+                            key.setKeyCode(code);
+                            restored++;
+                        }
+                    }
+                }
+            }
+            KeyBinding.resetKeyBindingArrayAndHash();
+        } catch (java.io.IOException | NumberFormatException e) {
+            System.out.println("[corvid] saved keys not read: " + e);
         }
     }
 

@@ -227,7 +227,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                     m.instructions.insert(begin);
                     changes++;
                 }
-                if (font && (m.name.equals("func_78266_a") && m.desc.equals("(IZ)F") || m.name.equals("func_78277_a") && m.desc.equals("(CZ)F"))) {
+                // loadGlyphTexture binds the unicode page renderUnicodeChar draws from: FontBatch must see that bind too.
+                if (font && (m.name.equals("func_78266_a") && m.desc.equals("(IZ)F") || m.name.equals("func_78277_a") && m.desc.equals("(CZ)F")
+                        || m.name.equals("func_78257_a") && m.desc.equals("(I)V"))) {
                     changes += fontBatch(m);
                 }
                 if (font && (m.name.equals("func_78255_a") && m.desc.equals("(Ljava/lang/String;Z)V") || m.name.equals("doDraw") && m.desc.equals("(F)V"))) {

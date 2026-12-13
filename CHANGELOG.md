@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.10.62
+
+### New
+- Corvid Users (Visual, on by default): a badge next to players who use Corvid, in the tab list and on name tags; Corvid's developers get a gold one. There is no Corvid server: each client posts its account's UUIDs to a public ntfy.sh topic every 6 hours and reads the last 12 hours every 5 minutes. "Let other Corvid players see you use Corvid" turns the posting off.
+
+### Fixes
+- Sidebars with symbols like ✔ and ✘ (Bed Wars team rows on BlocksMC, Gamster and others) showed random symbols and a stray §. A unicode letter's picture was bound where the batched font did not see it, so the row's letters were drawn from the wrong picture; and drawing Corvid's font letters made Minecraft forget the text colour, so those symbols came out white. Both fixed; the self-test draws such a sidebar with and without batching and they match.
+- Corvid's keys (toggle sprint, perspective, zoom, waypoints...) went back to their defaults after a restart: options.txt is read before Corvid's keys exist, and the game then saved the defaults over your choice when it closed. They are now read from options.txt when Corvid adds them.
+
 ## 0.10.61
 
 ### Fixes (diagnostics)

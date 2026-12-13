@@ -273,6 +273,8 @@ final class SelfTest {
             }
         }
         result("controls", rows > 0 && empty == 0, rows + " rows in Controls, " + empty + " empty");
+        result("saved-keys", Keys.restored > 0, Keys.restored + " Corvid keys put back from options.txt at start (toggle sprint key "
+                + Keys.toggleSprint.getKeyCode() + ")");
     }
 
     private boolean run(int step) throws Exception {
@@ -349,10 +351,11 @@ final class SelfTest {
                 mc.displayGuiScreen(null);
                 result("screens", Failures.count == 0, "HUD editor, menu and settings drawn, " + Failures.count + " failures");
                 KeyBinding sprint = mc.gameSettings.keyBindSprint;
-                Modules.toggleSprint.pressed(sprint.getKeyCode());
+                int toggle = Keys.toggleSprint.getKeyCode() != 0 ? Keys.toggleSprint.getKeyCode() : sprint.getKeyCode();
+                Modules.toggleSprint.pressed(toggle);
                 Modules.toggleSprint.apply();
                 boolean held = sprint.isKeyDown();
-                Modules.toggleSprint.pressed(sprint.getKeyCode());
+                Modules.toggleSprint.pressed(toggle);
                 Modules.toggleSprint.apply();
                 boolean released = !sprint.isKeyDown();
                 result("toggle-sprint", held && released, "sprint key held after one press: " + held
@@ -1201,6 +1204,7 @@ final class SelfTest {
                 mc.thePlayer.rotationYaw = 180;
                 mc.thePlayer.rotationPitch = 0;
                 corvid.feature.BorderQuads.step = 1;
+                corvid.feature.CorvidUsers.testRoundTrip();
                 break;
             }
             case 2990:
@@ -1221,6 +1225,61 @@ final class SelfTest {
                 mc.theWorld.getWorldBorder().setTransition(6.0E7);
                 result("border-quads", Failures.count == 0, String.format("world border 12 blocks ahead, 1.5 s each: block by block"
                         + " %.0f fps, one quad a wall %.0f fps; compare corvid-border-vanilla.png and corvid-border.png", borderFps[0], borderFps[1]));
+                break;
+            }
+            case 3053: {
+                // Three players ahead: alonee (developer), a Corvid user and someone without Corvid; the tab list held open.
+                int px = (int) Math.floor(mc.thePlayer.posX), py = (int) Math.floor(mc.thePlayer.posY), pz = (int) Math.floor(mc.thePlayer.posZ);
+                String[] names = {"alonee", "CorvidFriend", "Stranger"};
+                java.util.UUID[] ids = {java.util.UUID.fromString("3f6a0e0c-dba4-4f95-8446-4fd124e13749"), java.util.UUID.randomUUID(),
+                    java.util.UUID.randomUUID()};
+                corvid.feature.CorvidUsers.addForTest(ids[1]);
+                for (int i = 0; i < 3; i++) {
+                    net.minecraft.client.entity.EntityOtherPlayerMP npc = new net.minecraft.client.entity.EntityOtherPlayerMP(mc.theWorld,
+                            new com.mojang.authlib.GameProfile(ids[i], names[i]));
+                    npc.setPositionAndRotation(px - 1.5 + i * 1.5, py, pz + 4, 180, 0);
+                    mc.theWorld.addEntityToWorld(-6000 - i, npc);
+                }
+                mc.thePlayer.rotationYaw = 0;
+                mc.thePlayer.rotationPitch = 10;
+                net.minecraft.scoreboard.Scoreboard board = mc.theWorld.getScoreboard();
+                board.setObjectiveInDisplaySlot(0, board.addScoreObjective("corvidtest", net.minecraft.scoreboard.IScoreObjectiveCriteria.DUMMY));
+                // A Bed Wars sidebar: team rows that end in a letter from a unicode page (beds alive and lost).
+                net.minecraft.scoreboard.ScoreObjective side = board.addScoreObjective("corvidside", net.minecraft.scoreboard.IScoreObjectiveCriteria.DUMMY);
+                side.setDisplayName("\u00a7e\u00a7lBED WARS");
+                String[] rows = {"\u00a7cR \u00a7fRed: \u00a7a\u2714", "\u00a79B \u00a7fBlue: \u00a7c\u2718", "\u00a7fW \u00a7fWhite: \u00a7a\u2714 \u00a77(You)",
+                    "Kills: \u00a7a0"};
+                for (int i = 0; i < rows.length; i++) {
+                    board.getValueFromObjective(rows[i], side).setScorePoints(rows.length - i);
+                }
+                board.setObjectiveInDisplaySlot(1, side);
+                corvid.feature.FontBatch.enabled = false;
+                net.minecraft.client.settings.KeyBinding.setKeyBindState(mc.gameSettings.keyBindPlayerList.getKeyCode(), true);
+                corvid.feature.CorvidUsers.tabBadges = corvid.feature.CorvidUsers.tagBadges = corvid.feature.CorvidUsers.devBadges = 0;
+                break;
+            }
+            case 3055:
+                screenshot("corvid-sidebar-vanilla.png");
+                break;
+            case 3056:
+                corvid.feature.FontBatch.enabled = true;
+                break;
+            case 3058:
+                screenshot("corvid-users.png");
+                break;
+            case 3059: {
+                net.minecraft.client.settings.KeyBinding.setKeyBindState(mc.gameSettings.keyBindPlayerList.getKeyCode(), false);
+                net.minecraft.scoreboard.Scoreboard board = mc.theWorld.getScoreboard();
+                board.removeObjective(board.getObjective("corvidtest"));
+                board.removeObjective(board.getObjective("corvidside"));
+                for (int i = 0; i < 3; i++) {
+                    mc.theWorld.removeEntityFromWorld(-6000 - i);
+                }
+                long tab = corvid.feature.CorvidUsers.tabBadges, tags = corvid.feature.CorvidUsers.tagBadges, dev = corvid.feature.CorvidUsers.devBadges;
+                Boolean trip = corvid.feature.CorvidUsers.roundTrip;
+                result("corvid-users", Failures.count == 0 && tab > 0 && tags > 0 && dev > 0 && Boolean.TRUE.equals(trip), String.format(
+                        "badges drawn: %d in the tab list, %d on name tags, %d of them gold; post to the ntfy test topic came back: %s;"
+                        + " see corvid-users.png", tab, tags, dev, trip));
                 break;
             }
             case 3060: {

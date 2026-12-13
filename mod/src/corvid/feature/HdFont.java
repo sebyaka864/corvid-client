@@ -152,10 +152,14 @@ public final class HdFont extends Module {
             return;
         }
         batching = false;
+        // The draw makes GlStateManager forget the colour (resetColor): taken before, set again after.
+        int c = corvid.GlCache.color();
+        boolean known = corvid.GlCache.knowsColor();
         GlStateManager.bindTexture(texture);
         BATCH.draw();
-        int c = corvid.GlCache.color();
-        GL11.glColor4f((c >> 16 & 0xFF) / 255f, (c >> 8 & 0xFF) / 255f, (c & 0xFF) / 255f, (c >>> 24) / 255f);
+        if (known) {
+            GlStateManager.color((c >> 16 & 0xFF) / 255f, (c >> 8 & 0xFF) / 255f, (c & 0xFF) / 255f, (c >>> 24) / 255f);
+        }
     }
 
     /**
