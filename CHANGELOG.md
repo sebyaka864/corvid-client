@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.39
+
+### Performance
+- Name tags (players' names, holograms, the score under names) are laid out by the font once and reused: each frame their letters are copied into the batch in one go, instead of the text being parsed and every letter built twice. In the recorded profile with many players, name tags were about 6% of the frame. The tags look exactly the same (checked byte for byte against the old path); obfuscated (§k) text is still drawn fresh every frame.
+
 ## 0.10.38
 
 ### Performance

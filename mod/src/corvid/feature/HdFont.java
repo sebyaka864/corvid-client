@@ -178,6 +178,12 @@ public final class HdFont extends Module {
         return true;
     }
 
+    /** The built font's key while this font draws text in the world (see covers), else null; a new key means new letters. */
+    static String usable() {
+        FontRenderer fr = mc.fontRendererObj;
+        return applies(fr) && !fr.getUnicodeFlag() && ensure() ? built : null;
+    }
+
     static void bindTexture() {
         GlStateManager.bindTexture(texture);
     }
