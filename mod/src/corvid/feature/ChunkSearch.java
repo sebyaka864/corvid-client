@@ -68,6 +68,17 @@ public final class ChunkSearch {
     private static int[][] layerRegion = new int[4][0];
     /** Self-test: off to measure the draws without grouping. */
     public static volatile boolean regions = true;
+    /** Self-test: off to let OptiFine add the sections one by one. */
+    public static volatile boolean bulk = true;
+    public static long bulkServed;
+    /** Bumped by every layered fill, so each layer's sections are taken out of their infos once per fill. */
+    private static int layerVersion;
+    private static final int[] chunksVersion = new int[4];
+    private static final boolean[] bulkPending = new boolean[4];
+    @SuppressWarnings("unchecked")
+    private static final java.util.ArrayList<RenderChunk>[] CHUNKS = new java.util.ArrayList[] {new java.util.ArrayList<RenderChunk>(),
+        new java.util.ArrayList<RenderChunk>(), new java.util.ArrayList<RenderChunk>(), new java.util.ArrayList<RenderChunk>()};
+    private static final java.util.BitSet[] SPRITES = new java.util.BitSet[4];
     private static Object[] groupTemp = new Object[0];
     private static int[] groupKey = new int[64], groupStart = new int[65];
 
@@ -554,6 +565,9 @@ public final class ChunkSearch {
                 }
             }
         }
+        if (layered) {
+            layerVersion++;
+        }
         return layered;
     }
 
@@ -607,9 +621,91 @@ public final class ChunkSearch {
     public static List layerInfos(List infos, net.minecraft.util.EnumWorldBlockLayer layer) {
         if (infos == layerOwner && !layersStale && infos.size() == layerSize) {
             layersServed++;
+            if (bulk && B.OK && layer != net.minecraft.util.EnumWorldBlockLayer.TRANSLUCENT) {
+                bulkPending[layer.ordinal()] = true;
+                return java.util.Collections.emptyList();
+            }
             return LAYERS[layer.ordinal()];
         }
         return infos;
+    }
+
+    /**
+     * RenderGlobal.renderBlockLayer, after its loop that adds the sections one by one (which layerInfos left empty):
+     * the layer's sections go into the container in one copy, with the animated sprites they show (Smart Animations).
+     * Returns how many sections the layer has, which is what the loop would have counted.
+     */
+    public static int bulkAdd(net.minecraft.client.renderer.ChunkRenderContainer container, net.minecraft.util.EnumWorldBlockLayer layer,
+            int count) throws Throwable {
+        int l = layer.ordinal();
+        if (!bulkPending[l]) {
+            return count;
+        }
+        bulkPending[l] = false;
+        java.util.ArrayList<RenderChunk> chunks = CHUNKS[l];
+        if (chunksVersion[l] != layerVersion) {
+            chunksVersion[l] = layerVersion;
+            chunks.clear();
+            java.util.BitSet sprites = null;
+            for (Object info : LAYERS[l]) {
+                RenderChunk c = (RenderChunk) H.INFO_CHUNK.invokeExact(info);
+                chunks.add(c);
+                if (B.SPRITES != null) {
+                    java.util.BitSet s = (java.util.BitSet) B.SPRITES.invokeExact(c.compiledChunk, layer);
+                    if (s != null) {
+                        if (sprites == null) {
+                            sprites = new java.util.BitSet();
+                        }
+                        sprites.or(s);
+                    }
+                }
+            }
+            SPRITES[l] = sprites;
+        }
+        @SuppressWarnings("unchecked")
+        List<RenderChunk> list = (List<RenderChunk>) B.LIST.get(container);
+        list.addAll(chunks);
+        if (B.RENDERED != null && SPRITES[l] != null) {
+            java.util.BitSet rendered = (java.util.BitSet) B.RENDERED.get(container);
+            if (rendered != null) {
+                rendered.or(SPRITES[l]);
+            }
+        }
+        bulkServed++;
+        return chunks.size();
+    }
+
+    /** ChunkRenderContainer's list, and OptiFine's Smart Animations bits it fills as sections are added. */
+    private static final class B {
+        static final boolean OK;
+        static final java.lang.reflect.Field LIST, RENDERED;
+        static final MethodHandle SPRITES;
+
+        static {
+            boolean ok = false;
+            java.lang.reflect.Field list = null, rendered = null;
+            MethodHandle sprites = null;
+            try {
+                Class<?> container = net.minecraft.client.renderer.ChunkRenderContainer.class;
+                list = field(container, "field_178009_a", "renderChunks");
+                try {
+                    rendered = container.getDeclaredField("animatedSpritesRendered");
+                    rendered.setAccessible(true);
+                    sprites = MethodHandles.lookup().findVirtual(CompiledChunk.class, "getAnimatedSprites", MethodType.methodType(
+                            java.util.BitSet.class, net.minecraft.util.EnumWorldBlockLayer.class));
+                } catch (NoSuchFieldException | NoSuchMethodException e) {
+                    rendered = null;
+                    sprites = null;
+                }
+                ok = H.OK && Boolean.getBoolean("corvid.bulkHooked");
+            } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+                System.out.println("[corvid] sections added one by one: " + e);
+            }
+            OK = ok;
+            LIST = list;
+            RENDERED = rendered;
+            SPRITES = sprites;
+        }
     }
 
     /** The view's planes when it is Minecraft's frustum with OptiFine's test switched on, else null (no quick test). */

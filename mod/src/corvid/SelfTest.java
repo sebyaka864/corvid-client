@@ -105,6 +105,7 @@ final class SelfTest {
     private int visibleHidden, shadowQuads;
     private final int[] turningScans = new int[4];
     private final double[] searchFps = new double[2], searchCpu = new double[2], regionFps = new double[2], fontFps = new double[2], identityFps = new double[2];
+    private double bulkFps;
     private boolean fontBlur, fontHd;
     private final double[] turning = new double[4], turningCpu = new double[4], glint = new double[4], scenes = new double[4], lobby = new double[5], entityMs = new double[2], noFbo = new double[2];
     private String pictures = "";
@@ -1006,25 +1007,38 @@ final class SelfTest {
                     }
                 });
                 corvid.feature.ChunkSearch.regions = false;
+                corvid.feature.ChunkSearch.bulk = false;
                 break;
-            case 2624:
+            case 2622:
                 fpsStart();
                 break;
-            case 2654:
+            case 2642:
                 regionFps[0] = fpsEnd();
                 corvid.feature.ChunkSearch.regions = true;
                 break;
-            case 2658:
+            case 2644:
                 fpsStart();
                 break;
-            case 2688:
+            case 2664:
                 regionFps[1] = fpsEnd();
+                corvid.feature.ChunkSearch.bulk = true;
+                corvid.feature.ChunkSearch.bulkServed = 0;
+                break;
+            case 2666:
+                fpsStart();
+                break;
+            case 2686:
+                bulkFps = fpsEnd();
+                break;
+            case 2688:
                 screenshot("corvid-regions.png");
                 mc.displayGuiScreen(null);
                 mc.gameSettings.hideGUI = false;
                 mc.thePlayer.rotationPitch = 0;
-                result("region-groups", Failures.count == 0 && corvid.feature.ChunkSearch.layerMismatch == 0, String.format(
-                        "1.5 s each, paused: by distance %.0f fps, grouped by region %.0f fps", regionFps[0], regionFps[1]));
+                result("region-groups", Failures.count == 0 && corvid.feature.ChunkSearch.layerMismatch == 0
+                        && corvid.feature.ChunkSearch.bulkServed > 0, String.format("1 s each, paused: by distance %.0f fps, grouped by"
+                        + " region %.0f fps, each layer's sections handed over at once %.0f fps (%d times)", regionFps[0], regionFps[1], bulkFps,
+                        corvid.feature.ChunkSearch.bulkServed));
                 break;
             case 2700:
                 scene(1);

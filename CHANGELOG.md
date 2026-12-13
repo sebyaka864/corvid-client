@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.56
+
+### Performance
+- Drawing the world: for the solid and cutout layers, OptiFine went over every section in view one at a time each frame, checked it again and added it to the draw list. Corvid already has each layer's sections, so they are now handed over in one copy, with the animated textures they show (Smart Animations keeps working). Self-test, same paused view: 2095 fps before, 2395 fps after (+14%).
+
 ## 0.10.55
 
 ### Performance

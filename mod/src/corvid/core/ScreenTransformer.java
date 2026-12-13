@@ -1872,6 +1872,10 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                         changes++;
                     }
                 }
+                if (changes > 0 && bulkAdd(m)) {
+                    System.setProperty("corvid.bulkHooked", "true");
+                    changes++;
+                }
             }
             if (changes == 0) {
                 System.out.println("[corvid] RenderGlobal.renderBlockLayer not as expected; every section looked at for each layer");
@@ -1885,6 +1889,54 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             System.out.println("[corvid] RenderGlobal.renderBlockLayer left as it was: " + t);
             return bytes;
         }
+    }
+
+    /**
+     * renderBlockLayer's one addRenderChunk call (the filter loop): right after the loop, where the count it kept is
+     * read, the count becomes ChunkSearch.bulkAdd(renderContainer, layer, count).
+     */
+    private static boolean bulkAdd(MethodNode m) {
+        MethodInsnNode add = null;
+        for (AbstractInsnNode insn : m.instructions.toArray()) {
+            if (insn.getOpcode() == INVOKEVIRTUAL && ((MethodInsnNode) insn).owner.equals("net/minecraft/client/renderer/ChunkRenderContainer")
+                    && ((MethodInsnNode) insn).name.equals("func_178002_a")) {
+                if (add != null) {
+                    return false;
+                }
+                add = (MethodInsnNode) insn;
+            }
+        }
+        if (add == null) {
+            return false;
+        }
+        FieldInsnNode container = null;
+        org.objectweb.asm.tree.IincInsnNode count = null;
+        for (AbstractInsnNode insn = add.getPrevious(); insn != null && (container == null || count == null); insn = insn.getPrevious()) {
+            if (container == null && insn.getOpcode() == GETFIELD
+                    && ((FieldInsnNode) insn).desc.equals("Lnet/minecraft/client/renderer/ChunkRenderContainer;")) {
+                container = (FieldInsnNode) insn;
+            } else if (count == null && insn instanceof org.objectweb.asm.tree.IincInsnNode && ((org.objectweb.asm.tree.IincInsnNode) insn).incr == 1) {
+                count = (org.objectweb.asm.tree.IincInsnNode) insn;
+            }
+        }
+        if (container == null || count == null) {
+            return false;
+        }
+        for (AbstractInsnNode insn = add.getNext(); insn != null; insn = insn.getNext()) {
+            if (insn.getOpcode() == ILOAD && ((VarInsnNode) insn).var == count.var) {
+                InsnList call = new InsnList();
+                call.add(new VarInsnNode(ALOAD, 0));
+                call.add(new FieldInsnNode(GETFIELD, container.owner, container.name, container.desc));
+                call.add(new VarInsnNode(ALOAD, 1));
+                call.add(new VarInsnNode(ILOAD, count.var));
+                call.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/ChunkSearch", "bulkAdd", "(Lnet/minecraft/client/renderer/ChunkRenderContainer;"
+                        + "Lnet/minecraft/util/EnumWorldBlockLayer;I)I", false));
+                call.add(new VarInsnNode(ISTORE, count.var));
+                m.instructions.insertBefore(insn, call);
+                return true;
+            }
+        }
+        return false;
     }
 
     /** TileEntitySignRenderer.renderTileEntityAt: a line's split and formatted text come from corvid.feature.SignText. */
