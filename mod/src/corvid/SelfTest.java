@@ -1675,6 +1675,19 @@ final class SelfTest {
                 corvid.feature.Scoreboard.note("\u00a7aPlain line");
                 result("sidebar-notes", corvid.feature.Scoreboard.odd == 2, corvid.feature.Scoreboard.odd + " odd sidebar lines written to the log");
                 result("no-failures", Failures.count == 0, Failures.count + " module failures");
+                // As the player had it: the world open to LAN and a P2P join that found no path, then Save and Quit.
+                String port = mc.getIntegratedServer().shareToLAN(net.minecraft.world.WorldSettings.GameType.SURVIVAL, false);
+                corvid.feature.FriendInvites.failedHost(port == null ? -1 : Integer.parseInt(port));
+                break;
+            }
+            case 3300: {
+                long start = System.currentTimeMillis();
+                mc.theWorld.sendQuittingDisconnectingPacket();
+                mc.loadWorld(null);
+                mc.displayGuiScreen(new net.minecraft.client.gui.GuiMainMenu());
+                long took = System.currentTimeMillis() - start;
+                result("save-quit", took < 20_000 && mc.theWorld == null && Watchdog.dumps == 0, "Save and Quit with the world open to LAN and"
+                        + " a failed P2P join: done in " + took + " ms; freezes written by the watchdog: " + Watchdog.dumps);
                 return true;
             }
             default:

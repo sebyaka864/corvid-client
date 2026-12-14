@@ -908,6 +908,12 @@ public final class FriendInvites extends Module {
                 && last && cleared;
     }
 
+    /** Self-test: a host answer to a join request whose guest cannot be reached (TEST-NET address); fails after 25 s. */
+    public static void failedHost(int lanPort) {
+        FriendInvites m = Modules.friendInvites;
+        background(() -> P2p.host(m.ownCode(), m.ownName(), m.ownCode(), P2p.newSession(), "203.0.113.7:9", lanPort), null);
+    }
+
     public static boolean p2pCheck(double loss) {
         return P2p.selfTest(loss);
     }

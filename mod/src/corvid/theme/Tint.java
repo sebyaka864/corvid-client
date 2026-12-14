@@ -33,6 +33,8 @@ public final class Tint {
     });
     private static final Map<ResourceLocation, Entry> ENTRIES = new HashMap<ResourceLocation, Entry>();
     private static int iconsFor = -1, iconJobFor = -1;
+    /** The window icons as drawn, by size, read once: with an animated accent they are recoloured every tick. */
+    private static final Map<Integer, int[]> ICONS = new java.util.concurrent.ConcurrentHashMap<Integer, int[]>();
     private static Future<ByteBuffer[]> iconJob;
 
     private Tint() {
@@ -69,7 +71,7 @@ public final class Tint {
         }
         try {
             Theme theme = Modules.theme;
-            int rgb = theme.accentColor.argb() & 0xFFFFFF;
+            int rgb = theme.accent() & 0xFFFFFF;
             return !theme.enabled() || rgb == ((int) (long) theme.accentColor.defaultValue & 0xFFFFFF) ? -1 : rgb;
         } catch (RuntimeException | LinkageError e) {
             return -1;
@@ -157,7 +159,7 @@ public final class Tint {
         }
     }
 
-    /** Every client tick: the window icon follows the accent too. */
+    /** Every client tick: the window icon follows the accent as the menus draw it, animation included. */
     public static void tick() {
         int want = target();
         if (iconJob == null && want != iconsFor) {
@@ -184,9 +186,13 @@ public final class Tint {
         java.util.List<ByteBuffer> icons = new java.util.ArrayList<ByteBuffer>();
         for (int size : new int[] {16, 32, 64}) {
             try {
-                BufferedImage image = read("/assets/corvid/textures/gui/icon_" + size + ".png");
-                int w = image.getWidth(), h = image.getHeight();
-                int[] argb = image.getRGB(0, 0, w, h, null, 0, w);
+                int[] drawn = ICONS.get(size);
+                if (drawn == null) {
+                    BufferedImage image = read("/assets/corvid/textures/gui/icon_" + size + ".png");
+                    ICONS.put(size, drawn = image.getRGB(0, 0, image.getWidth(), image.getHeight(), null, 0, image.getWidth()));
+                }
+                int w = (int) Math.sqrt(drawn.length), h = w;
+                int[] argb = drawn.clone();
                 if (rgb >= 0) {
                     recolour(argb, rgb);
                 }

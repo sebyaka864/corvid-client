@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.10.86
+
+### Theme
+- **The window icon follows the accent as the menus draw it**, animation included (rainbow, breathing, hue shifts), not only the colour picked. The icon pictures are read once instead of on every change.
+
+### Stability
+- **Freeze watchdog:** if the game stops answering for 15 s, every thread's stack is written to the log once, so a freeze (which leaves no crash report) can be traced. A freeze after Save and Quit was reported; it did not happen again in the test below.
+
+### Self-test
+- `save-quit`: Save and Quit with the world open to LAN and a P2P join that finds no path, timed, with the watchdog watching.
+
 ## 0.10.85
 
 ### Friend Invites
