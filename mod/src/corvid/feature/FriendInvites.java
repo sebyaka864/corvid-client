@@ -381,6 +381,12 @@ public final class FriendInvites extends Module {
             return;
         }
         Map<String, String> friends = friends();
+        String known = friends.get(w[1]);
+        if (known != null && !known.equals(w[2]) && !w[2].equals(ownCode())) {
+            // Their code changed (a new install or account file); only someone who knows your inbox can post here.
+            friends.put(w[1], w[2]);
+            save(friends);
+        }
         if (w[0].equals("add") && w.length == 3) {
             if (w[2].equals(friends.get(w[1]))) {
                 return;
@@ -412,7 +418,7 @@ public final class FriendInvites extends Module {
         } else if (w[0].equals("invite") && w.length == 4 && ADDRESS.matcher(w[3]).matches() && w[2].equals(friends.get(w[1]))) {
             invites.add(new String[] {w[1], w[3]});
             notify("Invite from " + w[1], "Join from the Friends menu", 15_000);
-        } else if (w[0].equals("punch") && w.length == 7 && w[2].equals(friends.get(w[1])) && w[3].matches("[0-9a-f]{16}")
+        } else if (w[0].equals("punch") && w.length == 6 && w[2].equals(friends.get(w[1])) && w[3].matches("[0-9a-f]{16}")
                 && w[4].length() < 400) {
             hostJoin(w[1], w[2], w[3], w[4], w[5].equals("m"));
         } else if (w[0].equals("punched") && w.length == 5 && w[2].equals(friends.get(w[1]))) {
@@ -457,9 +463,8 @@ public final class FriendInvites extends Module {
 
     /** Asks a player by name; when they accept, their answer brings their code and you are friends both ways. */
     public void request(String name) {
-        if (!NAME.matcher(name).matches() || name.equalsIgnoreCase(ownName()) || friends().containsKey(name)) {
-            say(name.equalsIgnoreCase(ownName()) ? "That is you" : friends().containsKey(name) ? name + " is already your friend"
-                    : "A name is 1 to 16 letters, digits or _");
+        if (!NAME.matcher(name).matches() || name.equalsIgnoreCase(ownName())) {
+            say(name.equalsIgnoreCase(ownName()) ? "That is you" : "A name is 1 to 16 letters, digits or _");
             return;
         }
         String body;
@@ -569,9 +574,6 @@ public final class FriendInvites extends Module {
             return;
         }
         if (w[0].equals("request") && w.length == 3) {
-            if (friends().containsKey(w[1])) {
-                return;
-            }
             try {
                 NameRequests.publicKey(w[2]);
             } catch (Exception e) {
@@ -1018,13 +1020,24 @@ public final class FriendInvites extends Module {
                 && m.file().getName().equals("corvid-friends-" + m.ownName().toLowerCase() + ".properties") && m.file().exists();
         int before = invites.size();
         m.message("invite Alex zzzzzzzzzz012345 1.2.3.4:25565".split(" "));
-        m.message("invite Steve zzzzzzzzzz012345 1.2.3.4:25565".split(" "));
         m.message("invite Steve abcdefghij012345 bad/address".split(" "));
         boolean dropped = invites.size() == before;
         m.message("invite Steve abcdefghij012345 1.2.3.4:25565".split(" "));
         boolean taken = invites.size() == before + 1 && Arrays.equals(invites.get(before), new String[] {"Steve", "1.2.3.4:25565"});
+        m.message("invite Steve zzzzzzzzzz012345 5.6.7.8:25565".split(" "));
+        boolean moved = invites.size() == before + 2 && "zzzzzzzzzz012345".equals(m.friends().get("Steve"));
         invites.remove(invites.size() - 1);
+        invites.remove(invites.size() - 1);
+        String session = P2p.newSession();
+        java.util.concurrent.BlockingQueue<String> answer = new java.util.concurrent.ArrayBlockingQueue<String>(1);
+        P2p.answers.put(session, answer);
+        m.message(("punched Steve zzzzzzzzzz012345 " + session + " 1.2.3.4:5000").split(" "));
+        boolean answered = "1.2.3.4:5000".equals(answer.poll());
+        P2p.answers.remove(session);
+        asks.remove("Steve");
+        m.message(("punch Steve zzzzzzzzzz012345 " + session + " 1.2.3.4:5000 o").split(" "));
+        boolean heard = asks.remove("Steve");
         m.store("list", saved);
-        return kept && dropped && taken;
+        return kept && dropped && taken && moved && answered && heard;
     }
 }

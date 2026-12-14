@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.10.84
+
+### Friend Invites
+- **Fixed: Join over P2P never answered.** The host expected the join request to have one word more than it has, so it threw every request away and the guest got "did not answer".
+- **Fixed: a friend whose code changed** (a new install, or the per-account file from 0.10.83) was cut off: everything they sent was dropped as a wrong code, and what you sent went to an inbox nobody reads. Their new code is now taken from their next post in your inbox (only someone who knows your inbox can post there). Adding a friend again by name also refreshes them instead of saying they are already your friend.
+
+### Self-test
+- `mob-models`: 26 mobs, among them wolves tame, sitting, angry, young, dying, hurt, begging and shaking, drawn with the model batch off and on, and compared pixel by pixel.
+- Waits for the inbox and the group no longer share one counter.
+
 ## 0.10.83
 
 ### Friend Invites

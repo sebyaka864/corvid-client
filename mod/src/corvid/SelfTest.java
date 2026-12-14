@@ -46,6 +46,23 @@ final class SelfTest {
 
     private int searchWaits;
 
+    private int mobCount;
+    private int[] mobPixels;
+
+    /** The frame as it is now (bottom row first), ARGB. */
+    private int[] pixels() {
+        net.minecraft.client.shader.Framebuffer fb = mc.getFramebuffer();
+        int w = fb.framebufferTextureWidth, h = fb.framebufferTextureHeight;
+        java.nio.IntBuffer buf = org.lwjgl.BufferUtils.createIntBuffer(w * h);
+        net.minecraft.client.renderer.GlStateManager.bindTexture(fb.framebufferTexture);
+        org.lwjgl.opengl.GL11.glGetTexImage(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, 0, org.lwjgl.opengl.GL12.GL_BGRA,
+                org.lwjgl.opengl.GL12.GL_UNSIGNED_INT_8_8_8_8_REV, buf);
+        int[] out = new int[w * h];
+        buf.get(out);
+        return out;
+    }
+    private boolean mobBlur;
+
     private void screenshot(String name) {
         ScreenShotHelper.saveScreenshot(mc.mcDataDir, name, mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
     }
@@ -1433,8 +1450,9 @@ final class SelfTest {
                     }
                 }
                 Modules.visuals.setEnabled(visualsOn);
-                result("friend-invites", corvid.feature.FriendInvites.check(), "friends kept as name:code, invites from strangers, wrong codes and bad"
-                        + " addresses dropped, a friend's invite taken");
+                result("friend-invites", corvid.feature.FriendInvites.check(), "friends kept as name:code, invites from strangers, bad addresses dropped,"
+                        + " a friend's invite taken, a friend's new code taken from their post; a join request and its answer read"
+                        + " (a world not open turns the request into an ask)");
                 break;
             }
             case 3283:
@@ -1470,6 +1488,7 @@ final class SelfTest {
                     this.step--;
                     break;
                 }
+                searchWaits = 0;
                 screenshot("corvid-invsearch.png");
                 corvid.feature.InventorySearch.type("");
                 mc.displayGuiScreen(null);
@@ -1477,6 +1496,7 @@ final class SelfTest {
                     this.step--;
                     break;
                 }
+                searchWaits = 0;
                 result("friend-inbox", corvid.feature.FriendInvites.received > 0, corvid.feature.FriendInvites.received
                         + " messages read back from the player's ntfy inbox");
                 result("inventory-search", dark > 0, dark + " items left dark while searching \"potion\" in a chest");
@@ -1498,6 +1518,7 @@ final class SelfTest {
                     this.step--;
                     break;
                 }
+                searchWaits = 0;
                 screenshot("corvid-friends-requests.png");
                 corvid.gui.FriendsScreen.showTab(3);
                 break;
@@ -1525,6 +1546,111 @@ final class SelfTest {
                 result("friend-requests", corvid.feature.FriendInvites.nameCheck(), "codes sealed for one key open only with it; an answer"
                         + " to your request makes a friend, one you did not ask for does not; blocked players dropped; Do not disturb keeps requests");
                 break;
+            case 3293: {
+                // Mobs of every model kind, wolves in each state, paused so both pictures see the same frame.
+                net.minecraft.world.World w = mc.theWorld;
+                java.util.List<net.minecraft.entity.Entity> mobs = new java.util.ArrayList<net.minecraft.entity.Entity>();
+                for (int i = 0; i < 10; i++) {
+                    net.minecraft.entity.passive.EntityWolf wolf = new net.minecraft.entity.passive.EntityWolf(w);
+                    if (i == 1 || i == 2 || i == 9) {
+                        wolf.setTamed(true);
+                        wolf.setCollarColor(net.minecraft.item.EnumDyeColor.RED);
+                    }
+                    wolf.setSitting(i == 2);
+                    wolf.setAngry(i == 3);
+                    wolf.setGrowingAge(i == 4 ? -24000 : 0);
+                    if (i == 5) {
+                        wolf.deathTime = 12;
+                    }
+                    if (i == 6) {
+                        wolf.hurtTime = 6;
+                        wolf.maxHurtTime = 10;
+                    }
+                    wolf.setBegging(i == 7);
+                    if (i >= 8) {
+                        wolf.handleStatusUpdate((byte) 8);
+                    }
+                    mobs.add(wolf);
+                }
+                mobs.add(new net.minecraft.entity.passive.EntitySheep(w));
+                mobs.add(new net.minecraft.entity.passive.EntityCow(w));
+                mobs.add(new net.minecraft.entity.passive.EntityPig(w));
+                mobs.add(new net.minecraft.entity.passive.EntityChicken(w));
+                mobs.add(new net.minecraft.entity.passive.EntityHorse(w));
+                mobs.add(new net.minecraft.entity.passive.EntityOcelot(w));
+                mobs.add(new net.minecraft.entity.passive.EntityRabbit(w));
+                mobs.add(new net.minecraft.entity.passive.EntityVillager(w));
+                mobs.add(new net.minecraft.entity.monster.EntityZombie(w));
+                mobs.add(new net.minecraft.entity.monster.EntitySkeleton(w));
+                mobs.add(new net.minecraft.entity.monster.EntityCreeper(w));
+                mobs.add(new net.minecraft.entity.monster.EntitySpider(w));
+                mobs.add(new net.minecraft.entity.monster.EntityEnderman(w));
+                mobs.add(new net.minecraft.entity.monster.EntityIronGolem(w));
+                mobs.add(new net.minecraft.entity.monster.EntityBlaze(w));
+                mobs.add(new net.minecraft.entity.monster.EntitySlime(w));
+                double px = mc.thePlayer.posX, py = mc.thePlayer.posY, pz = mc.thePlayer.posZ;
+                for (int i = 0; i < mobs.size(); i++) {
+                    net.minecraft.entity.Entity e = mobs.get(i);
+                    e.setLocationAndAngles(px - 6 + (i % 6) * 2.4, py, pz + 5 + (i / 6) * 3.5, 200 + i * 23, 0);
+                    if (e instanceof net.minecraft.entity.EntityLivingBase) {
+                        ((net.minecraft.entity.EntityLivingBase) e).rotationYawHead = e.rotationYaw + 25;
+                        ((net.minecraft.entity.EntityLivingBase) e).renderYawOffset = e.rotationYaw;
+                        ((net.minecraft.entity.EntityLivingBase) e).prevRenderYawOffset = e.rotationYaw;
+                        ((net.minecraft.entity.EntityLivingBase) e).prevRotationYawHead = e.rotationYaw + 25;
+                    }
+                    mc.theWorld.addEntityToWorld(-7000 - i, e);
+                }
+                mobCount = mobs.size();
+                mc.thePlayer.rotationYaw = 0;
+                mc.thePlayer.rotationPitch = 20;
+                mc.gameSettings.hideGUI = true;
+                mc.displayGuiScreen(new net.minecraft.client.gui.GuiScreen() {
+                    @Override
+                    public boolean doesGuiPauseGame() {
+                        return true;
+                    }
+                });
+                mobBlur = Modules.menuBlur.enabled();
+                Modules.menuBlur.setEnabled(false);
+                corvid.feature.ModelBatch.enabled = false;
+                break;
+            }
+            case 3294:
+                screenshot("corvid-mobs-plain.png");
+                mobPixels = pixels();
+                corvid.feature.ModelBatch.enabled = true;
+                corvid.feature.ModelBatch.parts = 0;
+                break;
+            case 3295: {
+                screenshot("corvid-mobs-batched.png");
+                int[] plain = mobPixels, drawn = pixels();
+                long batched = corvid.feature.ModelBatch.parts;
+                mc.displayGuiScreen(null);
+                mc.gameSettings.hideGUI = false;
+                Modules.menuBlur.setEnabled(mobBlur);
+                for (int i = 0; i < mobCount; i++) {
+                    mc.theWorld.removeEntityFromWorld(-7000 - i);
+                }
+                int width = mc.getFramebuffer().framebufferTextureWidth, height = plain.length / Math.max(1, width);
+                long differ = 0, total = 0;
+                // The band where the mobs stand (rows from the bottom): the minimap, HUD and notices change on their own.
+                for (int y = height * 2 / 5; y < height * 2 / 3; y++) {
+                    for (int x = width / 7; x < width * 4 / 5 && plain.length == drawn.length; x++) {
+                        if (Math.abs(x - width / 2) < 24 && Math.abs(y - height / 2) < 24) {
+                            continue;
+                        }
+                        int p = plain[y * width + x], q = drawn[y * width + x];
+                        int d = Math.abs((p >> 16 & 255) - (q >> 16 & 255)) + Math.abs((p >> 8 & 255) - (q >> 8 & 255)) + Math.abs((p & 255) - (q & 255));
+                        differ += d > 24 ? 1 : 0;
+                        total++;
+                    }
+                }
+                double share = total > 0 ? 100.0 * differ / total : 100;
+                result("mob-models", Failures.count == 0 && batched > 0 && share < 0.2, String.format("%d mobs (wolves tame, sitting, angry,"
+                        + " young, dying, hurt, begging, shaking; 17 kinds) drawn part by part and in one draw: %.3f%% of pixels differ (%d parts batched); see"
+                        + " corvid-mobs-plain.png and corvid-mobs-batched.png", mobCount, share, batched));
+                break;
+            }
             case 3296: {
                 mc.displayGuiScreen(null);
                 boolean xaero = net.minecraftforge.fml.common.Loader.isModLoaded("XaeroMinimap");
