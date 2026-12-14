@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.82
+
+### Friend Invites
+- **No more friend codes**: friends are added by their Minecraft name only. The code, its Copy button and the Code box are gone from the Friends menu, and `/cfriend code` is gone. The code still works in the background as each player's private inbox, so nothing changes for friends you already have.
+- "Requests by name" is now called **Friend requests**.
+
 ## 0.10.81
 
 ### Friend Invites

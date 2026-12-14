@@ -20,13 +20,13 @@ import net.minecraft.client.gui.GuiTextField;
 import net.minecraft.entity.player.EntityPlayerMP;
 
 /**
- * Friends, in four tabs: Friends (your code, adding by name or code, the list with Message, Invite, Remove), Requests
+ * Friends, in tabs: Friends (adding by name, the list with Message, Join or Ask, Invite, Remove), Messages, Requests
  * (requests and invites with Accept, Join, Block, Ignore; blocked players), Groups (make one, Chat, Leave) and World
  * (who may join your world, and each player's game mode, commands and a kick). Do not disturb sits by the tabs.
  */
 public final class FriendsScreen extends GuiScreen {
     private static final String[] TABS = {"Friends", "Messages", "Requests", "Groups", "World"};
-    private static final int TAB = 10, DND = 20, DONE = 21, COPY = 22, ADD = 23, TOGGLE = 24, SEND = 25, CLEAR = 26, CONV = 500, ROW = 1000, PER_ROW = 4;
+    private static final int TAB = 10, DND = 20, DONE = 21, ADD = 23, TOGGLE = 24, SEND = 25, CLEAR = 26, CONV = 500, ROW = 1000, PER_ROW = 4;
     private static int tab;
     /** The open conversation: "f:name" or "g:id". */
     private static String conv = "";
@@ -84,9 +84,10 @@ public final class FriendsScreen extends GuiScreen {
         first = second = null;
         int y = top + 26;
         if (tab == 0) {
-            buttonList.add(new GuiButton(COPY, right - 60, y, 60, 20, "Copy code"));
-            y += 30;
-            fields(y, a, b, 16, 16);
+            y += 12;
+            first = new GuiTextField(1, fontRendererObj, left + 1, y, right - left - 68, 18);
+            first.setMaxStringLength(16);
+            first.setText(a);
             buttonList.add(new GuiButton(ADD, right - 60, y - 1, 60, 20, "Add"));
             listTop = y + 36;
             friendRows();
@@ -94,7 +95,7 @@ public final class FriendsScreen extends GuiScreen {
             messages(a);
             listTop = height;
         } else if (tab == 2) {
-            buttonList.add(new GuiButton(TOGGLE, right - 130, y, 130, 20, "Requests by name: " + (Modules.friendInvites.byName.on() ? "On" : "Off")));
+            buttonList.add(new GuiButton(TOGGLE, right - 130, y, 130, 20, "Friend requests: " + (Modules.friendInvites.byName.on() ? "On" : "Off")));
             listTop = y + 36;
             requestRows();
         } else if (tab == 3) {
@@ -276,7 +277,7 @@ public final class FriendsScreen extends GuiScreen {
                     "Block", (Runnable) () -> f.block(r[0]), "Accept", (Runnable) () -> f.accept(r[0]));
         }
         for (String[] r : FriendInvites.requests()) {
-            row(r[0] + " added you", "with your friend code", "Block", (Runnable) () -> f.block(r[0]), "Add back", (Runnable) () -> f.add(r[0], r[1]));
+            row(r[0] + " added you", "wants to be friends", "Block", (Runnable) () -> f.block(r[0]), "Add back", (Runnable) () -> f.add(r[0], r[1]));
         }
         for (String name : f.blocked()) {
             row("\u00a78" + name, "blocked", "Unblock", (Runnable) () -> f.unblock(name));
@@ -331,9 +332,6 @@ public final class FriendsScreen extends GuiScreen {
             toggle(f.dnd);
         } else if (b.id == TOGGLE) {
             toggle(tab == 2 ? f.byName : f.onlyFriends);
-        } else if (b.id == COPY) {
-            setClipboardString(f.ownCode());
-            FriendInvites.status("Code copied: send it to your friend");
         } else if (b.id == CLEAR) {
             if (clearArmed) {
                 corvid.feature.Chats.clear(conv);
@@ -347,14 +345,8 @@ public final class FriendsScreen extends GuiScreen {
                 open(convs.get(i));
             }
         } else if (b.id == ADD && tab == 0) {
-            String n = first.getText().trim(), c = second.getText().trim().toLowerCase();
-            if (c.isEmpty()) {
-                f.request(n);
-                first.setText("");
-            } else if (f.add(n, c)) {
-                first.setText("");
-                second.setText("");
-            }
+            f.request(first.getText().trim());
+            first.setText("");
         } else if (b.id == ADD && tab == 3) {
             if (Groups.create(first.getText().trim(), Arrays.asList(second.getText().split("[,\\s]+")))) {
                 first.setText("");
@@ -386,13 +378,13 @@ public final class FriendsScreen extends GuiScreen {
             }
             return;
         }
-        if (first != null && key == Keyboard.KEY_TAB) {
+        if (second != null && key == Keyboard.KEY_TAB) {
             boolean toSecond = first.isFocused();
             first.setFocused(!toSecond);
             second.setFocused(toSecond);
             return;
         }
-        if (first != null && key == Keyboard.KEY_RETURN && (first.isFocused() || second.isFocused())) {
+        if (first != null && key == Keyboard.KEY_RETURN && (first.isFocused() || second != null && second.isFocused())) {
             for (GuiButton b : new ArrayList<GuiButton>(buttonList)) {
                 if (b.id == ADD) {
                     actionPerformed(b);
@@ -400,7 +392,7 @@ public final class FriendsScreen extends GuiScreen {
             }
             return;
         }
-        if (first == null || !first.textboxKeyTyped(c, key) && !second.textboxKeyTyped(c, key)) {
+        if (first == null || !first.textboxKeyTyped(c, key) && (second == null || !second.textboxKeyTyped(c, key))) {
             super.keyTyped(c, key);
         }
     }
@@ -445,10 +437,8 @@ public final class FriendsScreen extends GuiScreen {
         int accent = Modules.theme.accent(), grey = 0xFF9A9AA4, hint = 0xFF707078;
         int y = top + 26;
         if (tab == 0) {
-            fontRendererObj.drawStringWithShadow("Your friend code", left, y, grey);
-            fontRendererObj.drawStringWithShadow(Modules.friendInvites.ownCode(), left, y + 11, 0xFFFFFFFF);
-            fontRendererObj.drawStringWithShadow("Add a friend by name, or with their code", left, y + 21, grey);
-            placeholders("Name", "Code (optional)");
+            fontRendererObj.drawStringWithShadow("Add a friend by their Minecraft name", left, y, grey);
+            placeholders("Name", null);
             heading(actions.isEmpty() ? "No friends yet" : "Friends (" + actions.size() + ")");
         } else if (tab == 1) {
             drawConversation();
@@ -496,10 +486,13 @@ public final class FriendsScreen extends GuiScreen {
 
     private void placeholders(String a, String b) {
         first.drawTextBox();
-        second.drawTextBox();
         if (first.getText().isEmpty() && !first.isFocused()) {
             fontRendererObj.drawString(a, first.xPosition + 4, first.yPosition + 5, 0xFF707078);
         }
+        if (second == null) {
+            return;
+        }
+        second.drawTextBox();
         if (second.getText().isEmpty() && !second.isFocused()) {
             fontRendererObj.drawString(b, second.xPosition + 4, second.yPosition + 5, 0xFF707078);
         }

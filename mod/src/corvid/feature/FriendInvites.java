@@ -738,7 +738,7 @@ public final class FriendInvites extends Module {
             }
         } else if (a.length == 3 && a[0].equals("add")) {
             if (!add(a[1], a[2])) {
-                throw new CommandException("/cfriend add <name> <their friend code>");
+                throw new CommandException("/cfriend add <name>");
             }
         } else if (a.length == 2 && a[0].equals("remove")) {
             if (!friends.containsKey(a[1])) {
@@ -746,15 +746,12 @@ public final class FriendInvites extends Module {
             }
             remove(a[1]);
         } else if (a.length == 1 && a[0].equals("list")) {
-            say(friends.isEmpty() ? "No friends yet: /cfriend add <name> <code>" : "Friends: " + String.join(", ", friends.keySet()));
+            say(friends.isEmpty() ? "No friends yet: /cfriend add <name>" : "Friends: " + String.join(", ", friends.keySet()));
             for (String f : friends.keySet()) {
                 say(text(f + " ", EnumChatFormatting.WHITE).appendSibling(button("[Invite]", "/cinvite " + f, "Invite " + f)));
             }
-        } else if (a.length == 1 && a[0].equals("code")) {
-            net.minecraft.client.gui.GuiScreen.setClipboardString(ownCode());
-            say("Your friend code (copied): " + ownCode() + ". Friends add you with /cfriend add " + ownName() + " " + ownCode());
         } else {
-            throw new CommandException("/cfriend add <name> [code], accept, block, unblock, remove <name>; /cfriend list, code, dnd");
+            throw new CommandException("/cfriend add, accept, block, unblock, remove <name>; /cfriend list, dnd");
         }
     }
 
@@ -985,7 +982,7 @@ public final class FriendInvites extends Module {
         @Override
         public List<String> addTabCompletionOptions(ICommandSender sender, String[] args, net.minecraft.util.BlockPos pos) {
             if (name.equals("cfriend") && args.length == 1) {
-                return getListOfStringsMatchingLastWord(args, "add", "accept", "block", "unblock", "remove", "list", "code", "dnd");
+                return getListOfStringsMatchingLastWord(args, "add", "accept", "block", "unblock", "remove", "list", "dnd");
             }
             if ((name.equals("cinvite") || name.equals("cmsg")) && args.length == 1 || name.equals("cfriend") && args.length == 2 && args[0].equals("remove")) {
                 return getListOfStringsMatchingLastWord(args, new ArrayList<String>(Modules.friendInvites.friends().keySet()));
