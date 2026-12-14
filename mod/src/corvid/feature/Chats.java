@@ -131,6 +131,13 @@ public final class Chats {
         return list == null ? new ArrayList<String[]>() : new ArrayList<String[]>(list);
     }
 
+    /** Forgets a conversation, on disk too. */
+    public static synchronized void clear(String key) {
+        load().remove(key);
+        unread.remove(key);
+        rewrite();
+    }
+
     public static int unread(String key) {
         return unread.getOrDefault(key, 0);
     }

@@ -26,10 +26,12 @@ import net.minecraft.entity.player.EntityPlayerMP;
  */
 public final class FriendsScreen extends GuiScreen {
     private static final String[] TABS = {"Friends", "Messages", "Requests", "Groups", "World"};
-    private static final int TAB = 10, DND = 20, DONE = 21, COPY = 22, ADD = 23, TOGGLE = 24, SEND = 25, CONV = 500, ROW = 1000, PER_ROW = 4;
+    private static final int TAB = 10, DND = 20, DONE = 21, COPY = 22, ADD = 23, TOGGLE = 24, SEND = 25, CLEAR = 26, CONV = 500, ROW = 1000, PER_ROW = 4;
     private static int tab;
     /** The open conversation: "f:name" or "g:id". */
     private static String conv = "";
+    /** Clear asks once more before it forgets a conversation. */
+    private static boolean clearArmed;
     private final List<String> convs = new ArrayList<String>();
     private final GuiScreen parent;
     private GuiTextField first, second;
@@ -129,6 +131,7 @@ public final class FriendsScreen extends GuiScreen {
     private void open(String key) {
         conv = key;
         tab = 1;
+        clearArmed = false;
         corvid.feature.Chats.read(key);
     }
 
@@ -171,6 +174,7 @@ public final class FriendsScreen extends GuiScreen {
             first.setText(typed);
             first.setFocused(true);
             buttonList.add(new GuiButton(SEND, right - 44, height - 57, 44, 20, "Send"));
+            buttonList.add(new GuiButton(CLEAR, right - 40, top + 26, 38, 14, clearArmed ? "\u00a7cSure?" : "Clear"));
         }
     }
 
@@ -241,7 +245,8 @@ public final class FriendsScreen extends GuiScreen {
         names.sort((x, y) -> Boolean.compare(FriendInvites.online(x) == null, FriendInvites.online(y) == null));
         for (String name : names) {
             String where = FriendInvites.online(name);
-            String sub = where == null ? "offline" : where.equals("menu") ? "online" : where.equals("singleplayer") ? "in singleplayer" : "on " + where;
+            long last = FriendInvites.lastSeen(name);
+            String sub = where == null ? (last > 0 ? "last seen " + FriendInvites.ago(last) : "offline") : where.equals("menu") ? "online" : where.equals("singleplayer") ? "in singleplayer" : "on " + where;
             if (!f.verified(name)) {
                 sub += " \u00b7 not verified";
             }
@@ -287,6 +292,7 @@ public final class FriendsScreen extends GuiScreen {
                     : recent.get(recent.size() - 1)[0] + ": " + recent.get(recent.size() - 1)[2];
             row("\u00a7d" + name, sub, "Chat", (Runnable) () -> open("g:" + id),
                     "Add", (Runnable) () -> Groups.add(id, Arrays.asList(second.getText().split("[,\\s]+"))),
+                    Groups.muted(id) ? "Unmute" : "Mute", (Runnable) () -> Groups.mute(id, !Groups.muted(id)),
                     "Leave", (Runnable) () -> Groups.leave(id));
         }
     }
@@ -328,6 +334,11 @@ public final class FriendsScreen extends GuiScreen {
         } else if (b.id == COPY) {
             setClipboardString(f.ownCode());
             FriendInvites.status("Code copied: send it to your friend");
+        } else if (b.id == CLEAR) {
+            if (clearArmed) {
+                corvid.feature.Chats.clear(conv);
+            }
+            clearArmed = !clearArmed;
         } else if (b.id == SEND) {
             send();
         } else if (b.id >= CONV && b.id < ROW) {

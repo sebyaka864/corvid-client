@@ -153,33 +153,21 @@ public final class FriendInvites extends Module {
     }
 
     private static void run() {
-        String since = "1m", posted = null;
-        long postedAt = 0, readAt = 0;
+        String posted = null;
+        long postedAt = 0, start = System.currentTimeMillis() / 1000;
         boolean logged = false, first = true;
         while (true) {
             try {
                 FriendInvites m = Modules.friendInvites;
                 if (m.enabled() && CODE.matcher(m.ownCode()).matches()) {
-                    since = poll(m.ownCode(), since);
-                    Groups.poll();
-                    if (m.byName.on() || !m.names("asked").isEmpty() || !m.names("accepted").isEmpty()) {
-                        String own = mc.getSession().getUsername(), from = m.stored("nameSince").isEmpty() ? "12h" : m.stored("nameSince");
-                        String next = pollName(own, from);
-                        if (!next.equals(from)) {
-                            mc.addScheduledTask(() -> m.store("nameSince", next));
-                        }
-                    }
+                    round(m, start, first);
+                    first = false;
                     long now = System.currentTimeMillis();
                     String where = where();
                     if (m.share.on() && !m.friends().isEmpty() && (!where.equals(posted) || now - postedAt > PRESENCE_EVERY)) {
                         post(PRESENCE, m.ownCode(), "here " + where);
                         posted = where;
                         postedAt = now;
-                    }
-                    if (now - readAt > 20_000) {
-                        readPresence(m.friends(), first);
-                        readAt = now;
-                        first = false;
                     }
                 }
             } catch (Exception e) {
@@ -205,32 +193,6 @@ public final class FriendInvites extends Module {
     }
 
     /** Reads the inbox from `since` (a message id or a time); returns where to read from next. */
-    static String poll(String ownCode, String since) throws java.io.IOException {
-        HttpURLConnection c = open(INBOX + ownCode + "/json?poll=1&since=" + since);
-        StringBuilder text = new StringBuilder();
-        try (InputStream in = c.getInputStream()) {
-            byte[] chunk = new byte[8192];
-            for (int n; (n = in.read(chunk)) > 0 && text.length() < 1 << 18;) {
-                text.append(new String(chunk, 0, n, StandardCharsets.UTF_8));
-            }
-        }
-        for (String line : text.toString().split("\n")) {
-            try {
-                com.google.gson.JsonObject event = new com.google.gson.JsonParser().parse(line).getAsJsonObject();
-                if (!"message".equals(event.get("event").getAsString())) {
-                    continue;
-                }
-                since = event.get("id").getAsString();
-                String[] words = event.get("message").getAsString().split(" ");
-                received++;
-                mc.addScheduledTask(() -> Modules.friendInvites.message(words));
-            } catch (RuntimeException e) {
-                // Not a message of ours.
-            }
-        }
-        return since;
-    }
-
     static void post(String toCode, String body) throws java.io.IOException {
         post(INBOX.substring("https://ntfy.sh/".length()), toCode, body);
     }
@@ -256,51 +218,150 @@ public final class FriendInvites extends Module {
         return data != null && mc.theWorld != null && ADDRESS.matcher(data.serverIP).matches() ? data.serverIP.toLowerCase() : "menu";
     }
 
-    /** Your friends' last posts on their status topics, in one request; a friend newly online gets a notice (not on the first read). */
-    private static void readPresence(Map<String, String> friends, boolean first) throws java.io.IOException {
-        if (friends.isEmpty()) {
+    /** A friend's status post: where they play, with the notice when they come online (not on the first round). */
+    private static void presence(String name, String msg, long when, boolean first) {
+        if (!msg.startsWith("here ")) {
             return;
         }
-        Map<String, String> byCode = new java.util.HashMap<String, String>();
-        StringBuilder topics = new StringBuilder();
-        for (Map.Entry<String, String> f : friends.entrySet()) {
-            byCode.put(f.getValue(), f.getKey());
-            topics.append(topics.length() == 0 ? "" : ",").append(PRESENCE).append(f.getValue());
+        String where = msg.substring(5);
+        if (!where.equals("singleplayer") && !where.equals("menu") && !ADDRESS.matcher(where).matches()) {
+            return;
         }
-        HttpURLConnection c = open("https://ntfy.sh/" + topics + "/json?poll=1&since=3m");
+        boolean wasOnline = online(name) != null;
+        Object[] old = seen.get(name);
+        if (old == null || (Long) old[1] <= when) {
+            seen.put(name, new Object[] {where, when});
+        }
+        if (when > lastSeen(name) + 60_000) {
+            mc.addScheduledTask(() -> saveLastSeen(name, when));
+        }
+        if (!first && !wasOnline && online(name) != null) {
+            mc.addScheduledTask(() -> {
+                if (!Modules.friendInvites.dnd.on()) {
+                    corvid.Toasts.show("Friend online", name + (where.equals("menu") ? " is online" : " is playing " + where));
+                }
+            });
+        }
+    }
+
+    /** Ids of posts already handled, since rounds overlap. */
+    private static final java.util.Set<String> handled = java.util.Collections.newSetFromMap(new java.util.LinkedHashMap<String, Boolean>() {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, Boolean> e) {
+            return size() > 2000;
+        }
+    });
+    /** Unix seconds the next round reads from; 0 before the first. */
+    private static long since;
+
+    /**
+     * One request a round for your inbox, your name's topic, your friends' status and your groups: ntfy.sh allows an
+     * address about one request every 5 seconds, so separate requests for each ran out after a few minutes (HTTP 429).
+     */
+    private static void round(FriendInvites m, long start, boolean first) throws java.io.IOException {
+        String own = mc.getSession().getUsername(), inbox = INBOX.substring("https://ntfy.sh/".length()) + m.ownCode();
+        boolean byName = m.byName.on() || !m.names("asked").isEmpty() || !m.names("accepted").isEmpty();
+        String nameTopic = byName ? NameRequests.topic(own) : null;
+        long nameFloor;
+        try {
+            nameFloor = Long.parseLong(m.stored("nameSince"));
+        } catch (NumberFormatException e) {
+            nameFloor = start - 12 * 3600;
+        }
+        Map<String, String> byCode = new java.util.HashMap<String, String>();
+        StringBuilder topics = new StringBuilder(inbox);
+        if (nameTopic != null) {
+            topics.append(',').append(nameTopic);
+        }
+        for (Map.Entry<String, String> f : m.friends().entrySet()) {
+            byCode.put(f.getValue(), f.getKey());
+            topics.append(',').append(PRESENCE).append(f.getValue());
+        }
+        Map<String, String[]> groups = Groups.all();
+        for (String id : groups.keySet()) {
+            topics.append(',').append(Groups.TOPIC).append(id);
+        }
+        long from = since != 0 ? since : Math.min(nameTopic != null ? nameFloor : start, start - 600);
+        HttpURLConnection c = open("https://ntfy.sh/" + topics + "/json?poll=1&since=" + from);
         StringBuilder text = new StringBuilder();
         try (InputStream in = c.getInputStream()) {
             byte[] chunk = new byte[8192];
-            for (int n; (n = in.read(chunk)) > 0 && text.length() < 1 << 18;) {
+            for (int n; (n = in.read(chunk)) > 0 && text.length() < 1 << 20;) {
                 text.append(new String(chunk, 0, n, StandardCharsets.UTF_8));
             }
         }
+        long newest = 0;
         for (String line : text.toString().split("\n")) {
             try {
                 com.google.gson.JsonObject e = new com.google.gson.JsonParser().parse(line).getAsJsonObject();
-                String topic = e.get("topic").getAsString(), msg = e.get("message").getAsString();
-                String name = topic.startsWith(PRESENCE) ? byCode.get(topic.substring(PRESENCE.length())) : null;
-                if (name == null || !"message".equals(e.get("event").getAsString()) || !msg.startsWith("here ")) {
+                if (!"message".equals(e.get("event").getAsString()) || !handled.add(e.get("id").getAsString())) {
                     continue;
                 }
-                String where = msg.substring(5);
-                if (!where.equals("singleplayer") && !where.equals("menu") && !ADDRESS.matcher(where).matches()) {
-                    continue;
-                }
-                long when = e.get("time").getAsLong() * 1000;
-                boolean wasOnline = online(name) != null;
-                seen.put(name, new Object[] {where, when});
-                if (!first && !wasOnline && online(name) != null) {
-                    mc.addScheduledTask(() -> {
-                        if (!Modules.friendInvites.dnd.on()) {
-                            corvid.Toasts.show("Friend online", name + (where.equals("menu") ? " is online" : " is playing " + where));
-                        }
-                    });
+                long t = e.get("time").getAsLong();
+                newest = Math.max(newest, t);
+                String topic = e.get("topic").getAsString(), message = e.get("message").getAsString();
+                if (topic.equals(inbox)) {
+                    if (t >= start - 60) {
+                        String[] words = message.split(" ");
+                        received++;
+                        mc.addScheduledTask(() -> Modules.friendInvites.message(words));
+                    }
+                } else if (topic.equals(nameTopic)) {
+                    String[] words = message.split(" ");
+                    if (t > nameFloor && words.length >= 3 && NAME.matcher(words[1]).matches()) {
+                        boolean vouched = NameRequests.vouched(words[1], message);
+                        received++;
+                        mc.addScheduledTask(() -> {
+                            Modules.friendInvites.nameMessage(words, vouched);
+                            Modules.friendInvites.store("nameSince", String.valueOf(t));
+                        });
+                    }
+                } else if (topic.startsWith(PRESENCE)) {
+                    String name = byCode.get(topic.substring(PRESENCE.length()));
+                    if (name != null && t >= start - 180) {
+                        presence(name, message, t * 1000, first);
+                    }
+                } else if (topic.startsWith(Groups.TOPIC) && t >= start - 600) {
+                    Groups.handle(groups, topic.substring(Groups.TOPIC.length()), message);
                 }
             } catch (RuntimeException ex) {
-                // Not a status of ours.
+                // Not a post of ours.
             }
         }
+        // shortcut: with no posts the server's clock is unknown, so the next round reads 5 minutes back (ids skip repeats).
+        since = Math.max(from, newest > 0 ? newest - 30 : System.currentTimeMillis() / 1000 - 300);
+    }
+
+    /** When a friend was last seen online (ms), kept across restarts; 0 when never. */
+    public static long lastSeen(String friend) {
+        for (String entry : Modules.friendInvites.stored("lastseen").split(",")) {
+            int colon = entry.indexOf(':');
+            if (colon > 0 && entry.substring(0, colon).equalsIgnoreCase(friend)) {
+                try {
+                    return Long.parseLong(entry.substring(colon + 1));
+                } catch (NumberFormatException e) {
+                    return 0;
+                }
+            }
+        }
+        return 0;
+    }
+
+    static void saveLastSeen(String friend, long when) {
+        StringBuilder b = new StringBuilder(friend.toLowerCase() + ":" + when);
+        for (String entry : Modules.friendInvites.stored("lastseen").split(",")) {
+            int colon = entry.indexOf(':');
+            if (colon > 0 && !entry.substring(0, colon).equalsIgnoreCase(friend)) {
+                b.append(',').append(entry);
+            }
+        }
+        Modules.friendInvites.store("lastseen", b.toString());
+    }
+
+    /** "5 min ago", "3 h ago", "2 days ago". */
+    public static String ago(long when) {
+        long min = (System.currentTimeMillis() - when) / 60_000;
+        return min < 1 ? "just now" : min < 60 ? min + " min ago" : min < 48 * 60 ? min / 60 + " h ago" : min / 1440 + " days ago";
     }
 
     /** Where a friend is playing ("menu" when online but not in a world), or null when not seen in the last 2.5 minutes. */
@@ -541,37 +602,6 @@ public final class FriendInvites extends Module {
     }
 
     /** Reads your name's topic from `since`; returns where to read from next. */
-    static String pollName(String own, String since) throws java.io.IOException {
-        HttpURLConnection c = open("https://ntfy.sh/" + NameRequests.topic(own) + "/json?poll=1&since=" + since);
-        StringBuilder text = new StringBuilder();
-        try (InputStream in = c.getInputStream()) {
-            byte[] chunk = new byte[8192];
-            for (int n; (n = in.read(chunk)) > 0 && text.length() < 1 << 18;) {
-                text.append(new String(chunk, 0, n, StandardCharsets.UTF_8));
-            }
-        }
-        for (String line : text.toString().split("\n")) {
-            try {
-                com.google.gson.JsonObject event = new com.google.gson.JsonParser().parse(line).getAsJsonObject();
-                if (!"message".equals(event.get("event").getAsString())) {
-                    continue;
-                }
-                since = event.get("id").getAsString();
-                String message = event.get("message").getAsString();
-                String[] words = message.split(" ");
-                if (words.length < 3 || !NAME.matcher(words[1]).matches()) {
-                    continue;
-                }
-                boolean vouched = NameRequests.vouched(words[1], message);
-                received++;
-                mc.addScheduledTask(() -> Modules.friendInvites.nameMessage(words, vouched));
-            } catch (RuntimeException e) {
-                // Not a message of ours.
-            }
-        }
-        return since;
-    }
-
     private static IChatComponent text(String s, EnumChatFormatting color) {
         IChatComponent c = new ChatComponentText(s);
         c.getChatStyle().setColor(color);
@@ -1011,7 +1041,18 @@ public final class FriendInvites extends Module {
         Groups.add(id, Arrays.asList("Alex", "Stranger"));
         boolean same = Groups.all().get(id)[1].equals(before);
         Groups.invited("Steve", id, "Squad", before + "|Zed");
-        return listed && same && Groups.all().get(id)[1].endsWith("|Zed") && Groups.all().size() == 1;
+        Groups.mute(id, true);
+        boolean muted = Groups.muted(id);
+        Groups.mute(id, false);
+        String seenBefore = m.stored("lastseen");
+        saveLastSeen("Steve", System.currentTimeMillis() - 5 * 60_000 - 1000);
+        boolean last = ago(lastSeen("steve")).equals("5 min ago");
+        m.store("lastseen", seenBefore);
+        Chats.add("f:selftest2", "Tester", "to be cleared", true);
+        Chats.clear("f:selftest2");
+        boolean cleared = Chats.history("f:selftest2").isEmpty() && Chats.unread("f:selftest2") == 0;
+        return listed && same && Groups.all().get(id)[1].endsWith("|Zed") && Groups.all().size() == 1 && muted && !Groups.muted(id)
+                && last && cleared;
     }
 
     /** Self-test: a stranger may not join your world, a friend and you may. */

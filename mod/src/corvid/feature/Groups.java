@@ -1,9 +1,5 @@
 package corvid.feature;
 
-import java.io.InputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
-import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -26,13 +22,6 @@ import net.minecraft.util.IChatComponent;
 public final class Groups {
     static final String TOPIC = "corvid-group-v1-";
     private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_]{1,16}"), ID = Pattern.compile("[a-z0-9]{16}");
-    private static final java.util.Set<String> seenIds = java.util.Collections.newSetFromMap(new LinkedHashMap<String, Boolean>() {
-        @Override
-        protected boolean removeEldestEntry(Map.Entry<String, Boolean> e) {
-            return size() > 500;
-        }
-    });
-    private static long since = System.currentTimeMillis() / 1000 - 600;
 
     private Groups() {
     }
@@ -156,6 +145,18 @@ public final class Groups {
         FriendInvites.status(String.join(", ", added) + " added to " + g[0]);
     }
 
+    public static boolean muted(String id) {
+        return Modules.friendInvites.names("muted").contains(id);
+    }
+
+    /** A muted group's messages are kept in Messages but show no notice and nothing in chat. */
+    public static void mute(String id, boolean on) {
+        java.util.Set<String> set = Modules.friendInvites.names("muted");
+        if (on ? set.add(id) : set.remove(id)) {
+            Modules.friendInvites.names("muted", set);
+        }
+    }
+
     public static void leave(String id) {
         Map<String, String[]> groups = all();
         String[] g = groups.remove(id);
@@ -195,62 +196,36 @@ public final class Groups {
         mc.thePlayer.addChatMessage(line.appendSibling(who).appendSibling(new ChatComponentText(text)).appendSibling(reply));
     }
 
-    /** Reads every group's room at once (worker thread). */
-    static void poll() throws java.io.IOException {
-        Map<String, String[]> groups = all();
-        if (groups.isEmpty()) {
+    /** A post in one of your groups' rooms (worker thread). */
+    static void handle(Map<String, String[]> groups, String id, String message) {
+        String own = Minecraft.getMinecraft().getSession().getUsername();
+        String[] g = groups.get(id);
+        String[] w = message.split(" ", 3);
+        if (g == null || w.length < 2 || !NAME.matcher(w[1]).matches() || w[1].equalsIgnoreCase(own)
+                || Modules.friendInvites.names("blocked").contains(w[1].toLowerCase())) {
             return;
         }
-        StringBuilder topics = new StringBuilder();
-        for (String id : groups.keySet()) {
-            topics.append(topics.length() == 0 ? "" : ",").append(TOPIC).append(id);
-        }
-        HttpURLConnection c = (HttpURLConnection) new URL("https://ntfy.sh/" + topics + "/json?poll=1&since=" + since).openConnection();
-        c.setConnectTimeout(10_000);
-        c.setReadTimeout(15_000);
-        c.setRequestProperty("User-Agent", "Corvid");
-        StringBuilder text = new StringBuilder();
-        try (InputStream in = c.getInputStream()) {
-            byte[] chunk = new byte[8192];
-            for (int n; (n = in.read(chunk)) > 0 && text.length() < 1 << 18;) {
-                text.append(new String(chunk, 0, n, StandardCharsets.UTF_8));
+        if (w[0].equals("gmsg") && w.length == 3) {
+            String msg = w[2].replace("\u00a7", "");
+            String body = msg.length() > 256 ? msg.substring(0, 256) : msg;
+            Chats.add("g:" + id, w[1], body, true);
+            if (muted(id)) {
+                return;
             }
-        }
-        String own = Minecraft.getMinecraft().getSession().getUsername();
-        for (String line : text.toString().split("\\n")) {
-            try {
-                com.google.gson.JsonObject e = new com.google.gson.JsonParser().parse(line).getAsJsonObject();
-                if (!"message".equals(e.get("event").getAsString()) || !seenIds.add(e.get("id").getAsString())) {
-                    continue;
+            Minecraft.getMinecraft().addScheduledTask(() -> {
+                show(g[0], w[1], body);
+                Modules.friendInvites.notify(g[0], w[1] + ": " + (body.length() > 34 ? body.substring(0, 34) + "..." : body), 7000);
+            });
+        } else if (w[0].equals("gadd") && w.length == 3 && w[2].matches("[A-Za-z0-9_|]{1,400}")) {
+            Minecraft.getMinecraft().addScheduledTask(() -> {
+                Map<String, String[]> now = all();
+                if (now.containsKey(id)) {
+                    now.get(id)[1] = w[2];
+                    save(now);
                 }
-                since = Math.max(since, e.get("time").getAsLong() - 30);
-                String id = e.get("topic").getAsString().substring(TOPIC.length());
-                String[] g = groups.get(id);
-                String[] w = e.get("message").getAsString().split(" ", 3);
-                if (g == null || w.length < 2 || !NAME.matcher(w[1]).matches() || w[1].equalsIgnoreCase(own)
-                        || Modules.friendInvites.names("blocked").contains(w[1].toLowerCase())) {
-                    continue;
-                }
-                if (w[0].equals("gmsg") && w.length == 3) {
-                    String msg = w[2].replace("\u00a7", "");
-                    String body = msg.length() > 256 ? msg.substring(0, 256) : msg;
-                    Chats.add("g:" + id, w[1], body, true);
-                    Minecraft.getMinecraft().addScheduledTask(() -> {
-                        show(g[0], w[1], body);
-                        Modules.friendInvites.notify(g[0], w[1] + ": " + (body.length() > 34 ? body.substring(0, 34) + "..." : body), 7000);
-                    });
-                } else if (w[0].equals("gadd") && w.length == 3 && w[2].matches("[A-Za-z0-9_|]{1,400}")) {
-                    Map<String, String[]> now = all();
-                    if (now.containsKey(id)) {
-                        now.get(id)[1] = w[2];
-                        save(now);
-                    }
-                } else if (w[0].equals("gleave")) {
-                    Minecraft.getMinecraft().addScheduledTask(() -> FriendInvites.status(w[1] + " left " + g[0]));
-                }
-            } catch (RuntimeException ex) {
-                // Not a message of ours.
-            }
+            });
+        } else if (w[0].equals("gleave")) {
+            Minecraft.getMinecraft().addScheduledTask(() -> FriendInvites.status(w[1] + " left " + g[0]));
         }
     }
 }

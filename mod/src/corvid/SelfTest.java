@@ -1294,7 +1294,6 @@ final class SelfTest {
                 mc.thePlayer.rotationYaw = 180;
                 mc.thePlayer.rotationPitch = 0;
                 corvid.feature.BorderQuads.step = 1;
-                corvid.feature.CorvidUsers.testRoundTrip();
                 break;
             }
             case 2990:
@@ -1318,6 +1317,7 @@ final class SelfTest {
                 break;
             }
             case 3053: {
+                corvid.feature.CorvidUsers.testRoundTrip();
                 // Three players ahead: alonee (developer), a Corvid user and someone without Corvid; the tab list held open.
                 int px = (int) Math.floor(mc.thePlayer.posX), py = (int) Math.floor(mc.thePlayer.posY), pz = (int) Math.floor(mc.thePlayer.posZ);
                 String[] names = {"alonee", "CorvidFriend", "Stranger"};
@@ -1358,6 +1358,11 @@ final class SelfTest {
                 screenshot("corvid-users.png");
                 break;
             case 3059: {
+                if (corvid.feature.CorvidUsers.roundTrip == null && searchWaits++ < 400) {
+                    this.step--;
+                    break;
+                }
+                searchWaits = 0;
                 net.minecraft.client.settings.KeyBinding.setKeyBindState(mc.gameSettings.keyBindPlayerList.getKeyCode(), false);
                 net.minecraft.scoreboard.Scoreboard board = mc.theWorld.getScoreboard();
                 board.removeObjective(board.getObjective("corvidtest"));
@@ -1505,7 +1510,8 @@ final class SelfTest {
                         + " counted until the Messages tab opens it");
                 result("chat-compact", corvid.feature.Chats.compactCheck(), "700 saved lines of one conversation shrink to the 200 kept");
                 result("ask-and-add", corvid.feature.FriendInvites.askCheck(), "a friend's ask to join is listed and an invite clears it;"
-                        + " a stranger's is dropped; a friend added to a group joins its members");
+                        + " a stranger's is dropped; a friend added to a group joins its members; a group muted and unmuted; last seen kept"
+                        + " and shown as 5 min ago; a cleared conversation is gone");
                 result("world-gate", corvid.feature.FriendInvites.worldGate(), "only friends, invited players and you may join your world");
                 boolean namer = corvid.feature.FriendInvites.nameRequestArrived();
                 result("friends-screen", corvid.feature.FriendInvites.screenDone(), "Friends screen open with a friend's invite to join");

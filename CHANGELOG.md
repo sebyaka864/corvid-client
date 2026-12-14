@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.10.81
+
+### Friend Invites
+- **Fixed**: after a few minutes ntfy.sh refused Friends with "too many requests" (HTTP 429), and messages, requests and statuses stopped arriving. Friends made a separate request for the inbox, your name, your friends' status and each round of groups, about 25 a minute when ntfy.sh allows about 12. Now it makes one request a round for all of them.
+- **Mute** a group: its messages stay in Messages, with no notice and nothing in chat.
+- **Last seen**: offline friends show when they were last online ("last seen 3 h ago"), kept across restarts.
+- **Clear** a conversation in Messages (asks once more before it forgets it).
+
+### Self-test
+- `corvid-users` no longer fails every run: its ntfy check started in a step that is skipped outside performance runs, so the result was always empty.
+
 ## 0.10.80
 
 ### Friend Invites
