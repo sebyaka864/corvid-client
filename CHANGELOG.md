@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.10.79
+
+### Friend Invites
+- **Messages tab**: your friends and groups on the left (with how many messages you have not read), the conversation on the right and a box to type in; Enter sends. It works from the title screen too, not only in a world.
+- **Saved conversations**: messages with friends and groups are kept in `config/corvid-chats.txt` (the last 200 of each).
+- **Join**: when a friend plays on a server, a **Join** button takes you there.
+- **Message** on a friend and **Chat** on a group now open their conversation in the Messages tab.
+- The Friends button counts unread messages too, and the Messages and Requests tabs show their own counts.
+- **Notification sound** can be turned off in the settings, and the notices stay.
+
 ## 0.10.78
 
 ### Friend Invites

@@ -26,8 +26,6 @@ import net.minecraft.util.IChatComponent;
 public final class Groups {
     static final String TOPIC = "corvid-group-v1-";
     private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_]{1,16}"), ID = Pattern.compile("[a-z0-9]{16}");
-    /** Recent messages per group id, oldest first: [from, text]. */
-    private static final Map<String, List<String[]>> recent = new java.util.concurrent.ConcurrentHashMap<String, List<String[]>>();
     private static final java.util.Set<String> seenIds = java.util.Collections.newSetFromMap(new LinkedHashMap<String, Boolean>() {
         @Override
         protected boolean removeEldestEntry(Map.Entry<String, Boolean> e) {
@@ -139,25 +137,11 @@ public final class Groups {
         }
         String own = Minecraft.getMinecraft().getSession().getUsername();
         String body = "gmsg " + own + " " + (clean.length() > 256 ? clean.substring(0, 256) : clean);
-        remember(id, own, clean);
+        Chats.add("g:" + id, own, clean, false);
         show(g[0], "You", clean);
         FriendInvites.background(() -> FriendInvites.post(TOPIC, id, body), null);
     }
 
-    public static List<String[]> recent(String id) {
-        List<String[]> r = recent.get(id);
-        return r == null ? new ArrayList<String[]>() : new ArrayList<String[]>(r);
-    }
-
-    private static void remember(String id, String from, String text) {
-        List<String[]> r = recent.computeIfAbsent(id, k -> new ArrayList<String[]>());
-        synchronized (r) {
-            r.add(new String[] {from, text});
-            if (r.size() > 50) {
-                r.remove(0);
-            }
-        }
-    }
 
     private static void show(String group, String from, String text) {
         Minecraft mc = Minecraft.getMinecraft();
@@ -213,7 +197,7 @@ public final class Groups {
                 if (w[0].equals("gmsg") && w.length == 3) {
                     String msg = w[2].replace("\u00a7", "");
                     String body = msg.length() > 256 ? msg.substring(0, 256) : msg;
-                    remember(id, w[1], body);
+                    Chats.add("g:" + id, w[1], body, true);
                     Minecraft.getMinecraft().addScheduledTask(() -> {
                         show(g[0], w[1], body);
                         Modules.friendInvites.notify(g[0], w[1] + ": " + (body.length() > 34 ? body.substring(0, 34) + "..." : body), 7000);

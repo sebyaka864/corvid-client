@@ -45,6 +45,7 @@ public final class FriendInvites extends Module {
     private final corvid.Setting share = add(corvid.Setting.bool("presence", "Show friends where you play", true));
     public final corvid.Setting byName = add(corvid.Setting.bool("byname", "Friend requests by name", true));
     public final corvid.Setting dnd = add(corvid.Setting.bool("dnd", "Do not disturb", false));
+    public final corvid.Setting sound = add(corvid.Setting.bool("sound", "Notification sound", true));
     public final corvid.Setting onlyFriends = add(corvid.Setting.bool("onlyfriends", "Only friends can join your world", true));
     /** Requests by name not answered yet: [name, public key, "1" when Mojang vouched for it]. */
     private static final List<String[]> nameRequests = new ArrayList<String[]>();
@@ -53,8 +54,6 @@ public final class FriendInvites extends Module {
     private static Thread worker;
     /** Invites received: [name, address]; /corvidjoin takes the number. */
     private static final List<String[]> invites = new ArrayList<String[]>();
-    /** Messages this session, oldest first: [from, text]. */
-    private static final List<String[]> chats = new ArrayList<String[]>();
     /** People who added you and are not your friends yet: [name, code]. */
     private static final List<String[]> requests = new ArrayList<String[]>();
     private static Upnp router;
@@ -343,7 +342,7 @@ public final class FriendInvites extends Module {
             if (text.length() > 256) {
                 text = text.substring(0, 256);
             }
-            chats.add(new String[] {w[1], text});
+            Chats.add("f:" + w[1].toLowerCase(), w[1], text, true);
             if (mc.thePlayer != null && !dnd.on()) {
                 mc.thePlayer.addChatMessage(text("[Friends] ", EnumChatFormatting.RED).appendSibling(text(w[1] + ": ", EnumChatFormatting.AQUA))
                         .appendSibling(text(text + " ", EnumChatFormatting.WHITE)).appendSibling(suggest("[Reply]", "/cmsg " + w[1] + " ")));
@@ -588,7 +587,7 @@ public final class FriendInvites extends Module {
             return;
         }
         String body = "msg " + ownName() + " " + ownCode() + " " + (clean.length() > 256 ? clean.substring(0, 256) : clean);
-        chats.add(new String[] {"You to " + friend, clean});
+        Chats.add("f:" + friend.toLowerCase(), ownName(), clean, false);
         if (mc.thePlayer != null) {
             mc.thePlayer.addChatMessage(text("[Friends] ", EnumChatFormatting.RED).appendSibling(text("You to " + friend + ": ", EnumChatFormatting.AQUA))
                     .appendSibling(text(clean, EnumChatFormatting.WHITE)));
@@ -758,6 +757,11 @@ public final class FriendInvites extends Module {
         return invites().size() + requests.size() + nameRequests.size();
     }
 
+    /** What the Friends button counts: waiting requests and invites, and unread messages. */
+    public static int news() {
+        return waiting() + Chats.unread();
+    }
+
     /** Friend requests not answered yet, oldest first: name and code. */
     public static List<String[]> requests() {
         return new ArrayList<String[]>(requests);
@@ -785,6 +789,9 @@ public final class FriendInvites extends Module {
     }
 
     private static void ding() {
+        if (!Modules.friendInvites.sound.on()) {
+            return;
+        }
         mc.getSoundHandler().playSound(net.minecraft.client.audio.PositionedSoundRecord.create(
                 new net.minecraft.util.ResourceLocation("random.orb"), 1.2f));
     }
@@ -864,6 +871,19 @@ public final class FriendInvites extends Module {
         return -1;
     }
 
+    /** Joins the server a friend is playing on (from their status). */
+    public static void joinFriend(String friend) {
+        String where = online(friend);
+        if (where == null || where.equals("menu") || where.equals("singleplayer") || !ADDRESS.matcher(where).matches()) {
+            return;
+        }
+        if (mc.theWorld != null) {
+            mc.theWorld.sendQuittingDisconnectingPacket();
+            mc.loadWorld(null);
+        }
+        mc.displayGuiScreen(new GuiConnecting(new GuiMainMenu(), mc, new ServerData(friend + "'s server", where, false)));
+    }
+
     public static void join(int i) {
         String friend = invites.get(i)[0], address = invites.get(i)[1];
         invites.set(i, null);
@@ -932,12 +952,17 @@ public final class FriendInvites extends Module {
     }
 
     private static String savedList, savedGroups, savedUnverified;
-    private static boolean groupsMade, groupsWorld;
+    private static boolean groupsMade, groupsWorld, chatSaved;
+
+    /** Self-test: a conversation kept, with its unread message counted. */
+    public static boolean chatSaved() {
+        return chatSaved;
+    }
 
     /** Self-test: the group was made (and the bad ones refused), and the message posted to its room was read back. */
     public static boolean groupHeard() {
         String id = Groups.byName("Squad");
-        return id != null && Groups.recent(id).stream().anyMatch(r -> r[0].equals("Tester") && r[1].equals("hello squad"));
+        return id != null && Chats.history("g:" + id).stream().anyMatch(r -> r[0].equals("Tester") && r[2].equals("hello squad"));
     }
 
     public static boolean groupsMade() {
@@ -967,6 +992,12 @@ public final class FriendInvites extends Module {
         background(() -> post(Groups.TOPIC, id, "gmsg Tester hello squad"), null);
         groupsWorld = !WorldHost.allowed("Stranger") && WorldHost.allowed("steve") && WorldHost.allowed(m.ownName());
         seen.put("Steve", new Object[] {"mc.hypixel.net", System.currentTimeMillis()});
+        if (Chats.history("f:steve").isEmpty()) {
+            Chats.add("f:steve", "Steve", "gg, want to play bedwars after this?", true);
+            Chats.add("f:steve", m.ownName(), "yes, invite me when you are in a lobby", false);
+        }
+        String before = Chats.history("f:steve").get(Chats.history("f:steve").size() - 1)[2];
+        chatSaved = before.equals("yes, invite me when you are in a lobby") && Chats.unread() > 0;
         mc.displayGuiScreen(new corvid.gui.FriendsScreen(null));
     }
 

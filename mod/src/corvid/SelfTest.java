@@ -1485,7 +1485,7 @@ final class SelfTest {
                 corvid.gui.FriendsScreen.showTab(1);
                 break;
             case 3290:
-                screenshot("corvid-friends-requests.png");
+                screenshot("corvid-friends-messages.png");
                 corvid.gui.FriendsScreen.showTab(2);
                 break;
             case 3291:
@@ -1493,13 +1493,16 @@ final class SelfTest {
                     this.step--;
                     break;
                 }
-                corvid.gui.FriendsScreen.showTab(2);
+                screenshot("corvid-friends-requests.png");
+                corvid.gui.FriendsScreen.showTab(3);
                 break;
             case 3292:
                 screenshot("corvid-friends-groups.png");
                 corvid.gui.FriendsScreen.showTab(0);
                 result("group-chat", corvid.feature.FriendInvites.groupsMade() && corvid.feature.FriendInvites.groupHeard(), "group made with"
                         + " friends only (strangers, bad ids and a second group of the same name refused), a message posted to its room read back");
+                result("messages", corvid.feature.FriendInvites.chatSaved(), "a conversation kept in config/corvid-chats.txt, unread"
+                        + " counted until the Messages tab opens it");
                 result("world-gate", corvid.feature.FriendInvites.worldGate(), "only friends, invited players and you may join your world");
                 boolean namer = corvid.feature.FriendInvites.nameRequestArrived();
                 result("friends-screen", corvid.feature.FriendInvites.screenDone(), "Friends screen open with a friend's invite to join");

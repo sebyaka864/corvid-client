@@ -138,7 +138,7 @@ public final class ExtraEvents {
     }
 
     private static String friendsLabel() {
-        int n = corvid.feature.FriendInvites.waiting();
+        int n = corvid.feature.FriendInvites.news();
         return n == 0 ? "Friends" : "Friends \u00a7c(" + n + ")";
     }
 

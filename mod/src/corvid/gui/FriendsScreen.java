@@ -25,9 +25,12 @@ import net.minecraft.entity.player.EntityPlayerMP;
  * (who may join your world, and each player's game mode, commands and a kick). Do not disturb sits by the tabs.
  */
 public final class FriendsScreen extends GuiScreen {
-    private static final String[] TABS = {"Friends", "Requests", "Groups", "World"};
-    private static final int TAB = 10, DND = 20, DONE = 21, COPY = 22, ADD = 23, TOGGLE = 24, ROW = 1000, PER_ROW = 4;
+    private static final String[] TABS = {"Friends", "Messages", "Requests", "Groups", "World"};
+    private static final int TAB = 10, DND = 20, DONE = 21, COPY = 22, ADD = 23, TOGGLE = 24, SEND = 25, CONV = 500, ROW = 1000, PER_ROW = 4;
     private static int tab;
+    /** The open conversation: "f:name" or "g:id". */
+    private static String conv = "";
+    private final List<String> convs = new ArrayList<String>();
     private final GuiScreen parent;
     private GuiTextField first, second;
     /** The current tab's rows: each a list of up to four actions run by its buttons. */
@@ -49,7 +52,7 @@ public final class FriendsScreen extends GuiScreen {
 
     /** What the screen shows; when it changes (a request comes, a friend goes online) the screen is laid out again. */
     private int signature() {
-        int h = FriendInvites.waiting() * 31 + Modules.friendInvites.friends().hashCode() + Groups.all().size() * 7
+        int h = FriendInvites.news() * 31 + corvid.feature.Chats.history(conv).size() * 17 + Modules.friendInvites.friends().hashCode() + Groups.all().size() * 7
                 + WorldHost.guests().size() * 13 + Modules.friendInvites.blocked().hashCode();
         for (String f : Modules.friendInvites.friends().keySet()) {
             h = h * 3 + (FriendInvites.online(f) == null ? 0 : FriendInvites.online(f).hashCode());
@@ -68,12 +71,12 @@ public final class FriendsScreen extends GuiScreen {
         lines.clear();
         signature = signature();
         for (int i = 0; i < TABS.length; i++) {
-            String label = TABS[i] + (i == 1 && FriendInvites.waiting() > 0 ? " (" + FriendInvites.waiting() + ")" : "");
-            GuiButton b = new GuiButton(TAB + i, left + i * 72, top, 70, 18, label);
+            int n = i == 1 ? corvid.feature.Chats.unread() : i == 2 ? FriendInvites.waiting() : 0;
+            GuiButton b = new GuiButton(TAB + i, left + i * 58, top, 56, 18, TABS[i] + (n > 0 ? " \u00a7c" + n : ""));
             b.enabled = tab != i;
             buttonList.add(b);
         }
-        buttonList.add(new GuiButton(DND, right - 50, top, 50, 18, Modules.friendInvites.dnd.on() ? "\u00a7cDND" : "DND"));
+        buttonList.add(new GuiButton(DND, right - 44, top, 44, 18, Modules.friendInvites.dnd.on() ? "\u00a7cDND" : "DND"));
         buttonList.add(new GuiButton(DONE, width / 2 - 50, height - 24, 100, 20, "Done"));
         String a = first == null ? "" : first.getText(), b = second == null ? "" : second.getText();
         first = second = null;
@@ -86,10 +89,13 @@ public final class FriendsScreen extends GuiScreen {
             listTop = y + 36;
             friendRows();
         } else if (tab == 1) {
+            messages(a);
+            listTop = height;
+        } else if (tab == 2) {
             buttonList.add(new GuiButton(TOGGLE, right - 130, y, 130, 20, "Requests by name: " + (Modules.friendInvites.byName.on() ? "On" : "Off")));
             listTop = y + 36;
             requestRows();
-        } else if (tab == 2) {
+        } else if (tab == 3) {
             fields(y + 10, a, b, 16, 200);
             buttonList.add(new GuiButton(ADD, right - 60, y + 9, 60, 20, "Create"));
             listTop = y + 46;
@@ -116,6 +122,92 @@ public final class FriendsScreen extends GuiScreen {
                 buttonList.add(button);
                 x -= 4;
             }
+        }
+    }
+
+    /** Opens a conversation in the Messages tab. */
+    private void open(String key) {
+        conv = key;
+        tab = 1;
+        corvid.feature.Chats.read(key);
+    }
+
+    private String title(String key) {
+        if (key.startsWith("g:")) {
+            String[] g = Groups.all().get(key.substring(2));
+            return g == null ? "?" : g[0];
+        }
+        for (String f : Modules.friendInvites.friends().keySet()) {
+            if (("f:" + f.toLowerCase()).equals(key)) {
+                return f;
+            }
+        }
+        return key.substring(2);
+    }
+
+    private void messages(String typed) {
+        convs.clear();
+        for (String f : Modules.friendInvites.friends().keySet()) {
+            convs.add("f:" + f.toLowerCase());
+        }
+        for (String id : Groups.all().keySet()) {
+            convs.add("g:" + id);
+        }
+        if (!convs.contains(conv)) {
+            conv = convs.isEmpty() ? "" : convs.get(0);
+        }
+        corvid.feature.Chats.read(conv);
+        int y = top + 26;
+        for (int i = 0; i < convs.size() && y < height - 50; i++, y += 20) {
+            String key = convs.get(i);
+            int n = corvid.feature.Chats.unread(key);
+            GuiButton b = new GuiButton(CONV + i, left, y, 96, 18, (key.startsWith("g:") ? "\u00a7d" : "") + title(key) + (n > 0 ? " \u00a7c" + n : ""));
+            b.enabled = !key.equals(conv);
+            buttonList.add(b);
+        }
+        if (!conv.isEmpty()) {
+            first = new GuiTextField(1, fontRendererObj, left + 103, height - 56, right - left - 152, 18);
+            first.setMaxStringLength(256);
+            first.setText(typed);
+            first.setFocused(true);
+            buttonList.add(new GuiButton(SEND, right - 44, height - 57, 44, 20, "Send"));
+        }
+    }
+
+    private void send() {
+        String text = first.getText().trim();
+        if (text.isEmpty() || conv.isEmpty()) {
+            return;
+        }
+        if (conv.startsWith("g:")) {
+            Groups.send(conv.substring(2), text);
+        } else {
+            Modules.friendInvites.send(title(conv), text);
+        }
+        first.setText("");
+    }
+
+    private void drawConversation() {
+        int x = left + 103, w = right - x, bottom = height - 62;
+        net.minecraft.client.gui.Gui.drawRect(x - 3, top + 24, right, bottom + 2, 0x40000000);
+        if (conv.isEmpty()) {
+            fontRendererObj.drawStringWithShadow("Add a friend to start talking", x, top + 30, 0xFF9A9AA4);
+            return;
+        }
+        String own = mc.getSession().getUsername();
+        List<String> wrapped = new ArrayList<String>();
+        for (String[] m : corvid.feature.Chats.history(conv)) {
+            String who = m[0].equalsIgnoreCase(own) ? "\u00a7bYou" : "\u00a7e" + m[0];
+            for (Object line : fontRendererObj.listFormattedStringToWidth(who + "\u00a7f: " + m[2], w - 4)) {
+                wrapped.add((String) line);
+            }
+        }
+        int y = bottom - 10;
+        for (int i = wrapped.size() - 1; i >= 0 && y > top + 26; i--, y -= 10) {
+            fontRendererObj.drawStringWithShadow(wrapped.get(i), x, y, 0xFFFFFFFF);
+        }
+        if (wrapped.isEmpty()) {
+            fontRendererObj.drawStringWithShadow("No messages with " + title(conv) + " yet", x, top + 30, 0xFF9A9AA4);
         }
     }
 
@@ -151,8 +243,10 @@ public final class FriendsScreen extends GuiScreen {
             if (!f.verified(name)) {
                 sub += " \u00b7 not verified";
             }
+            boolean onServer = where != null && !where.equals("menu") && !where.equals("singleplayer");
             row((where == null ? "\u00a77" : "\u00a7a") + name, sub,
-                    "Message", inWorld ? (Runnable) () -> mc.displayGuiScreen(new GuiChat("/cmsg " + name + " ")) : null,
+                    "Message", (Runnable) () -> open("f:" + name.toLowerCase()),
+                    "Join", onServer ? (Runnable) () -> FriendInvites.joinFriend(name) : null,
                     "Invite", inWorld ? (Runnable) () -> f.invite(name) : null,
                     "Remove", (Runnable) () -> f.remove(name));
         }
@@ -180,10 +274,10 @@ public final class FriendsScreen extends GuiScreen {
         boolean inWorld = mc.theWorld != null;
         for (Map.Entry<String, String[]> g : Groups.all().entrySet()) {
             String id = g.getKey(), name = g.getValue()[0];
-            List<String[]> recent = Groups.recent(id);
+            List<String[]> recent = corvid.feature.Chats.history("g:" + id);
             String sub = recent.isEmpty() ? g.getValue()[1].replace("|", ", ")
-                    : recent.get(recent.size() - 1)[0] + ": " + recent.get(recent.size() - 1)[1];
-            row("\u00a7d" + name, sub, "Chat", inWorld ? (Runnable) () -> mc.displayGuiScreen(new GuiChat("/cg " + name + " ")) : null,
+                    : recent.get(recent.size() - 1)[0] + ": " + recent.get(recent.size() - 1)[2];
+            row("\u00a7d" + name, sub, "Chat", (Runnable) () -> open("g:" + id),
                     "Leave", (Runnable) () -> Groups.leave(id));
         }
     }
@@ -221,10 +315,17 @@ public final class FriendsScreen extends GuiScreen {
         } else if (b.id == DND) {
             toggle(f.dnd);
         } else if (b.id == TOGGLE) {
-            toggle(tab == 1 ? f.byName : f.onlyFriends);
+            toggle(tab == 2 ? f.byName : f.onlyFriends);
         } else if (b.id == COPY) {
             setClipboardString(f.ownCode());
             FriendInvites.status("Code copied: send it to your friend");
+        } else if (b.id == SEND) {
+            send();
+        } else if (b.id >= CONV && b.id < ROW) {
+            int i = b.id - CONV;
+            if (i < convs.size()) {
+                open(convs.get(i));
+            }
         } else if (b.id == ADD && tab == 0) {
             String n = first.getText().trim(), c = second.getText().trim().toLowerCase();
             if (c.isEmpty()) {
@@ -234,7 +335,7 @@ public final class FriendsScreen extends GuiScreen {
                 first.setText("");
                 second.setText("");
             }
-        } else if (b.id == ADD && tab == 2) {
+        } else if (b.id == ADD && tab == 3) {
             if (Groups.create(first.getText().trim(), Arrays.asList(second.getText().split("[,\\s]+")))) {
                 first.setText("");
                 second.setText("");
@@ -255,6 +356,16 @@ public final class FriendsScreen extends GuiScreen {
 
     @Override
     protected void keyTyped(char c, int key) {
+        if (tab == 1 && first != null && key == Keyboard.KEY_RETURN) {
+            send();
+            return;
+        }
+        if (tab == 1 && first != null) {
+            if (!first.textboxKeyTyped(c, key)) {
+                super.keyTyped(c, key);
+            }
+            return;
+        }
         if (first != null && key == Keyboard.KEY_TAB) {
             boolean toSecond = first.isFocused();
             first.setFocused(!toSecond);
@@ -279,6 +390,8 @@ public final class FriendsScreen extends GuiScreen {
         super.mouseClicked(x, y, button);
         if (first != null) {
             first.mouseClicked(x, y, button);
+        }
+        if (second != null) {
             second.mouseClicked(x, y, button);
         }
     }
@@ -297,7 +410,6 @@ public final class FriendsScreen extends GuiScreen {
     public void updateScreen() {
         if (first != null) {
             first.updateCursorCounter();
-            second.updateCursorCounter();
         }
         if (mc.thePlayer == null || mc.thePlayer.ticksExisted % 10 == 0 || mc.theWorld == null) {
             if (signature() != signature) {
@@ -319,9 +431,14 @@ public final class FriendsScreen extends GuiScreen {
             placeholders("Name", "Code (optional)");
             heading(actions.isEmpty() ? "No friends yet" : "Friends (" + actions.size() + ")");
         } else if (tab == 1) {
+            drawConversation();
+            if (first != null) {
+                first.drawTextBox();
+            }
+        } else if (tab == 2) {
             fontRendererObj.drawStringWithShadow("Requests, invites and blocked players", left, y + 6, grey);
             heading(actions.isEmpty() ? "Nothing waiting" : "Waiting for you");
-        } else if (tab == 2) {
+        } else if (tab == 3) {
             fontRendererObj.drawStringWithShadow("New group: a name and friends (Steve, Alex)", left, y, grey);
             placeholders("Group name", "Friends");
             heading(actions.isEmpty() ? "No groups yet" : "Groups");
@@ -342,15 +459,18 @@ public final class FriendsScreen extends GuiScreen {
             }
         }
         String status = FriendInvites.status();
-        if (!status.isEmpty()) {
+        if (!status.isEmpty() && tab != 1) {
             drawCenteredString(fontRendererObj, fontRendererObj.trimStringToWidth(status, right - left), width / 2, height - 40, grey);
         } else if (tab == 0 && mc.theWorld == null && !actions.isEmpty()) {
-            drawCenteredString(fontRendererObj, "Join a world or a server to message and invite", width / 2, height - 40, hint);
+            drawCenteredString(fontRendererObj, "Join a world or a server to invite", width / 2, height - 40, hint);
         }
         super.drawScreen(mouseX, mouseY, partialTicks);
     }
 
     private void heading(String text) {
+        if (tab == 1) {
+            return;
+        }
         fontRendererObj.drawStringWithShadow(text, left, listTop - 11, Modules.theme.accent());
     }
 
