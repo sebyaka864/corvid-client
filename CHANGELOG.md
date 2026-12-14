@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.74
+
+### Removed
+- **2D Items**: OptiFine already does it (Video Settings, Details, Dropped Items: Fast).
+
 ## 0.10.73
 
 ### New mods

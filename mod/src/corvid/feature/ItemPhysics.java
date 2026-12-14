@@ -24,7 +24,7 @@ public final class ItemPhysics extends Module {
     public static int place(EntityItem item, double x, double y, double z, float partialTicks, IBakedModel model) {
         ItemPhysics m = Modules.itemPhysics;
         if (!m.enabled()) {
-            return Modules.flatItems.enabled() ? flat(item, x, y, z, model) : -1;
+            return -1;
         }
         ItemStack stack = item.getEntityItem();
         if (stack == null || stack.getItem() == null) {
@@ -47,18 +47,5 @@ public final class ItemPhysics extends Module {
         }
         GlStateManager.color(1, 1, 1, 1);
         return copies;
-    }
-
-    /** 2D Items: one copy, not bobbing or spinning, turned to face the camera. */
-    private static int flat(EntityItem item, double x, double y, double z, IBakedModel model) {
-        ItemStack stack = item.getEntityItem();
-        if (stack == null || stack.getItem() == null) {
-            return 0;
-        }
-        GlStateManager.translate((float) x, (float) y + (model.isGui3d() ? 0.125f : 0.1875f), (float) z);
-        GlStateManager.rotate(180 - net.minecraft.client.Minecraft.getMinecraft().getRenderManager().playerViewY, 0, 1, 0);
-        GlStateManager.color(1, 1, 1, 1);
-        FlatItems.drawn++;
-        return 1;
     }
 }
