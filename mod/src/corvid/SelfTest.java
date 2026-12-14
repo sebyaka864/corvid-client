@@ -1477,6 +1477,13 @@ final class SelfTest {
                 result("inventory-search", dark > 0, dark + " items left dark while searching \"potion\" in a chest");
                 break;
             }
+            case 3288:
+                corvid.feature.FriendInvites.testScreen();
+                break;
+            case 3289:
+                screenshot("corvid-friends.png");
+                result("friends-screen", corvid.feature.FriendInvites.screenDone(), "Friends screen open with a friend's invite to join");
+                break;
             case 3290: {
                 mc.displayGuiScreen(null);
                 boolean xaero = net.minecraftforge.fml.common.Loader.isModLoaded("XaeroMinimap");

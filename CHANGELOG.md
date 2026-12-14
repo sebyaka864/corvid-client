@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.76
+
+### Friend Invites
+- **Friends menu**: a **Friends** button in the pause menu and on the title screen, and an "Open friends" key (unbound by default, set it in Controls). It shows your friend code with **Copy**, adds a friend by name and code, lists friend requests (**Add back**) and invites (**Join**), and your friends with **Invite** and **Remove**.
+- **Notifications**: an invite stays on screen for 15 seconds and a friend request for 10, with a sound. They also show in menus.
+- The friend code and list are kept in `config/corvid-friends.properties`, so resetting settings or loading a profile no longer changes your code or empties your friends.
+
 ## 0.10.75
 
 ### New mods

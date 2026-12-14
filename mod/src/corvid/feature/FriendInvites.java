@@ -15,7 +15,6 @@ import java.util.regex.Pattern;
 
 import corvid.Module;
 import corvid.Modules;
-import corvid.Setting;
 import net.minecraft.client.gui.GuiMainMenu;
 import net.minecraft.client.multiplayer.GuiConnecting;
 import net.minecraft.client.multiplayer.ServerData;
@@ -40,12 +39,16 @@ public final class FriendInvites extends Module {
     private static final String INBOX = "https://ntfy.sh/corvid-friends-v1-";
     private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_]{1,16}"), CODE = Pattern.compile("[a-z0-9]{16}"),
             ADDRESS = Pattern.compile("[A-Za-z0-9.\\-]{1,80}(:\\d{1,5})?");
-    private final Setting code = add(Setting.text("code", "Friend code", "").showIf(() -> false));
-    private final Setting list = add(Setting.text("list", "Friends", "").showIf(() -> false));
+    /** The friend code and list live in their own file, so resetting settings or loading a profile keeps them. */
+    private java.util.Properties store;
     private static Thread worker;
     /** Invites received: [name, address]; /corvidjoin takes the number. */
     private static final List<String[]> invites = new ArrayList<String[]>();
+    /** People who added you and are not your friends yet: [name, code]. */
+    private static final List<String[]> requests = new ArrayList<String[]>();
     private static Upnp router;
+    private static String status = "";
+    private static long statusAt;
     private static int forwarded;
     /** Self-test: messages read from the inbox. */
     public static volatile int received;
@@ -63,14 +66,13 @@ public final class FriendInvites extends Module {
 
     @Override
     public void tick() {
-        if (!CODE.matcher(code.text()).matches()) {
+        if (!CODE.matcher(stored("code")).matches()) {
             SecureRandom random = new SecureRandom();
             StringBuilder b = new StringBuilder();
             for (int i = 0; i < 16; i++) {
                 b.append("abcdefghijklmnopqrstuvwxyz0123456789".charAt(random.nextInt(36)));
             }
-            code.setText(b.toString());
-            corvid.Config.save();
+            store("code", b.toString());
         }
         if (worker == null) {
             worker = new Thread(FriendInvites::run, "Corvid friends");
@@ -86,14 +88,41 @@ public final class FriendInvites extends Module {
         }
     }
 
+    private java.io.File file() {
+        return new java.io.File(mc.mcDataDir, "config/corvid-friends.properties");
+    }
+
+    String stored(String key) {
+        if (store == null) {
+            store = new java.util.Properties();
+            try (java.io.Reader in = new java.io.InputStreamReader(new java.io.FileInputStream(file()), StandardCharsets.UTF_8)) {
+                store.load(in);
+            } catch (java.io.IOException e) {
+                // No friends saved yet.
+            }
+        }
+        return store.getProperty(key, "");
+    }
+
+    void store(String key, String value) {
+        stored(key);
+        store.setProperty(key, value);
+        file().getParentFile().mkdirs();
+        try (java.io.Writer out = new java.io.OutputStreamWriter(new java.io.FileOutputStream(file()), StandardCharsets.UTF_8)) {
+            store.store(out, "Corvid friends: your friend code and friends as name:code");
+        } catch (java.io.IOException e) {
+            System.out.println("[corvid] friends not saved: " + e);
+        }
+    }
+
     public String ownCode() {
-        return code.text();
+        return stored("code");
     }
 
     /** Friends as name to code, in the order added. */
     public Map<String, String> friends() {
         Map<String, String> map = new LinkedHashMap<String, String>();
-        for (String entry : list.text().split(",")) {
+        for (String entry : stored("list").split(",")) {
             String[] p = entry.split(":");
             if (p.length == 2 && NAME.matcher(p[0]).matches() && CODE.matcher(p[1]).matches()) {
                 map.put(p[0], p[1]);
@@ -107,8 +136,7 @@ public final class FriendInvites extends Module {
         for (Map.Entry<String, String> e : map.entrySet()) {
             b.append(b.length() == 0 ? "" : ",").append(e.getKey()).append(':').append(e.getValue());
         }
-        list.setText(b.toString());
-        corvid.Config.save();
+        store("list", b.toString());
     }
 
     private static void run() {
@@ -191,14 +219,18 @@ public final class FriendInvites extends Module {
             if (w[2].equals(friends.get(w[1]))) {
                 return;
             }
+            requests.removeIf(r -> r[0].equals(w[1]));
+            requests.add(new String[] {w[1], w[2]});
             say(text(w[1] + " added you as a friend. ", EnumChatFormatting.GRAY)
                     .appendSibling(button("[Add back]", "/cfriend add " + w[1] + " " + w[2], "Add " + w[1] + " to your friends")));
-            corvid.Toasts.show("Friend request", w[1] + " added you");
+            corvid.Toasts.show("Friend request", w[1] + " added you: Add back in Friends", 10_000);
+            ding();
         } else if (w[0].equals("invite") && w.length == 4 && ADDRESS.matcher(w[3]).matches() && w[2].equals(friends.get(w[1]))) {
             invites.add(new String[] {w[1], w[3]});
             say(text(w[1] + " invites you to play. ", EnumChatFormatting.GRAY)
                     .appendSibling(button("[Join]", "/corvidjoin " + invites.size(), "Join " + w[3])));
-            corvid.Toasts.show("Invite", w[1] + " invites you to play");
+            corvid.Toasts.show("Invite from " + w[1], "Join from chat or the Friends menu", 15_000);
+            ding();
         }
     }
 
@@ -217,6 +249,7 @@ public final class FriendInvites extends Module {
     }
 
     private static void say(IChatComponent c) {
+        status(c.getUnformattedText().replace("[Add back]", "").replace("[Join]", "").trim());
         if (mc.thePlayer != null) {
             mc.thePlayer.addChatMessage(text("[Friends] ", EnumChatFormatting.RED).appendSibling(c));
         }
@@ -257,26 +290,21 @@ public final class FriendInvites extends Module {
             if (i < 0 || i >= invites.size()) {
                 throw new CommandException("No such invite");
             }
-            join(invites.get(i)[0], invites.get(i)[1]);
+            join(i);
         } else if (name.equals("cinvite")) {
             if (a.length != 1 || !friends.containsKey(a[0])) {
                 throw new CommandException("/cinvite <friend>; add them first with /cfriend add");
             }
-            invite(a[0], friends.get(a[0]));
+            invite(a[0]);
         } else if (a.length == 3 && a[0].equals("add")) {
-            if (!NAME.matcher(a[1]).matches() || !CODE.matcher(a[2]).matches()) {
+            if (!add(a[1], a[2])) {
                 throw new CommandException("/cfriend add <name> <their friend code>");
             }
-            friends.put(a[1], a[2]);
-            save(friends);
-            String body = "add " + ownName() + " " + ownCode();
-            background(() -> post(a[2], body), a[1] + " added; they were told, with a button to add you back");
         } else if (a.length == 2 && a[0].equals("remove")) {
-            if (friends.remove(a[1]) == null) {
+            if (!friends.containsKey(a[1])) {
                 throw new CommandException(a[1] + " is not in your friends");
             }
-            save(friends);
-            say(a[1] + " removed");
+            remove(a[1]);
         } else if (a.length == 1 && a[0].equals("list")) {
             say(friends.isEmpty() ? "No friends yet: /cfriend add <name> <code>" : "Friends: " + String.join(", ", friends.keySet()));
             for (String f : friends.keySet()) {
@@ -290,7 +318,62 @@ public final class FriendInvites extends Module {
         }
     }
 
-    private void invite(String friend, String friendCode) {
+    /** Adds a friend and tells them, with a button to add you back; false when the name or code is not valid. */
+    public boolean add(String name, String friendCode) {
+        if (!NAME.matcher(name).matches() || !CODE.matcher(friendCode).matches()) {
+            say(text("A name is 1 to 16 letters, digits or _; a code is 16 letters and digits", EnumChatFormatting.RED));
+            return false;
+        }
+        if (friendCode.equals(ownCode())) {
+            say(text("That is your own code", EnumChatFormatting.RED));
+            return false;
+        }
+        Map<String, String> friends = friends();
+        friends.put(name, friendCode);
+        save(friends);
+        requests.removeIf(r -> r[0].equals(name));
+        String body = "add " + ownName() + " " + ownCode();
+        background(() -> post(friendCode, body), name + " added; they were told, with a button to add you back");
+        return true;
+    }
+
+    public void remove(String name) {
+        Map<String, String> friends = friends();
+        friends.remove(name);
+        save(friends);
+        say(name + " removed");
+    }
+
+    /** Friend requests not answered yet, oldest first: name and code. */
+    public static List<String[]> requests() {
+        return new ArrayList<String[]>(requests);
+    }
+
+    /** Invites received, oldest first: name and address. */
+    public static List<String[]> invites() {
+        return new ArrayList<String[]>(invites);
+    }
+
+    /** The last thing done or received, for the Friends screen; empty after 8 seconds. */
+    public static String status() {
+        return System.currentTimeMillis() - statusAt < 8000 ? status : "";
+    }
+
+    public static void status(String s) {
+        status = s;
+        statusAt = System.currentTimeMillis();
+    }
+
+    private static void ding() {
+        mc.getSoundHandler().playSound(net.minecraft.client.audio.PositionedSoundRecord.create(
+                new net.minecraft.util.ResourceLocation("random.orb"), 1.2f));
+    }
+
+    public void invite(String friend) {
+        String friendCode = friends().get(friend);
+        if (friendCode == null) {
+            return;
+        }
         String from = ownName() + " " + ownCode();
         IntegratedServer server = mc.getIntegratedServer();
         if (server == null) {
@@ -358,7 +441,8 @@ public final class FriendInvites extends Module {
         return -1;
     }
 
-    private static void join(String friend, String address) {
+    public static void join(int i) {
+        String friend = invites.get(i)[0], address = invites.get(i)[1];
         if (mc.theWorld != null) {
             mc.theWorld.sendQuittingDisconnectingPacket();
             mc.loadWorld(null);
@@ -421,10 +505,33 @@ public final class FriendInvites extends Module {
         }, null);
     }
 
+    private static String savedList;
+
+    /** Self-test: a friend and their invite (with its notice), then the Friends screen; screenDone() puts things back. */
+    public static void testScreen() {
+        FriendInvites m = Modules.friendInvites;
+        savedList = m.stored("list");
+        m.store("list", "Steve:abcdefghij012345,Alex:bcdefghij0123456");
+        m.message("invite Steve abcdefghij012345 play.example.net".split(" "));
+        mc.displayGuiScreen(new corvid.gui.FriendsScreen(null));
+    }
+
+    public static boolean screenDone() {
+        boolean shown = mc.currentScreen instanceof corvid.gui.FriendsScreen && invites.size() > 0
+                && invites.get(invites.size() - 1)[1].equals("play.example.net");
+        if (!invites.isEmpty()) {
+            invites.remove(invites.size() - 1);
+        }
+        requests.removeIf(r -> r[0].equals("Tester"));
+        Modules.friendInvites.store("list", savedList);
+        mc.displayGuiScreen(null);
+        return shown;
+    }
+
     /** Self-test: names and codes kept as text, invites from strangers dropped, a message read back from a real inbox. */
     public static boolean check() {
         FriendInvites m = Modules.friendInvites;
-        String saved = m.list.text();
+        String saved = m.stored("list");
         m.save(new LinkedHashMap<String, String>(java.util.Collections.singletonMap("Steve", "abcdefghij012345")));
         boolean kept = m.friends().equals(java.util.Collections.singletonMap("Steve", "abcdefghij012345"));
         int before = invites.size();
@@ -435,7 +542,7 @@ public final class FriendInvites extends Module {
         m.message("invite Steve abcdefghij012345 1.2.3.4:25565".split(" "));
         boolean taken = invites.size() == before + 1 && Arrays.equals(invites.get(before), new String[] {"Steve", "1.2.3.4:25565"});
         invites.remove(invites.size() - 1);
-        m.list.setText(saved);
+        m.store("list", saved);
         return kept && dropped && taken && !Upnp.unreachable("85.120.1.2") && Upnp.unreachable("100.72.3.4") && Upnp.unreachable("192.168.1.5");
     }
 }

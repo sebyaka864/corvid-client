@@ -28,6 +28,7 @@ public final class Keys {
     public static final KeyBinding debugMenu = new KeyBinding("Show debug menu", Keyboard.KEY_F3, CATEGORY);
     public static final KeyBinding profile = new KeyBinding("Record FPS Profile (20 s)", Keyboard.KEY_NONE, CATEGORY);
     public static final KeyBinding chunkBorders = new KeyBinding("Toggle chunk borders", Keyboard.KEY_NONE, CATEGORY);
+    public static final KeyBinding friends = new KeyBinding("Open friends", Keyboard.KEY_NONE, CATEGORY);
     public static final KeyBinding[] autoText = {new KeyBinding("Auto text 1", Keyboard.KEY_NONE, CATEGORY),
         new KeyBinding("Auto text 2", Keyboard.KEY_NONE, CATEGORY), new KeyBinding("Auto text 3", Keyboard.KEY_NONE, CATEGORY),
         new KeyBinding("Auto text 4", Keyboard.KEY_NONE, CATEGORY), new KeyBinding("Auto text 5", Keyboard.KEY_NONE, CATEGORY)};
@@ -40,7 +41,7 @@ public final class Keys {
 
     static void register() {
         KeyBinding[] all = {menu, zoom, hudEditor, stopwatch, addWaypoint, removeWaypoint, toggleChat, shareCoordinates, fullbright, profile,
-            debugMenu, perspective, toggleSprint, toggleSneak, flyBoost, chunkBorders, autoText[0], autoText[1], autoText[2], autoText[3],
+            debugMenu, perspective, toggleSprint, toggleSneak, flyBoost, chunkBorders, friends, autoText[0], autoText[1], autoText[2], autoText[3],
             autoText[4]};
         for (KeyBinding key : all) {
             ClientRegistry.registerKeyBinding(key);

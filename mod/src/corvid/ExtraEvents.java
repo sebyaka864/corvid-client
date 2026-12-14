@@ -107,7 +107,7 @@ public final class ExtraEvents {
         }
     }
 
-    private static final int CORVID_BUTTON = 0x6d1893;
+    private static final int CORVID_BUTTON = 0x6d1893, FRIENDS_BUTTON = 0x6d1897;
 
     @SubscribeEvent
     public void onRenderTickEnd(TickEvent.RenderTickEvent event) {
@@ -184,8 +184,14 @@ public final class ExtraEvents {
         }
         if (event.gui instanceof GuiMainMenu && corvid.theme.TitleScreen.on()) {
             corvid.theme.TitleScreen.layout((GuiMainMenu) event.gui, event.buttonList);
+            if (Modules.friendInvites.enabled()) {
+                event.buttonList.add(new GuiButton(FRIENDS_BUTTON, 6, 6, 70, 20, "Friends"));
+            }
         } else if (event.gui instanceof GuiMainMenu || event.gui instanceof GuiIngameMenu) {
             event.buttonList.add(new GuiButton(CORVID_BUTTON, 6, 6, 70, 20, "Corvid"));
+            if (Modules.friendInvites.enabled()) {
+                event.buttonList.add(new GuiButton(FRIENDS_BUTTON, 6, 30, 70, 20, "Friends"));
+            }
         }
         corvid.theme.Menus.labels(event.buttonList);
         if (event.gui instanceof net.minecraft.client.gui.GuiMultiplayer) {
@@ -232,6 +238,11 @@ public final class ExtraEvents {
     public void onGuiAction(GuiScreenEvent.ActionPerformedEvent.Pre event) {
         if (event.button.id == corvid.theme.TitleScreen.OPTIONS && event.gui instanceof GuiMainMenu) {
             mc.displayGuiScreen(new corvid.gui.OptionsScreen(event.gui, false));
+            event.setCanceled(true);
+            return;
+        }
+        if (event.button.id == FRIENDS_BUTTON && (event.gui instanceof GuiMainMenu || event.gui instanceof GuiIngameMenu)) {
+            mc.displayGuiScreen(new corvid.gui.FriendsScreen(event.gui));
             event.setCanceled(true);
             return;
         }

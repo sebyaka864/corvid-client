@@ -18,10 +18,15 @@ public final class Toasts {
     }
 
     public static synchronized void show(String title, String text) {
+        show(title, text, SHOW);
+    }
+
+    /** A notice that stays `ms` milliseconds. */
+    public static synchronized void show(String title, String text, long ms) {
         if (shown.size() >= 4) {
             shown.remove(0);
         }
-        shown.add(new Object[] {title, text, System.currentTimeMillis()});
+        shown.add(new Object[] {title, text, System.currentTimeMillis(), ms});
     }
 
     /** After each frame. */
@@ -39,19 +44,19 @@ public final class Toasts {
         int y = res.getScaledHeight() - 34;
         for (Iterator<Object[]> it = shown.iterator(); it.hasNext();) {
             Object[] t = it.next();
-            long age = now - (Long) t[2];
-            if (age > SHOW) {
+            long age = now - (Long) t[2], life = (Long) t[3];
+            if (age > life) {
                 it.remove();
                 continue;
             }
             String title = (String) t[0], text = (String) t[1];
             int w = Math.max(font.getStringWidth(title), font.getStringWidth(text)) + 16;
-            float in = Math.min(1, age / (float) SLIDE), out = Math.min(1, (SHOW - age) / (float) SLIDE);
+            float in = Math.min(1, age / (float) SLIDE), out = Math.min(1, (life - age) / (float) SLIDE);
             float k = Math.min(in, out);
             int x = res.getScaledWidth() - 6 - w + Math.round((w + 8) * (1 - k) * (1 - k));
             Modules.theme.panel(x, y, x + w, y + 28);
             int accent = Modules.theme.accent();
-            Render.rect(x + 1, y + 26, x + 1 + Math.round((w - 2) * (1 - age / (float) SHOW)), y + 27, accent);
+            Render.rect(x + 1, y + 26, x + 1 + Math.round((w - 2) * (1 - age / (float) life)), y + 27, accent);
             font.drawStringWithShadow(title, x + 8, y + 5, accent);
             font.drawStringWithShadow(text, x + 8, y + 16, 0xFFE8E8EE);
             y -= 33;

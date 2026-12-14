@@ -341,6 +341,9 @@ public final class Events {
         if (Keys.shareCoordinates.isPressed() && Modules.shareCoordinates.enabled()) {
             Modules.shareCoordinates.press();
         }
+        if (Keys.friends.isPressed() && mc.currentScreen == null && Modules.friendInvites.enabled()) {
+            mc.displayGuiScreen(new corvid.gui.FriendsScreen(null));
+        }
         if (Keys.chunkBorders.isPressed() && mc.currentScreen == null) {
             Modules.chunkBorders.setEnabled(!Modules.chunkBorders.enabled());
         }
