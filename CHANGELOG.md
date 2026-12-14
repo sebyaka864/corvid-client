@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.83
+
+### Friend Invites
+- **P2P instead of UPnP**: friends join your singleplayer world straight from your PC to theirs, with no port forwarding and no server. Both games learn their public address from a STUN server, swap addresses through the friends inboxes, and punch through the routers. The game connection then runs over that path with its own ordering and resending, and holds up with 10% of packets lost in the test. It fails with a clear message only when both routers are strict (symmetric NAT). UPnP is gone.
+- **Cracked friends** can join your world: when a friend without a Microsoft account joins, the world stops asking Mojang to check names. Only friends get a path in.
+- **Fixed**: two accounts playing from one game folder (a cracked alt and a Microsoft account) shared one friend code and key pair, so each overwrote the other's requests and answers. Each account now has its own friends and chats file; the old shared one goes to the first account that is not on its own lists.
+- **Nothing in chat anymore**: friends, invites, messages and groups show only in the Friends menu and as notices. The `/cfriend`, `/cinvite`, `/corvidjoin`, `/cmsg`, `/cgroup` and `/cg` commands are gone, and so are the host's messages to guests.
+
 ## 0.10.82
 
 ### Friend Invites

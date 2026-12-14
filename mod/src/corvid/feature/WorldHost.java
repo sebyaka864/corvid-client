@@ -12,7 +12,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.server.integrated.IntegratedServer;
 import net.minecraft.server.management.ServerConfigurationManager;
-import net.minecraft.util.ChatComponentText;
 import net.minecraft.world.WorldSettings;
 
 /**
@@ -106,7 +105,6 @@ public final class WorldHost {
             }
             WorldSettings.GameType next = MODES[(i + 1) % MODES.length];
             p.setGameType(next);
-            p.addChatMessage(new ChatComponentText("The host set your game mode to " + next.getName()));
         });
     }
 
@@ -120,10 +118,8 @@ public final class WorldHost {
             GameProfile profile = p.getGameProfile();
             if (list.canSendCommands(profile)) {
                 list.removeOp(profile);
-                p.addChatMessage(new ChatComponentText("The host took away your commands"));
             } else {
                 list.addOp(profile);
-                p.addChatMessage(new ChatComponentText("The host let you use commands"));
             }
         });
     }

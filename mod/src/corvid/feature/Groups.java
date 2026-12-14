@@ -9,11 +9,6 @@ import java.util.regex.Pattern;
 
 import corvid.Modules;
 import net.minecraft.client.Minecraft;
-import net.minecraft.event.ClickEvent;
-import net.minecraft.util.ChatComponentText;
-import net.minecraft.util.ChatStyle;
-import net.minecraft.util.EnumChatFormatting;
-import net.minecraft.util.IChatComponent;
 
 /**
  * Group chats between friends. A group is a secret id; its ntfy topic is the group's room, which only members know:
@@ -176,25 +171,9 @@ public final class Groups {
         String own = Minecraft.getMinecraft().getSession().getUsername();
         String body = "gmsg " + own + " " + (clean.length() > 256 ? clean.substring(0, 256) : clean);
         Chats.add("g:" + id, own, clean, false);
-        show(g[0], "You", clean);
         FriendInvites.background(() -> FriendInvites.post(TOPIC, id, body), null);
     }
 
-
-    private static void show(String group, String from, String text) {
-        Minecraft mc = Minecraft.getMinecraft();
-        if (mc.thePlayer == null || Modules.friendInvites.dnd.on()) {
-            return;
-        }
-        IChatComponent line = new ChatComponentText("[" + group + "] ");
-        line.getChatStyle().setColor(EnumChatFormatting.LIGHT_PURPLE);
-        IChatComponent who = new ChatComponentText(from + ": ");
-        who.getChatStyle().setColor(EnumChatFormatting.AQUA);
-        IChatComponent reply = new ChatComponentText(" [Reply]");
-        reply.setChatStyle(new ChatStyle().setColor(EnumChatFormatting.GREEN).setBold(true)
-                .setChatClickEvent(new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND, "/cg " + group + " ")));
-        mc.thePlayer.addChatMessage(line.appendSibling(who).appendSibling(new ChatComponentText(text)).appendSibling(reply));
-    }
 
     /** A post in one of your groups' rooms (worker thread). */
     static void handle(Map<String, String[]> groups, String id, String message) {
@@ -212,10 +191,8 @@ public final class Groups {
             if (muted(id)) {
                 return;
             }
-            Minecraft.getMinecraft().addScheduledTask(() -> {
-                show(g[0], w[1], body);
-                Modules.friendInvites.notify(g[0], w[1] + ": " + (body.length() > 34 ? body.substring(0, 34) + "..." : body), 7000);
-            });
+            Minecraft.getMinecraft().addScheduledTask(() -> Modules.friendInvites.notify(g[0], w[1] + ": "
+                    + (body.length() > 34 ? body.substring(0, 34) + "..." : body), 7000));
         } else if (w[0].equals("gadd") && w.length == 3 && w[2].matches("[A-Za-z0-9_|]{1,400}")) {
             Minecraft.getMinecraft().addScheduledTask(() -> {
                 Map<String, String[]> now = all();

@@ -18,22 +18,13 @@ import corvid.Modules;
 import net.minecraft.client.gui.GuiMainMenu;
 import net.minecraft.client.multiplayer.GuiConnecting;
 import net.minecraft.client.multiplayer.ServerData;
-import net.minecraft.command.CommandBase;
-import net.minecraft.command.CommandException;
-import net.minecraft.command.ICommandSender;
-import net.minecraft.event.ClickEvent;
-import net.minecraft.event.HoverEvent;
 import net.minecraft.server.integrated.IntegratedServer;
-import net.minecraft.util.ChatComponentText;
-import net.minecraft.util.ChatStyle;
-import net.minecraft.util.EnumChatFormatting;
-import net.minecraft.util.IChatComponent;
 
 /**
  * Friends and world invites, without a Corvid server. Each player has a secret friend code; its ntfy.sh topic is their
- * inbox, so only people who know the code can write to it or read it. Friends are kept as name:code. /cinvite opens a
- * singleplayer world to the internet (LAN, then the router's port forwarded with UPnP) and sends its address, or sends
- * the server you are on; the friend gets a toast and a [Join] in chat. Invites from anyone not in the list are dropped.
+ * inbox, so only people who know the code can write to it or read it. Friends are kept as name:code. Invite sends the
+ * server you are on, or opens your singleplayer world and lets the friend in through P2p (no port forwarding). All of it
+ * is shown in the Friends menu and as notices, never in chat. Invites from anyone not in the list are dropped.
  */
 public final class FriendInvites extends Module {
     private static final String INBOX = "https://ntfy.sh/corvid-friends-v1-", PRESENCE = "corvid-presence-v1-";
@@ -52,14 +43,14 @@ public final class FriendInvites extends Module {
     /** Friends seen lately: name to [where, when (Long)]. */
     private static final Map<String, Object[]> seen = new java.util.concurrent.ConcurrentHashMap<String, Object[]>();
     private static Thread worker;
-    /** Invites received: [name, address]; /corvidjoin takes the number. */
+    /** Invites received: [name, address or "p2p"]. */
     private static final List<String[]> invites = new ArrayList<String[]>();
     /** People who added you and are not your friends yet: [name, code]. */
     private static final List<String[]> requests = new ArrayList<String[]>();
-    private static Upnp router;
     private static String status = "";
     private static long statusAt;
-    private static int forwarded;
+    /** Until then the inbox is read every 1.5 s instead of 8 s: a join is waiting for the host's answer. */
+    static volatile long fastUntil;
     /** Self-test: messages read from the inbox. */
     public static volatile int received;
 
@@ -67,16 +58,6 @@ public final class FriendInvites extends Module {
         super("invites", "Friend Invites", "Friends by code and world invites: /cfriend, /cinvite", true);
         category = "Utility";
     }
-
-    public static void registerCommands() {
-        net.minecraftforge.client.ClientCommandHandler.instance.registerCommand(new Command("cfriend", "/cfriend <add|remove|list|code>"));
-        net.minecraftforge.client.ClientCommandHandler.instance.registerCommand(new Command("cinvite", "/cinvite <name>"));
-        net.minecraftforge.client.ClientCommandHandler.instance.registerCommand(new Command("corvidjoin", "/corvidjoin <number>"));
-        net.minecraftforge.client.ClientCommandHandler.instance.registerCommand(new Command("cmsg", "/cmsg <friend> <message>"));
-        net.minecraftforge.client.ClientCommandHandler.instance.registerCommand(new Command("cgroup", "/cgroup <create|add|leave|list>"));
-        net.minecraftforge.client.ClientCommandHandler.instance.registerCommand(new Command("cg", "/cg <group> <message>"));
-    }
-
     @Override
     public void tick() {
         if (!CODE.matcher(stored("code")).matches()) {
@@ -91,13 +72,6 @@ public final class FriendInvites extends Module {
             worker = new Thread(FriendInvites::run, "Corvid friends");
             worker.setDaemon(true);
             worker.start();
-        }
-        IntegratedServer server = mc.getIntegratedServer();
-        if (forwarded > 0 && (server == null || !server.getPublic())) {
-            int port = forwarded;
-            forwarded = 0;
-            Upnp r = router;
-            background(() -> r.close(port), "port " + port + " closed on the router");
         }
     }
 
@@ -205,7 +179,7 @@ public final class FriendInvites extends Module {
                 }
             }
             try {
-                Thread.sleep(8000);
+                Thread.sleep(System.currentTimeMillis() < fastUntil ? 1500 : 8000);
             } catch (InterruptedException e) {
                 return;
             }
@@ -421,15 +395,11 @@ public final class FriendInvites extends Module {
             }
             requests.removeIf(r -> r[0].equals(w[1]));
             requests.add(new String[] {w[1], w[2]});
-            say(text(w[1] + " added you as a friend. ", EnumChatFormatting.GRAY)
-                    .appendSibling(button("[Add back]", "/cfriend add " + w[1] + " " + w[2], "Add " + w[1] + " to your friends")));
             notify("Friend request", w[1] + " added you: Add back in Friends", 10_000);
         } else if (w[0].equals("ask") && w.length == 3 && w[2].equals(friends.get(w[1]))) {
             asks.remove(w[1]);
             asks.add(w[1]);
-            say(text(w[1] + " wants to join you. ", EnumChatFormatting.GRAY)
-                    .appendSibling(button("[Invite]", "/cinvite " + w[1], "Invite " + w[1] + " to where you play")));
-            notify(w[1] + " wants to join", "Invite them from chat or the Friends menu", 12_000);
+            notify(w[1] + " wants to join", "Invite them from the Friends menu", 12_000);
         } else if (w[0].equals("group") && w.length == 6 && w[2].equals(friends.get(w[1]))) {
             Groups.invited(w[1], w[3], w[4], w[5]);
         } else if (w[0].equals("msg") && w.length >= 4 && w[2].equals(friends.get(w[1]))) {
@@ -438,16 +408,18 @@ public final class FriendInvites extends Module {
                 text = text.substring(0, 256);
             }
             Chats.add("f:" + w[1].toLowerCase(), w[1], text, true);
-            if (mc.thePlayer != null && !dnd.on()) {
-                mc.thePlayer.addChatMessage(text("[Friends] ", EnumChatFormatting.RED).appendSibling(text(w[1] + ": ", EnumChatFormatting.AQUA))
-                        .appendSibling(text(text + " ", EnumChatFormatting.WHITE)).appendSibling(suggest("[Reply]", "/cmsg " + w[1] + " ")));
-            }
             notify(w[1], text.length() > 40 ? text.substring(0, 40) + "..." : text, 8000);
         } else if (w[0].equals("invite") && w.length == 4 && ADDRESS.matcher(w[3]).matches() && w[2].equals(friends.get(w[1]))) {
             invites.add(new String[] {w[1], w[3]});
-            say(text(w[1] + " invites you to play. ", EnumChatFormatting.GRAY)
-                    .appendSibling(button("[Join]", "/corvidjoin " + invites.size(), "Join " + w[3])));
-            notify("Invite from " + w[1], "Join from chat or the Friends menu", 15_000);
+            notify("Invite from " + w[1], "Join from the Friends menu", 15_000);
+        } else if (w[0].equals("punch") && w.length == 7 && w[2].equals(friends.get(w[1])) && w[3].matches("[0-9a-f]{16}")
+                && w[4].length() < 400) {
+            hostJoin(w[1], w[2], w[3], w[4], w[5].equals("m"));
+        } else if (w[0].equals("punched") && w.length == 5 && w[2].equals(friends.get(w[1]))) {
+            java.util.concurrent.BlockingQueue<String> answer = P2p.answers.get(w[3]);
+            if (answer != null) {
+                answer.offer(w[4]);
+            }
         }
     }
 
@@ -486,15 +458,15 @@ public final class FriendInvites extends Module {
     /** Asks a player by name; when they accept, their answer brings their code and you are friends both ways. */
     public void request(String name) {
         if (!NAME.matcher(name).matches() || name.equalsIgnoreCase(ownName()) || friends().containsKey(name)) {
-            say(text(name.equalsIgnoreCase(ownName()) ? "That is you" : friends().containsKey(name) ? name + " is already your friend"
-                    : "A name is 1 to 16 letters, digits or _", EnumChatFormatting.RED));
+            say(name.equalsIgnoreCase(ownName()) ? "That is you" : friends().containsKey(name) ? name + " is already your friend"
+                    : "A name is 1 to 16 letters, digits or _");
             return;
         }
         String body;
         try {
             body = "request " + ownName() + " " + NameRequests.b64(keys().getPublic().getEncoded());
         } catch (java.security.GeneralSecurityException e) {
-            say(text("Failed: " + e, EnumChatFormatting.RED));
+            say("Failed: " + e);
             return;
         }
         java.util.Set<String> asked = names("asked"), blocked = names("blocked");
@@ -629,21 +601,7 @@ public final class FriendInvites extends Module {
         }
     }
 
-    /** Reads your name's topic from `since`; returns where to read from next. */
-    private static IChatComponent text(String s, EnumChatFormatting color) {
-        IChatComponent c = new ChatComponentText(s);
-        c.getChatStyle().setColor(color);
-        return c;
-    }
-
-    private static IChatComponent suggest(String label, String command) {
-        IChatComponent c = new ChatComponentText(label);
-        c.setChatStyle(new ChatStyle().setColor(EnumChatFormatting.GREEN).setBold(true)
-                .setChatClickEvent(new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND, command)));
-        return c;
-    }
-
-    /** Sends a message to a friend; it shows in your chat too. */
+    /** Sends a message to a friend; it is kept in Messages. */
     public void send(String friend, String text) {
         String friendCode = friends().get(friend);
         String clean = text.replace("\u00a7", "").trim();
@@ -652,37 +610,19 @@ public final class FriendInvites extends Module {
         }
         String body = "msg " + ownName() + " " + ownCode() + " " + (clean.length() > 256 ? clean.substring(0, 256) : clean);
         Chats.add("f:" + friend.toLowerCase(), ownName(), clean, false);
-        if (mc.thePlayer != null) {
-            mc.thePlayer.addChatMessage(text("[Friends] ", EnumChatFormatting.RED).appendSibling(text("You to " + friend + ": ", EnumChatFormatting.AQUA))
-                    .appendSibling(text(clean, EnumChatFormatting.WHITE)));
-        }
         background(() -> post(friendCode, body), null);
     }
 
-    private static IChatComponent button(String label, String command, String hover) {
-        IChatComponent c = new ChatComponentText(label);
-        c.setChatStyle(new ChatStyle().setColor(EnumChatFormatting.GREEN).setBold(true)
-                .setChatClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, command))
-                .setChatHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, new ChatComponentText(hover))));
-        return c;
-    }
-
-    private static void say(IChatComponent c) {
-        status(c.getUnformattedText().replace("[Add back]", "").replace("[Join]", "").trim());
-        if (mc.thePlayer != null && !Modules.friendInvites.dnd.on()) {
-            mc.thePlayer.addChatMessage(text("[Friends] ", EnumChatFormatting.RED).appendSibling(c));
-        }
-    }
-
+    /** What happened goes to the line at the bottom of the Friends menu, never to chat. */
     private static void say(String s) {
-        say(text(s, EnumChatFormatting.GRAY));
+        status(s);
     }
 
     interface Job {
         void run() throws Exception;
     }
 
-    /** Runs network work off the game thread; `done` goes to chat when it worked, the error when not. */
+    /** Runs network work off the game thread; `done` goes to the menu when it worked, the error to the menu and a notice. */
     static void background(Job job, String done) {
         Thread t = new Thread(() -> {
             try {
@@ -691,7 +631,10 @@ public final class FriendInvites extends Module {
                     mc.addScheduledTask(() -> say(done));
                 }
             } catch (Exception e) {
-                mc.addScheduledTask(() -> say(text("Failed: " + e.getMessage(), EnumChatFormatting.RED)));
+                mc.addScheduledTask(() -> {
+                    say("Failed: " + e.getMessage());
+                    corvid.Toasts.show("Friends", "Failed: " + e.getMessage(), 8000);
+                });
             }
         }, "Corvid friends");
         t.setDaemon(true);
@@ -701,96 +644,14 @@ public final class FriendInvites extends Module {
     private String ownName() {
         return mc.getSession().getUsername();
     }
-
-    void command(String name, String[] a) throws CommandException {
-        Map<String, String> friends = friends();
-        if (name.equals("corvidjoin")) {
-            int i = a.length == 1 ? CommandBase.parseInt(a[0], 1, Math.max(1, invites.size())) - 1 : -1;
-            if (i < 0 || i >= invites.size() || invites.get(i) == null) {
-                throw new CommandException("No such invite");
-            }
-            join(i);
-        } else if (name.equals("cg")) {
-            String id = a.length >= 2 ? Groups.byName(a[0]) : null;
-            if (id == null) {
-                throw new CommandException("/cg <group> <message>");
-            }
-            Groups.send(id, String.join(" ", Arrays.copyOfRange(a, 1, a.length)));
-        } else if (name.equals("cgroup")) {
-            if (a.length >= 3 && a[0].equals("create")) {
-                if (!Groups.create(a[1], Arrays.asList(Arrays.copyOfRange(a, 2, a.length)))) {
-                    throw new CommandException(status());
-                }
-                say(status());
-            } else if (a.length >= 3 && a[0].equals("add") && Groups.byName(a[1]) != null) {
-                Groups.add(Groups.byName(a[1]), Arrays.asList(Arrays.copyOfRange(a, 2, a.length)));
-                say(status());
-            } else if (a.length == 2 && a[0].equals("leave") && Groups.byName(a[1]) != null) {
-                Groups.leave(Groups.byName(a[1]));
-            } else if (a.length == 1 && a[0].equals("list")) {
-                for (String[] g : Groups.all().values()) {
-                    say(text(g[0] + ": " + g[1].replace("|", ", ") + " ", EnumChatFormatting.WHITE).appendSibling(suggest("[Chat]", "/cg " + g[0] + " ")));
-                }
-                if (Groups.all().isEmpty()) {
-                    say("No groups yet: /cgroup create <name> <friend> [friend...]");
-                }
-            } else {
-                throw new CommandException("/cgroup create <name> <friend> [friend...], /cgroup add <name> <friend> [friend...], /cgroup leave <name>, /cgroup list");
-            }
-        } else if (name.equals("cmsg")) {
-            if (a.length < 2 || !friends.containsKey(a[0])) {
-                throw new CommandException("/cmsg <friend> <message>");
-            }
-            send(a[0], String.join(" ", Arrays.copyOfRange(a, 1, a.length)));
-        } else if (name.equals("cinvite")) {
-            if (a.length != 1 || !friends.containsKey(a[0])) {
-                throw new CommandException("/cinvite <friend>; add them first with /cfriend add");
-            }
-            invite(a[0]);
-        } else if (a.length == 2 && a[0].equals("add")) {
-            request(a[1]);
-        } else if (a.length == 2 && (a[0].equals("accept") || a[0].equals("block") || a[0].equals("unblock"))) {
-            if (a[0].equals("accept")) {
-                accept(a[1]);
-            } else if (a[0].equals("block")) {
-                block(a[1]);
-            } else {
-                unblock(a[1]);
-            }
-        } else if (a.length == 1 && a[0].equals("dnd")) {
-            dnd.set(dnd.on() ? 0 : 1);
-            corvid.Config.save();
-            status("Do not disturb " + (dnd.on() ? "on" : "off"));
-            if (mc.thePlayer != null) {
-                mc.thePlayer.addChatMessage(text("[Friends] Do not disturb " + (dnd.on() ? "on" : "off"), EnumChatFormatting.GRAY));
-            }
-        } else if (a.length == 3 && a[0].equals("add")) {
-            if (!add(a[1], a[2])) {
-                throw new CommandException("/cfriend add <name>");
-            }
-        } else if (a.length == 2 && a[0].equals("remove")) {
-            if (!friends.containsKey(a[1])) {
-                throw new CommandException(a[1] + " is not in your friends");
-            }
-            remove(a[1]);
-        } else if (a.length == 1 && a[0].equals("list")) {
-            say(friends.isEmpty() ? "No friends yet: /cfriend add <name>" : "Friends: " + String.join(", ", friends.keySet()));
-            for (String f : friends.keySet()) {
-                say(text(f + " ", EnumChatFormatting.WHITE).appendSibling(button("[Invite]", "/cinvite " + f, "Invite " + f)));
-            }
-        } else {
-            throw new CommandException("/cfriend add, accept, block, unblock, remove <name>; /cfriend list, dnd");
-        }
-    }
-
     /** Adds a friend and tells them, with a button to add you back; false when the name or code is not valid. */
     public boolean add(String name, String friendCode) {
         if (!NAME.matcher(name).matches() || !CODE.matcher(friendCode).matches()) {
-            say(text("A name is 1 to 16 letters, digits or _; a code is 16 letters and digits", EnumChatFormatting.RED));
+            say("A name is 1 to 16 letters, digits or _; a code is 16 letters and digits");
             return false;
         }
         if (friendCode.equals(ownCode())) {
-            say(text("That is your own code", EnumChatFormatting.RED));
+            say("That is your own code");
             return false;
         }
         Map<String, String> friends = friends();
@@ -894,39 +755,36 @@ public final class FriendInvites extends Module {
         if (server == null) {
             ServerData data = mc.getCurrentServerData();
             if (data == null || !ADDRESS.matcher(data.serverIP).matches()) {
-                say(text("Join a world or a server first", EnumChatFormatting.RED));
+                say("Join a world or a server first");
                 return;
             }
             background(() -> post(friendCode, "invite " + from + " " + data.serverIP), friend + " invited to " + data.serverIP);
             return;
         }
-        int port = lanPort(server);
-        if (port <= 0) {
-            String opened = server.shareToLAN(mc.playerController.getCurrentGameType(), false);
-            port = opened == null ? -1 : Integer.parseInt(opened);
-            if (port <= 0) {
-                say(text("The world could not be opened", EnumChatFormatting.RED));
-                return;
-            }
-            say("World opened on port " + port);
+        if (lanPort(server) <= 0 && server.shareToLAN(mc.playerController.getCurrentGameType(), false) == null) {
+            say("The world could not be opened");
+            return;
         }
-        int p = port;
-        say("Opening the port on your router...");
-        background(() -> {
-            if (router == null) {
-                router = Upnp.find();
-            }
-            if (router == null) {
-                throw new java.io.IOException("no router answered UPnP; forward TCP port " + p + " yourself, or turn UPnP on in the router");
-            }
-            router.open(p);
-            forwarded = p;
-            String ip = router.publicIp();
-            if (Upnp.unreachable(ip)) {
-                throw new java.io.IOException("your internet provider shares your address (" + ip + "), so friends cannot reach the world");
-            }
-            post(friendCode, "invite " + from + " " + ip + ":" + p);
-        }, friend + " invited to your world");
+        background(() -> post(friendCode, "invite " + from + " p2p"), friend + " invited to your world");
+    }
+
+    /** A friend asks for a path into your world: let in when it is open and they were invited (or anyone friendly may join). */
+    private void hostJoin(String friend, String code, String session, String theirs, boolean premium) {
+        IntegratedServer server = mc.getIntegratedServer();
+        int port = server == null ? -1 : lanPort(server);
+        if (port <= 0 || onlyFriends.on() && !WorldHost.allowed(friend)) {
+            asks.remove(friend);
+            asks.add(friend);
+            notify(friend + " wants to join", "Invite them from the Friends menu", 12_000);
+            return;
+        }
+        if (!premium) {
+            // Cracked friends cannot be checked by Mojang; the world takes them, and only friends get a path in.
+            server.setOnlineMode(false);
+        }
+        String own = ownName(), ownCode = ownCode();
+        say(friend + " is joining your world");
+        background(() -> P2p.host(code, own, ownCode, session, theirs, port), null);
     }
 
     /** The port the world is open on, or -1: ThreadLanServerPing keeps it as text, found by type to need no names. */
@@ -972,67 +830,35 @@ public final class FriendInvites extends Module {
     public static void join(int i) {
         String friend = invites.get(i)[0], address = invites.get(i)[1];
         invites.set(i, null);
+        if (address.equals("p2p")) {
+            FriendInvites m = Modules.friendInvites;
+            String code = m.friends().get(friend), own = m.ownName(), ownCode = m.ownCode();
+            if (code == null) {
+                return;
+            }
+            say("Connecting to " + friend + "...");
+            background(() -> {
+                int port = P2p.join(friend, code, own, ownCode, NameRequests.vouch("corvid-p2p " + P2p.newSession()));
+                mc.addScheduledTask(() -> connect(friend + "'s world", "127.0.0.1:" + port));
+            }, null);
+            return;
+        }
+        connect(friend + "'s world", address);
+    }
+
+    private static void connect(String title, String address) {
         if (mc.theWorld != null) {
             mc.theWorld.sendQuittingDisconnectingPacket();
             mc.loadWorld(null);
         }
-        mc.displayGuiScreen(new GuiConnecting(new GuiMainMenu(), mc, new ServerData(friend + "'s world", address, false)));
+        mc.displayGuiScreen(new GuiConnecting(new GuiMainMenu(), mc, new ServerData(title, address, false)));
     }
-
-    private static final class Command extends CommandBase {
-        private final String name, usage;
-
-        Command(String name, String usage) {
-            this.name = name;
-            this.usage = usage;
-        }
-
-        @Override
-        public String getCommandName() {
-            return name;
-        }
-
-        @Override
-        public String getCommandUsage(ICommandSender sender) {
-            return usage;
-        }
-
-        @Override
-        public boolean canCommandSenderUseCommand(ICommandSender sender) {
-            return true;
-        }
-
-        @Override
-        public int getRequiredPermissionLevel() {
-            return 0;
-        }
-
-        @Override
-        public List<String> addTabCompletionOptions(ICommandSender sender, String[] args, net.minecraft.util.BlockPos pos) {
-            if (name.equals("cfriend") && args.length == 1) {
-                return getListOfStringsMatchingLastWord(args, "add", "accept", "block", "unblock", "remove", "list", "dnd");
-            }
-            if ((name.equals("cinvite") || name.equals("cmsg")) && args.length == 1 || name.equals("cfriend") && args.length == 2 && args[0].equals("remove")) {
-                return getListOfStringsMatchingLastWord(args, new ArrayList<String>(Modules.friendInvites.friends().keySet()));
-            }
-            return null;
-        }
-
-        @Override
-        public void processCommand(ICommandSender sender, String[] args) throws CommandException {
-            Modules.friendInvites.command(name, args);
-        }
-    }
-
-    /** Self-test: a friend request posted to your own inbox (read back by the inbox thread), and the router asked. */
+    /** Self-test: a friend request posted to your own inbox, read back by the inbox thread. */
     public static void testPost() {
         background(() -> {
             post(Modules.friendInvites.ownCode(), "add Tester abcdefghij012345");
             String key = NameRequests.b64(NameRequests.newKeys().getPublic().getEncoded());
             post(NameRequests.TOPIC, mc.getSession().getUsername().toLowerCase(), "request Namer " + key);
-            Upnp r = Upnp.find();
-            System.out.println("[corvid] UPnP router " + (r == null ? "not found" : "found, public address reachable by friends: "
-                    + !Upnp.unreachable(r.publicIp())));
         }, null);
     }
 
@@ -1078,6 +904,14 @@ public final class FriendInvites extends Module {
         boolean cleared = Chats.history("f:selftest2").isEmpty() && Chats.unread("f:selftest2") == 0;
         return listed && same && Groups.all().get(id)[1].endsWith("|Zed") && Groups.all().size() == 1 && muted && !Groups.muted(id)
                 && last && cleared;
+    }
+
+    public static boolean p2pCheck(double loss) {
+        return P2p.selfTest(loss);
+    }
+
+    public static String stunCheck() {
+        return P2p.stunCheck();
     }
 
     /** Self-test: a stranger may not join your world, a friend and you may. */
@@ -1191,6 +1025,6 @@ public final class FriendInvites extends Module {
         boolean taken = invites.size() == before + 1 && Arrays.equals(invites.get(before), new String[] {"Steve", "1.2.3.4:25565"});
         invites.remove(invites.size() - 1);
         m.store("list", saved);
-        return kept && dropped && taken && !Upnp.unreachable("85.120.1.2") && Upnp.unreachable("100.72.3.4") && Upnp.unreachable("192.168.1.5");
+        return kept && dropped && taken;
     }
 }

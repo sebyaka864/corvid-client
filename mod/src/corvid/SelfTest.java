@@ -1434,7 +1434,7 @@ final class SelfTest {
                 }
                 Modules.visuals.setEnabled(visualsOn);
                 result("friend-invites", corvid.feature.FriendInvites.check(), "friends kept as name:code, invites from strangers, wrong codes and bad"
-                        + " addresses dropped, a friend's invite taken; shared and private addresses told apart");
+                        + " addresses dropped, a friend's invite taken");
                 break;
             }
             case 3283:
@@ -1508,6 +1508,12 @@ final class SelfTest {
                         + " friends only (strangers, bad ids and a second group of the same name refused), a message posted to its room read back");
                 result("messages", corvid.feature.FriendInvites.chatSaved(), "a conversation kept in config/corvid-chats.txt, unread"
                         + " counted until the Messages tab opens it");
+                long p2pStart = System.currentTimeMillis();
+                boolean clean = corvid.feature.FriendInvites.p2pCheck(0), lossy = corvid.feature.FriendInvites.p2pCheck(0.1);
+                String stun = corvid.feature.FriendInvites.stunCheck();
+                result("p2p", clean && lossy && stun.startsWith("parsed public"), "2 MB through a punched UDP tunnel came back"
+                        + " unchanged with no loss: " + clean + ", with 10% of packets lost: " + lossy + " (" + (System.currentTimeMillis() - p2pStart)
+                        + " ms both); STUN: " + stun);
                 result("chat-compact", corvid.feature.Chats.compactCheck(), "700 saved lines of one conversation shrink to the 200 kept");
                 result("ask-and-add", corvid.feature.FriendInvites.askCheck(), "a friend's ask to join is listed and an invite clears it;"
                         + " a stranger's is dropped; a friend added to a group joins its members; a group muted and unmuted; last seen kept"

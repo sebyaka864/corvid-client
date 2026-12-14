@@ -14,7 +14,6 @@ import corvid.feature.FriendInvites;
 import corvid.feature.Groups;
 import corvid.feature.WorldHost;
 import net.minecraft.client.gui.GuiButton;
-import net.minecraft.client.gui.GuiChat;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.gui.GuiTextField;
 import net.minecraft.entity.player.EntityPlayerMP;
