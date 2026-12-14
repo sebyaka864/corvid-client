@@ -101,8 +101,36 @@ public final class FriendInvites extends Module {
         }
     }
 
-    private java.io.File file() {
-        return new java.io.File(mc.mcDataDir, "config/corvid-friends.properties");
+    /**
+     * Each account has its own friends file: accounts playing from one folder (a cracked alt and a Microsoft account)
+     * shared one code and key pair before, so each overwrote the other's requests. The old shared file goes to the
+     * first account that is not on its own lists, with the chats.
+     */
+    java.io.File file() {
+        java.io.File dir = new java.io.File(mc.mcDataDir, "config");
+        String own = ownName().toLowerCase();
+        java.io.File mine = new java.io.File(dir, "corvid-friends-" + own + ".properties"), old = new java.io.File(dir, "corvid-friends.properties");
+        if (!mine.exists() && old.exists() && !onLists(old, own) && old.renameTo(mine)) {
+            new java.io.File(dir, "corvid-chats.txt").renameTo(new java.io.File(dir, "corvid-chats-" + own + ".txt"));
+        }
+        return mine;
+    }
+
+    private static boolean onLists(java.io.File f, String name) {
+        java.util.Properties p = new java.util.Properties();
+        try (java.io.Reader in = new java.io.InputStreamReader(new java.io.FileInputStream(f), StandardCharsets.UTF_8)) {
+            p.load(in);
+        } catch (java.io.IOException e) {
+            return true;
+        }
+        for (String key : new String[] {"list", "asked", "accepted", "blocked"}) {
+            for (String entry : p.getProperty(key, "").split(",")) {
+                if (entry.split(":")[0].equalsIgnoreCase(name)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     String stored(String key) {
@@ -1152,7 +1180,8 @@ public final class FriendInvites extends Module {
         FriendInvites m = Modules.friendInvites;
         String saved = m.stored("list");
         m.save(new LinkedHashMap<String, String>(java.util.Collections.singletonMap("Steve", "abcdefghij012345")));
-        boolean kept = m.friends().equals(java.util.Collections.singletonMap("Steve", "abcdefghij012345"));
+        boolean kept = m.friends().equals(java.util.Collections.singletonMap("Steve", "abcdefghij012345"))
+                && m.file().getName().equals("corvid-friends-" + m.ownName().toLowerCase() + ".properties") && m.file().exists();
         int before = invites.size();
         m.message("invite Alex zzzzzzzzzz012345 1.2.3.4:25565".split(" "));
         m.message("invite Steve zzzzzzzzzz012345 1.2.3.4:25565".split(" "));

@@ -27,8 +27,10 @@ public final class Chats {
     private Chats() {
     }
 
+    /** Per account, like the friends file (which also hands over the old shared chats). */
     private static File file() {
-        return new File(Minecraft.getMinecraft().mcDataDir, "config/corvid-chats.txt");
+        corvid.Modules.friendInvites.file();
+        return new File(Minecraft.getMinecraft().mcDataDir, "config/corvid-chats-" + Minecraft.getMinecraft().getSession().getUsername().toLowerCase() + ".txt");
     }
 
     private static synchronized Map<String, List<String[]>> load() {
