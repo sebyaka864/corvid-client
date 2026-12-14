@@ -32,6 +32,9 @@ public final class ShinyPots extends Module {
 
     /** After an item is drawn in a slot at x, y. */
     public static void after(ItemStack stack, int x, int y) {
+        if (stack != null) {
+            InventorySearch.slot(stack, x, y);
+        }
         ShinyPots m = Modules.shinyPots;
         if (stack == null || !m.enabled() || !stack.hasEffect() || !(stack.getItem() instanceof ItemPotion) && !m.all.on()) {
             return;

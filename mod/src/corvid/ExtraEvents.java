@@ -139,6 +139,10 @@ public final class ExtraEvents {
 
     @SubscribeEvent
     public void onGuiKey(GuiScreenEvent.KeyboardInputEvent.Pre event) {
+        if (corvid.feature.InventorySearch.key(event.gui)) {
+            event.setCanceled(true);
+            return;
+        }
         if (event.gui instanceof net.minecraft.client.gui.GuiMultiplayer
                 && corvid.theme.ServerSearch.key((net.minecraft.client.gui.GuiMultiplayer) event.gui)) {
             event.setCanceled(true);
@@ -152,6 +156,13 @@ public final class ExtraEvents {
             int x = org.lwjgl.input.Mouse.getEventX() * event.gui.width / Minecraft.getMinecraft().displayWidth;
             int y = event.gui.height - org.lwjgl.input.Mouse.getEventY() * event.gui.height / Minecraft.getMinecraft().displayHeight - 1;
             if (corvid.theme.ServerSearch.click((net.minecraft.client.gui.GuiMultiplayer) event.gui, x, y)) {
+                event.setCanceled(true);
+            }
+        }
+        if (org.lwjgl.input.Mouse.getEventButtonState() && org.lwjgl.input.Mouse.getEventButton() >= 0) {
+            int x = org.lwjgl.input.Mouse.getEventX() * event.gui.width / Minecraft.getMinecraft().displayWidth;
+            int y = event.gui.height - org.lwjgl.input.Mouse.getEventY() * event.gui.height / Minecraft.getMinecraft().displayHeight - 1;
+            if (corvid.feature.InventorySearch.click(event.gui, x, y)) {
                 event.setCanceled(true);
             }
         }
@@ -197,6 +208,7 @@ public final class ExtraEvents {
         if (event.gui instanceof net.minecraft.client.gui.GuiMultiplayer) {
             corvid.theme.ServerSearch.before((net.minecraft.client.gui.GuiMultiplayer) event.gui);
         }
+        corvid.feature.InventorySearch.before(event.gui);
     }
 
     @SubscribeEvent
@@ -213,6 +225,7 @@ public final class ExtraEvents {
         if (event.gui instanceof net.minecraft.client.gui.inventory.GuiContainer) {
             corvid.theme.InventoryLogo.draw((net.minecraft.client.gui.inventory.GuiContainer) event.gui);
         }
+        corvid.feature.InventorySearch.after(event.gui);
     }
 
     @SubscribeEvent

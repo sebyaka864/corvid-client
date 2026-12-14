@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.72
+
+### New mods
+- **Inventory Search** (Utility, on by default): a search box under inventories and chests. Items whose name or lore lacks the text go dark. The box only takes keys after you click it, so E and the number keys keep working. Off in the creative inventory, which has its own search.
+- **Mouse Strokes** (HUD): a dot that follows how you turn the camera, with a fading trail.
+
 ## 0.10.71
 
 ### New mods

@@ -44,6 +44,8 @@ final class SelfTest {
 
     private net.minecraft.client.gui.GuiScreen multiplayer;
 
+    private int searchWaits;
+
     private void screenshot(String name) {
         ScreenShotHelper.saveScreenshot(mc.mcDataDir, name, mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
     }
@@ -1423,6 +1425,35 @@ final class SelfTest {
                         + " its low end, its high end and default, a frame drawn each time; failed: "
                         + (moduleFailed.isEmpty() ? "none" : String.join(", ", moduleFailed)));
                 break;
+            case 3284:
+                Modules.inventorySearch.setEnabled(true);
+            {
+                net.minecraft.inventory.InventoryBasic chest = new net.minecraft.inventory.InventoryBasic("Search test", true, 27);
+                chest.setInventorySlotContents(0, new net.minecraft.item.ItemStack(net.minecraft.init.Items.diamond_sword));
+                chest.setInventorySlotContents(1, new net.minecraft.item.ItemStack(net.minecraft.init.Items.potionitem, 1, 16418));
+                chest.setInventorySlotContents(2, new net.minecraft.item.ItemStack(net.minecraft.init.Blocks.cobblestone, 64));
+                mc.displayGuiScreen(new net.minecraft.client.gui.inventory.GuiChest(mc.thePlayer.inventory, chest));
+                break;
+            }
+            case 3285:
+                if (!corvid.feature.InventorySearch.type("potion")) {
+                    this.step--;
+                    break;
+                }
+                corvid.feature.InventorySearch.dimmed = 0;
+                break;
+            case 3287: {
+                int dark = corvid.feature.InventorySearch.dimmed;
+                if (dark == 0 && searchWaits++ < 40) {
+                    this.step--;
+                    break;
+                }
+                screenshot("corvid-invsearch.png");
+                corvid.feature.InventorySearch.type("");
+                mc.displayGuiScreen(null);
+                result("inventory-search", dark > 0, dark + " items left dark while searching \"potion\" in a chest");
+                break;
+            }
             case 3290: {
                 mc.displayGuiScreen(null);
                 boolean xaero = net.minecraftforge.fml.common.Loader.isModLoaded("XaeroMinimap");
