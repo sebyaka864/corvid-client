@@ -110,13 +110,50 @@ public final class Groups {
             return;
         }
         Map<String, String[]> groups = all();
+        if (groups.containsKey(id)) {
+            groups.get(id)[1] = members;
+            save(groups);
+            return;
+        }
         String shown = name;
-        for (int i = 2; byName(shown) != null && !groups.containsKey(id); i++) {
+        for (int i = 2; byName(shown) != null; i++) {
             shown = name + i;
         }
         groups.put(id, new String[] {shown, members});
         save(groups);
         Modules.friendInvites.notify("Group chat", from + " added you to " + shown, 8000);
+    }
+
+    /** Adds friends to a group you are in: they get the room, the others learn the new members. */
+    public static void add(String id, List<String> names) {
+        Map<String, String[]> groups = all();
+        String[] g = groups.get(id);
+        Map<String, String> friends = Modules.friendInvites.friends();
+        List<String> members = new ArrayList<String>(java.util.Arrays.asList(g[1].split("\\|")));
+        List<String> added = new ArrayList<String>();
+        for (String n : names) {
+            for (String f : friends.keySet()) {
+                if (f.equalsIgnoreCase(n.trim()) && members.stream().noneMatch(f::equalsIgnoreCase)) {
+                    members.add(f);
+                    added.add(f);
+                }
+            }
+        }
+        if (added.isEmpty()) {
+            FriendInvites.status("No new friends to add to " + g[0]);
+            return;
+        }
+        g[1] = String.join("|", members);
+        save(groups);
+        String own = Minecraft.getMinecraft().getSession().getUsername();
+        String body = "group " + own + " " + Modules.friendInvites.ownCode() + " " + id + " " + g[0] + " " + g[1];
+        for (String f : added) {
+            String code = friends.get(f);
+            FriendInvites.background(() -> FriendInvites.post(code, body), null);
+        }
+        String note = "gadd " + own + " " + g[1];
+        FriendInvites.background(() -> FriendInvites.post(TOPIC, id, note), null);
+        FriendInvites.status(String.join(", ", added) + " added to " + g[0]);
     }
 
     public static void leave(String id) {
@@ -202,6 +239,12 @@ public final class Groups {
                         show(g[0], w[1], body);
                         Modules.friendInvites.notify(g[0], w[1] + ": " + (body.length() > 34 ? body.substring(0, 34) + "..." : body), 7000);
                     });
+                } else if (w[0].equals("gadd") && w.length == 3 && w[2].matches("[A-Za-z0-9_|]{1,400}")) {
+                    Map<String, String[]> now = all();
+                    if (now.containsKey(id)) {
+                        now.get(id)[1] = w[2];
+                        save(now);
+                    }
                 } else if (w[0].equals("gleave")) {
                     Minecraft.getMinecraft().addScheduledTask(() -> FriendInvites.status(w[1] + " left " + g[0]));
                 }

@@ -237,7 +237,9 @@ public final class FriendsScreen extends GuiScreen {
     private void friendRows() {
         FriendInvites f = Modules.friendInvites;
         boolean inWorld = mc.theWorld != null;
-        for (String name : f.friends().keySet()) {
+        List<String> names = new ArrayList<String>(f.friends().keySet());
+        names.sort((x, y) -> Boolean.compare(FriendInvites.online(x) == null, FriendInvites.online(y) == null));
+        for (String name : names) {
             String where = FriendInvites.online(name);
             String sub = where == null ? "offline" : where.equals("menu") ? "online" : where.equals("singleplayer") ? "in singleplayer" : "on " + where;
             if (!f.verified(name)) {
@@ -246,7 +248,8 @@ public final class FriendsScreen extends GuiScreen {
             boolean onServer = where != null && !where.equals("menu") && !where.equals("singleplayer");
             row((where == null ? "\u00a77" : "\u00a7a") + name, sub,
                     "Message", (Runnable) () -> open("f:" + name.toLowerCase()),
-                    "Join", onServer ? (Runnable) () -> FriendInvites.joinFriend(name) : null,
+                    onServer || where == null ? "Join" : "Ask", onServer ? (Runnable) () -> FriendInvites.joinFriend(name)
+                            : where == null ? null : (Runnable) () -> f.askToJoin(name),
                     "Invite", inWorld ? (Runnable) () -> f.invite(name) : null,
                     "Remove", (Runnable) () -> f.remove(name));
         }
@@ -254,6 +257,11 @@ public final class FriendsScreen extends GuiScreen {
 
     private void requestRows() {
         FriendInvites f = Modules.friendInvites;
+        boolean inWorld = mc.theWorld != null;
+        for (String name : FriendInvites.asks()) {
+            row(name + " wants to join you", inWorld ? "invite them to where you play" : "join a world or server first",
+                    "Ignore", (Runnable) () -> FriendInvites.dismissAsk(name), "Invite", inWorld ? (Runnable) () -> f.invite(name) : null);
+        }
         for (String[] inv : FriendInvites.invites()) {
             int i = Integer.parseInt(inv[2]);
             row(inv[0] + " invites you", inv[1], "Ignore", (Runnable) () -> FriendInvites.dismiss(i), "Join", (Runnable) () -> FriendInvites.join(i));
@@ -278,6 +286,7 @@ public final class FriendsScreen extends GuiScreen {
             String sub = recent.isEmpty() ? g.getValue()[1].replace("|", ", ")
                     : recent.get(recent.size() - 1)[0] + ": " + recent.get(recent.size() - 1)[2];
             row("\u00a7d" + name, sub, "Chat", (Runnable) () -> open("g:" + id),
+                    "Add", (Runnable) () -> Groups.add(id, Arrays.asList(second.getText().split("[,\\s]+"))),
                     "Leave", (Runnable) () -> Groups.leave(id));
         }
     }
@@ -439,7 +448,7 @@ public final class FriendsScreen extends GuiScreen {
             fontRendererObj.drawStringWithShadow("Requests, invites and blocked players", left, y + 6, grey);
             heading(actions.isEmpty() ? "Nothing waiting" : "Waiting for you");
         } else if (tab == 3) {
-            fontRendererObj.drawStringWithShadow("New group: a name and friends (Steve, Alex)", left, y, grey);
+            fontRendererObj.drawStringWithShadow("New group: a name and friends (Steve, Alex); Add puts the friends in a group", left, y, grey);
             placeholders("Group name", "Friends");
             heading(actions.isEmpty() ? "No groups yet" : "Groups");
         } else {

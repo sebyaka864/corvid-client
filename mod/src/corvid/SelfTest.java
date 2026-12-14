@@ -1503,6 +1503,9 @@ final class SelfTest {
                         + " friends only (strangers, bad ids and a second group of the same name refused), a message posted to its room read back");
                 result("messages", corvid.feature.FriendInvites.chatSaved(), "a conversation kept in config/corvid-chats.txt, unread"
                         + " counted until the Messages tab opens it");
+                result("chat-compact", corvid.feature.Chats.compactCheck(), "700 saved lines of one conversation shrink to the 200 kept");
+                result("ask-and-add", corvid.feature.FriendInvites.askCheck(), "a friend's ask to join is listed and an invite clears it;"
+                        + " a stranger's is dropped; a friend added to a group joins its members");
                 result("world-gate", corvid.feature.FriendInvites.worldGate(), "only friends, invited players and you may join your world");
                 boolean namer = corvid.feature.FriendInvites.nameRequestArrived();
                 result("friends-screen", corvid.feature.FriendInvites.screenDone(), "Friends screen open with a friend's invite to join");

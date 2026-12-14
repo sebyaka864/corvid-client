@@ -34,8 +34,9 @@ public final class Chats {
     private static synchronized Map<String, List<String[]>> load() {
         if (all == null) {
             all = new LinkedHashMap<String, List<String[]>>();
+            int lines = 0;
             try (BufferedReader in = new BufferedReader(new InputStreamReader(new FileInputStream(file()), StandardCharsets.UTF_8))) {
-                for (String line; (line = in.readLine()) != null;) {
+                for (String line; (line = in.readLine()) != null; lines++) {
                     String[] p = line.split("\t", 4);
                     if (p.length == 4) {
                         keep(p[0], new String[] {p[1], p[2], p[3]});
@@ -43,6 +44,13 @@ public final class Chats {
                 }
             } catch (java.io.IOException e) {
                 // No messages yet.
+            }
+            int kept = 0;
+            for (List<String[]> list : all.values()) {
+                kept += list.size();
+            }
+            if (lines > 2 * kept + 100) {
+                rewrite();
             }
         }
         return all;
@@ -71,6 +79,49 @@ public final class Chats {
             out.write(key + "\t" + from + "\t" + m[1] + "\t" + clean + "\n");
         } catch (java.io.IOException e) {
             System.out.println("[corvid] chat not saved: " + e);
+        }
+    }
+
+    /** Writes back only what is kept, so the file does not grow forever. */
+    private static void rewrite() {
+        File f = file(), tmp = new File(f.getPath() + ".tmp");
+        try (Writer out = new OutputStreamWriter(new FileOutputStream(tmp), StandardCharsets.UTF_8)) {
+            for (Map.Entry<String, List<String[]>> e : all.entrySet()) {
+                for (String[] m : e.getValue()) {
+                    out.write(e.getKey() + "\t" + m[0] + "\t" + m[1] + "\t" + m[2] + "\n");
+                }
+            }
+        } catch (java.io.IOException e) {
+            tmp.delete();
+            return;
+        }
+        if (!f.delete() || !tmp.renameTo(f)) {
+            System.out.println("[corvid] chats not compacted");
+        }
+    }
+
+    /** Self-test: a file with old lines is compacted on load. */
+    public static synchronized boolean compactCheck() {
+        File f = file(), saved = new File(f.getPath() + ".test");
+        f.renameTo(saved);
+        try {
+            all = null;
+            f.getParentFile().mkdirs();
+            try (Writer out = new OutputStreamWriter(new FileOutputStream(f), StandardCharsets.UTF_8)) {
+                for (int i = 0; i < 700; i++) {
+                    out.write("f:x\tX\t" + i + "\tm" + i + "\n");
+                }
+            }
+            List<String[]> h = history("f:x");
+            all = null;
+            int lines = java.nio.file.Files.readAllLines(f.toPath()).size();
+            return h.size() == KEEP && h.get(KEEP - 1)[2].equals("m699") && lines == KEEP;
+        } catch (java.io.IOException e) {
+            return false;
+        } finally {
+            f.delete();
+            saved.renameTo(f);
+            all = null;
         }
     }
 

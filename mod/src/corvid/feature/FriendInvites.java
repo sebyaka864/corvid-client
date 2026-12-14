@@ -73,7 +73,7 @@ public final class FriendInvites extends Module {
         net.minecraftforge.client.ClientCommandHandler.instance.registerCommand(new Command("cinvite", "/cinvite <name>"));
         net.minecraftforge.client.ClientCommandHandler.instance.registerCommand(new Command("corvidjoin", "/corvidjoin <number>"));
         net.minecraftforge.client.ClientCommandHandler.instance.registerCommand(new Command("cmsg", "/cmsg <friend> <message>"));
-        net.minecraftforge.client.ClientCommandHandler.instance.registerCommand(new Command("cgroup", "/cgroup <create|leave|list>"));
+        net.minecraftforge.client.ClientCommandHandler.instance.registerCommand(new Command("cgroup", "/cgroup <create|add|leave|list>"));
         net.minecraftforge.client.ClientCommandHandler.instance.registerCommand(new Command("cg", "/cg <group> <message>"));
     }
 
@@ -335,6 +335,12 @@ public final class FriendInvites extends Module {
             say(text(w[1] + " added you as a friend. ", EnumChatFormatting.GRAY)
                     .appendSibling(button("[Add back]", "/cfriend add " + w[1] + " " + w[2], "Add " + w[1] + " to your friends")));
             notify("Friend request", w[1] + " added you: Add back in Friends", 10_000);
+        } else if (w[0].equals("ask") && w.length == 3 && w[2].equals(friends.get(w[1]))) {
+            asks.remove(w[1]);
+            asks.add(w[1]);
+            say(text(w[1] + " wants to join you. ", EnumChatFormatting.GRAY)
+                    .appendSibling(button("[Invite]", "/cinvite " + w[1], "Invite " + w[1] + " to where you play")));
+            notify(w[1] + " wants to join", "Invite them from chat or the Friends menu", 12_000);
         } else if (w[0].equals("group") && w.length == 6 && w[2].equals(friends.get(w[1]))) {
             Groups.invited(w[1], w[3], w[4], w[5]);
         } else if (w[0].equals("msg") && w.length >= 4 && w[2].equals(friends.get(w[1]))) {
@@ -658,6 +664,9 @@ public final class FriendInvites extends Module {
                     throw new CommandException(status());
                 }
                 say(status());
+            } else if (a.length >= 3 && a[0].equals("add") && Groups.byName(a[1]) != null) {
+                Groups.add(Groups.byName(a[1]), Arrays.asList(Arrays.copyOfRange(a, 2, a.length)));
+                say(status());
             } else if (a.length == 2 && a[0].equals("leave") && Groups.byName(a[1]) != null) {
                 Groups.leave(Groups.byName(a[1]));
             } else if (a.length == 1 && a[0].equals("list")) {
@@ -668,7 +677,7 @@ public final class FriendInvites extends Module {
                     say("No groups yet: /cgroup create <name> <friend> [friend...]");
                 }
             } else {
-                throw new CommandException("/cgroup create <name> <friend> [friend...], /cgroup leave <name>, /cgroup list");
+                throw new CommandException("/cgroup create <name> <friend> [friend...], /cgroup add <name> <friend> [friend...], /cgroup leave <name>, /cgroup list");
             }
         } else if (name.equals("cmsg")) {
             if (a.length < 2 || !friends.containsKey(a[0])) {
@@ -745,6 +754,26 @@ public final class FriendInvites extends Module {
         say(name + " removed");
     }
 
+    /** Friends who asked to join you, oldest first. */
+    private static final List<String> asks = new java.util.concurrent.CopyOnWriteArrayList<String>();
+
+    public static List<String> asks() {
+        return new ArrayList<String>(asks);
+    }
+
+    public static void dismissAsk(String friend) {
+        asks.remove(friend);
+    }
+
+    /** Asks a friend to invite you to where they play. */
+    public void askToJoin(String friend) {
+        String friendCode = friends().get(friend);
+        if (friendCode != null) {
+            String body = "ask " + ownName() + " " + ownCode();
+            background(() -> post(friendCode, body), "Asked " + friend + " to invite you");
+        }
+    }
+
     /** Leaves an invite unanswered: it goes from the list. */
     public static void dismiss(int i) {
         if (i >= 0 && i < invites.size()) {
@@ -754,7 +783,7 @@ public final class FriendInvites extends Module {
 
     /** Requests and invites waiting for you, for the Friends button. */
     public static int waiting() {
-        return invites().size() + requests.size() + nameRequests.size();
+        return invites().size() + requests.size() + nameRequests.size() + asks.size();
     }
 
     /** What the Friends button counts: waiting requests and invites, and unread messages. */
@@ -801,6 +830,7 @@ public final class FriendInvites extends Module {
         if (friendCode == null) {
             return;
         }
+        asks.remove(friend);
         String from = ownName() + " " + ownCode();
         IntegratedServer server = mc.getIntegratedServer();
         if (server != null) {
@@ -969,6 +999,21 @@ public final class FriendInvites extends Module {
         return groupsMade;
     }
 
+    /** Self-test, offline: asks to join and adding to a group (posts go to topics nobody reads). */
+    public static boolean askCheck() {
+        FriendInvites m = Modules.friendInvites;
+        m.message("ask Steve abcdefghij012345".split(" "));
+        m.message("ask Mallory zzzzzzzzzzzzzzzz".split(" "));
+        boolean listed = asks.contains("Steve") && !asks.contains("Mallory");
+        asks.remove("Steve");
+        String id = Groups.byName("Squad");
+        String before = Groups.all().get(id)[1];
+        Groups.add(id, Arrays.asList("Alex", "Stranger"));
+        boolean same = Groups.all().get(id)[1].equals(before);
+        Groups.invited("Steve", id, "Squad", before + "|Zed");
+        return listed && same && Groups.all().get(id)[1].endsWith("|Zed") && Groups.all().size() == 1;
+    }
+
     /** Self-test: a stranger may not join your world, a friend and you may. */
     public static boolean worldGate() {
         return groupsWorld;
@@ -996,8 +1041,11 @@ public final class FriendInvites extends Module {
             Chats.add("f:steve", "Steve", "gg, want to play bedwars after this?", true);
             Chats.add("f:steve", m.ownName(), "yes, invite me when you are in a lobby", false);
         }
-        String before = Chats.history("f:steve").get(Chats.history("f:steve").size() - 1)[2];
-        chatSaved = before.equals("yes, invite me when you are in a lobby") && Chats.unread() > 0;
+        String probe = "probe " + System.nanoTime();
+        Chats.add("f:selftest", "Tester", probe, true);
+        List<String[]> h = Chats.history("f:selftest");
+        chatSaved = h.get(h.size() - 1)[2].equals(probe) && Chats.unread("f:selftest") == 1;
+        Chats.read("f:selftest");
         mc.displayGuiScreen(new corvid.gui.FriendsScreen(null));
     }
 

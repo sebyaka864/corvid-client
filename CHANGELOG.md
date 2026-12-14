@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.80
+
+### Friend Invites
+- **Ask to join**: when a friend plays in singleplayer, **Ask** sends them a request to invite you. They get a notice, an [Invite] in chat and a row in Requests with **Invite** and **Ignore**.
+- **Add to a group**: **Add** on a group (with friends typed in the Friends box) or `/cgroup add <group> <friends...>`. The new members get the room, and everyone's member list updates.
+- Friends who are online show first.
+- The saved chat file is compacted when it grows, so it keeps only what is shown (the last 200 messages of each conversation).
+
 ## 0.10.79
 
 ### Friend Invites
