@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.10.78
+
+### Friend Invites
+- **New Friends menu with tabs**: Friends, Requests, Groups and World, with **DND** beside them. The Friends button shows how many requests and invites are waiting.
+  - **Friends**: your code, add by name or code, each friend with where they play, **Message**, **Invite** and **Remove**.
+  - **Requests**: invites (**Join**, **Ignore**), requests (**Accept** or **Add back**, **Block**), blocked players (**Unblock**) and the "Requests by name" switch.
+  - **Groups**: make a group from your friends, then **Chat** and **Leave**; the last message shows under each group.
+  - **World**: everyone in your opened world, with their game mode (click to change: survival, creative, adventure, spectator), **Give op / Take op** (commands) and **Kick**.
+- **Group chats**: `/cgroup create <name> <friends...>`, `/cg <group> <text>`, `/cgroup leave`, `/cgroup list`. Each group is a secret room that only its members know; messages show in chat as [Group] with **[Reply]** and as notices.
+- **Only friends can join your world** (on by default): anyone else who joins your opened world is turned away, since UPnP opens it to the whole internet. You get a notice when someone joins or is turned away.
+- **Cracked accounts**: friend requests by name work with offline accounts too. Mojang cannot vouch for them, so the request is let through and the friend shows as "not verified" in the list.
+
 ## 0.10.77
 
 ### Friend Invites

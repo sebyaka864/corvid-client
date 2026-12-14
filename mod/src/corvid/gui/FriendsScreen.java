@@ -1,6 +1,7 @@
 package corvid.gui;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
@@ -8,99 +9,202 @@ import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 
 import corvid.Modules;
+import corvid.Setting;
 import corvid.feature.FriendInvites;
+import corvid.feature.Groups;
+import corvid.feature.WorldHost;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiChat;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.gui.GuiTextField;
+import net.minecraft.entity.player.EntityPlayerMP;
 
 /**
- * Friends: your code, adding a friend (by name, or with their code), requests and invites (Accept, Add back, Join,
- * Block), your friends with where they play (Invite, Remove; click a name to message them) and Do not disturb.
+ * Friends, in four tabs: Friends (your code, adding by name or code, the list with Message, Invite, Remove), Requests
+ * (requests and invites with Accept, Join, Block, Ignore; blocked players), Groups (make one, Chat, Leave) and World
+ * (who may join your world, and each player's game mode, commands and a kick). Do not disturb sits by the tabs.
  */
 public final class FriendsScreen extends GuiScreen {
-    private static final int COPY = 1, ADD = 2, DONE = 3, DND = 4, PENDING = 100, BLOCK = 150, INVITE = 200, REMOVE = 300;
+    private static final String[] TABS = {"Friends", "Requests", "Groups", "World"};
+    private static final int TAB = 10, DND = 20, DONE = 21, COPY = 22, ADD = 23, TOGGLE = 24, ROW = 1000, PER_ROW = 4;
+    private static int tab;
     private final GuiScreen parent;
-    private GuiTextField name, code;
-    private final List<String> rows = new ArrayList<String>();
-    /** Newest first: [text, kind (invite, code, name, doubt), name, invite index]. */
-    private List<String[]> pending = new ArrayList<String[]>();
-    private int scroll, left, top, listTop, shownRows, pendingCount;
+    private GuiTextField first, second;
+    /** The current tab's rows: each a list of up to four actions run by its buttons. */
+    private final List<Runnable[]> actions = new ArrayList<Runnable[]>();
+    private final List<String[]> lines = new ArrayList<String[]>();
+    private int scroll, left, top, right, listTop, shownRows, signature;
 
     public FriendsScreen(GuiScreen parent) {
         this.parent = parent;
     }
 
-    private static int count() {
-        return FriendInvites.invites().size() + FriendInvites.requests().size() + FriendInvites.nameRequests().size()
-                + FriendInvites.doubtful().size();
+    /** Self-test: shows another tab. */
+    public static void showTab(int i) {
+        tab = i;
+        if (net.minecraft.client.Minecraft.getMinecraft().currentScreen instanceof FriendsScreen) {
+            ((FriendsScreen) net.minecraft.client.Minecraft.getMinecraft().currentScreen).initGui();
+        }
     }
 
-    private static List<String[]> pending() {
-        List<String[]> all = new ArrayList<String[]>();
-        List<String[]> invites = FriendInvites.invites();
-        for (int i = invites.size() - 1; i >= 0 && all.size() < 2; i--) {
-            all.add(new String[] {invites.get(i)[0] + " invites you", "invite", invites.get(i)[0], String.valueOf(i)});
+    /** What the screen shows; when it changes (a request comes, a friend goes online) the screen is laid out again. */
+    private int signature() {
+        int h = FriendInvites.waiting() * 31 + Modules.friendInvites.friends().hashCode() + Groups.all().size() * 7
+                + WorldHost.guests().size() * 13 + Modules.friendInvites.blocked().hashCode();
+        for (String f : Modules.friendInvites.friends().keySet()) {
+            h = h * 3 + (FriendInvites.online(f) == null ? 0 : FriendInvites.online(f).hashCode());
         }
-        for (String[] r : FriendInvites.nameRequests()) {
-            all.add(new String[] {r[0] + ("1".equals(r[2]) ? " wants to be friends" : " asks (not verified)"), "name", r[0], null});
-        }
-        for (String[] r : FriendInvites.doubtful()) {
-            all.add(new String[] {r[0] + " accepted (not verified)", "doubt", r[0], null});
-        }
-        for (String[] r : FriendInvites.requests()) {
-            all.add(new String[] {r[0] + " added you", "code", r[0], r[1]});
-        }
-        return all.size() > 4 ? new ArrayList<String[]>(all.subList(0, 4)) : all;
+        return h;
     }
 
     @Override
     public void initGui() {
         Keyboard.enableRepeatEvents(true);
-        left = width / 2 - 150;
-        top = Math.max(8, height / 2 - 130);
+        left = width / 2 - 170;
+        right = left + 340;
+        top = Math.max(6, height / 2 - 125);
         buttonList.clear();
-        buttonList.add(new GuiButton(DND, left + 240, top - 2, 60, 16, Modules.friendInvites.dnd.on() ? "DND: On" : "DND: Off"));
-        buttonList.add(new GuiButton(COPY, left + 240, top + 22, 60, 20, "Copy"));
-        String typedName = name == null ? "" : name.getText(), typedCode = code == null ? "" : code.getText();
-        name = new GuiTextField(1, fontRendererObj, left + 1, top + 62, 98, 18);
-        name.setMaxStringLength(16);
-        name.setText(typedName);
-        code = new GuiTextField(2, fontRendererObj, left + 105, top + 62, 128, 18);
-        code.setMaxStringLength(16);
-        code.setText(typedCode);
-        buttonList.add(new GuiButton(ADD, left + 240, top + 61, 60, 20, "Add"));
-        pending = pending();
-        pendingCount = count();
-        int y = top + 96;
-        for (int i = 0; i < pending.size(); i++) {
-            String kind = pending.get(i)[1];
-            String label = kind.equals("invite") ? "Join" : kind.equals("code") ? "Add back" : kind.equals("name") ? "Accept" : "Add";
-            buttonList.add(new GuiButton(PENDING + i, left + 240, y, 60, 20, label));
-            if (!kind.equals("invite")) {
-                buttonList.add(new GuiButton(BLOCK + i, left + 174, y, 60, 20, "Block"));
+        actions.clear();
+        lines.clear();
+        signature = signature();
+        for (int i = 0; i < TABS.length; i++) {
+            String label = TABS[i] + (i == 1 && FriendInvites.waiting() > 0 ? " (" + FriendInvites.waiting() + ")" : "");
+            GuiButton b = new GuiButton(TAB + i, left + i * 72, top, 70, 18, label);
+            b.enabled = tab != i;
+            buttonList.add(b);
+        }
+        buttonList.add(new GuiButton(DND, right - 50, top, 50, 18, Modules.friendInvites.dnd.on() ? "\u00a7cDND" : "DND"));
+        buttonList.add(new GuiButton(DONE, width / 2 - 50, height - 24, 100, 20, "Done"));
+        String a = first == null ? "" : first.getText(), b = second == null ? "" : second.getText();
+        first = second = null;
+        int y = top + 26;
+        if (tab == 0) {
+            buttonList.add(new GuiButton(COPY, right - 60, y, 60, 20, "Copy code"));
+            y += 30;
+            fields(y, a, b, 16, 16);
+            buttonList.add(new GuiButton(ADD, right - 60, y - 1, 60, 20, "Add"));
+            listTop = y + 36;
+            friendRows();
+        } else if (tab == 1) {
+            buttonList.add(new GuiButton(TOGGLE, right - 130, y, 130, 20, "Requests by name: " + (Modules.friendInvites.byName.on() ? "On" : "Off")));
+            listTop = y + 36;
+            requestRows();
+        } else if (tab == 2) {
+            fields(y + 10, a, b, 16, 200);
+            buttonList.add(new GuiButton(ADD, right - 60, y + 9, 60, 20, "Create"));
+            listTop = y + 46;
+            groupRows();
+        } else {
+            buttonList.add(new GuiButton(TOGGLE, right - 160, y, 160, 20, "Only friends can join: "
+                    + (Modules.friendInvites.onlyFriends.on() ? "On" : "Off")));
+            listTop = y + 36;
+            worldRows();
+        }
+        shownRows = Math.max(1, (height - 46 - listTop) / 24);
+        scroll = Math.max(0, Math.min(scroll, actions.size() - shownRows));
+        for (int i = scroll; i < actions.size() && i < scroll + shownRows; i++) {
+            String[] labels = Arrays.copyOfRange(lines.get(i), 2, lines.get(i).length);
+            int x = right;
+            for (int k = labels.length - 1; k >= 0; k--) {
+                if (labels[k] == null) {
+                    continue;
+                }
+                int w = Math.max(44, fontRendererObj.getStringWidth(labels[k]) + 12);
+                x -= w;
+                GuiButton button = new GuiButton(ROW + i * PER_ROW + k, x, listTop + (i - scroll) * 24, w, 20, labels[k]);
+                button.enabled = actions.get(i)[k] != null;
+                buttonList.add(button);
+                x -= 4;
             }
-            y += 22;
         }
-        listTop = y + (pending.isEmpty() ? 0 : 14);
-        rows.clear();
-        rows.addAll(Modules.friendInvites.friends().keySet());
-        shownRows = Math.max(1, (height - 48 - listTop) / 22);
-        scroll = Math.max(0, Math.min(scroll, rows.size() - shownRows));
+    }
+
+    private void fields(int y, String a, String b, int maxA, int maxB) {
+        first = new GuiTextField(1, fontRendererObj, left + 1, y, 110, 18);
+        first.setMaxStringLength(maxA);
+        first.setText(a);
+        second = new GuiTextField(2, fontRendererObj, left + 117, y, right - left - 184, 18);
+        second.setMaxStringLength(maxB);
+        second.setText(b);
+    }
+
+    /** A row: its text, a grey second line (or null), and button labels with what each does (null: shown greyed). */
+    private void row(String text, String sub, Object... labelsAndActions) {
+        String[] line = new String[2 + labelsAndActions.length / 2];
+        Runnable[] run = new Runnable[labelsAndActions.length / 2];
+        line[0] = text;
+        line[1] = sub;
+        for (int i = 0; i < run.length; i++) {
+            line[2 + i] = (String) labelsAndActions[2 * i];
+            run[i] = (Runnable) labelsAndActions[2 * i + 1];
+        }
+        lines.add(line);
+        actions.add(run);
+    }
+
+    private void friendRows() {
+        FriendInvites f = Modules.friendInvites;
         boolean inWorld = mc.theWorld != null;
-        for (int i = scroll; i < rows.size() && i < scroll + shownRows; i++) {
-            int ry = listTop + (i - scroll) * 22;
-            GuiButton invite = new GuiButton(INVITE + i, left + 174, ry, 60, 20, "Invite");
-            invite.enabled = inWorld;
-            buttonList.add(invite);
-            buttonList.add(new GuiButton(REMOVE + i, left + 240, ry, 60, 20, "Remove"));
+        for (String name : f.friends().keySet()) {
+            String where = FriendInvites.online(name);
+            String sub = where == null ? "offline" : where.equals("menu") ? "online" : where.equals("singleplayer") ? "in singleplayer" : "on " + where;
+            if (!f.verified(name)) {
+                sub += " \u00b7 not verified";
+            }
+            row((where == null ? "\u00a77" : "\u00a7a") + name, sub,
+                    "Message", inWorld ? (Runnable) () -> mc.displayGuiScreen(new GuiChat("/cmsg " + name + " ")) : null,
+                    "Invite", inWorld ? (Runnable) () -> f.invite(name) : null,
+                    "Remove", (Runnable) () -> f.remove(name));
         }
-        buttonList.add(new GuiButton(DONE, width / 2 - 50, height - 26, 100, 20, "Done"));
+    }
+
+    private void requestRows() {
+        FriendInvites f = Modules.friendInvites;
+        for (String[] inv : FriendInvites.invites()) {
+            int i = Integer.parseInt(inv[2]);
+            row(inv[0] + " invites you", inv[1], "Ignore", (Runnable) () -> FriendInvites.dismiss(i), "Join", (Runnable) () -> FriendInvites.join(i));
+        }
+        for (String[] r : FriendInvites.nameRequests()) {
+            row(r[0] + " wants to be friends", "1".equals(r[2]) ? "verified with Mojang" : "not verified",
+                    "Block", (Runnable) () -> f.block(r[0]), "Accept", (Runnable) () -> f.accept(r[0]));
+        }
+        for (String[] r : FriendInvites.requests()) {
+            row(r[0] + " added you", "with your friend code", "Block", (Runnable) () -> f.block(r[0]), "Add back", (Runnable) () -> f.add(r[0], r[1]));
+        }
+        for (String name : f.blocked()) {
+            row("\u00a78" + name, "blocked", "Unblock", (Runnable) () -> f.unblock(name));
+        }
+    }
+
+    private void groupRows() {
+        boolean inWorld = mc.theWorld != null;
+        for (Map.Entry<String, String[]> g : Groups.all().entrySet()) {
+            String id = g.getKey(), name = g.getValue()[0];
+            List<String[]> recent = Groups.recent(id);
+            String sub = recent.isEmpty() ? g.getValue()[1].replace("|", ", ")
+                    : recent.get(recent.size() - 1)[0] + ": " + recent.get(recent.size() - 1)[1];
+            row("\u00a7d" + name, sub, "Chat", inWorld ? (Runnable) () -> mc.displayGuiScreen(new GuiChat("/cg " + name + " ")) : null,
+                    "Leave", (Runnable) () -> Groups.leave(id));
+        }
+    }
+
+    private void worldRows() {
+        for (EntityPlayerMP p : WorldHost.guests()) {
+            row(p.getName(), WorldHost.op(p) ? "can use commands" : "no commands",
+                    WorldHost.mode(p), (Runnable) () -> WorldHost.cycleMode(p),
+                    WorldHost.op(p) ? "Take op" : "Give op", (Runnable) () -> WorldHost.toggleOp(p),
+                    "Kick", (Runnable) () -> WorldHost.kick(p));
+        }
     }
 
     @Override
     public void onGuiClosed() {
         Keyboard.enableRepeatEvents(false);
+    }
+
+    private static void toggle(Setting s) {
+        s.set(s.on() ? 0 : 1);
+        corvid.Config.save();
     }
 
     @Override
@@ -110,40 +214,40 @@ public final class FriendsScreen extends GuiScreen {
             mc.displayGuiScreen(parent);
             return;
         }
-        if (b.id == DND) {
-            f.dnd.set(f.dnd.on() ? 0 : 1);
-            corvid.Config.save();
+        if (b.id >= TAB && b.id < TAB + TABS.length) {
+            tab = b.id - TAB;
+            scroll = 0;
+            first = second = null;
+        } else if (b.id == DND) {
+            toggle(f.dnd);
+        } else if (b.id == TOGGLE) {
+            toggle(tab == 1 ? f.byName : f.onlyFriends);
         } else if (b.id == COPY) {
             setClipboardString(f.ownCode());
             FriendInvites.status("Code copied: send it to your friend");
-        } else if (b.id == ADD) {
-            String n = name.getText().trim(), c = code.getText().trim().toLowerCase();
+        } else if (b.id == ADD && tab == 0) {
+            String n = first.getText().trim(), c = second.getText().trim().toLowerCase();
             if (c.isEmpty()) {
                 f.request(n);
-                name.setText("");
+                first.setText("");
             } else if (f.add(n, c)) {
-                name.setText("");
-                code.setText("");
+                first.setText("");
+                second.setText("");
             }
-        } else if (b.id >= REMOVE) {
-            f.remove(rows.get(b.id - REMOVE));
-        } else if (b.id >= INVITE) {
-            f.invite(rows.get(b.id - INVITE));
-            return;
-        } else if (b.id >= BLOCK) {
-            f.block(pending.get(b.id - BLOCK)[2]);
-        } else if (b.id >= PENDING) {
-            String[] p = pending.get(b.id - PENDING);
-            if (p[1].equals("invite")) {
-                FriendInvites.join(Integer.parseInt(p[3]));
-                return;
+        } else if (b.id == ADD && tab == 2) {
+            if (Groups.create(first.getText().trim(), Arrays.asList(second.getText().split("[,\\s]+")))) {
+                first.setText("");
+                second.setText("");
             }
-            if (p[1].equals("code")) {
-                f.add(p[2], p[3]);
-            } else if (p[1].equals("name")) {
-                f.accept(p[2]);
-            } else {
-                f.trust(p[2]);
+        } else if (b.id >= ROW) {
+            int i = (b.id - ROW) / PER_ROW, k = (b.id - ROW) % PER_ROW;
+            Runnable run = i < actions.size() ? actions.get(i)[k] : null;
+            if (run != null) {
+                GuiScreen before = mc.currentScreen;
+                run.run();
+                if (mc.currentScreen != before) {
+                    return;
+                }
             }
         }
         initGui();
@@ -151,21 +255,21 @@ public final class FriendsScreen extends GuiScreen {
 
     @Override
     protected void keyTyped(char c, int key) {
-        if (key == Keyboard.KEY_TAB) {
-            boolean toCode = name.isFocused();
-            name.setFocused(!toCode);
-            code.setFocused(toCode);
+        if (first != null && key == Keyboard.KEY_TAB) {
+            boolean toSecond = first.isFocused();
+            first.setFocused(!toSecond);
+            second.setFocused(toSecond);
             return;
         }
-        if (key == Keyboard.KEY_RETURN && (name.isFocused() || code.isFocused())) {
-            for (GuiButton b : buttonList) {
+        if (first != null && key == Keyboard.KEY_RETURN && (first.isFocused() || second.isFocused())) {
+            for (GuiButton b : new ArrayList<GuiButton>(buttonList)) {
                 if (b.id == ADD) {
                     actionPerformed(b);
                 }
             }
             return;
         }
-        if (!name.textboxKeyTyped(c, key) && !code.textboxKeyTyped(c, key)) {
+        if (first == null || !first.textboxKeyTyped(c, key) && !second.textboxKeyTyped(c, key)) {
             super.keyTyped(c, key);
         }
     }
@@ -173,13 +277,9 @@ public final class FriendsScreen extends GuiScreen {
     @Override
     protected void mouseClicked(int x, int y, int button) {
         super.mouseClicked(x, y, button);
-        name.mouseClicked(x, y, button);
-        code.mouseClicked(x, y, button);
-        for (int i = scroll; i < rows.size() && i < scroll + shownRows; i++) {
-            int ry = listTop + (i - scroll) * 22;
-            if (mc.theWorld != null && x >= left && x < left + 168 && y >= ry && y < ry + 20) {
-                mc.displayGuiScreen(new GuiChat("/cmsg " + rows.get(i) + " "));
-            }
+        if (first != null) {
+            first.mouseClicked(x, y, button);
+            second.mouseClicked(x, y, button);
         }
     }
 
@@ -195,55 +295,73 @@ public final class FriendsScreen extends GuiScreen {
 
     @Override
     public void updateScreen() {
-        name.updateCursorCounter();
-        code.updateCursorCounter();
-        if (count() != pendingCount || rows.size() != Modules.friendInvites.friends().size()) {
-            initGui();
+        if (first != null) {
+            first.updateCursorCounter();
+            second.updateCursorCounter();
+        }
+        if (mc.thePlayer == null || mc.thePlayer.ticksExisted % 10 == 0 || mc.theWorld == null) {
+            if (signature() != signature) {
+                initGui();
+            }
         }
     }
 
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
         drawDefaultBackground();
-        Modules.theme.panel(left - 8, top - 6, left + 308, height - 32);
-        int accent = Modules.theme.accent(), grey = 0xFF9A9AA4;
-        fontRendererObj.drawStringWithShadow("Friends", left, top + 2, accent);
-        fontRendererObj.drawStringWithShadow("Your friend code", left, top + 18, grey);
-        fontRendererObj.drawStringWithShadow(Modules.friendInvites.ownCode(), left, top + 29, 0xFFFFFFFF);
-        fontRendererObj.drawStringWithShadow("Add a friend: their name (and code, if you have it)", left, top + 50, grey);
-        name.drawTextBox();
-        code.drawTextBox();
-        if (name.getText().isEmpty() && !name.isFocused()) {
-            fontRendererObj.drawString("Name", left + 5, top + 67, 0xFF707078);
-        }
-        if (code.getText().isEmpty() && !code.isFocused()) {
-            fontRendererObj.drawString("Code (optional)", left + 109, top + 67, 0xFF707078);
-        }
-        int y = top + 96;
-        if (!pending.isEmpty()) {
-            fontRendererObj.drawStringWithShadow("Requests and invites", left, y - 10, accent);
-            for (String[] p : pending) {
-                fontRendererObj.drawStringWithShadow(fontRendererObj.trimStringToWidth(p[0], 168), left, y + 6, 0xFFFFFFFF);
-                y += 22;
+        Modules.theme.panel(left - 8, top - 6, right + 8, height - 30);
+        int accent = Modules.theme.accent(), grey = 0xFF9A9AA4, hint = 0xFF707078;
+        int y = top + 26;
+        if (tab == 0) {
+            fontRendererObj.drawStringWithShadow("Your friend code", left, y, grey);
+            fontRendererObj.drawStringWithShadow(Modules.friendInvites.ownCode(), left, y + 11, 0xFFFFFFFF);
+            fontRendererObj.drawStringWithShadow("Add a friend by name, or with their code", left, y + 21, grey);
+            placeholders("Name", "Code (optional)");
+            heading(actions.isEmpty() ? "No friends yet" : "Friends (" + actions.size() + ")");
+        } else if (tab == 1) {
+            fontRendererObj.drawStringWithShadow("Requests, invites and blocked players", left, y + 6, grey);
+            heading(actions.isEmpty() ? "Nothing waiting" : "Waiting for you");
+        } else if (tab == 2) {
+            fontRendererObj.drawStringWithShadow("New group: a name and friends (Steve, Alex)", left, y, grey);
+            placeholders("Group name", "Friends");
+            heading(actions.isEmpty() ? "No groups yet" : "Groups");
+        } else {
+            {
+                String text = WorldHost.server() != null ? "Players in your world" : mc.getIntegratedServer() != null
+                        ? "Invite a friend to open your world" : "Only in your own singleplayer world";
+                fontRendererObj.drawStringWithShadow(text, left, y + 6, grey);
             }
+            heading(WorldHost.server() == null ? "" : actions.isEmpty() ? "Nobody else is here yet" : "Players");
         }
-        Map<String, String> friends = Modules.friendInvites.friends();
-        fontRendererObj.drawStringWithShadow(friends.isEmpty() ? "No friends yet" : "Friends (" + friends.size() + ")", left, listTop - 10, accent);
-        for (int i = scroll; i < rows.size() && i < scroll + shownRows; i++) {
-            String f = rows.get(i), where = FriendInvites.online(f);
-            int ry = listTop + (i - scroll) * 22;
-            fontRendererObj.drawStringWithShadow(f, left, ry + (where == null ? 6 : 1), where == null ? 0xFFB0B0B8 : 0xFF55FF77);
-            if (where != null) {
-                String w = where.equals("menu") ? "online" : where.equals("singleplayer") ? "in singleplayer" : "on " + where;
-                fontRendererObj.drawString(fontRendererObj.trimStringToWidth(w, 168), left, ry + 11, grey);
+        for (int i = scroll; i < lines.size() && i < scroll + shownRows; i++) {
+            int ry = listTop + (i - scroll) * 24;
+            String[] line = lines.get(i);
+            fontRendererObj.drawStringWithShadow(fontRendererObj.trimStringToWidth(line[0], 150), left, ry + (line[1] == null ? 6 : 1), 0xFFFFFFFF);
+            if (line[1] != null) {
+                fontRendererObj.drawString(fontRendererObj.trimStringToWidth(line[1], 160), left, ry + 11, grey);
             }
         }
         String status = FriendInvites.status();
         if (!status.isEmpty()) {
-            drawCenteredString(fontRendererObj, status, width / 2, height - 40, grey);
-        } else if (mc.theWorld != null && !friends.isEmpty()) {
-            drawCenteredString(fontRendererObj, "Click a friend's name to message them", width / 2, height - 40, grey);
+            drawCenteredString(fontRendererObj, fontRendererObj.trimStringToWidth(status, right - left), width / 2, height - 40, grey);
+        } else if (tab == 0 && mc.theWorld == null && !actions.isEmpty()) {
+            drawCenteredString(fontRendererObj, "Join a world or a server to message and invite", width / 2, height - 40, hint);
         }
         super.drawScreen(mouseX, mouseY, partialTicks);
+    }
+
+    private void heading(String text) {
+        fontRendererObj.drawStringWithShadow(text, left, listTop - 11, Modules.theme.accent());
+    }
+
+    private void placeholders(String a, String b) {
+        first.drawTextBox();
+        second.drawTextBox();
+        if (first.getText().isEmpty() && !first.isFocused()) {
+            fontRendererObj.drawString(a, first.xPosition + 4, first.yPosition + 5, 0xFF707078);
+        }
+        if (second.getText().isEmpty() && !second.isFocused()) {
+            fontRendererObj.drawString(b, second.xPosition + 4, second.yPosition + 5, 0xFF707078);
+        }
     }
 }

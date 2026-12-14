@@ -137,6 +137,16 @@ public final class ExtraEvents {
         }
     }
 
+    private static String friendsLabel() {
+        int n = corvid.feature.FriendInvites.waiting();
+        return n == 0 ? "Friends" : "Friends \u00a7c(" + n + ")";
+    }
+
+    @SubscribeEvent
+    public void onPlayerJoined(net.minecraftforge.fml.common.gameevent.PlayerEvent.PlayerLoggedInEvent event) {
+        corvid.feature.WorldHost.joined(event.player);
+    }
+
     @SubscribeEvent
     public void onGuiKey(GuiScreenEvent.KeyboardInputEvent.Pre event) {
         if (corvid.feature.InventorySearch.key(event.gui)) {
@@ -185,12 +195,12 @@ public final class ExtraEvents {
         if (event.gui instanceof GuiMainMenu && corvid.theme.TitleScreen.on()) {
             corvid.theme.TitleScreen.layout((GuiMainMenu) event.gui, event.buttonList);
             if (Modules.friendInvites.enabled()) {
-                event.buttonList.add(new GuiButton(FRIENDS_BUTTON, 6, 6, 70, 20, "Friends"));
+                event.buttonList.add(new GuiButton(FRIENDS_BUTTON, 6, 6, 70, 20, friendsLabel()));
             }
         } else if (event.gui instanceof GuiMainMenu || event.gui instanceof GuiIngameMenu) {
             event.buttonList.add(new GuiButton(CORVID_BUTTON, 6, 6, 70, 20, "Corvid"));
             if (Modules.friendInvites.enabled()) {
-                event.buttonList.add(new GuiButton(FRIENDS_BUTTON, 6, 30, 70, 20, "Friends"));
+                event.buttonList.add(new GuiButton(FRIENDS_BUTTON, 6, 30, 70, 20, friendsLabel()));
             }
         }
         corvid.theme.Menus.labels(event.buttonList);

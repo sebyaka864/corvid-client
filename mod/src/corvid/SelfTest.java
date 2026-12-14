@@ -1482,13 +1482,32 @@ final class SelfTest {
                 break;
             case 3289:
                 screenshot("corvid-friends.png");
+                corvid.gui.FriendsScreen.showTab(1);
+                break;
+            case 3290:
+                screenshot("corvid-friends-requests.png");
+                corvid.gui.FriendsScreen.showTab(2);
+                break;
+            case 3291:
+                if (!corvid.feature.FriendInvites.groupHeard() && searchWaits++ < 900) {
+                    this.step--;
+                    break;
+                }
+                corvid.gui.FriendsScreen.showTab(2);
+                break;
+            case 3292:
+                screenshot("corvid-friends-groups.png");
+                corvid.gui.FriendsScreen.showTab(0);
+                result("group-chat", corvid.feature.FriendInvites.groupsMade() && corvid.feature.FriendInvites.groupHeard(), "group made with"
+                        + " friends only (strangers, bad ids and a second group of the same name refused), a message posted to its room read back");
+                result("world-gate", corvid.feature.FriendInvites.worldGate(), "only friends, invited players and you may join your world");
                 boolean namer = corvid.feature.FriendInvites.nameRequestArrived();
                 result("friends-screen", corvid.feature.FriendInvites.screenDone(), "Friends screen open with a friend's invite to join");
                 result("friend-by-name", namer, "a request sent to the player's own name came back through ntfy and Mojang's check");
                 result("friend-requests", corvid.feature.FriendInvites.nameCheck(), "codes sealed for one key open only with it; an answer"
                         + " to your request makes a friend, one you did not ask for does not; blocked players dropped; Do not disturb keeps requests");
                 break;
-            case 3290: {
+            case 3296: {
                 mc.displayGuiScreen(null);
                 boolean xaero = net.minecraftforge.fml.common.Loader.isModLoaded("XaeroMinimap");
                 result("hud-binds", corvid.HudCache.leaks == 0 && (!xaero || corvid.HudCache.redirects > 0), corvid.HudCache.leaks
