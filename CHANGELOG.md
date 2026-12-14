@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.10.77
+
+### Friend Invites
+- **Friend requests by name**, no code needed (the code still works too): type a name in Friends and press Add, or `/cfriend add <name>`. They get a request with **Accept** and **Block**; when they accept, you are friends both ways.
+  - Your code never travels in the open: the answer carries it encrypted for the asker's key (EC P-256, AES-GCM).
+  - Who sent a request is checked with Mojang's session server, as servers check players. Requests from offline accounts, or read long after they were sent, show as "not verified", and an answer that is not verified is added only if you say so.
+- **Block**: on any request, or `/cfriend block <name>` (`unblock` to undo). Nothing from a blocked player gets through, and they stop being a friend.
+- **Requests off**: the "Friend requests by name" setting.
+- **Do not disturb**: the **DND** button in Friends, `/cfriend dnd`, or the setting. No notices, sounds or chat lines; requests and invites still wait in the Friends menu.
+- **Online status**: friends show in green with where they play ("on mc.hypixel.net", "in singleplayer", "online"), and you get a notice when one comes online. Turn off "Show friends where you play" to stop sharing yours.
+- **Messages**: click a friend's name in Friends, or `/cmsg <friend> <text>`. A message shows in chat with **[Reply]** and as a notice.
+
 ## 0.10.76
 
 ### Friend Invites

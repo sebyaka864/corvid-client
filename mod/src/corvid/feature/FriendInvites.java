@@ -36,14 +36,26 @@ import net.minecraft.util.IChatComponent;
  * the server you are on; the friend gets a toast and a [Join] in chat. Invites from anyone not in the list are dropped.
  */
 public final class FriendInvites extends Module {
-    private static final String INBOX = "https://ntfy.sh/corvid-friends-v1-";
+    private static final String INBOX = "https://ntfy.sh/corvid-friends-v1-", PRESENCE = "corvid-presence-v1-";
+    private static final long PRESENCE_EVERY = 60_000, ONLINE_FOR = 150_000;
     private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_]{1,16}"), CODE = Pattern.compile("[a-z0-9]{16}"),
             ADDRESS = Pattern.compile("[A-Za-z0-9.\\-]{1,80}(:\\d{1,5})?");
     /** The friend code and list live in their own file, so resetting settings or loading a profile keeps them. */
     private java.util.Properties store;
+    private final corvid.Setting share = add(corvid.Setting.bool("presence", "Show friends where you play", true));
+    private final corvid.Setting byName = add(corvid.Setting.bool("byname", "Friend requests by name", true));
+    public final corvid.Setting dnd = add(corvid.Setting.bool("dnd", "Do not disturb", false));
+    /** Requests by name not answered yet: [name, public key, "1" when Mojang vouched for it]. */
+    private static final List<String[]> nameRequests = new ArrayList<String[]>();
+    /** Answers to your requests that Mojang did not vouch for: [name, code], added only if you say so. */
+    private static final List<String[]> doubtful = new ArrayList<String[]>();
+    /** Friends seen lately: name to [where, when (Long)]. */
+    private static final Map<String, Object[]> seen = new java.util.concurrent.ConcurrentHashMap<String, Object[]>();
     private static Thread worker;
     /** Invites received: [name, address]; /corvidjoin takes the number. */
     private static final List<String[]> invites = new ArrayList<String[]>();
+    /** Messages this session, oldest first: [from, text]. */
+    private static final List<String[]> chats = new ArrayList<String[]>();
     /** People who added you and are not your friends yet: [name, code]. */
     private static final List<String[]> requests = new ArrayList<String[]>();
     private static Upnp router;
@@ -62,6 +74,7 @@ public final class FriendInvites extends Module {
         net.minecraftforge.client.ClientCommandHandler.instance.registerCommand(new Command("cfriend", "/cfriend <add|remove|list|code>"));
         net.minecraftforge.client.ClientCommandHandler.instance.registerCommand(new Command("cinvite", "/cinvite <name>"));
         net.minecraftforge.client.ClientCommandHandler.instance.registerCommand(new Command("corvidjoin", "/corvidjoin <number>"));
+        net.minecraftforge.client.ClientCommandHandler.instance.registerCommand(new Command("cmsg", "/cmsg <friend> <message>"));
     }
 
     @Override
@@ -140,13 +153,33 @@ public final class FriendInvites extends Module {
     }
 
     private static void run() {
-        String since = "1m";
-        boolean logged = false;
+        String since = "1m", posted = null;
+        long postedAt = 0, readAt = 0;
+        boolean logged = false, first = true;
         while (true) {
             try {
                 FriendInvites m = Modules.friendInvites;
                 if (m.enabled() && CODE.matcher(m.ownCode()).matches()) {
                     since = poll(m.ownCode(), since);
+                    if (m.byName.on() || !m.names("asked").isEmpty() || !m.names("accepted").isEmpty()) {
+                        String own = mc.getSession().getUsername(), from = m.stored("nameSince").isEmpty() ? "12h" : m.stored("nameSince");
+                        String next = pollName(own, from);
+                        if (!next.equals(from)) {
+                            mc.addScheduledTask(() -> m.store("nameSince", next));
+                        }
+                    }
+                    long now = System.currentTimeMillis();
+                    String where = where();
+                    if (m.share.on() && !m.friends().isEmpty() && (!where.equals(posted) || now - postedAt > PRESENCE_EVERY)) {
+                        post(PRESENCE, m.ownCode(), "here " + where);
+                        posted = where;
+                        postedAt = now;
+                    }
+                    if (now - readAt > 20_000) {
+                        readPresence(m.friends(), first);
+                        readAt = now;
+                        first = false;
+                    }
                 }
             } catch (Exception e) {
                 if (!logged) {
@@ -198,7 +231,11 @@ public final class FriendInvites extends Module {
     }
 
     static void post(String toCode, String body) throws java.io.IOException {
-        HttpURLConnection c = open(INBOX + toCode);
+        post(INBOX.substring("https://ntfy.sh/".length()), toCode, body);
+    }
+
+    private static void post(String topicStart, String code, String body) throws java.io.IOException {
+        HttpURLConnection c = open("https://ntfy.sh/" + topicStart + code);
         c.setRequestMethod("POST");
         c.setDoOutput(true);
         try (OutputStream out = c.getOutputStream()) {
@@ -209,9 +246,74 @@ public final class FriendInvites extends Module {
         }
     }
 
+    /** Where you are, for friends: the server's address, "singleplayer" or "menu". */
+    private static String where() {
+        if (mc.getIntegratedServer() != null) {
+            return "singleplayer";
+        }
+        ServerData data = mc.getCurrentServerData();
+        return data != null && mc.theWorld != null && ADDRESS.matcher(data.serverIP).matches() ? data.serverIP.toLowerCase() : "menu";
+    }
+
+    /** Your friends' last posts on their status topics, in one request; a friend newly online gets a notice (not on the first read). */
+    private static void readPresence(Map<String, String> friends, boolean first) throws java.io.IOException {
+        if (friends.isEmpty()) {
+            return;
+        }
+        Map<String, String> byCode = new java.util.HashMap<String, String>();
+        StringBuilder topics = new StringBuilder();
+        for (Map.Entry<String, String> f : friends.entrySet()) {
+            byCode.put(f.getValue(), f.getKey());
+            topics.append(topics.length() == 0 ? "" : ",").append(PRESENCE).append(f.getValue());
+        }
+        HttpURLConnection c = open("https://ntfy.sh/" + topics + "/json?poll=1&since=3m");
+        StringBuilder text = new StringBuilder();
+        try (InputStream in = c.getInputStream()) {
+            byte[] chunk = new byte[8192];
+            for (int n; (n = in.read(chunk)) > 0 && text.length() < 1 << 18;) {
+                text.append(new String(chunk, 0, n, StandardCharsets.UTF_8));
+            }
+        }
+        for (String line : text.toString().split("\n")) {
+            try {
+                com.google.gson.JsonObject e = new com.google.gson.JsonParser().parse(line).getAsJsonObject();
+                String topic = e.get("topic").getAsString(), msg = e.get("message").getAsString();
+                String name = topic.startsWith(PRESENCE) ? byCode.get(topic.substring(PRESENCE.length())) : null;
+                if (name == null || !"message".equals(e.get("event").getAsString()) || !msg.startsWith("here ")) {
+                    continue;
+                }
+                String where = msg.substring(5);
+                if (!where.equals("singleplayer") && !where.equals("menu") && !ADDRESS.matcher(where).matches()) {
+                    continue;
+                }
+                long when = e.get("time").getAsLong() * 1000;
+                boolean wasOnline = online(name) != null;
+                seen.put(name, new Object[] {where, when});
+                if (!first && !wasOnline && online(name) != null) {
+                    mc.addScheduledTask(() -> {
+                        if (!Modules.friendInvites.dnd.on()) {
+                            corvid.Toasts.show("Friend online", name + (where.equals("menu") ? " is online" : " is playing " + where));
+                        }
+                    });
+                }
+            } catch (RuntimeException ex) {
+                // Not a status of ours.
+            }
+        }
+    }
+
+    /** Where a friend is playing ("menu" when online but not in a world), or null when not seen in the last 2.5 minutes. */
+    public static String online(String friend) {
+        Object[] s = seen.get(friend);
+        return s == null || System.currentTimeMillis() - (Long) s[1] > ONLINE_FOR ? null : (String) s[0];
+    }
+
     /** A message from the inbox, on the game thread: "add name code" or "invite name code address". */
     void message(String[] w) {
         if (w.length < 3 || !NAME.matcher(w[1]).matches() || !CODE.matcher(w[2]).matches() || !enabled()) {
+            return;
+        }
+        if (names("blocked").contains(w[1].toLowerCase())) {
             return;
         }
         Map<String, String> friends = friends();
@@ -219,25 +321,274 @@ public final class FriendInvites extends Module {
             if (w[2].equals(friends.get(w[1]))) {
                 return;
             }
+            java.util.Set<String> accepted = names("accepted");
+            if (accepted.remove(w[1].toLowerCase())) {
+                names("accepted", accepted);
+                friends.put(w[1], w[2]);
+                save(friends);
+                notify("New friend", w[1] + " is now your friend", 6000);
+                return;
+            }
             requests.removeIf(r -> r[0].equals(w[1]));
             requests.add(new String[] {w[1], w[2]});
             say(text(w[1] + " added you as a friend. ", EnumChatFormatting.GRAY)
                     .appendSibling(button("[Add back]", "/cfriend add " + w[1] + " " + w[2], "Add " + w[1] + " to your friends")));
-            corvid.Toasts.show("Friend request", w[1] + " added you: Add back in Friends", 10_000);
-            ding();
+            notify("Friend request", w[1] + " added you: Add back in Friends", 10_000);
+        } else if (w[0].equals("msg") && w.length >= 4 && w[2].equals(friends.get(w[1]))) {
+            String text = String.join(" ", Arrays.copyOfRange(w, 3, w.length)).replace("\u00a7", "");
+            if (text.length() > 256) {
+                text = text.substring(0, 256);
+            }
+            chats.add(new String[] {w[1], text});
+            if (mc.thePlayer != null && !dnd.on()) {
+                mc.thePlayer.addChatMessage(text("[Friends] ", EnumChatFormatting.RED).appendSibling(text(w[1] + ": ", EnumChatFormatting.AQUA))
+                        .appendSibling(text(text + " ", EnumChatFormatting.WHITE)).appendSibling(suggest("[Reply]", "/cmsg " + w[1] + " ")));
+            }
+            notify(w[1], text.length() > 40 ? text.substring(0, 40) + "..." : text, 8000);
         } else if (w[0].equals("invite") && w.length == 4 && ADDRESS.matcher(w[3]).matches() && w[2].equals(friends.get(w[1]))) {
             invites.add(new String[] {w[1], w[3]});
             say(text(w[1] + " invites you to play. ", EnumChatFormatting.GRAY)
                     .appendSibling(button("[Join]", "/corvidjoin " + invites.size(), "Join " + w[3])));
-            corvid.Toasts.show("Invite from " + w[1], "Join from chat or the Friends menu", 15_000);
+            notify("Invite from " + w[1], "Join from chat or the Friends menu", 15_000);
+        }
+    }
+
+    /** A notice with a sound, unless Do not disturb is on (what came in stays in the Friends menu). */
+    void notify(String title, String text, long ms) {
+        if (!dnd.on()) {
+            corvid.Toasts.show(title, text, ms);
             ding();
         }
+    }
+
+    /** A set of lower-case names kept in the friends file: "blocked", "asked" (you asked them), "accepted" (you said yes). */
+    java.util.Set<String> names(String key) {
+        java.util.Set<String> set = new java.util.LinkedHashSet<String>();
+        for (String n : stored(key).split(",")) {
+            if (NAME.matcher(n).matches()) {
+                set.add(n.toLowerCase());
+            }
+        }
+        return set;
+    }
+
+    void names(String key, java.util.Set<String> set) {
+        store(key, String.join(",", set));
+    }
+
+    private java.security.KeyPair keys() throws java.security.GeneralSecurityException {
+        if (stored("pub").isEmpty() || stored("priv").isEmpty()) {
+            java.security.KeyPair k = NameRequests.newKeys();
+            store("priv", NameRequests.b64(k.getPrivate().getEncoded()));
+            store("pub", NameRequests.b64(k.getPublic().getEncoded()));
+        }
+        return new java.security.KeyPair(NameRequests.publicKey(stored("pub")), NameRequests.privateKey(stored("priv")));
+    }
+
+    /** Asks a player by name; when they accept, their answer brings their code and you are friends both ways. */
+    public void request(String name) {
+        if (!NAME.matcher(name).matches() || name.equalsIgnoreCase(ownName()) || friends().containsKey(name)) {
+            say(text(name.equalsIgnoreCase(ownName()) ? "That is you" : friends().containsKey(name) ? name + " is already your friend"
+                    : "A name is 1 to 16 letters, digits or _", EnumChatFormatting.RED));
+            return;
+        }
+        String body;
+        try {
+            body = "request " + ownName() + " " + NameRequests.b64(keys().getPublic().getEncoded());
+        } catch (java.security.GeneralSecurityException e) {
+            say(text("Failed: " + e, EnumChatFormatting.RED));
+            return;
+        }
+        java.util.Set<String> asked = names("asked"), blocked = names("blocked");
+        asked.add(name.toLowerCase());
+        names("asked", asked);
+        if (blocked.remove(name.toLowerCase())) {
+            names("blocked", blocked);
+        }
+        background(() -> {
+            NameRequests.vouch(body);
+            post(NameRequests.TOPIC, name.toLowerCase(), body);
+        }, "Friend request sent to " + name);
+    }
+
+    /** Says yes to a request by name: your code goes back sealed for their key. */
+    public void accept(String name) {
+        String[] r = null;
+        for (String[] n : nameRequests) {
+            r = n[0].equalsIgnoreCase(name) ? n : r;
+        }
+        if (r == null) {
+            return;
+        }
+        String key = r[1];
+        nameRequests.remove(r);
+        java.util.Set<String> accepted = names("accepted");
+        accepted.add(name.toLowerCase());
+        names("accepted", accepted);
+        String own = ownName(), code = ownCode();
+        background(() -> {
+            String body = "accept " + own + " " + name + " " + NameRequests.seal(NameRequests.publicKey(key), code);
+            NameRequests.vouch(body);
+            post(NameRequests.TOPIC, name.toLowerCase(), body);
+        }, "You accepted " + name + "; they become your friend when their game answers");
+    }
+
+    /** Adds a friend whose answer Mojang did not vouch for, after you said so. */
+    public void trust(String name) {
+        for (String[] d : new ArrayList<String[]>(doubtful)) {
+            if (d[0].equalsIgnoreCase(name)) {
+                doubtful.remove(d);
+                friendFromAnswer(d[0], d[1]);
+            }
+        }
+    }
+
+    private void friendFromAnswer(String name, String code) {
+        java.util.Set<String> asked = names("asked");
+        asked.remove(name.toLowerCase());
+        names("asked", asked);
+        add(name, code);
+        notify("New friend", name + " accepted your request", 6000);
+    }
+
+    /** Leaves out everything from a player: requests, invites, messages; they stop being a friend. */
+    public void block(String name) {
+        java.util.Set<String> blocked = names("blocked");
+        blocked.add(name.toLowerCase());
+        names("blocked", blocked);
+        for (String key : new String[] {"asked", "accepted"}) {
+            java.util.Set<String> set = names(key);
+            set.remove(name.toLowerCase());
+            names(key, set);
+        }
+        Map<String, String> friends = friends();
+        friends.keySet().removeIf(n -> n.equalsIgnoreCase(name));
+        save(friends);
+        nameRequests.removeIf(r -> r[0].equalsIgnoreCase(name));
+        requests.removeIf(r -> r[0].equalsIgnoreCase(name));
+        doubtful.removeIf(r -> r[0].equalsIgnoreCase(name));
+        invites.removeIf(r -> r[0].equalsIgnoreCase(name));
+        say(name + " blocked");
+    }
+
+    public void unblock(String name) {
+        java.util.Set<String> blocked = names("blocked");
+        blocked.remove(name.toLowerCase());
+        names("blocked", blocked);
+        say(name + " unblocked");
+    }
+
+    public static List<String[]> nameRequests() {
+        return new ArrayList<String[]>(nameRequests);
+    }
+
+    public static List<String[]> doubtful() {
+        return new ArrayList<String[]>(doubtful);
+    }
+
+    /** A message on your name's topic, read and checked with Mojang off the game thread. */
+    void nameMessage(String[] w, boolean vouched) {
+        if (w.length < 3 || !NAME.matcher(w[1]).matches() || !enabled() || names("blocked").contains(w[1].toLowerCase())
+                || w[1].equalsIgnoreCase(ownName())) {
+            return;
+        }
+        if (w[0].equals("request") && w.length == 3) {
+            if (friends().containsKey(w[1])) {
+                return;
+            }
+            try {
+                NameRequests.publicKey(w[2]);
+            } catch (Exception e) {
+                return;
+            }
+            nameRequests.removeIf(r -> r[0].equalsIgnoreCase(w[1]));
+            nameRequests.add(new String[] {w[1], w[2], vouched ? "1" : "0"});
+            if (names("asked").contains(w[1].toLowerCase())) {
+                accept(w[1]);
+            } else if (byName.on()) {
+                notify("Friend request", w[1] + " wants to be friends" + (vouched ? "" : " (not verified)"), 10_000);
+            } else {
+                nameRequests.removeIf(r -> r[0].equalsIgnoreCase(w[1]));
+            }
+        } else if (w[0].equals("accept") && w.length == 4 && w[2].equalsIgnoreCase(ownName()) && names("asked").contains(w[1].toLowerCase())) {
+            String code;
+            try {
+                code = NameRequests.open(keys().getPrivate(), w[3]);
+            } catch (Exception e) {
+                return;
+            }
+            if (!CODE.matcher(code).matches()) {
+                return;
+            }
+            if (vouched) {
+                friendFromAnswer(w[1], code);
+            } else {
+                doubtful.removeIf(r -> r[0].equalsIgnoreCase(w[1]));
+                doubtful.add(new String[] {w[1], code});
+                notify("Friend request", w[1] + " accepted (not verified): add them in Friends", 10_000);
+            }
+        }
+    }
+
+    /** Reads your name's topic from `since`; returns where to read from next. */
+    static String pollName(String own, String since) throws java.io.IOException {
+        HttpURLConnection c = open("https://ntfy.sh/" + NameRequests.topic(own) + "/json?poll=1&since=" + since);
+        StringBuilder text = new StringBuilder();
+        try (InputStream in = c.getInputStream()) {
+            byte[] chunk = new byte[8192];
+            for (int n; (n = in.read(chunk)) > 0 && text.length() < 1 << 18;) {
+                text.append(new String(chunk, 0, n, StandardCharsets.UTF_8));
+            }
+        }
+        for (String line : text.toString().split("\n")) {
+            try {
+                com.google.gson.JsonObject event = new com.google.gson.JsonParser().parse(line).getAsJsonObject();
+                if (!"message".equals(event.get("event").getAsString())) {
+                    continue;
+                }
+                since = event.get("id").getAsString();
+                String message = event.get("message").getAsString();
+                String[] words = message.split(" ");
+                if (words.length < 3 || !NAME.matcher(words[1]).matches()) {
+                    continue;
+                }
+                boolean vouched = NameRequests.vouched(words[1], message);
+                received++;
+                mc.addScheduledTask(() -> Modules.friendInvites.nameMessage(words, vouched));
+            } catch (RuntimeException e) {
+                // Not a message of ours.
+            }
+        }
+        return since;
     }
 
     private static IChatComponent text(String s, EnumChatFormatting color) {
         IChatComponent c = new ChatComponentText(s);
         c.getChatStyle().setColor(color);
         return c;
+    }
+
+    private static IChatComponent suggest(String label, String command) {
+        IChatComponent c = new ChatComponentText(label);
+        c.setChatStyle(new ChatStyle().setColor(EnumChatFormatting.GREEN).setBold(true)
+                .setChatClickEvent(new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND, command)));
+        return c;
+    }
+
+    /** Sends a message to a friend; it shows in your chat too. */
+    public void send(String friend, String text) {
+        String friendCode = friends().get(friend);
+        String clean = text.replace("\u00a7", "").trim();
+        if (friendCode == null || clean.isEmpty()) {
+            return;
+        }
+        String body = "msg " + ownName() + " " + ownCode() + " " + (clean.length() > 256 ? clean.substring(0, 256) : clean);
+        chats.add(new String[] {"You to " + friend, clean});
+        if (mc.thePlayer != null) {
+            mc.thePlayer.addChatMessage(text("[Friends] ", EnumChatFormatting.RED).appendSibling(text("You to " + friend + ": ", EnumChatFormatting.AQUA))
+                    .appendSibling(text(clean, EnumChatFormatting.WHITE)));
+        }
+        background(() -> post(friendCode, body), null);
     }
 
     private static IChatComponent button(String label, String command, String hover) {
@@ -250,7 +601,7 @@ public final class FriendInvites extends Module {
 
     private static void say(IChatComponent c) {
         status(c.getUnformattedText().replace("[Add back]", "").replace("[Join]", "").trim());
-        if (mc.thePlayer != null) {
+        if (mc.thePlayer != null && !Modules.friendInvites.dnd.on()) {
             mc.thePlayer.addChatMessage(text("[Friends] ", EnumChatFormatting.RED).appendSibling(c));
         }
     }
@@ -291,11 +642,34 @@ public final class FriendInvites extends Module {
                 throw new CommandException("No such invite");
             }
             join(i);
+        } else if (name.equals("cmsg")) {
+            if (a.length < 2 || !friends.containsKey(a[0])) {
+                throw new CommandException("/cmsg <friend> <message>");
+            }
+            send(a[0], String.join(" ", Arrays.copyOfRange(a, 1, a.length)));
         } else if (name.equals("cinvite")) {
             if (a.length != 1 || !friends.containsKey(a[0])) {
                 throw new CommandException("/cinvite <friend>; add them first with /cfriend add");
             }
             invite(a[0]);
+        } else if (a.length == 2 && a[0].equals("add")) {
+            request(a[1]);
+        } else if (a.length == 2 && (a[0].equals("accept") || a[0].equals("block") || a[0].equals("unblock"))) {
+            if (a[0].equals("accept")) {
+                accept(a[1]);
+                trust(a[1]);
+            } else if (a[0].equals("block")) {
+                block(a[1]);
+            } else {
+                unblock(a[1]);
+            }
+        } else if (a.length == 1 && a[0].equals("dnd")) {
+            dnd.set(dnd.on() ? 0 : 1);
+            corvid.Config.save();
+            status("Do not disturb " + (dnd.on() ? "on" : "off"));
+            if (mc.thePlayer != null) {
+                mc.thePlayer.addChatMessage(text("[Friends] Do not disturb " + (dnd.on() ? "on" : "off"), EnumChatFormatting.GRAY));
+            }
         } else if (a.length == 3 && a[0].equals("add")) {
             if (!add(a[1], a[2])) {
                 throw new CommandException("/cfriend add <name> <their friend code>");
@@ -314,7 +688,7 @@ public final class FriendInvites extends Module {
             net.minecraft.client.gui.GuiScreen.setClipboardString(ownCode());
             say("Your friend code (copied): " + ownCode() + ". Friends add you with /cfriend add " + ownName() + " " + ownCode());
         } else {
-            throw new CommandException("/cfriend add <name> <code>, /cfriend remove <name>, /cfriend list, /cfriend code");
+            throw new CommandException("/cfriend add <name> [code], accept, block, unblock, remove <name>; /cfriend list, code, dnd");
         }
     }
 
@@ -481,9 +855,9 @@ public final class FriendInvites extends Module {
         @Override
         public List<String> addTabCompletionOptions(ICommandSender sender, String[] args, net.minecraft.util.BlockPos pos) {
             if (name.equals("cfriend") && args.length == 1) {
-                return getListOfStringsMatchingLastWord(args, "add", "remove", "list", "code");
+                return getListOfStringsMatchingLastWord(args, "add", "accept", "block", "unblock", "remove", "list", "code", "dnd");
             }
-            if (name.equals("cinvite") && args.length == 1 || name.equals("cfriend") && args.length == 2 && args[0].equals("remove")) {
+            if ((name.equals("cinvite") || name.equals("cmsg")) && args.length == 1 || name.equals("cfriend") && args.length == 2 && args[0].equals("remove")) {
                 return getListOfStringsMatchingLastWord(args, new ArrayList<String>(Modules.friendInvites.friends().keySet()));
             }
             return null;
@@ -499,6 +873,8 @@ public final class FriendInvites extends Module {
     public static void testPost() {
         background(() -> {
             post(Modules.friendInvites.ownCode(), "add Tester abcdefghij012345");
+            String key = NameRequests.b64(NameRequests.newKeys().getPublic().getEncoded());
+            post(NameRequests.TOPIC, mc.getSession().getUsername().toLowerCase(), "request Namer " + key);
             Upnp r = Upnp.find();
             System.out.println("[corvid] UPnP router " + (r == null ? "not found" : "found, public address reachable by friends: "
                     + !Upnp.unreachable(r.publicIp())));
@@ -513,7 +889,52 @@ public final class FriendInvites extends Module {
         savedList = m.stored("list");
         m.store("list", "Steve:abcdefghij012345,Alex:bcdefghij0123456");
         m.message("invite Steve abcdefghij012345 play.example.net".split(" "));
+        seen.put("Steve", new Object[] {"mc.hypixel.net", System.currentTimeMillis()});
         mc.displayGuiScreen(new corvid.gui.FriendsScreen(null));
+    }
+
+    /** Self-test: the request posted to your own name's topic came back through Mojang's check (as not verified). */
+    public static boolean nameRequestArrived() {
+        for (String[] r : nameRequests) {
+            if (r[0].equals("Namer")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Self-test, offline: an answer sealed for your key makes a friend; a request from a blocked player is dropped; Do
+     * not disturb keeps notices quiet but the request in the menu.
+     */
+    public static boolean nameCheck() {
+        FriendInvites m = Modules.friendInvites;
+        String saved = m.stored("list"), asked = m.stored("asked"), blocked = m.stored("blocked");
+        boolean dnd = m.dnd.on();
+        try {
+            m.names("asked", new java.util.LinkedHashSet<String>(Arrays.asList("alex")));
+            String sealed = NameRequests.seal(m.keys().getPublic(), "bcdefghij0123456");
+            m.nameMessage(new String[] {"accept", "Alex", m.ownName(), sealed}, true);
+            boolean answered = "bcdefghij0123456".equals(m.friends().get("Alex")) && !m.names("asked").contains("alex");
+            m.nameMessage(new String[] {"accept", "Bob", m.ownName(), sealed}, true);
+            boolean unasked = !m.friends().containsKey("Bob");
+            m.block("Eve");
+            String key = NameRequests.b64(NameRequests.newKeys().getPublic().getEncoded());
+            m.nameMessage(new String[] {"request", "Eve", key}, true);
+            boolean blockedDropped = nameRequests.stream().noneMatch(r -> r[0].equals("Eve"));
+            m.dnd.set(1);
+            m.nameMessage(new String[] {"request", "Quiet", key}, true);
+            boolean quietKept = nameRequests.stream().anyMatch(r -> r[0].equals("Quiet"));
+            nameRequests.removeIf(r -> r[0].equals("Quiet"));
+            return NameRequests.check() && answered && unasked && blockedDropped && quietKept;
+        } catch (java.security.GeneralSecurityException e) {
+            return false;
+        } finally {
+            m.dnd.set(dnd ? 1 : 0);
+            m.store("list", saved);
+            m.store("asked", asked);
+            m.store("blocked", blocked);
+        }
     }
 
     public static boolean screenDone() {
@@ -523,6 +944,8 @@ public final class FriendInvites extends Module {
             invites.remove(invites.size() - 1);
         }
         requests.removeIf(r -> r[0].equals("Tester"));
+        nameRequests.removeIf(r -> r[0].equals("Namer"));
+        seen.remove("Steve");
         Modules.friendInvites.store("list", savedList);
         mc.displayGuiScreen(null);
         return shown;

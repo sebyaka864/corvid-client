@@ -1468,7 +1468,7 @@ final class SelfTest {
                 screenshot("corvid-invsearch.png");
                 corvid.feature.InventorySearch.type("");
                 mc.displayGuiScreen(null);
-                if (corvid.feature.FriendInvites.received == 0 && searchWaits++ < 500) {
+                if ((corvid.feature.FriendInvites.received == 0 || !corvid.feature.FriendInvites.nameRequestArrived()) && searchWaits++ < 500) {
                     this.step--;
                     break;
                 }
@@ -1482,7 +1482,11 @@ final class SelfTest {
                 break;
             case 3289:
                 screenshot("corvid-friends.png");
+                boolean namer = corvid.feature.FriendInvites.nameRequestArrived();
                 result("friends-screen", corvid.feature.FriendInvites.screenDone(), "Friends screen open with a friend's invite to join");
+                result("friend-by-name", namer, "a request sent to the player's own name came back through ntfy and Mojang's check");
+                result("friend-requests", corvid.feature.FriendInvites.nameCheck(), "codes sealed for one key open only with it; an answer"
+                        + " to your request makes a friend, one you did not ask for does not; blocked players dropped; Do not disturb keeps requests");
                 break;
             case 3290: {
                 mc.displayGuiScreen(null);
