@@ -147,6 +147,7 @@ public final class Modules {
     public static final corvid.hud.CooldownsHud cooldowns = new corvid.hud.CooldownsHud();
     public static final corvid.feature.ShinyPots shinyPots = new corvid.feature.ShinyPots();
     public static final corvid.feature.InventorySearch inventorySearch = new corvid.feature.InventorySearch();
+    public static final corvid.feature.FriendInvites friendInvites = new corvid.feature.FriendInvites();
 
     public static final List<Module> all = Collections.unmodifiableList(new ArrayList<Module>(java.util.Arrays.asList(
             style, new FpsHud(), new CpsHud(), new KeystrokesHud(), armor, armor.pieces[0], armor.pieces[1],
@@ -155,7 +156,7 @@ public final class Modules {
             new MemoryHud(), new ItemCounterHud(), new CompassHud(), new InventoryHud(), new BowHud(), new SaturationHud(),
             new SessionHud(), stopwatch, new DayHud(), new PackHud(), new BlockInfoHud(), new PlayerCountHud(),
             new HealthHud(), new CustomTextHud(), new LightLevelHud(), new EntityCountHud(), frameGraph, cooldowns, autoGG, autoText,
-            chunkBorders, shinyPots, inventorySearch, new corvid.hud.MouseStrokesHud(), hitSounds, fog, ownNametag,
+            chunkBorders, shinyPots, inventorySearch, new corvid.hud.MouseStrokesHud(), friendInvites, hitSounds, fog, ownNametag,
             soundFilter, friends, reconnect, new DurabilityWarning(), foodTooltip, scoreboard, tabList, corvidUsers, lowFire, bossBar,
             new Cape(), new HideAchievements(),
             toggleSprint, oldAnimations, hdFont, zoom, staticFov, crosshair, outline, particles, hitColor, hitboxes, itemPhysics, perspective, animations, debugMenu, theme, menuBlur, motionBlur, fullbright,

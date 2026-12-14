@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.10.75
+
+### New mods
+- **Friend Invites** (Utility, on by default): friends and world invites, like Essential, with no Corvid server.
+  - `/cfriend code` copies your friend code. A friend adds you with `/cfriend add <your name> <code>`, and you get a **[Add back]** button.
+  - `/cinvite <friend>` in singleplayer opens your world to the internet: it opens it to LAN and forwards the port on your router with UPnP. The friend gets a toast and a **[Join]** button in chat. On a server, `/cinvite` sends them that server's address.
+  - `/cfriend list` shows your friends with an **[Invite]** button; `/cfriend remove <name>` removes one.
+  - Invites travel through ntfy.sh, to a topic named after the friend's secret code. Only people who know your code can write to you, and invites from anyone not in your list are dropped. An invite to your world contains your public IP address, which only the friend you invite reads.
+  - Needs UPnP on the router. If the internet provider shares one address between many homes (CGNAT), friends cannot reach the world, and Corvid says so.
+
 ## 0.10.74
 
 ### Removed

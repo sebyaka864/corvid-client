@@ -25,6 +25,7 @@ public final class CorvidMod {
     @Mod.EventHandler
     public void init(FMLInitializationEvent event) {
         Keys.register();
+        corvid.feature.FriendInvites.registerCommands();
         ((net.minecraft.client.resources.IReloadableResourceManager) net.minecraft.client.Minecraft.getMinecraft().getResourceManager())
                 .registerReloadListener(new net.minecraft.client.resources.IResourceManagerReloadListener() {
                     @Override

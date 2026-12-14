@@ -1428,6 +1428,8 @@ final class SelfTest {
                     }
                 }
                 Modules.visuals.setEnabled(visualsOn);
+                result("friend-invites", corvid.feature.FriendInvites.check(), "friends kept as name:code, invites from strangers, wrong codes and bad"
+                        + " addresses dropped, a friend's invite taken; shared and private addresses told apart");
                 break;
             }
             case 3283:
@@ -1440,6 +1442,7 @@ final class SelfTest {
                         + (moduleFailed.isEmpty() ? "none" : String.join(", ", moduleFailed)));
                 break;
             case 3284:
+                corvid.feature.FriendInvites.testPost();
                 Modules.inventorySearch.setEnabled(true);
             {
                 net.minecraft.inventory.InventoryBasic chest = new net.minecraft.inventory.InventoryBasic("Search test", true, 27);
@@ -1465,6 +1468,12 @@ final class SelfTest {
                 screenshot("corvid-invsearch.png");
                 corvid.feature.InventorySearch.type("");
                 mc.displayGuiScreen(null);
+                if (corvid.feature.FriendInvites.received == 0 && searchWaits++ < 500) {
+                    this.step--;
+                    break;
+                }
+                result("friend-inbox", corvid.feature.FriendInvites.received > 0, corvid.feature.FriendInvites.received
+                        + " messages read back from the player's ntfy inbox");
                 result("inventory-search", dark > 0, dark + " items left dark while searching \"potion\" in a chest");
                 break;
             }
