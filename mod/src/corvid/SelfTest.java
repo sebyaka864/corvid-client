@@ -1414,6 +1414,32 @@ final class SelfTest {
                 Modules.cooldowns.ateApple();
                 result("cooldowns", Modules.cooldowns.visible(), "a pearl thrown shows its timer");
                 result("shiny-pots", corvid.feature.ShinyPots.drawn > 0, corvid.feature.ShinyPots.drawn + " potion slots drawn with the 1.7 glow");
+                boolean physics = Modules.itemPhysics.enabled();
+                Modules.itemPhysics.setEnabled(false);
+                Modules.flatItems.setEnabled(true);
+                net.minecraft.entity.item.EntityItem apple = new net.minecraft.entity.item.EntityItem(mc.theWorld, 0, 0, 0,
+                        new net.minecraft.item.ItemStack(net.minecraft.init.Items.apple));
+                net.minecraft.client.renderer.GlStateManager.pushMatrix();
+                int copies = corvid.feature.ItemPhysics.place(apple, 0, 0, 0, 0,
+                        mc.getRenderItem().getItemModelMesher().getItemModel(apple.getEntityItem()));
+                net.minecraft.client.renderer.GlStateManager.popMatrix();
+                Modules.flatItems.setEnabled(false);
+                Modules.itemPhysics.setEnabled(physics);
+                result("2d-items", copies == 1 && corvid.feature.FlatItems.drawn > 0, copies + " copy of a dropped apple, turned to the camera");
+                boolean visualsOn = Modules.visuals.enabled();
+                Modules.visuals.setEnabled(true);
+                for (Setting setting : Modules.visuals.settings) {
+                    if (setting.id.equals("glass")) {
+                        setting.set(1);
+                        boolean hidden = corvid.feature.Visuals.block(net.minecraft.init.Blocks.glass.getDefaultState())
+                                && corvid.feature.Visuals.block(net.minecraft.init.Blocks.glass_pane.getDefaultState())
+                                && !corvid.feature.Visuals.block(net.minecraft.init.Blocks.stained_glass.getDefaultState());
+                        setting.set(0);
+                        boolean shown = !corvid.feature.Visuals.block(net.minecraft.init.Blocks.glass.getDefaultState());
+                        result("clear-glass", hidden && shown, "glass and panes left out when on, team coloured glass kept, all drawn when off");
+                    }
+                }
+                Modules.visuals.setEnabled(visualsOn);
                 break;
             }
             case 3283:

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.73
+
+### New mods
+- **2D Items** (Visual): dropped items face you and stay still, as flat pictures. Item Physics wins when both are on.
+- **Clear Glass** (Visual settings): plain glass and glass panes are left out, so you see straight through them. Stained (team coloured) glass stays.
+
 ## 0.10.72
 
 ### New mods

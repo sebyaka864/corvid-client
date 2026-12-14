@@ -38,6 +38,7 @@ public final class Visuals extends Module {
     private final Setting doubleFlowers = add(Setting.bool("doubleflowers", "Hide Double Tall Flowers", false));
     private final Setting fences = add(Setting.bool("fences", "Hide Fences and Walls", false));
     private final Setting gates = add(Setting.bool("gates", "Hide Fence Gates", false));
+    private final Setting glass = add(Setting.bool("glass", "Clear Glass", false));
     private final Setting skulls = add(Setting.bool("skulls", "Hide Skulls", false));
     private final Setting armorStands = add(Setting.bool("armorstands", "Hide Armor Stands", false));
     private final Setting itemFrames = add(Setting.bool("itemframes", "Hide Item Frames", false));
@@ -145,7 +146,7 @@ public final class Visuals extends Module {
     @Override
     public void tick() {
         BiomeBlend.radius = (int) biomeBlend.get();
-        String now = "" + tallGrass.on() + doubleGrass.on() + flowers.on() + doubleFlowers.on() + fences.on() + gates.on() + "/" + BiomeBlend.radius;
+        String now = "" + tallGrass.on() + doubleGrass.on() + flowers.on() + doubleFlowers.on() + fences.on() + gates.on() + glass.on() + "/" + BiomeBlend.radius;
         if (blocks != null && !blocks.equals(now) && mc.renderGlobal != null) {
             mc.renderGlobal.loadRenderers();
         }
@@ -223,6 +224,9 @@ public final class Visuals extends Module {
         }
         if (b instanceof BlockFence || b instanceof BlockWall) {
             return v.fences.on();
+        }
+        if (b == net.minecraft.init.Blocks.glass || b == net.minecraft.init.Blocks.glass_pane) {
+            return v.glass.on();
         }
         return b instanceof BlockFenceGate && v.gates.on();
     }
