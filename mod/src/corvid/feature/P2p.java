@@ -399,25 +399,34 @@ public final class P2p {
     }
 
     /**
+     * A socket for one session with the addresses it can be reached at, then its tunnel. STUN has to come first: once
+     * the tunnel reads the socket it takes the STUN answer, and without the public address no one outside can answer.
+     */
+    static Object[] endpoint(String session) throws java.io.IOException {
+        DatagramSocket sock = new DatagramSocket(0);
+        String candidates = candidates(sock, stun(sock));
+        return new Object[] {new Tunnel(sock, session), candidates};
+    }
+
+    /**
      * Guest: asks `friend` (whose inbox is `friendCode`) for a path, then gives back the local port Minecraft should
      * connect to; the connection is carried from there. Throws with a message for the menu when it cannot.
      */
     static int join(String friend, String friendCode, String ownName, String ownCode, boolean premium) throws Exception {
-        DatagramSocket sock = new DatagramSocket(0);
         String session = newSession();
         BlockingQueue<String> answer = new ArrayBlockingQueue<String>(1);
         answers.put(session, answer);
         try {
-            String own = candidates(sock, stun(sock));
-            FriendInvites.post(friendCode, "punch " + ownName + " " + ownCode + " " + session + " " + own + " " + (premium ? "m" : "o"));
+            Object[] end = endpoint(session);
+            Tunnel t = (Tunnel) end[0];
+            FriendInvites.post(friendCode, "punch " + ownName + " " + ownCode + " " + session + " " + end[1] + " " + (premium ? "m" : "o"));
             FriendInvites.fastUntil = System.currentTimeMillis() + 45_000;
             String theirs = answer.poll(45, TimeUnit.SECONDS);
             if (theirs == null) {
-                sock.close();
+                t.close();
                 throw new java.io.IOException(friend + " did not answer (are they in their world?)");
             }
-            Tunnel t = new Tunnel(sock, session);
-            if (!t.punch(parse(theirs), 15_000)) {
+            if (!t.punch(parse(theirs), 20_000)) {
                 t.close();
                 throw new java.io.IOException("no direct path to " + friend + ": both routers are strict (symmetric NAT)");
             }
@@ -441,9 +450,9 @@ public final class P2p {
 
     /** Host: answers a friend's join request and carries their connection to the world's LAN port. */
     static void host(String guestCode, String ownName, String ownCode, String session, String theirs, int lanPort) throws Exception {
-        DatagramSocket sock = new DatagramSocket(0);
-        Tunnel t = new Tunnel(sock, session);
-        FriendInvites.post(guestCode, "punched " + ownName + " " + ownCode + " " + session + " " + candidates(sock, stun(sock)));
+        Object[] end = endpoint(session);
+        Tunnel t = (Tunnel) end[0];
+        FriendInvites.post(guestCode, "punched " + ownName + " " + ownCode + " " + session + " " + end[1]);
         if (!t.punch(parse(theirs), 25_000)) {
             t.close();
             throw new java.io.IOException("no direct path to your friend: both routers are strict (symmetric NAT)");
@@ -460,8 +469,11 @@ public final class P2p {
                     .putShort((short) (25565 ^ 0x2112)).putInt(0x55780102 ^ 0x2112A442);
             InetSocketAddress made = mapped(answer, answer.length, id);
             boolean parsed = made != null && made.getPort() == 25565 && made.getAddress().getHostAddress().equals("85.120.1.2");
-            InetSocketAddress pub = stun(s);
-            return (parsed ? "parsed" : "PARSE-FAIL") + " " + (pub == null ? "no-stun" : "public " + pub.getAddress().getHostAddress().replaceAll("\\.\\d+\\.\\d+$", ".x.x"));
+            Object[] end = endpoint(newSession());
+            ((Tunnel) end[0]).close();
+            String first = ((String) end[1]).split(",")[0];
+            boolean pub = !first.matches("(10|127|172|192)\\..*");
+            return (parsed ? "parsed" : "PARSE-FAIL") + " " + (pub ? "public " + first.replaceAll("\\.\\d+\\.\\d+:", ".x.x:") : "no-public " + first);
         } catch (java.io.IOException e) {
             return "error " + e;
         }

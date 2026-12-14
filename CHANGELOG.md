@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.85
+
+### Friend Invites
+- **Fixed: P2P joins failed between two homes** with "no direct path". The game hosting the world started reading its UDP socket before asking the STUN server for its public address, so the reading thread swallowed the answer and the host sent only its home network addresses. The friend outside could never reach it. Both sides now ask STUN first.
+
 ## 0.10.84
 
 ### Friend Invites
