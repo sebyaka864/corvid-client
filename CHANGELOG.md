@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.11.9
+
+### Friends
+- Opens and closes as an iOS sheet: from 96% as its glass rims grow in; Escape or Done lets it shrink back and fade before it goes.
+- In Liquid Glass its text fields are glass panes instead of Minecraft's black boxes (darker while you type).
+
+### HUD editor
+- In Liquid Glass its small buttons are glass, and the help line at the bottom is a glass capsule that glides wider or narrower as its text changes.
+
+### Self-test
+- `sheet-close` opens Friends in Liquid Glass (screenshot `corvid-glass-friends.png`), closes it and checks it went on after its closing.
+
 ## 0.11.8
 
 ### A module's settings

@@ -134,13 +134,24 @@ public class HudEditorScreen extends GuiScreen {
             line = onSettings(hovered, mouseX, mouseY) ? "Open " + hovered.name + " settings"
                     : onDisable(hovered, mouseX, mouseY) ? "Switch " + hovered.name + " off" : line;
         }
-        Draw.rect(width / 2 - Draw.width(line) / 2 - 4, height - 44, width / 2 + Draw.width(line) / 2 + 4, height - 32, 0xA0000000);
+        int lw = Draw.width(line) / 2 + 4;
+        if (corvid.Modules.theme.glass()) {
+            // A glass capsule that glides wider or narrower as its text changes.
+            float half = Draw.glide("hud-editor-line", lw + 2, 0.5f);
+            corvid.Modules.theme.glassTinted(width / 2f - half, height - 45, width / 2f + half, height - 31, 0xB0101014);
+        } else {
+            Draw.rect(width / 2 - lw, height - 44, width / 2 + lw, height - 32, 0xA0000000);
+        }
         Draw.centered(line, width / 2, height - 42, hovered != null ? Draw.TEXT : 0xFFDDDDDD);
         super.drawScreen(mouseX, mouseY, partialTicks);
     }
 
     private void button(String icon, int bx, int by, boolean hover) {
-        Render.box(bx, by, bx + BUTTON, by + BUTTON, hover ? 0xE0FFFFFF : 0xC0101014, hover ? 0xE0FFFFFF : 0xC0101014, true);
+        if (corvid.Modules.theme.glass()) {
+            corvid.Modules.theme.glassTinted(bx, by, bx + BUTTON, by + BUTTON, hover ? 0xA0FFFFFF : 0xB0101014);
+        } else {
+            Render.box(bx, by, bx + BUTTON, by + BUTTON, hover ? 0xE0FFFFFF : 0xC0101014, hover ? 0xE0FFFFFF : 0xC0101014, true);
+        }
         Icons.draw(icon, bx + BUTTON / 2, by + BUTTON / 2, 8);
     }
 

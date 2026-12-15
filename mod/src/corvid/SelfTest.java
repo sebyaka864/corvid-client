@@ -736,7 +736,26 @@ final class SelfTest {
                 searchWaits = 0;
                 result("window-close", !(mc.currentScreen instanceof MenuScreen), "the mods menu played its closing and went back after "
                         + (System.currentTimeMillis() - closeAsked) + " ms");
-                mc.displayGuiScreen(new SettingsScreen(null, Modules.theme));
+                mc.displayGuiScreen(new corvid.gui.FriendsScreen(null));
+                break;
+            case 81:
+                if (searchWaits++ < 6) {
+                    this.step--;
+                    break;
+                }
+                searchWaits = 0;
+                screenshot("corvid-glass-friends.png");
+                ((corvid.gui.FriendsScreen) mc.currentScreen).close(new SettingsScreen(null, Modules.theme));
+                closeAsked = System.currentTimeMillis();
+                break;
+            case 82:
+                if (mc.currentScreen instanceof corvid.gui.FriendsScreen && searchWaits++ < 20) {
+                    this.step--;
+                    break;
+                }
+                searchWaits = 0;
+                result("sheet-close", mc.currentScreen instanceof SettingsScreen, "Friends played its closing and went on after "
+                        + (System.currentTimeMillis() - closeAsked) + " ms");
                 break;
             case 83:
                 screenshot("corvid-theme.png");

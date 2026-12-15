@@ -317,11 +317,20 @@ public final class FriendsScreen extends GuiScreen {
         corvid.Config.save();
     }
 
+    private final Sheet sheet = new Sheet();
+    private GuiScreen after;
+
+    /** Closes with the sheet's animation, then shows `to`. */
+    public void close(GuiScreen to) {
+        after = to;
+        sheet.close();
+    }
+
     @Override
     protected void actionPerformed(GuiButton b) {
         FriendInvites f = Modules.friendInvites;
         if (b.id == DONE) {
-            mc.displayGuiScreen(parent);
+            close(parent);
             return;
         }
         if (b.id >= TAB && b.id < TAB + TABS.length) {
@@ -369,6 +378,13 @@ public final class FriendsScreen extends GuiScreen {
 
     @Override
     protected void keyTyped(char c, int key) {
+        if (sheet.closing()) {
+            return;
+        }
+        if (key == Keyboard.KEY_ESCAPE) {
+            close(null);
+            return;
+        }
         if (tab == 1 && first != null && key == Keyboard.KEY_RETURN) {
             send();
             return;
@@ -400,6 +416,9 @@ public final class FriendsScreen extends GuiScreen {
 
     @Override
     protected void mouseClicked(int x, int y, int button) {
+        if (sheet.closing()) {
+            return;
+        }
         super.mouseClicked(x, y, button);
         if (first != null) {
             first.mouseClicked(x, y, button);
@@ -433,7 +452,20 @@ public final class FriendsScreen extends GuiScreen {
 
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
+        if (sheet.closed()) {
+            mc.displayGuiScreen(after);
+            return;
+        }
         drawDefaultBackground();
+        sheet.begin(width / 2f, (top + height - 30) / 2f);
+        try {
+            drawSheet(mouseX, mouseY, partialTicks);
+        } finally {
+            sheet.end();
+        }
+    }
+
+    private void drawSheet(int mouseX, int mouseY, float partialTicks) {
         Modules.theme.panel(left - 8, top - 6, right + 8, height - 30);
         int accent = Modules.theme.accent(), grey = 0xFF9A9AA4, hint = 0xFF707078;
         int y = top + 26;
@@ -444,7 +476,7 @@ public final class FriendsScreen extends GuiScreen {
         } else if (tab == 1) {
             drawConversation();
             if (first != null) {
-                first.drawTextBox();
+                field(first);
             }
         } else if (tab == 2) {
             fontRendererObj.drawStringWithShadow("Requests, invites and blocked players", left, y + 6, grey);
@@ -480,6 +512,27 @@ public final class FriendsScreen extends GuiScreen {
         super.drawScreen(mouseX, mouseY, partialTicks);
     }
 
+    /** A text field; in Liquid Glass, on a glass pane instead of Minecraft's black box (all fields here are 18 high). */
+    private void field(GuiTextField f) {
+        if (!Modules.theme.glass()) {
+            f.drawTextBox();
+            return;
+        }
+        Modules.theme.glassTinted(f.xPosition - 1, f.yPosition - 1, f.xPosition + f.getWidth() + 9, f.yPosition + 19,
+                f.isFocused() ? 0xC0101014 : 0x90101014);
+        int x = f.xPosition, y = f.yPosition;
+        f.setEnableBackgroundDrawing(false);
+        f.xPosition = x + 4;
+        f.yPosition = y + 5;
+        try {
+            f.drawTextBox();
+        } finally {
+            f.xPosition = x;
+            f.yPosition = y;
+            f.setEnableBackgroundDrawing(true);
+        }
+    }
+
     private void heading(String text) {
         if (tab == 1) {
             return;
@@ -488,14 +541,14 @@ public final class FriendsScreen extends GuiScreen {
     }
 
     private void placeholders(String a, String b) {
-        first.drawTextBox();
+        field(first);
         if (first.getText().isEmpty() && !first.isFocused()) {
             fontRendererObj.drawString(a, first.xPosition + 4, first.yPosition + 5, 0xFF707078);
         }
         if (second == null) {
             return;
         }
-        second.drawTextBox();
+        field(second);
         if (second.getText().isEmpty() && !second.isFocused()) {
             fontRendererObj.drawString(b, second.xPosition + 4, second.yPosition + 5, 0xFF707078);
         }
