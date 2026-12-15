@@ -182,6 +182,21 @@ public final class Draw {
         Render.roundRect(knob - grow / 2, y + 1, knob + 8 + grow / 2, y + 9, 3, 0xFFF4F4F8);
     }
 
+    /** Text no wider than `width`: drawn smaller when it would not fit, so a long label stays whole. */
+    static void fitted(String s, int x, int y, int width, int color) {
+        int w = width(s);
+        if (w <= width) {
+            text(s, x, y, color);
+            return;
+        }
+        float k = width / (float) w;
+        GlStateManager.pushMatrix();
+        GlStateManager.translate(x, y + 4 * (1 - k), 0);
+        GlStateManager.scale(k, k, 1);
+        text(s, 0, 0, color);
+        GlStateManager.popMatrix();
+    }
+
     static String fit(String s, int width) {
         if (width(s) <= width) {
             return s;

@@ -2015,6 +2015,17 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                             changes++;
                         }
                     }
+                } else if (is(m, "func_71353_a", "loadWorld", "(Lnet/minecraft/client/multiplayer/WorldClient;Ljava/lang/String;)V")
+                        && self.equals("net/minecraft/client/Minecraft")) {
+                    // Every world change (a lobby to a game) waited for a full System.gc(): skipped (feature/ServerStop.worldGc).
+                    for (AbstractInsnNode insn : m.instructions.toArray()) {
+                        if (insn instanceof MethodInsnNode && ((MethodInsnNode) insn).owner.equals("java/lang/System")
+                                && ((MethodInsnNode) insn).name.equals("gc")) {
+                            ((MethodInsnNode) insn).owner = "corvid/feature/ServerStop";
+                            ((MethodInsnNode) insn).name = "worldGc";
+                            changes++;
+                        }
+                    }
                 } else if (m.name.equals("start") && m.desc.equals("()V") && self.equals("net/minecraftforge/fml/client/SplashProgress")
                         && !"forge".equals(System.getProperty("corvid.splash"))) {
                     // No Forge loading screen: Minecraft's own one (Corvid's picture) shows while mods load.

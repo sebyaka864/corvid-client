@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.11.13
+
+### Performance
+- **No freeze on server switches:** Minecraft forced a full garbage collection (`System.gc()`) on every world change, from a lobby to a game and back, stopping the game for hundreds of milliseconds each time (the "lag between lobbies" long reported with OptiFine on 1.8.9). It is skipped; the collector frees the old world by itself, without the pause. `-XX:+DisableExplicitGC` is still not used, since Minecraft's out-of-memory recovery needs its own collection.
+
+### Fixes
+- Long labels in the options sidebar (Profile Settings) are drawn smaller instead of running out of their highlight.
+- Friends: a friend's name and status stop short of the row's buttons instead of running under Message.
+
+### Animations
+- The mods menu and Corvid Options open more gently: the window over 420 ms, the content over 340 ms, and the mod cards one after another a little slower.
+
+### Self-test
+- `world-gc` counts the collections skipped on world changes.
+
 ## 0.11.12
 
 ### Liquid Glass

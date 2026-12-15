@@ -28,7 +28,7 @@ public final class Sheet {
     }
 
     public float in() {
-        float in = Draw.ease(opened, 260);
+        float in = Draw.ease(opened, 420);
         return closing == 0 ? in : Math.min(in, 1 - Draw.ease(closing, 170));
     }
 

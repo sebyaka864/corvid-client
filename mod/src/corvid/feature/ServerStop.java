@@ -18,6 +18,14 @@ public final class ServerStop {
     /** Self-test: waits that ended because the server had already stopped. */
     public static volatile int abandoned;
 
+    /** System.gc() calls skipped on world changes; the collector frees the old world by itself, without the pause. */
+    public static int worldGcSkipped;
+
+    /** Minecraft.loadWorld's System.gc(): a full stop of the game for hundreds of ms on every server switch. */
+    public static void worldGc() {
+        worldGcSkipped++;
+    }
+
     private ServerStop() {
     }
 

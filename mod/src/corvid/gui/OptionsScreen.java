@@ -292,7 +292,7 @@ public class OptionsScreen extends GuiScreen {
     }
 
     private int animTop() {
-        return Math.round((1 - Draw.ease(opened, 200)) * 10);
+        return Math.round((1 - Draw.ease(opened, 340)) * 10);
     }
 
     private final Window window = new Window();
@@ -308,7 +308,7 @@ public class OptionsScreen extends GuiScreen {
             drawDefaultBackground();
             window.inner(this);
         }
-        window.begin(this, mc.theWorld != null, Draw.ease(opened, 260));
+        window.begin(this, mc.theWorld != null, Draw.ease(opened, 420));
         try {
             drawWindow(mouseX - window.x, mouseY - window.y, partialTicks);
         } finally {
@@ -340,7 +340,7 @@ public class OptionsScreen extends GuiScreen {
             if (lit > 0) {
                 Render.box(12, y, 12 + SIDE, y + 16, Render.alpha(0x30FFFFFF, lit), Render.alpha(0x30FFFFFF, lit), true);
             }
-            Draw.text(side[i], 18 + Math.round(2 * Draw.motion(side[i] + "-in", hover || i == selected)), y + 4, Draw.TEXT);
+            Draw.fitted(side[i], 18 + Math.round(2 * Draw.motion(side[i] + "-in", hover || i == selected)), y + 4, SIDE - 12, Draw.TEXT);
         }
 
         if (profiles && profilePage == 0) {

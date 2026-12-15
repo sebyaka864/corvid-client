@@ -152,7 +152,7 @@ public class MenuScreen extends GuiScreen {
             drawDefaultBackground();
             window.inner(this);
         }
-        window.begin(this, mc.theWorld != null, Draw.ease(opened, 260));
+        window.begin(this, mc.theWorld != null, Draw.ease(opened, 420));
         try {
             drawWindow(mouseX - window.x, mouseY - window.y, partialTicks);
         } finally {
@@ -162,7 +162,7 @@ public class MenuScreen extends GuiScreen {
 
     private void drawWindow(int mouseX, int mouseY, float partialTicks) {
         view = Math.round(Draw.glide(this, scroll, 0.5f));
-        float in = Draw.ease(opened, 200);
+        float in = Draw.ease(opened, 340);
         int a = Math.round((1 - in) * 10);
         GlStateManager.pushMatrix();
         GlStateManager.translate(0, a, 0);
@@ -196,7 +196,7 @@ public class MenuScreen extends GuiScreen {
                 continue;
             }
             // Cards pop in one after another when the tab or the search changes.
-            float pop = Draw.ease(tabChanged + Math.min(i, 24) * 12L, 200);
+            float pop = Draw.ease(tabChanged + Math.min(i, 24) * 20L, 320);
             y += Math.round((1 - pop) * 10);
             // Scroll edge: cards passing under the window's edges shrink and dissolve into it.
             float edge = Math.max(0, Math.min(1, Math.min(y + h - Header.TOP, Header.TOP + listH() - y) / (float) h * 1.6f));
@@ -287,7 +287,7 @@ public class MenuScreen extends GuiScreen {
         window.inner(this);
         mouseX -= window.x;
         mouseY -= window.y;
-        mouseY -= Math.round((1 - Draw.ease(opened, 200)) * 10);
+        mouseY -= Math.round((1 - Draw.ease(opened, 340)) * 10);
         if (window.closing()) {
             return;
         }

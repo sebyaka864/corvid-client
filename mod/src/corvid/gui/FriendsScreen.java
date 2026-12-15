@@ -498,9 +498,16 @@ public final class FriendsScreen extends GuiScreen {
             String[] line = lines.get(i);
             // Rows slide in one after another when the tab changes.
             int slide = Math.round((1 - Draw.ease(tabChanged + (i - scroll) * 25L, 200)) * 16);
-            fontRendererObj.drawStringWithShadow(fontRendererObj.trimStringToWidth(line[0], 150), left + slide, ry + (line[1] == null ? 6 : 1), 0xFFFFFFFF);
+            // The text stops short of the row's buttons.
+            int room = right - left;
+            for (GuiButton b : buttonList) {
+                if (b.visible && b.yPosition < ry + 22 && b.yPosition + 18 > ry && b.xPosition > left) {
+                    room = Math.min(room, b.xPosition - left - slide - 4);
+                }
+            }
+            fontRendererObj.drawStringWithShadow(fontRendererObj.trimStringToWidth(line[0], room), left + slide, ry + (line[1] == null ? 6 : 1), 0xFFFFFFFF);
             if (line[1] != null) {
-                fontRendererObj.drawString(fontRendererObj.trimStringToWidth(line[1], 160), left + slide, ry + 11, grey);
+                fontRendererObj.drawString(fontRendererObj.trimStringToWidth(line[1], room), left + slide, ry + 11, grey);
             }
         }
         String status = FriendInvites.status();
