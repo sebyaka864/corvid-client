@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.87
+
+### Performance
+- **Text is laid out once.** Name tags and HUD lines are the same text in the same place every frame, but Minecraft's font worked each one out letter by letter every time (a seventh of a lobby frame in a player's profile). A string drawn before is now drawn from its kept letters in one go: 1.3x faster per string (5.5 to 4.1 us), pixel for pixel the same. Strings with random letters (§k), underline or strikethrough, and Corvid's HD font, are drawn as before; the kept strings are dropped when resources reload.
+
+### Self-test
+- `text-kept`: 16,200 strings like a lobby's name tags timed both ways (GPU included), and two names drawn both ways compared pixel by pixel.
+
 ## 0.10.86
 
 ### Theme

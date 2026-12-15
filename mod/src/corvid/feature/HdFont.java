@@ -72,6 +72,11 @@ public final class HdFont extends Module {
                 && !corvid.feature.Chat.vanillaFont();
     }
 
+    /** True when renderString would be drawn by this font (FontBatch then does not replay it). */
+    static boolean wraps(FontRenderer renderer) {
+        return !wrapped && NameTags.target == null && applies(renderer);
+    }
+
     private static boolean wrapped, blendWas, alphaTestWas;
     private static int srcRgb, dstRgb, srcAlpha, dstAlpha, alphaFunc;
     private static float alphaRef;

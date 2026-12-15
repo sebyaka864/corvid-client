@@ -1680,6 +1680,63 @@ final class SelfTest {
                 corvid.feature.FriendInvites.failedHost(port == null ? -1 : Integer.parseInt(port));
                 break;
             }
+            case 3297: {
+                // A lobby's name tags: 40 names, each drawn twice as RendererLivingEntity does (see-through, then solid),
+                // plus a HUD line with shadow; laid out every time, then drawn from the kept layout.
+                String[] tags = new String[40];
+                for (int i = 0; i < tags.length; i++) {
+                    tags[i] = (i % 3 == 0 ? "\u00a7a[VIP] \u00a7f" : i % 3 == 1 ? "\u00a7b[MVP\u00a7c+\u00a7b] " : "\u00a77") + "Player_" + (1000 + i * 37);
+                }
+                mc.entityRenderer.setupOverlayRendering();
+                net.minecraft.client.renderer.GlStateManager.enableTexture2D();
+                net.minecraft.client.gui.FontRenderer f = mc.fontRendererObj;
+                long[] took = new long[2];
+                int[][] shot = new int[2][];
+                int w = Math.min(512, mc.displayWidth), h = 64, top = mc.displayHeight - h;
+                for (int pass = 0; pass < 2; pass++) {
+                    corvid.feature.FontBatch.replay = pass == 1;
+                    corvid.feature.FontBatch.clear();
+                    for (int r = 0; r < 203; r++) {
+                        if (r == 3) {
+                            org.lwjgl.opengl.GL11.glFinish();
+                            took[pass] = System.nanoTime();
+                        }
+                        for (int i = 0; i < tags.length; i++) {
+                            int x = -f.getStringWidth(tags[i]) / 2 + 200;
+                            f.drawString(tags[i], x, 30, 0x20FFFFFF);
+                            f.drawString(tags[i], x, 30, -1);
+                        }
+                        f.drawStringWithShadow("\u00a7eCoins: \u00a7f12,345  \u00a77Kills: \u00a7c17", 4, 60, -1);
+                    }
+                    org.lwjgl.opengl.GL11.glFinish();
+                    took[pass] = System.nanoTime() - took[pass];
+                    org.lwjgl.opengl.GL11.glEnable(org.lwjgl.opengl.GL11.GL_SCISSOR_TEST);
+                    org.lwjgl.opengl.GL11.glScissor(0, top, w, h);
+                    org.lwjgl.opengl.GL11.glClearColor(0, 0, 0, 1);
+                    org.lwjgl.opengl.GL11.glClear(org.lwjgl.opengl.GL11.GL_COLOR_BUFFER_BIT);
+                    org.lwjgl.opengl.GL11.glDisable(org.lwjgl.opengl.GL11.GL_SCISSOR_TEST);
+                    for (int k = 0; k < 2; k++) {
+                        f.drawString(tags[0], 2, 2, -1);
+                        f.drawStringWithShadow(tags[1], 2, 12, -1);
+                    }
+                    java.nio.IntBuffer buf = org.lwjgl.BufferUtils.createIntBuffer(w * h);
+                    org.lwjgl.opengl.GL11.glReadPixels(0, top, w, h, org.lwjgl.opengl.GL12.GL_BGRA, org.lwjgl.opengl.GL11.GL_UNSIGNED_BYTE, buf);
+                    shot[pass] = new int[w * h];
+                    buf.get(shot[pass]);
+                }
+                corvid.feature.FontBatch.replay = true;
+                int differ = 0, lit = 0;
+                for (int i = 0; i < shot[0].length; i++) {
+                    differ += shot[0][i] != shot[1][i] ? 1 : 0;
+                    lit += (shot[0][i] & 0xFFFFFF) != 0 ? 1 : 0;
+                }
+                int strings = 200 * (tags.length * 2 + 1);
+                result("text-kept", differ == 0 && lit > 100 && corvid.feature.FontBatch.replays > 0 && took[1] < took[0], String.format(
+                        "%d strings like a lobby's name tags: laid out every time %.2f ms (%.1f us each), from the kept layout %.2f ms"
+                        + " (%.1f us each), %.1fx; two names drawn both ways: %d of %d lit pixels differ", strings, took[0] / 1e6,
+                        took[0] / 1e3 / strings, took[1] / 1e6, took[1] / 1e3 / strings, took[0] / (double) Math.max(1, took[1]), differ, lit));
+                break;
+            }
             case 3300: {
                 long start = System.currentTimeMillis();
                 mc.theWorld.sendQuittingDisconnectingPacket();

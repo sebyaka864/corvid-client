@@ -217,6 +217,8 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                 if (font && m.name.equals("func_180455_b") && m.desc.equals("(Ljava/lang/String;FFIZ)I")) {
                     for (AbstractInsnNode insn : m.instructions.toArray()) {
                         if (insn.getOpcode() == IRETURN) {
+                            m.instructions.insertBefore(insn, new InsnNode(DUP));
+                            m.instructions.insertBefore(insn, new MethodInsnNode(INVOKESTATIC, FONT_BATCH, "store", "(I)V", false));
                             m.instructions.insertBefore(insn, new MethodInsnNode(INVOKESTATIC, FONT_BATCH, "exit", "()V", false));
                             m.instructions.insertBefore(insn, new MethodInsnNode(INVOKESTATIC, "corvid/feature/HdFont", "end", "()V", false));
                         }
@@ -228,6 +230,25 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                     begin.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/HdFont", "begin", "(L" + FONT + ";I)I", false));
                     begin.add(new VarInsnNode(ISTORE, 4));
                     m.instructions.insert(begin);
+                    // Before the hooks above: a string laid out before is drawn from FontBatch's copy and returns here.
+                    InsnList replay = new InsnList();
+                    LabelNode layOut = new LabelNode();
+                    replay.add(new VarInsnNode(ALOAD, 0));
+                    replay.add(new VarInsnNode(ALOAD, 1));
+                    replay.add(new VarInsnNode(FLOAD, 2));
+                    replay.add(new VarInsnNode(FLOAD, 3));
+                    replay.add(new VarInsnNode(ILOAD, 4));
+                    replay.add(new VarInsnNode(ILOAD, 5));
+                    replay.add(new MethodInsnNode(INVOKESTATIC, FONT_BATCH, "cached", "(L" + FONT + ";Ljava/lang/String;FFIZ)I", false));
+                    replay.add(new InsnNode(DUP));
+                    replay.add(new LdcInsnNode(Integer.MIN_VALUE));
+                    replay.add(new JumpInsnNode(IF_ICMPEQ, layOut));
+                    replay.add(new InsnNode(IRETURN));
+                    replay.add(layOut);
+                    replay.add(new FrameNode(F_NEW, 6, new Object[] {FONT, "java/lang/String", FLOAT, FLOAT, INTEGER, INTEGER}, 1,
+                            new Object[] {INTEGER}));
+                    replay.add(new InsnNode(POP));
+                    m.instructions.insert(replay);
                     changes++;
                 }
                 // loadGlyphTexture binds the unicode page renderUnicodeChar draws from: FontBatch must see that bind too.
@@ -2644,7 +2665,7 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             boolean draws = call.owner.equals("net/minecraft/client/renderer/Tessellator") || call.owner.equals("net/minecraft/client/renderer/WorldRenderer")
                     || call.owner.equals("org/lwjgl/opengl/GL11");
             if (state || draws) {
-                m.instructions.insertBefore(insn, new MethodInsnNode(INVOKESTATIC, FONT_BATCH, "flush", "()V", false));
+                m.instructions.insertBefore(insn, new MethodInsnNode(INVOKESTATIC, FONT_BATCH, "stateFlush", "()V", false));
                 n++;
             }
         }

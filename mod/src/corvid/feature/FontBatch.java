@@ -26,6 +26,142 @@ public final class FontBatch {
     private static float u, v;
     private static Object texture;
 
+    /** Off only to measure: every string laid out letter by letter each time. */
+    public static volatile boolean replay = true;
+    public static long replays, stored;
+    /**
+     * Strings drawn before, by what decides how they look (renderer, text, position, colour, shadow, unicode): their
+     * letters' vertices, textures and the colour left set. A name tag or HUD line is the same every frame, and laying
+     * it out again (FontRenderer's per letter work) was a seventh of a lobby frame.
+     */
+    private static final java.util.LinkedHashMap<Key, Laid> LAID = new java.util.LinkedHashMap<Key, Laid>(256, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(java.util.Map.Entry<Key, Laid> eldest) {
+            return size() > 2048;
+        }
+    };
+    private static final Key PROBE = new Key();
+    private static Key recording;
+    private static boolean recordValid;
+    private static float[] recVerts = new float[20 * 64];
+    private static int[] recColors = new int[64];
+    private static Object[] recTextures = new Object[64];
+    private static int recQuads;
+
+    private static final class Key {
+        Object renderer;
+        String text;
+        float x, y;
+        int color;
+        boolean shadow, unicode;
+
+        @Override
+        public boolean equals(Object o) {
+            Key k = (Key) o;
+            return k.renderer == renderer && k.x == x && k.y == y && k.color == color && k.shadow == shadow && k.unicode == unicode
+                    && k.text.equals(text);
+        }
+
+        @Override
+        public int hashCode() {
+            return ((text.hashCode() * 31 + Float.floatToIntBits(x)) * 31 + Float.floatToIntBits(y)) * 31 + color + (shadow ? 1 : 0)
+                    + (unicode ? 2 : 0);
+        }
+    }
+
+    private static final class Laid {
+        float[] verts;
+        int[] colors;
+        Object[] textures;
+        int quads, finalColor, returned;
+    }
+
+    /** Resources reloaded: the font's pictures and widths may differ. */
+    public static void clear() {
+        LAID.clear();
+    }
+
+    /**
+     * FontRenderer.renderString, first: a string laid out before is drawn from what was kept and its result returned;
+     * otherwise Integer.MIN_VALUE, and this call is recorded if it can be.
+     */
+    public static int cached(net.minecraft.client.gui.FontRenderer renderer, String text, float x, float y, int color, boolean shadow) {
+        if (!enabled || !replay || text == null || recording != null || HdFont.wraps(renderer) || text.indexOf('\u00a7') >= 0
+                && (text.indexOf("\u00a7k") >= 0 || text.indexOf("\u00a7K") >= 0)) {
+            if (recording != null) {
+                recordValid = false;
+            }
+            return Integer.MIN_VALUE;
+        }
+        PROBE.renderer = renderer;
+        PROBE.text = text;
+        PROBE.x = x;
+        PROBE.y = y;
+        PROBE.color = color;
+        PROBE.shadow = shadow;
+        PROBE.unicode = renderer.getUnicodeFlag();
+        Laid laid = LAID.get(PROBE);
+        if (laid == null) {
+            Key k = new Key();
+            k.renderer = renderer;
+            k.text = text;
+            k.x = x;
+            k.y = y;
+            k.color = color;
+            k.shadow = shadow;
+            k.unicode = PROBE.unicode;
+            recording = k;
+            recordValid = true;
+            recQuads = 0;
+            return Integer.MIN_VALUE;
+        }
+        HdFont.flushLetters();
+        net.minecraft.client.renderer.texture.TextureManager textures = net.minecraft.client.Minecraft.getMinecraft().getTextureManager();
+        WorldRenderer w = BATCH.getWorldRenderer();
+        for (int q = 0; q < laid.quads;) {
+            Object tex = laid.textures[q];
+            textures.bindTexture((net.minecraft.util.ResourceLocation) tex);
+            w.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX_COLOR);
+            for (; q < laid.quads && laid.textures[q] == tex; q++) {
+                int c = laid.colors[q], r = c >> 16 & 0xFF, g = c >> 8 & 0xFF, b = c & 0xFF, a = c >>> 24;
+                for (int i = 0, o = q * 20; i < 4; i++, o += 5) {
+                    w.pos(laid.verts[o], laid.verts[o + 1], laid.verts[o + 2]).tex(laid.verts[o + 3], laid.verts[o + 4]).color(r, g, b, a).endVertex();
+                }
+            }
+            BATCH.draw();
+            draws++;
+        }
+        int c = laid.finalColor;
+        GlStateManager.color((c >> 16 & 0xFF) / 255f, (c >> 8 & 0xFF) / 255f, (c & 0xFF) / 255f, (c >>> 24) / 255f);
+        letters += laid.quads;
+        replays++;
+        return laid.returned;
+    }
+
+    /** FontRenderer.renderString, at each return with its result: a recorded string is kept. */
+    public static void store(int returned) {
+        Key k = recording;
+        recording = null;
+        if (k == null || !recordValid || !corvid.GlCache.knowsColor()) {
+            return;
+        }
+        Laid laid = new Laid();
+        laid.quads = recQuads;
+        laid.verts = java.util.Arrays.copyOf(recVerts, recQuads * 20);
+        laid.colors = java.util.Arrays.copyOf(recColors, recQuads);
+        laid.textures = java.util.Arrays.copyOf(recTextures, recQuads);
+        laid.finalColor = corvid.GlCache.color();
+        laid.returned = returned;
+        LAID.put(k, laid);
+        stored++;
+    }
+
+    /** renderStringAtPos, before any other GL state change or drawing (underline, strikethrough): the string is not kept. */
+    public static void stateFlush() {
+        recordValid = false;
+        flush();
+    }
+
     private FontBatch() {
     }
 
@@ -56,6 +192,7 @@ public final class FontBatch {
     public static void glBegin(int mode) {
         direct = !active || mode != GL11.GL_TRIANGLE_STRIP;
         if (direct) {
+            recordValid = false;
             GL11.glBegin(mode);
             return;
         }
@@ -67,6 +204,7 @@ public final class FontBatch {
             // The colour OpenGL has is not known here: this letter is drawn as Minecraft would.
             open = false;
             direct = true;
+            recordValid = false;
             flush();
             GL11.glBegin(mode);
         }
@@ -104,6 +242,7 @@ public final class FontBatch {
         }
         open = false;
         if (vertex != 4) {
+            recordValid = false;
             return;
         }
         WorldRenderer w = BATCH.getWorldRenderer();
@@ -116,6 +255,27 @@ public final class FontBatch {
             w.pos(X[k], Y[k], Z[k]).tex(U[k], V[k]).color(r, g, b, a).endVertex();
         }
         letters++;
+        if (recording != null && recordValid) {
+            if (!(texture instanceof net.minecraft.util.ResourceLocation)) {
+                recordValid = false;
+                return;
+            }
+            if (recQuads == recColors.length) {
+                recVerts = java.util.Arrays.copyOf(recVerts, recVerts.length * 2);
+                recColors = java.util.Arrays.copyOf(recColors, recColors.length * 2);
+                recTextures = java.util.Arrays.copyOf(recTextures, recTextures.length * 2);
+            }
+            int o = recQuads * 20;
+            for (int k : new int[] {0, 1, 3, 2}) {
+                recVerts[o++] = X[k];
+                recVerts[o++] = Y[k];
+                recVerts[o++] = Z[k];
+                recVerts[o++] = U[k];
+                recVerts[o++] = V[k];
+            }
+            recColors[recQuads] = color;
+            recTextures[recQuads++] = texture;
+        }
     }
 
     /** Draws the letters collected, then sets again the colour GlStateManager had. */
