@@ -138,6 +138,11 @@ public final class Theme extends Module {
      */
     public static float materialize = 1;
 
+    /** Where drawing is moved to (a Corvid window's corner), so the pointer's light lands under the mouse. */
+    public static float offsetX, offsetY;
+    private static long downAt;
+    private static boolean wasDown;
+
     private void glassLight(int x1, int y1, int x2, int y2, float lit) {
         int accent = accent();
         int h = Math.max(2, (y2 - y1) * 2 / 5);
@@ -163,13 +168,26 @@ public final class Theme extends Module {
         net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getMinecraft();
         net.minecraft.client.gui.ScaledResolution sr = new net.minecraft.client.gui.ScaledResolution(mc);
         float mx = org.lwjgl.input.Mouse.getX() * sr.getScaledWidth() / (float) mc.displayWidth;
-        float my = sr.getScaledHeight() - org.lwjgl.input.Mouse.getY() * sr.getScaledHeight() / (float) mc.displayHeight - 1;
+        float my = sr.getScaledHeight() - org.lwjgl.input.Mouse.getY() * sr.getScaledHeight() / (float) mc.displayHeight - 1 - offsetY;
+        mx -= offsetX;
+        boolean down = org.lwjgl.input.Mouse.isButtonDown(0);
+        if (down && !wasDown) {
+            downAt = System.currentTimeMillis();
+        }
+        wasDown = down;
         float ry = (y2 - y1) / 2f - 1, rx = Math.min((x2 - x1) / 2f - 2, ry * 2.5f);
         if (rx <= 1 || ry <= 1) {
             return;
         }
         float cx = Math.max(x1 + rx + 1, Math.min(x2 - rx - 1, mx)), cy = Math.max(y1 + ry + 1, Math.min(y2 - ry - 1, my));
         Render.radial(cx, cy, rx, ry, Render.withAlpha(0xFFFFFF, Math.round(0x38 * lit)), 0x00FFFFFF);
+        // A click energizes the glass: a light spreads out from under the pointer across the pane and fades.
+        long age = System.currentTimeMillis() - downAt;
+        if (age < 450) {
+            float p = corvid.gui.Draw.apple(age / 450f), wide = rx + ((x2 - x1) / 2f - 1 - rx) * p;
+            float px = Math.max(x1 + wide + 1, Math.min(x2 - wide - 1, mx));
+            Render.radial(px, cy, wide, ry, Render.withAlpha(0xFFFFFF, Math.round(0x70 * (1 - p))), 0x00FFFFFF);
+        }
         float sx = Math.max(x1 + 3, Math.min(x2 - 3, mx)), spread = Math.min(24, (x2 - x1) / 3f);
         Render.gradientH(Math.round(Math.max(x1 + 3, sx - spread)), y1, Math.round(sx), y1 + 1, 0x00FFFFFF, Render.withAlpha(0xFFFFFF, Math.round(0xFF * lit)));
         Render.gradientH(Math.round(sx), y1, Math.round(Math.min(x2 - 3, sx + spread)), y1 + 1, Render.withAlpha(0xFFFFFF, Math.round(0xFF * lit)), 0x00FFFFFF);

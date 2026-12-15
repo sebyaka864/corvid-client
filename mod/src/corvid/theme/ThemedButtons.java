@@ -57,7 +57,8 @@ public final class ThemedButtons {
             }
             Object pressKey = PRESS_KEYS.computeIfAbsent(button, b -> new Object());
             // Pressed, a button sinks a little, as on iOS; Liquid Glass instead swells like gel and wobbles back.
-            float size = Modules.theme.glass() ? 1 + 0.06f * corvid.gui.Draw.spring(pressKey, down ? 1 : 0)
+            // Under the mouse, glass lifts a touch; pressed, it swells.
+            float size = Modules.theme.glass() ? 1 + 0.06f * corvid.gui.Draw.spring(pressKey, down ? 1 : hover && button.enabled ? 0.3f : 0)
                     : 1 - 0.04f * corvid.gui.Draw.motion(pressKey, down);
             float cx = button.xPosition + width / 2f, cy = button.yPosition + height / 2f;
             GlStateManager.pushMatrix();

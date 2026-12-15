@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.11.1
+
+### Liquid Glass
+- **Click ripple:** clicking glass energizes it: a light spreads from under the pointer across the pane and fades.
+- **Hover lift:** glass buttons lift a touch under the mouse, then swell when pressed.
+- **Glass mod cards** in the mods menu, lit under the pointer.
+- **Tooltip bubble:** the mods menu's description pops out of the pointer as a dark glass bubble.
+- The pointer's light now lands under the mouse inside Corvid's windows too (it was off by the window's corner).
+
 ## 0.11.0
 
 ### Liquid Glass motion

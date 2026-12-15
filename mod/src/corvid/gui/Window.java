@@ -47,6 +47,8 @@ final class Window {
                 Render.alpha(world ? 0xB0000000 : 0x90000000, in));
         GlStateManager.pushMatrix();
         GlStateManager.translate(x, y, 0);
+        corvid.theme.Theme.offsetX = x;
+        corvid.theme.Theme.offsetY = y;
         if (Float.isNaN(originX)) {
             // Opened by a button just pressed, the window pops out of it, as Liquid Glass menus do; otherwise it
             // opens as an iOS sheet, from 96% about its middle.
@@ -75,6 +77,8 @@ final class Window {
     }
 
     void end() {
+        corvid.theme.Theme.offsetX = 0;
+        corvid.theme.Theme.offsetY = 0;
         GlStateManager.popMatrix();
     }
 }

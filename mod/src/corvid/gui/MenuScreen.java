@@ -199,9 +199,13 @@ public class MenuScreen extends GuiScreen {
             Render.fade = 0.25f + 0.75f * edge;
             Module m = shown.get(i);
             float hover = Draw.motion(m.name, i == hovered);
-            Render.box(x, y, x + cardW, y + h, Render.mix(0x40000000, 0x58FFFFFF, hover), Render.mix(0x50000000, 0x48FFFFFF, hover), true);
-            Render.outline(x, y, x + cardW, y + h, Render.mix(m.enabled() ? Render.alpha(accent, 0.35f) : 0x20FFFFFF,
-                    Render.alpha(accent, 0.9f), hover), true);
+            if (Modules.theme.glass()) {
+                Modules.theme.glass(x, y, x + cardW, y + h, hover);
+            } else {
+                Render.box(x, y, x + cardW, y + h, Render.mix(0x40000000, 0x58FFFFFF, hover), Render.mix(0x50000000, 0x48FFFFFF, hover), true);
+                Render.outline(x, y, x + cardW, y + h, Render.mix(m.enabled() ? Render.alpha(accent, 0.35f) : 0x20FFFFFF,
+                        Render.alpha(accent, 0.9f), hover), true);
+            }
             Draw.centered(Draw.fit(m.name, cardW - 6), x + cardW / 2, y + 5, Draw.TEXT);
             int size = Math.max(16, Math.min(32, h - 44)), cy = y + 16 + (h - 36) / 2;
             Icons.draw(m.id, x + cardW / 2, cy, size);
@@ -228,9 +232,22 @@ public class MenuScreen extends GuiScreen {
             String d = shown.get(hovered).description;
             int w = Math.min(Draw.width(d), width / 2), tx = Math.min(mouseX + 8, width - w - 10), ty = mouseY + 12 + Math.round((1 - tip) * 3);
             if (tip > 0.02f) {
-                Render.box(tx - 3, ty - 3, tx + w + 3, ty + 11, Render.alpha(0xF0101014, tip), Render.alpha(0xF0101014, tip), true);
+                // In Liquid Glass the bubble pops out of the pointer.
+                float pop = Modules.theme.glass() ? 0.85f + 0.15f * tip : 1;
+                GlStateManager.pushMatrix();
+                GlStateManager.translate(mouseX, mouseY, 0);
+                GlStateManager.scale(pop, pop, 1);
+                GlStateManager.translate(-mouseX, -mouseY, 0);
+                if (Modules.theme.glass()) {
+                    Render.fade = tip;
+                    Modules.theme.glassTinted(tx - 4, ty - 4, tx + w + 4, ty + 12, 0xE0141418);
+                    Render.fade = 1;
+                } else {
+                    Render.box(tx - 3, ty - 3, tx + w + 3, ty + 11, Render.alpha(0xF0101014, tip), Render.alpha(0xF0101014, tip), true);
+                }
                 GlStateManager.enableBlend();
                 Draw.text(Draw.fit(d, w), tx, ty, Render.withAlpha(Draw.TEXT, Math.max(5, Math.round(tip * 255))));
+                GlStateManager.popMatrix();
             }
         }
         GlStateManager.popMatrix();
