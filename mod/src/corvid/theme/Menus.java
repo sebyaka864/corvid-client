@@ -65,6 +65,49 @@ public final class Menus {
         }
     }
 
+    /** GuiSlot.overlayBackground (the dirt above and below a list): a dark glass bar in Liquid Glass. */
+    public static boolean slotBand(int y1, int y2) {
+        if (!corvid.Modules.theme.glass() || !corvid.Modules.theme.menuArt()) {
+            return false;
+        }
+        int w = new net.minecraft.client.gui.ScaledResolution(net.minecraft.client.Minecraft.getMinecraft()).getScaledWidth();
+        corvid.Render.rect(0, y1, w, y2, 0x90101014);
+        // The rim where the bar meets the list: lit on top of the bottom bar, a faint line under the top one.
+        corvid.Render.rect(0, y1 == 0 ? y2 - 1 : y1, w, y1 == 0 ? y2 : y1 + 1, y1 == 0 ? 0x30FFFFFF : 0x70FFFFFF);
+        return true;
+    }
+
+    private static java.lang.reflect.Field slotTop, slotBottom;
+
+    /** GuiSlot.drawContainerBackground (the dirt behind a list): a light dimming in Liquid Glass, so the menu shows through. */
+    public static boolean slotBack(Object slot) {
+        if (!corvid.Modules.theme.glass() || !corvid.Modules.theme.menuArt()) {
+            return false;
+        }
+        try {
+            if (slotTop == null) {
+                slotTop = field(net.minecraft.client.gui.GuiSlot.class, "field_148153_b", "top");
+                slotBottom = field(net.minecraft.client.gui.GuiSlot.class, "field_148154_c", "bottom");
+            }
+            int w = new net.minecraft.client.gui.ScaledResolution(net.minecraft.client.Minecraft.getMinecraft()).getScaledWidth();
+            corvid.Render.gradient(0, slotTop.getInt(slot), w, slotBottom.getInt(slot), 0x80000000, 0x98000000);
+            return true;
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return false;
+        }
+    }
+
+    private static java.lang.reflect.Field field(Class<?> type, String srg, String name) throws NoSuchFieldException {
+        java.lang.reflect.Field f;
+        try {
+            f = type.getDeclaredField(srg);
+        } catch (NoSuchFieldException e) {
+            f = type.getDeclaredField(name);
+        }
+        f.setAccessible(true);
+        return f;
+    }
+
     /** The startup picture (Minecraft.drawSplashScreen), already dark. */
     public static java.awt.image.BufferedImage splashImage(java.io.InputStream in) throws java.io.IOException {
         return javax.imageio.ImageIO.read(in);

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.11
+
+### Liquid Glass
+- **Lists** (multiplayer servers, resource packs, worlds, languages and the like): the dirt bands above and below are dark glass bars with a lit rim, and the dirt behind the list is a dimming, so the menu or the game shows through.
+
 ## 0.11.10
 
 ### Liquid Glass

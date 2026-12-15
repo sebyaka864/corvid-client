@@ -122,6 +122,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (transformedName.equals("net.minecraft.client.gui.GuiScreenResourcePacks")) {
             bytes = noFolderInfo(bytes);
         }
+        if (transformedName.equals("net.minecraft.client.gui.GuiSlot")) {
+            bytes = slotGlass(bytes);
+        }
         if (CHAT_LIMITS.contains(transformedName)) {
             bytes = chatLimits(transformedName, bytes);
         }
@@ -1573,6 +1576,43 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             return writer.toByteArray();
         } catch (Throwable t) {
             System.out.println("[corvid] RendererLivingEntity hit colour left as it was: " + t);
+            return bytes;
+        }
+    }
+
+    /** GuiSlot's dirt bands and list background: Liquid Glass bars instead (theme/Menus.slotBand, slotBack). */
+    private static byte[] slotGlass(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, 0);
+            int changes = 0;
+            String self = "net/minecraft/client/gui/GuiSlot";
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (is(m, "func_148136_c", "overlayBackground", "(IIII)V")) {
+                    InsnList test = new InsnList();
+                    test.add(new VarInsnNode(ILOAD, 1));
+                    test.add(new VarInsnNode(ILOAD, 2));
+                    test.add(new MethodInsnNode(INVOKESTATIC, "corvid/theme/Menus", "slotBand", "(II)Z", false));
+                    returnIf(m, test, self, INTEGER, INTEGER, INTEGER, INTEGER);
+                    changes++;
+                } else if (m.name.equals("drawContainerBackground") && m.desc.equals("(Lnet/minecraft/client/renderer/Tessellator;)V")) {
+                    InsnList test = new InsnList();
+                    test.add(new VarInsnNode(ALOAD, 0));
+                    test.add(new MethodInsnNode(INVOKESTATIC, "corvid/theme/Menus", "slotBack", "(Ljava/lang/Object;)Z", false));
+                    returnIf(m, test, self, "net/minecraft/client/renderer/Tessellator");
+                    changes++;
+                }
+            }
+            System.out.println("[corvid] list glass hooks: " + changes);
+            if (changes == 0) {
+                return bytes;
+            }
+            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            node.accept(writer);
+            return writer.toByteArray();
+        } catch (Throwable t) {
+            System.out.println("[corvid] list glass left out: " + t);
             return bytes;
         }
     }
