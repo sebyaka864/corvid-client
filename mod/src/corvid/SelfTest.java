@@ -778,6 +778,28 @@ final class SelfTest {
                 mc.gameSettings.thirdPersonView = 1;
                 break;
             }
+            case 85: {
+                glassWas = Modules.theme.liquidGlass.on();
+                Modules.theme.liquidGlass.set(1);
+                net.minecraft.inventory.InventoryBasic chest = new net.minecraft.inventory.InventoryBasic("Glass chest", true, 27);
+                chest.setInventorySlotContents(0, new net.minecraft.item.ItemStack(net.minecraft.init.Items.diamond_sword));
+                chest.setInventorySlotContents(4, new net.minecraft.item.ItemStack(net.minecraft.init.Items.golden_apple, 8));
+                mc.displayGuiScreen(new net.minecraft.client.gui.inventory.GuiChest(mc.thePlayer.inventory, chest));
+                break;
+            }
+            case 86:
+                screenshot("corvid-glass-chest.png");
+                // Survival's inventory, not the creative one Minecraft would open in this creative world.
+                mc.playerController.setGameType(WorldSettings.GameType.SURVIVAL);
+                mc.displayGuiScreen(new net.minecraft.client.gui.inventory.GuiInventory(mc.thePlayer));
+                break;
+            case 87:
+                screenshot("corvid-glass-inventory.png");
+                result("container-glass", Failures.count == 0, "a chest and the inventory drawn in Liquid Glass");
+                mc.playerController.setGameType(WorldSettings.GameType.CREATIVE);
+                Modules.theme.liquidGlass.set(glassWas ? 1 : 0);
+                mc.displayGuiScreen(null);
+                break;
             case 89:
                 screenshot("corvid-sidebar.png");
                 net.minecraft.client.settings.KeyBinding.setKeyBindState(mc.gameSettings.keyBindPlayerList.getKeyCode(), false);

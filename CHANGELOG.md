@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.12
+
+### Liquid Glass
+- **Chests and the inventory** are glass panes in Liquid Glass: a dark frame under each slot, light labels instead of Minecraft's grey, and in the inventory a dark well behind your player and a drawn arrow for crafting. Other containers (furnace, brewing stand, anvil...) keep Minecraft's look, since their progress bars are part of its picture.
+
+### Self-test
+- `container-glass` opens a chest and the survival inventory in Liquid Glass (`corvid-glass-chest.png`, `corvid-glass-inventory.png`).
+
 ## 0.11.11
 
 ### Liquid Glass
