@@ -574,6 +574,9 @@ final class SelfTest {
                 mc.displayGuiScreen(new net.minecraft.client.gui.GuiIngameMenu());
                 break;
             }
+            case 68:
+                screenshot("corvid-buttons-appearing.png");
+                break;
             case 75:
                 screenshot("corvid-buttons.png");
                 result("themed-buttons", corvid.theme.ThemedButtons.drawn > 0 && Failures.count == 0,

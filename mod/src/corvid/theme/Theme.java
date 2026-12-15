@@ -127,7 +127,7 @@ public final class Theme extends Module {
         int knob = Math.max(x + 1, Math.min(x + w - 3, fill - 1));
         Render.box(knob, y + 1, knob + 2, y + h - 1, Render.mix(0xFFFFFFFF, accent, 0.35f), Render.mix(0xFFFFFFFF, accent, 0.35f), false);
         int color = !active ? 0xFF8A8A92 : 0xFFF2F2F2;
-        font.drawStringWithShadow(text, x + (w - font.getStringWidth(text)) / 2f, y + (h - 8) / 2f, color);
+        font.drawStringWithShadow(text, x + (w - font.getStringWidth(text)) / 2f, y + (h - 8) / 2f, textFade(color));
     }
 
     /** The language button: a themed button with a drawn globe. */
@@ -177,6 +177,19 @@ public final class Theme extends Module {
         float edge = (float) (enabled() ? outline.get() / 100 : 0.85);
         Render.outline(x, y, x + w, y + h, Render.alpha(accent, edge + (1 - edge) * hover), round());
         int color = !active ? 0xFF8A8A92 : Render.mix(0xFFF2F2F2, Render.mix(0xFFFFFFFF, accent, 0.25f), lit);
-        font.drawStringWithShadow(text, x + (w - font.getStringWidth(text)) / 2f, y + (h - 8) / 2f, color);
+        font.drawStringWithShadow(text, x + (w - font.getStringWidth(text)) / 2f, y + (h - 8) / 2f, textFade(color));
+    }
+
+    /**
+     * Text fading with Render.fade: blending on (without it the font's alpha does nothing), and alpha kept at 4 or
+     * more, as Minecraft's font draws less as opaque.
+     */
+    private static int textFade(int color) {
+        if (Render.fade >= 1) {
+            return color;
+        }
+        net.minecraft.client.renderer.GlStateManager.enableBlend();
+        net.minecraft.client.renderer.GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+        return Render.withAlpha(color, Math.max(4, Render.faded(color)));
     }
 }

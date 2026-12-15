@@ -48,12 +48,14 @@ public final class ThemedButtons {
             Minecraft mc = Minecraft.getMinecraft();
             boolean hover = mouseX >= button.xPosition && mouseY >= button.yPosition
                     && mouseX < button.xPosition + width && mouseY < button.yPosition + height;
-            float rise = rise(mc, button);
+            float in = appear(mc, button);
             GlStateManager.pushMatrix();
-            GlStateManager.translate(0, rise, 0);
+            GlStateManager.translate(0, (1 - in) * 4, 0);
+            corvid.Render.fade = in;
             try {
                 drawThemed(mc, button, slider, language, hover, mouseX, mouseY, width, height);
             } finally {
+                corvid.Render.fade = 1;
                 GlStateManager.popMatrix();
             }
             drawn++;
@@ -67,8 +69,8 @@ public final class ThemedButtons {
 
     private static final Map<Object, Long> OPENED = new java.util.WeakHashMap<Object, Long>();
 
-    /** A screen's buttons rise into place when it opens, top ones first. */
-    private static float rise(Minecraft mc, GuiButton button) {
+    /** 0 to 1 as a screen's buttons appear when it opens: a short rise and a fade, top ones first. */
+    private static float appear(Minecraft mc, GuiButton button) {
         Object screen = mc.currentScreen;
         if (screen == null) {
             return 0;
@@ -79,8 +81,8 @@ public final class ThemedButtons {
             OPENED.put(screen, opened);
         }
         int height = Math.max(1, mc.currentScreen.height);
-        long delay = Math.max(0, Math.min(120, button.yPosition * 120L / height));
-        return (1 - corvid.gui.Draw.ease(opened + delay, 220)) * 12;
+        long delay = Math.max(0, Math.min(90, button.yPosition * 90L / height));
+        return corvid.gui.Draw.ease(opened + delay, 320);
     }
 
     private static void drawThemed(Minecraft mc, GuiButton button, boolean slider, boolean language, boolean hover, int mouseX,

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.96
+
+### Animations
+- **Buttons appear the Apple way:** when a screen opens, its buttons fade in while rising only 4 pixels (was 12, without a fade), over 320 ms, top ones a little first. The whole button fades: box, frame, glow and text.
+
+### Self-test
+- `corvid-buttons-appearing.png`: the pause menu one tick after it opens.
+
 ## 0.10.95
 
 ### Animations

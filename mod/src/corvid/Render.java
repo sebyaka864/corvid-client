@@ -13,6 +13,14 @@ public final class Render {
     private Render() {
     }
 
+    /** Everything drawn here is this see-through (1 opaque): a whole button fades in with it. */
+    public static float fade = 1;
+
+    /** The colour's alpha, times fade. */
+    public static int faded(int color) {
+        return fade >= 1 ? color >>> 24 : Math.round((color >>> 24) * Math.max(0, fade));
+    }
+
     public static int alpha(int color, float alpha) {
         int a = Math.max(0, Math.min(255, Math.round(((color >>> 24) & 0xFF) * alpha)));
         return a << 24 | color & 0xFFFFFF;
@@ -68,7 +76,7 @@ public final class Render {
     }
 
     private static void vertex(WorldRenderer w, int x, int y, int c) {
-        w.pos(x, y, 0).color(c >> 16 & 0xFF, c >> 8 & 0xFF, c & 0xFF, c >>> 24).endVertex();
+        w.pos(x, y, 0).color(c >> 16 & 0xFF, c >> 8 & 0xFF, c & 0xFF, faded(c)).endVertex();
     }
 
     public static void line(float x1, float y1, float x2, float y2, int color) {
@@ -97,7 +105,7 @@ public final class Render {
         WorldRenderer w = tessellator.getWorldRenderer();
         w.begin(mode, DefaultVertexFormats.POSITION_COLOR);
         for (int i = 0; i + 1 < points.length; i += 2) {
-            w.pos(points[i], points[i + 1], 0).color(c >> 16 & 0xFF, c >> 8 & 0xFF, c & 0xFF, c >>> 24).endVertex();
+            w.pos(points[i], points[i + 1], 0).color(c >> 16 & 0xFF, c >> 8 & 0xFF, c & 0xFF, faded(c)).endVertex();
         }
         tessellator.draw();
         org.lwjgl.opengl.GL11.glLineWidth(1);
@@ -132,7 +140,7 @@ public final class Render {
     /** As Gui.drawRect; collected when inside beginRects/endRects. */
     public static void rect(int x1, int y1, int x2, int y2, int color) {
         if (rectDepth == 0) {
-            Gui.drawRect(x1, y1, x2, y2, color);
+            Gui.drawRect(x1, y1, x2, y2, fade < 1 ? withAlpha(color, faded(color)) : color);
             return;
         }
         if (x1 > x2) {
@@ -145,7 +153,7 @@ public final class Render {
             y1 = y2;
             y2 = t;
         }
-        int r = color >> 16 & 0xFF, g = color >> 8 & 0xFF, b = color & 0xFF, a = color >>> 24;
+        int r = color >> 16 & 0xFF, g = color >> 8 & 0xFF, b = color & 0xFF, a = faded(color);
         WorldRenderer w = RECTS.getWorldRenderer();
         w.pos(x1, y2, 0).color(r, g, b, a).endVertex();
         w.pos(x2, y2, 0).color(r, g, b, a).endVertex();
@@ -178,7 +186,7 @@ public final class Render {
         Tessellator tessellator = Tessellator.getInstance();
         WorldRenderer w = tessellator.getWorldRenderer();
         w.begin(5, DefaultVertexFormats.POSITION_COLOR);
-        int red = c >> 16 & 0xFF, green = c >> 8 & 0xFF, blue = c & 0xFF, alpha = c >>> 24;
+        int red = c >> 16 & 0xFF, green = c >> 8 & 0xFF, blue = c & 0xFF, alpha = faded(c);
         float[][] centres = {{x2 - r, y1 + r}, {x1 + r, y1 + r}, {x1 + r, y2 - r}, {x2 - r, y2 - r}};
         int steps = 8;
         for (int corner = 0; corner <= 4; corner++) {
@@ -230,7 +238,7 @@ public final class Render {
         Tessellator tessellator = Tessellator.getInstance();
         WorldRenderer w = tessellator.getWorldRenderer();
         w.begin(6, DefaultVertexFormats.POSITION_COLOR);
-        int red = c >> 16 & 0xFF, green = c >> 8 & 0xFF, blue = c & 0xFF, alpha = c >>> 24;
+        int red = c >> 16 & 0xFF, green = c >> 8 & 0xFF, blue = c & 0xFF, alpha = faded(c);
         w.pos((x1 + x2) / 2, (y1 + y2) / 2, 0).color(red, green, blue, alpha).endVertex();
         float[] radii = {right, left, left, right};
         float[][] corners = {{x2 - right, y1 + right}, {x1 + left, y1 + left}, {x1 + left, y2 - left}, {x2 - right, y2 - right}};
