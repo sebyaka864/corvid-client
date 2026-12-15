@@ -32,7 +32,19 @@ public final class ModelBatch {
     private static ByteBuffer bytes = ByteBuffer.allocateDirect(1 << 20).order(ByteOrder.nativeOrder());
     private static FloatBuffer buffer = bytes.asFloatBuffer();
     private static int vertices;
-    private static final Map<ModelRenderer, Mesh> MESHES = new WeakHashMap<ModelRenderer, Mesh>();
+    private static final Map<ModelRenderer, Mesh> OLD_MESHES = new WeakHashMap<ModelRenderer, Mesh>();
+    /**
+     * Meshes by part. A WeakHashMap cleared its dead keys on every lookup (a seventieth of a lobby frame); parts live as
+     * long as their renderer, and renderers are made again only on a resource reload, which empties this.
+     */
+    private static final Map<ModelRenderer, Mesh> MESHES = new java.util.IdentityHashMap<ModelRenderer, Mesh>();
+    /** Off only to measure: meshes in the WeakHashMap and each corner's normal turned on its own, as before. */
+    public static volatile boolean fast = true;
+
+    /** Resources reloaded: models may be made again. */
+    public static void clear() {
+        MESHES.clear();
+    }
 
     private ModelBatch() {
     }
@@ -88,17 +100,39 @@ public final class ModelBatch {
         }
         double[] m = multiply(parent, part.offsetX + part.rotationPointX * scale, part.offsetY + part.rotationPointY * scale,
                 part.offsetZ + part.rotationPointZ * scale, part.rotateAngleX, part.rotateAngleY, part.rotateAngleZ);
-        Mesh mesh = MESHES.get(part);
+        boolean quick = fast;
+        Map<ModelRenderer, Mesh> meshes = quick ? MESHES : OLD_MESHES;
+        Mesh mesh = meshes.get(part);
         if (mesh == null || mesh.scale != scale || mesh.boxes != part.cubeList.size()) {
             mesh = new Mesh(part, scale);
-            MESHES.put(part, mesh);
+            if (meshes.size() > 8192) {
+                meshes.clear();
+            }
+            meshes.put(part, mesh);
         }
         float[] v = mesh.data;
         int n = v.length / FLOATS;
         if (n > 0) {
             reserve(n);
             float[] out = scratch(v.length);
-            for (int i = 0; i < v.length; i += FLOATS) {
+            // A quad's four corners share one normal (TexturedQuad's): it is turned once per quad.
+            for (int q = 0; quick && q < v.length; q += FLOATS * 4) {
+                double nx = v[q + 5], ny = v[q + 6], nz = v[q + 7];
+                float tx = (float) (m[0] * nx + m[1] * ny + m[2] * nz), ty = (float) (m[4] * nx + m[5] * ny + m[6] * nz),
+                        tz = (float) (m[8] * nx + m[9] * ny + m[10] * nz);
+                for (int i = q, end = q + FLOATS * 4; i < end; i += FLOATS) {
+                    double x = v[i], y = v[i + 1], z = v[i + 2];
+                    out[i] = (float) (m[0] * x + m[1] * y + m[2] * z + m[3]);
+                    out[i + 1] = (float) (m[4] * x + m[5] * y + m[6] * z + m[7]);
+                    out[i + 2] = (float) (m[8] * x + m[9] * y + m[10] * z + m[11]);
+                    out[i + 3] = v[i + 3];
+                    out[i + 4] = v[i + 4];
+                    out[i + 5] = tx;
+                    out[i + 6] = ty;
+                    out[i + 7] = tz;
+                }
+            }
+            for (int i = 0; !quick && i < v.length; i += FLOATS) {
                 double x = v[i], y = v[i + 1], z = v[i + 2], nx = v[i + 5], ny = v[i + 6], nz = v[i + 7];
                 out[i] = (float) (m[0] * x + m[1] * y + m[2] * z + m[3]);
                 out[i + 1] = (float) (m[4] * x + m[5] * y + m[6] * z + m[7]);
@@ -161,6 +195,9 @@ public final class ModelBatch {
         }
     }
 
+    /** Self-test: when set, every draw's vertices are added here. */
+    public static java.util.List<float[]> captured;
+
     /** Draws what is in the buffer, the way WorldVertexBufferUploader draws position, texture and normal vertices. */
     public static void flush() {
         int n = vertices;
@@ -169,6 +206,12 @@ public final class ModelBatch {
         }
         vertices = 0;
         draws++;
+        if (captured != null) {
+            float[] all = new float[n * FLOATS];
+            buffer.position(0);
+            buffer.get(all);
+            captured.add(all);
+        }
         int stride = FLOATS * 4;
         bytes.position(0);
         GL11.glVertexPointer(3, GL11.GL_FLOAT, stride, bytes);

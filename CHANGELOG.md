@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.89
+
+### Performance
+- **Model batch 1.37x faster** (a player's model and an armour model: 8.6 to 6.3 us). Its meshes were kept in a WeakHashMap, which swept its dead keys on every lookup (about 1.5% of a lobby frame); they are now looked up by identity and dropped on a resource reload. A quad's normal is turned once instead of once per corner (the four corners share it). The vertices made are the same, number for number.
+
+### Self-test
+- `model-batch-speed`: the player's model and an armour model 5000 times both ways, timed with drawing, and every vertex compared.
+
 ## 0.10.88
 
 ### Item Physics

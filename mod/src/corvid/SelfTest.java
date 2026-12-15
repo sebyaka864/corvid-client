@@ -1770,6 +1770,49 @@ final class SelfTest {
                         "%d strings like a lobby's name tags: laid out every time %.2f ms (%.1f us each), from the kept layout %.2f ms"
                         + " (%.1f us each), %.1fx; two names drawn both ways: %d of %d lit pixels differ", strings, took[0] / 1e6,
                         took[0] / 1e3 / strings, took[1] / 1e6, took[1] / 1e3 / strings, took[0] / (double) Math.max(1, took[1]), differ, lit));
+                // The player's model through the model batch, the old way and the new, timed (drawing included) and compared.
+                net.minecraft.client.model.ModelBase model = ((net.minecraft.client.renderer.entity.RenderPlayer) (Object) mc.getRenderManager()
+                        .getEntityRenderObject(mc.thePlayer)).getMainModel();
+                net.minecraft.client.model.ModelBiped armor = new net.minecraft.client.model.ModelBiped(1.0F);
+                long[] modelTook = new long[2];
+                float[][] made = new float[2][];
+                corvid.feature.ModelBatch.enter();
+                for (int pass = 0; pass < 2; pass++) {
+                    corvid.feature.ModelBatch.fast = pass == 1;
+                    for (int r = 0; r < 5200; r++) {
+                        if (r == 200) {
+                            org.lwjgl.opengl.GL11.glFinish();
+                            modelTook[pass] = System.nanoTime();
+                        }
+                        model.render(mc.thePlayer, 0.3f, 0.5f, 10f, 20f, 5f, 0.0625f);
+                        armor.render(mc.thePlayer, 0.3f, 0.5f, 10f, 20f, 5f, 0.0625f);
+                        corvid.feature.ModelBatch.flush();
+                        if (r == 5198) {
+                            corvid.feature.ModelBatch.captured = new java.util.ArrayList<float[]>();
+                        } else if (r == 5199) {
+                            int size = 0;
+                            for (float[] a : corvid.feature.ModelBatch.captured) {
+                                size += a.length;
+                            }
+                            made[pass] = new float[size];
+                            size = 0;
+                            for (float[] a : corvid.feature.ModelBatch.captured) {
+                                System.arraycopy(a, 0, made[pass], size, a.length);
+                                size += a.length;
+                            }
+                            corvid.feature.ModelBatch.captured = null;
+                        }
+                    }
+                    org.lwjgl.opengl.GL11.glFinish();
+                    modelTook[pass] = System.nanoTime() - modelTook[pass];
+                }
+                corvid.feature.ModelBatch.exit();
+                corvid.feature.ModelBatch.fast = true;
+                boolean same = made[0].length > 0 && java.util.Arrays.equals(made[0], made[1]);
+                result("model-batch-speed", same && modelTook[1] < modelTook[0], String.format("the player's model and an armour model"
+                        + " 5000 times: as before %.1f us each, mesh by identity and one normal per quad %.1f us (%.2fx); %d vertices, the same: %s",
+                        modelTook[0] / 1e3 / 5000, modelTook[1] / 1e3 / 5000, modelTook[0] / (double) Math.max(1, modelTook[1]),
+                        made[1].length / 8, same));
                 break;
             }
             case 3298: {

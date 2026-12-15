@@ -30,6 +30,7 @@ public final class CorvidMod {
                     @Override
                     public void onResourceManagerReload(net.minecraft.client.resources.IResourceManager manager) {
                         corvid.feature.ItemModelCache.clear();
+                        corvid.feature.ModelBatch.clear();
                         corvid.feature.FontBatch.clear();
                     }
                 });
