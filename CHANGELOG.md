@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.93
+
+### Animations
+- **Smooth scrolling** in the mods menu, Corvid Options and each mod's settings: the list glides to where the wheel sends it; clicks follow what you see.
+- **Header:** the Mods / Settings / Profiles highlight slides from the page you left to the one you open; the tabs, the close button and the search box's frame fade on hover and focus.
+- **Tab list drop-down:** the list unfolds from the top when you press Tab (Animations → Tab list drop-down, on by default).
+
 ## 0.10.92
 
 ### Animations

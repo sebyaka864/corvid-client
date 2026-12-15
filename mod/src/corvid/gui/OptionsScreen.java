@@ -43,7 +43,7 @@ public class OptionsScreen extends GuiScreen {
     private GuiTextField search, name;
     private final List<Row> rows = new ArrayList<Row>();
     private List<String> saved = new ArrayList<String>();
-    private int scroll, contentHeight;
+    private int scroll, view, contentHeight;
     private Row dragging, binding;
     private ColorPicker picker;
 
@@ -249,6 +249,7 @@ public class OptionsScreen extends GuiScreen {
         }
         contentHeight = y;
         scroll = MathHelper.clamp_int(scroll, 0, maxScroll());
+        view = Math.round(Draw.glide(this, scroll, 0.5f));
     }
 
     @Override
@@ -356,7 +357,7 @@ public class OptionsScreen extends GuiScreen {
             if (r.h == 0) {
                 continue;
             }
-            int y = top + r.y - scroll + lift;
+            int y = top + r.y - view + lift;
             if (y + r.h < top || y > top + contentH()) {
                 continue;
             }
@@ -414,7 +415,7 @@ public class OptionsScreen extends GuiScreen {
         GL11.glDisable(GL11.GL_SCISSOR_TEST);
         if (maxScroll() > 0) {
             int track = contentH(), bar = Math.max(16, track * track / (track + maxScroll()));
-            int by = top + (track - bar) * scroll / maxScroll();
+            int by = top + (track - bar) * view / maxScroll();
             Render.box(width - 8, by, width - 5, by + bar, accent, accent, true);
         }
     }
@@ -428,7 +429,7 @@ public class OptionsScreen extends GuiScreen {
 
     private int cardY(int i) {
         int columns = Math.max(1, (contentW() + 8) / (CARD_W + 8));
-        return HEADER + i / columns * (CARD_H + 8) - scroll;
+        return HEADER + i / columns * (CARD_H + 8) - view;
     }
 
     private void drawProfiles(int mouseX, int mouseY, int accent) {
@@ -555,7 +556,7 @@ public class OptionsScreen extends GuiScreen {
             return;
         }
         for (Row r : rows) {
-            int y = HEADER + r.y - scroll;
+            int y = HEADER + r.y - view;
             if (r.h == 0 || r.heading() || mouseY < y || mouseY >= y + r.h) {
                 continue;
             }
@@ -669,7 +670,7 @@ public class OptionsScreen extends GuiScreen {
         }
         int wheel = Mouse.getEventDWheel();
         if (wheel != 0) {
-            int max = profiles && profilePage == 0 ? Math.max(0, cardY(saved.size() - 1) + scroll + CARD_H - HEADER - contentH()) : maxScroll();
+            int max = profiles && profilePage == 0 ? Math.max(0, cardY(saved.size() - 1) + view + CARD_H - HEADER - contentH()) : maxScroll();
             scroll = MathHelper.clamp_int(scroll - Integer.signum(wheel) * 20, 0, max);
         }
     }

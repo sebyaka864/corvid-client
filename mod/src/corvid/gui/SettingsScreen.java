@@ -32,7 +32,7 @@ public class SettingsScreen extends GuiScreen {
     private final long opened = System.currentTimeMillis();
     /** HUD modules get a size row: a slider that is not one of the module's own settings. */
     private final Setting scale = Setting.number("scale", "Size", 1, 0.5, 3, 0.05);
-    private int left, baseTop, top, panelW, panelH, scroll;
+    private int left, baseTop, top, panelW, panelH, scroll, view;
     private Setting dragging;
     /** The key setting waiting for a key (or mouse button); Escape clears it. */
     private Setting binding;
@@ -103,7 +103,7 @@ public class SettingsScreen extends GuiScreen {
     }
 
     private int rowY(int i) {
-        return listTop() + i * ROW - scroll;
+        return listTop() + i * ROW - view;
     }
 
     private int controlX() {
@@ -115,6 +115,7 @@ public class SettingsScreen extends GuiScreen {
         if (refresh()) {
             initGui();
         }
+        view = Math.round(Draw.glide(this, scroll, 0.5f));
         float in = Draw.ease(opened, 160);
         top = baseTop + Math.round((1 - in) * 10);
         for (Object b : buttonList) {
@@ -201,7 +202,7 @@ public class SettingsScreen extends GuiScreen {
         GL11.glDisable(GL11.GL_SCISSOR_TEST);
         if (maxScroll() > 0) {
             int track = listHeight(), bar = Math.max(14, track * track / (track + maxScroll()));
-            int by = listTop() + (track - bar) * scroll / maxScroll();
+            int by = listTop() + (track - bar) * view / maxScroll();
             Draw.rect(left + panelW - 5, by, left + panelW - 3, by + bar, Render.alpha(accent, 0.7f));
         }
         super.drawScreen(mouseX, mouseY, partialTicks);

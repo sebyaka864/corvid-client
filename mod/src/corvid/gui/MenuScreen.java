@@ -33,7 +33,7 @@ public class MenuScreen extends GuiScreen {
     private long tabChanged = opened;
     private GuiTextField search;
     private List<Module> shown = new ArrayList<Module>();
-    private int scroll, columns, cardW;
+    private int scroll, view, columns, cardW;
 
     public MenuScreen(GuiScreen parent) {
         this.parent = parent;
@@ -96,7 +96,7 @@ public class MenuScreen extends GuiScreen {
     }
 
     private int cardY(int i) {
-        return Header.TOP + i / columns * (cardH() + GAP) - scroll;
+        return Header.TOP + i / columns * (cardH() + GAP) - view;
     }
 
     private int cardAt(int mouseX, int mouseY) {
@@ -151,6 +151,7 @@ public class MenuScreen extends GuiScreen {
     }
 
     private void drawWindow(int mouseX, int mouseY, float partialTicks) {
+        view = Math.round(Draw.glide(this, scroll, 0.5f));
         float in = Draw.ease(opened, 200);
         int a = Math.round((1 - in) * 10);
         GlStateManager.pushMatrix();
@@ -203,7 +204,7 @@ public class MenuScreen extends GuiScreen {
         GL11.glDisable(GL11.GL_SCISSOR_TEST);
         if (maxScroll() > 0) {
             int track = listH(), bar = Math.max(16, track * track / (track + maxScroll()));
-            int by = Header.TOP + (track - bar) * scroll / maxScroll();
+            int by = Header.TOP + (track - bar) * view / maxScroll();
             Render.box(width - 8, by, width - 5, by + bar, accent, accent, true);
         }
         if (hovered >= 0) {

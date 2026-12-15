@@ -79,9 +79,10 @@ public final class TabList extends Module {
     public void begin(ScaledResolution res) {
         drawn++;
         float f = scale.index() == 0 ? 1 : scale.index() / (float) res.getScaleFactor();
+        float open = Animations.tabList();
         GlStateManager.pushMatrix();
-        GlStateManager.translate(res.getScaledWidth() / 2f, 0, 0);
-        GlStateManager.scale(f, f, 1);
+        GlStateManager.translate(res.getScaledWidth() / 2f, (open - 1) * 12, 0);
+        GlStateManager.scale(f, f * (0.85f + 0.15f * open), 1);
         GlStateManager.translate(-res.getScaledWidth() / 2f, 0, 0);
         pushed = true;
     }

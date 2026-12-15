@@ -12,6 +12,8 @@ public final class Animations extends Module {
     private final Setting hotbarSlide = add(Setting.bool("hotbarslide", "Smooth hotbar selection", true));
     private final Setting hotbarBounce = add(Setting.bool("hotbarbounce", "Hotbar item bounce", true));
     private final Setting inventoryOpen = add(Setting.bool("inventoryopen", "Inventory open animation", true));
+    private final Setting tabOpen = add(Setting.bool("tabopen", "Tab list drop-down", true));
+    private long tabFrame = -2, tabAt;
     private float selector = -1;
     private int lastSlot = -1;
     private long lastFrame, selectedAt, openedAt;
@@ -79,6 +81,21 @@ public final class Animations extends Module {
         GlStateManager.scale(s, s, 1);
         GlStateManager.translate(-screen.width / 2f, -screen.height / 2f, 0);
         pushed = true;
+    }
+
+    /** The tab list's unfolding when it appears: 0 to 1 over 180 ms, 1 when off. */
+    public static float tabList() {
+        Animations m = Modules.animations;
+        long frame = corvid.Events.renderFrames;
+        if (frame > m.tabFrame + 1) {
+            m.tabAt = System.nanoTime();
+        }
+        m.tabFrame = frame;
+        float t = Math.min(1, (System.nanoTime() - m.tabAt) / 180e6f);
+        if (!m.enabled() || !m.tabOpen.on()) {
+            return 1;
+        }
+        return 1 - (1 - t) * (1 - t) * (1 - t);
     }
 
     /** After the screen is drawn. */
