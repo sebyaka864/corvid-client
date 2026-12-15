@@ -36,6 +36,11 @@ public class MenuScreen extends GuiScreen {
     private List<Module> shown = new ArrayList<Module>();
     private int scroll, view, columns, cardW;
 
+    /** As Escape: the window plays its closing, then goes back. */
+    public void close() {
+        window.close();
+    }
+
     public MenuScreen(GuiScreen parent) {
         this.parent = parent;
     }
@@ -138,6 +143,10 @@ public class MenuScreen extends GuiScreen {
 
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
+        if (window.closed()) {
+            mc.displayGuiScreen(parent);
+            return;
+        }
         if (mc.theWorld == null) {
             window.full(this);
             drawDefaultBackground();
@@ -276,10 +285,13 @@ public class MenuScreen extends GuiScreen {
         mouseX -= window.x;
         mouseY -= window.y;
         mouseY -= Math.round((1 - Draw.ease(opened, 200)) * 10);
+        if (window.closing()) {
+            return;
+        }
         search.mouseClicked(mouseX, mouseY, button);
         int h = Header.at(width, mouseX, mouseY);
         if (h == Header.CLOSE) {
-            mc.displayGuiScreen(parent);
+            window.close();
         } else if (h == Header.SETTINGS || h == Header.PROFILES) {
             mc.displayGuiScreen(new OptionsScreen(parent, h == Header.PROFILES));
         } else if (Header.sideAt(height, 0, mouseX, mouseY)) {
@@ -332,8 +344,11 @@ public class MenuScreen extends GuiScreen {
 
     @Override
     protected void keyTyped(char typed, int key) {
+        if (window.closing()) {
+            return;
+        }
         if (key == Keyboard.KEY_ESCAPE) {
-            mc.displayGuiScreen(parent);
+            close();
             return;
         }
         if (!search.isFocused() && typed >= ' ' && typed != 127) {

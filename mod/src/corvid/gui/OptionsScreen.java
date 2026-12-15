@@ -299,6 +299,10 @@ public class OptionsScreen extends GuiScreen {
 
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
+        if (window.closed()) {
+            mc.displayGuiScreen(parent);
+            return;
+        }
         if (mc.theWorld == null) {
             window.full(this);
             drawDefaultBackground();
@@ -592,7 +596,7 @@ public class OptionsScreen extends GuiScreen {
         name.mouseClicked(mouseX, mouseY, button);
         int h = Header.at(width, mouseX, mouseY);
         if (h == Header.CLOSE) {
-            mc.displayGuiScreen(parent);
+            window.close();
             return;
         }
         if (h == Header.MODS) {
@@ -793,6 +797,9 @@ public class OptionsScreen extends GuiScreen {
 
     @Override
     protected void keyTyped(char typed, int key) {
+        if (window.closing()) {
+            return;
+        }
         if (picker != null) {
             if (!picker.key(typed, key) && key == Keyboard.KEY_ESCAPE) {
                 picker = null;
@@ -806,7 +813,7 @@ public class OptionsScreen extends GuiScreen {
             return;
         }
         if (key == Keyboard.KEY_ESCAPE) {
-            mc.displayGuiScreen(parent);
+            window.close();
             return;
         }
         if (profiles && profilePage == 2) {

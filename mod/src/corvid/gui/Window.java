@@ -13,6 +13,23 @@ import net.minecraft.client.renderer.GlStateManager;
 final class Window {
     int x, y, fullWidth, fullHeight, width, height;
     private float originX = Float.NaN, originY, from;
+    private long closing;
+
+    /** Closing: the window shrinks back where it came from and its glass fades, as Liquid Glass dematerializes. */
+    void close() {
+        if (closing == 0) {
+            closing = System.currentTimeMillis();
+        }
+    }
+
+    boolean closing() {
+        return closing != 0;
+    }
+
+    /** Whether the closing has played out: the screen can go now. */
+    boolean closed() {
+        return closing != 0 && Draw.ease(closing, 170) >= 1;
+    }
 
     /** The window's size for the screen's current resolution: written into the screen's width and height. */
     void fit(GuiScreen screen) {
@@ -42,6 +59,9 @@ final class Window {
 
     /** Dims the whole screen, draws the window and moves drawing into it; end() undoes the move. */
     void begin(GuiScreen screen, boolean world, float in) {
+        if (closing != 0) {
+            in = Math.min(in, 1 - Draw.ease(closing, 170));
+        }
         int a = Math.round(in * 255);
         Render.gradient(0, 0, fullWidth, fullHeight, Render.alpha(world ? 0x90000000 : 0x60000000, in),
                 Render.alpha(world ? 0xB0000000 : 0x90000000, in));

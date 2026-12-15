@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.6
+
+### Animations
+- **Windows close the Apple way:** Escape or × no longer makes the mods menu or Corvid Options vanish: the window shrinks back into the button it came from (or its middle), its glass and the dimming fade, then it goes, in about 170 ms. Clicks and keys during that are ignored.
+
+### Self-test
+- `window-close` closes the mods menu and checks it went back after its closing.
+
 ## 0.11.5
 
 ### Liquid Glass

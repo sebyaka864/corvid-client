@@ -159,6 +159,8 @@ final class SelfTest {
         return (System.nanoTime() - start) / 1e6 / n;
     }
 
+    private long closeAsked;
+
     private static final String BACKUP = "Selftest backup";
 
     private static void restoreSetup() {
@@ -720,10 +722,21 @@ final class SelfTest {
                 double plainMs = drawMs(40);
                 Modules.theme.liquidGlass.set(1);
                 result("glass-cost", glassMs < plainMs + 2, String.format("mods menu drawn in %.2f ms with Liquid Glass, %.2f ms without", glassMs, plainMs));
-                Modules.theme.liquidGlass.set(glassWas ? 1 : 0);
                 mc.theWorld.getScoreboard().setObjectiveInDisplaySlot(1, null);
                 Modules.theme.glassStyle.set(0);
                 net.minecraft.entity.boss.BossStatus.statusBarTime = 0;
+                ((MenuScreen) mc.currentScreen).close();
+                closeAsked = System.currentTimeMillis();
+                break;
+            case 80:
+                if (mc.currentScreen instanceof MenuScreen && searchWaits++ < 20) {
+                    this.step--;
+                    break;
+                }
+                searchWaits = 0;
+                result("window-close", !(mc.currentScreen instanceof MenuScreen), "the mods menu played its closing and went back after "
+                        + (System.currentTimeMillis() - closeAsked) + " ms");
+                Modules.theme.liquidGlass.set(glassWas ? 1 : 0);
                 mc.displayGuiScreen(new SettingsScreen(null, Modules.theme));
                 break;
             case 83:
