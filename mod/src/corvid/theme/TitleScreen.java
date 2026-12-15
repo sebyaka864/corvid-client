@@ -103,12 +103,19 @@ public final class TitleScreen {
     public static void draw(GuiMainMenu menu) {
         Minecraft mc = Minecraft.getMinecraft();
         int cx = menu.width / 2, e = emblem(menu.height), y = column(menu.height) - 12 - title(menu.height);
+        // The emblem and wordmark rise and fade in, then the emblem floats gently.
+        float in = corvid.feature.Animations.appearing("title", 600);
+        y += Math.round((1 - in) * 14);
+        float bob = in < 1 ? 0 : (float) Math.sin(System.currentTimeMillis() / 900.0) * 1.5f;
         GlStateManager.enableBlend();
         GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
-        GlStateManager.color(1, 1, 1, 1);
+        GlStateManager.color(1, 1, 1, in);
         mc.getTextureManager().bindTexture(Tint.of(EMBLEM));
         smooth();
+        GlStateManager.pushMatrix();
+        GlStateManager.translate(0, bob, 0);
         Gui.drawModalRectWithCustomSizedTexture(cx - e / 2, y, 0, 0, e, e, e, e);
+        GlStateManager.popMatrix();
         y += e + 4;
         int h = 20, w = h * 274 / 44;
         mc.getTextureManager().bindTexture(Tint.of(LOGO));
@@ -117,8 +124,10 @@ public final class TitleScreen {
         Gui.drawScaledCustomSizeModalRect(cx - w / 2, y, 0, 0, 155, 44, half, h, 256, 256);
         Gui.drawScaledCustomSizeModalRect(cx - w / 2 + half, y, 0, 45, 119, 44, w - half, h, 256, 256);
         y += h + 4;
+        GlStateManager.color(1, 1, 1, 1);
         String line = Menus.splash == null ? "Fair-play PvP for Minecraft 1.8.9" : Menus.splash;
-        mc.fontRendererObj.drawString(line, cx - mc.fontRendererObj.getStringWidth(line) / 2, y, 0xFF9A9AA4);
+        int alpha = Math.max(5, Math.round(in * 255));
+        mc.fontRendererObj.drawString(line, cx - mc.fontRendererObj.getStringWidth(line) / 2, y, alpha << 24 | 0x9A9AA4);
         mc.fontRendererObj.drawStringWithShadow("Corvid Client 1.8.9", 2, menu.height - 10, 0xFFFFFFFF);
         account(mc, menu.width);
     }

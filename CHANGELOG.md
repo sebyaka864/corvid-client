@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.94
+
+### Animations
+- **Scoreboard** slides in from the right when it appears; the **boss bar** drops in from the top. Neither replays when a server rebuilds them for a moment (only after half a second unseen).
+- **Title screen:** the crow and the wordmark rise and fade in, then the crow floats gently.
+- **Friends:** the rows slide in one after another when you change tab.
+- Animations → "Scoreboard, boss bar and title screen slide in" turns these off (on by default).
+
 ## 0.10.93
 
 ### Animations

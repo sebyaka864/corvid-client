@@ -27,6 +27,7 @@ public final class FriendsScreen extends GuiScreen {
     private static final String[] TABS = {"Friends", "Messages", "Requests", "Groups", "World"};
     private static final int TAB = 10, DND = 20, DONE = 21, ADD = 23, TOGGLE = 24, SEND = 25, CLEAR = 26, CONV = 500, ROW = 1000, PER_ROW = 4;
     private static int tab;
+    private long tabChanged = System.currentTimeMillis();
     /** The open conversation: "f:name" or "g:id". */
     private static String conv = "";
     /** Clear asks once more before it forgets a conversation. */
@@ -325,6 +326,7 @@ public final class FriendsScreen extends GuiScreen {
         }
         if (b.id >= TAB && b.id < TAB + TABS.length) {
             tab = b.id - TAB;
+            tabChanged = System.currentTimeMillis();
             scroll = 0;
             first = second = null;
         } else if (b.id == DND) {
@@ -462,9 +464,11 @@ public final class FriendsScreen extends GuiScreen {
         for (int i = scroll; i < lines.size() && i < scroll + shownRows; i++) {
             int ry = listTop + (i - scroll) * 24;
             String[] line = lines.get(i);
-            fontRendererObj.drawStringWithShadow(fontRendererObj.trimStringToWidth(line[0], 150), left, ry + (line[1] == null ? 6 : 1), 0xFFFFFFFF);
+            // Rows slide in one after another when the tab changes.
+            int slide = Math.round((1 - Draw.ease(tabChanged + (i - scroll) * 25L, 200)) * 16);
+            fontRendererObj.drawStringWithShadow(fontRendererObj.trimStringToWidth(line[0], 150), left + slide, ry + (line[1] == null ? 6 : 1), 0xFFFFFFFF);
             if (line[1] != null) {
-                fontRendererObj.drawString(fontRendererObj.trimStringToWidth(line[1], 160), left, ry + 11, grey);
+                fontRendererObj.drawString(fontRendererObj.trimStringToWidth(line[1], 160), left + slide, ry + 11, grey);
             }
         }
         String status = FriendInvites.status();

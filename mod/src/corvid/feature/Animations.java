@@ -13,7 +13,8 @@ public final class Animations extends Module {
     private final Setting hotbarBounce = add(Setting.bool("hotbarbounce", "Hotbar item bounce", true));
     private final Setting inventoryOpen = add(Setting.bool("inventoryopen", "Inventory open animation", true));
     private final Setting tabOpen = add(Setting.bool("tabopen", "Tab list drop-down", true));
-    private long tabFrame = -2, tabAt;
+    private final Setting appearing = add(Setting.bool("appear", "Scoreboard, boss bar and title screen slide in", true));
+    private final java.util.Map<String, long[]> shown = new java.util.HashMap<String, long[]>();
     private float selector = -1;
     private int lastSlot = -1;
     private long lastFrame, selectedAt, openedAt;
@@ -86,15 +87,32 @@ public final class Animations extends Module {
     /** The tab list's unfolding when it appears: 0 to 1 over 180 ms, 1 when off. */
     public static float tabList() {
         Animations m = Modules.animations;
-        long frame = corvid.Events.renderFrames;
-        if (frame > m.tabFrame + 1) {
-            m.tabAt = System.nanoTime();
+        return m.enabled() && m.tabOpen.on() ? m.appear("tab", 180) : 1;
+    }
+
+    /** The scoreboard, the boss bar or the title screen: 0 to 1 over `ms` once it shows, 1 when off. */
+    public static float appearing(String what, float ms) {
+        Animations m = Modules.animations;
+        return m.enabled() && m.appearing.on() ? m.appear(what, ms) : 1;
+    }
+
+    /**
+     * Eased 0 to 1 since `what` began to be drawn. It counts as new only after half a second unseen: servers rebuild the
+     * sidebar and the boss bar now and then, gone for a frame, and those should not slide in again.
+     */
+    private float appear(String what, float ms) {
+        long frame = corvid.Events.renderFrames, now = System.nanoTime();
+        long[] s = shown.get(what);
+        if (s == null) {
+            s = new long[] {-2, now, 0};
+            shown.put(what, s);
         }
-        m.tabFrame = frame;
-        float t = Math.min(1, (System.nanoTime() - m.tabAt) / 180e6f);
-        if (!m.enabled() || !m.tabOpen.on()) {
-            return 1;
+        if (frame > s[0] + 1 && now - s[2] > 500_000_000L) {
+            s[1] = now;
         }
+        s[0] = frame;
+        s[2] = now;
+        float t = Math.min(1, (now - s[1]) / (ms * 1e6f));
         return 1 - (1 - t) * (1 - t) * (1 - t);
     }
 

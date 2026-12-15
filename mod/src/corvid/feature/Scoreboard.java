@@ -45,10 +45,10 @@ public final class Scoreboard extends Module {
         if (s.hide.on()) {
             return true;
         }
-        float f = (float) s.scale.get() / 100;
-        if (f != 1) {
+        float f = (float) s.scale.get() / 100, in = Animations.appearing("scoreboard", 260);
+        if (f != 1 || in < 1) {
             GlStateManager.pushMatrix();
-            GlStateManager.translate(res.getScaledWidth(), res.getScaledHeight() / 2f, 0);
+            GlStateManager.translate(res.getScaledWidth() + (1 - in) * 60, res.getScaledHeight() / 2f, 0);
             GlStateManager.scale(f, f, 1);
             GlStateManager.translate(-res.getScaledWidth(), -res.getScaledHeight() / 2f, 0);
             scaled = true;

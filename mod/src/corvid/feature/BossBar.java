@@ -24,7 +24,7 @@ public final class BossBar extends Module {
         }
         float f = (float) scale.get() / 100;
         GlStateManager.pushMatrix();
-        GlStateManager.translate(res.getScaledWidth() / 2f, (float) down.get(), 0);
+        GlStateManager.translate(res.getScaledWidth() / 2f, (float) down.get() - (1 - Animations.appearing("bossbar", 240)) * 24, 0);
         GlStateManager.scale(f, f, 1);
         GlStateManager.translate(-res.getScaledWidth() / 2f, 0, 0);
         pushed = true;
