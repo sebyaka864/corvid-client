@@ -100,6 +100,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (transformedName.equals("net.minecraft.client.renderer.entity.RenderEntityItem")) {
             bytes = itemPhysics(bytes);
         }
+        if (transformedName.equals("net.minecraft.server.integrated.IntegratedServer")) {
+            bytes = serverStop(bytes);
+        }
         if (transformedName.equals("net.minecraft.client.entity.AbstractClientPlayer")) {
             bytes = playerInfoTick(bytes);
         }
@@ -1558,6 +1561,40 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             return writer.toByteArray();
         } catch (Throwable t) {
             System.out.println("[corvid] RendererLivingEntity hit colour left as it was: " + t);
+            return bytes;
+        }
+    }
+
+    /** IntegratedServer.initiateShutdown: its wait for the server thread goes through ServerStop.await, which gives up once that thread is gone. */
+    private static byte[] serverStop(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, 0);
+            int changes = 0;
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (!(m.name.equals("func_71263_m") || m.name.equals("initiateShutdown")) || !m.desc.equals("()V")) {
+                    continue;
+                }
+                for (AbstractInsnNode insn : m.instructions.toArray()) {
+                    if (insn.getOpcode() == INVOKESTATIC && ((MethodInsnNode) insn).owner.equals("com/google/common/util/concurrent/Futures")
+                            && ((MethodInsnNode) insn).name.equals("getUnchecked")) {
+                        m.instructions.set(insn, new MethodInsnNode(INVOKESTATIC, "corvid/feature/ServerStop", "await",
+                                "(Ljava/util/concurrent/Future;)Ljava/lang/Object;", false));
+                        changes++;
+                    }
+                }
+            }
+            if (changes == 0) {
+                System.out.println("[corvid] IntegratedServer.initiateShutdown not as expected; Save and Quit waits as vanilla");
+                return bytes;
+            }
+            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            node.accept(writer);
+            System.out.println("[corvid] Save and Quit stops waiting for a server that already stopped");
+            return writer.toByteArray();
+        } catch (Throwable t) {
+            System.out.println("[corvid] IntegratedServer left as it was: " + t);
             return bytes;
         }
     }

@@ -51,6 +51,8 @@ final class SelfTest {
 
     /** The frame as it is now (bottom row first), ARGB. */
     private long itemFrames;
+    private final String[] entityDebug = new String[2];
+    private final int[] entityCount = new int[2];
 
     private int[] pixels() {
         net.minecraft.client.shader.Framebuffer fb = mc.getFramebuffer();
@@ -1853,13 +1855,63 @@ final class SelfTest {
                 break;
             }
             case 3300: {
+                // The entity pass: 40 more mobs spread around, camera still, entities drawn counted both ways.
+                mc.displayGuiScreen(null);
+                Events.spin = 0;
+                mc.thePlayer.rotationPitch = 10;
+                for (int i = 0; i < 40; i++) {
+                    double a = i * 0.7, d = 12 + i * 1.3;
+                    double x = mc.thePlayer.posX + Math.sin(a) * d, z = mc.thePlayer.posZ + Math.cos(a) * d;
+                    net.minecraft.entity.passive.EntityPig pig = new net.minecraft.entity.passive.EntityPig(mc.theWorld);
+                    pig.setPosition(x, mc.theWorld.getHeight(new net.minecraft.util.BlockPos(x, 0, z)).getY(), z);
+                    mc.theWorld.addEntityToWorld(-9000 - i, pig);
+                    // A tall build beside it, as in a lobby: its column has many sections, most without entities.
+                    for (int y = 5; y < 110; y++) {
+                        mc.theWorld.setBlockState(new net.minecraft.util.BlockPos(x + 3, y, z), net.minecraft.init.Blocks.stone.getDefaultState());
+                    }
+                }
+                corvid.feature.ChunkSearch.sectionEntities = false;
+                break;
+            }
+            case 3310:
+                entityDebug[0] = mc.renderGlobal.getDebugInfoEntities();
+                entityCount[0] = corvid.feature.ChunkSearch.entitySections;
+                corvid.feature.ChunkSearch.sectionEntities = true;
+                break;
+            case 3312:
+                entityDebug[1] = mc.renderGlobal.getDebugInfoEntities();
+                entityCount[1] = corvid.feature.ChunkSearch.entitySections;
+                break;
+            case 3314: {
+                for (int i = 0; i < 40; i++) {
+                    mc.theWorld.removeEntityFromWorld(-9000 - i);
+                }
+                String drawn0 = entityDebug[0].split("/")[0], drawn1 = entityDebug[1].split("/")[0];
+                result("entity-sections", drawn0.equals(drawn1) && entityCount[1] < entityCount[0], String.format("40 mobs beside tall"
+                        + " builds, camera still: every section of chunks that had entities %d sections handed to the entity pass (%s), only"
+                        + " sections holding entities %d (%s)", entityCount[0], drawn0, entityCount[1], drawn1));
+                break;
+            }
+            case 3360: {
                 long start = System.currentTimeMillis();
+                // The race that froze Save and Quit, made certain: the server runs its queued tasks (held 300 ms here) while
+                // the player's leaving arrives and the game asks it to log the players out; that request is queued after
+                // the server emptied its queue, the leaving stops the server in the same tick, and the request is never run.
+                mc.getIntegratedServer().addScheduledTask(() -> {
+                    try {
+                        Thread.sleep(300);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                });
+                Thread.sleep(50);
                 mc.theWorld.sendQuittingDisconnectingPacket();
                 mc.loadWorld(null);
                 mc.displayGuiScreen(new net.minecraft.client.gui.GuiMainMenu());
                 long took = System.currentTimeMillis() - start;
-                result("save-quit", took < 20_000 && mc.theWorld == null && Watchdog.dumps == 0, "Save and Quit with the world open to LAN and"
-                        + " a failed P2P join: done in " + took + " ms; freezes written by the watchdog: " + Watchdog.dumps);
+                result("save-quit", took < 20_000 && mc.theWorld == null && Watchdog.dumps == 0 && corvid.feature.ServerStop.abandoned > 0, "Save and Quit with the world open to LAN and"
+                        + " a failed P2P join: done in " + took + " ms; freezes written by the watchdog: " + Watchdog.dumps
+                        + "; waits given up on a server already stopped: " + corvid.feature.ServerStop.abandoned);
                 return true;
             }
             default:

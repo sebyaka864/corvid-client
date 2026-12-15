@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.10.90
+
+### Fixes
+- **Fixed: Save and Quit could freeze the game for good.** Leaving tells the integrated server the player left, then asks it to log the players out and waits for that. When the request was queued just after the server had run its queued tasks for that tick, the leaving stopped the server in the same tick and nothing ever ran the request: the game waited forever (Windows then closed it as not responding). The freeze watchdog from 0.10.86 caught it. The wait now ends once the server thread is gone; stopping, the server saved and removed the players itself.
+
+### Performance
+- **Entity pass:** only sections that hold entities are handed to it. A chunk is marked as having entities once any entity was ever in it, and every section of it went to the entity pass, which walked each one. With tall builds beside 40 mobs: 30 sections down to 14, the same entities drawn.
+
+### Self-test
+- `save-quit` makes the race certain (the server's queued tasks held 300 ms while the player leaves) and passes only when the wait was given up and the game left.
+- `entity-sections`: entities drawn compared both ways, and the sections handed to the entity pass counted.
+
 ## 0.10.89
 
 ### Performance

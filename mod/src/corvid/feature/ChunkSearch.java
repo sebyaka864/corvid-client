@@ -49,6 +49,12 @@ public final class ChunkSearch {
     /** Per column of sections, for the frame stamped: wholly out of view, and whether its chunk has entities. */
     private static int[] colSeen = new int[0], chunkSeen = new int[0];
     private static boolean[] colOut = new boolean[0], chunkEntities = new boolean[0];
+    private static net.minecraft.world.chunk.Chunk[] chunkOf = new net.minecraft.world.chunk.Chunk[0];
+    /** Off only to measure: every section of a chunk that ever had an entity goes in the entity list, as before. */
+    public static volatile boolean sectionEntities = true;
+    /** Sections handed to the entity pass in the last frame searched here. */
+    public static int entitySections;
+    private static int entitySectionsNow;
     private static int stamp;
     /**
      * The sections by column (colKs, from colStart[col] to colStart[col + 1], in their own order): fill tests a column
@@ -299,6 +305,7 @@ public final class ChunkSearch {
             chunkSeen = new int[countX * countZ];
             colOut = new boolean[countX * countZ];
             chunkEntities = new boolean[countX * countZ];
+            chunkOf = new net.minecraft.world.chunk.Chunk[countX * countZ];
         }
         if (seen.length != all.length) {
             seen = new byte[all.length];
@@ -657,6 +664,8 @@ public final class ChunkSearch {
         if (layered) {
             layerVersion++;
         }
+        entitySections = entitySectionsNow;
+        entitySectionsNow = 0;
         return layered;
     }
 
@@ -687,10 +696,15 @@ public final class ChunkSearch {
         // A column's sections share one chunk: looked up once per frame.
         if (chunkSeen[col] != now) {
             chunkSeen[col] = now;
-            chunkEntities[col] = (boolean) H.HAS_ENTITIES.invokeExact((net.minecraft.world.chunk.Chunk) H.CHUNK.invokeExact(c));
+            net.minecraft.world.chunk.Chunk chunk = (net.minecraft.world.chunk.Chunk) H.CHUNK.invokeExact(c);
+            chunkOf[col] = chunk;
+            chunkEntities[col] = (boolean) H.HAS_ENTITIES.invokeExact(chunk);
         }
-        if (chunkEntities[col]) {
+        // The chunk's flag stays set once any entity was ever in it; the entity pass then walks every section of it. Each
+        // entity is listed in its own section, so a section whose list is empty has nothing for that pass.
+        if (chunkEntities[col] && (!sectionEntities || !chunkOf[col].getEntityLists()[posY[k] >> 4 & 15].isEmpty())) {
             entities.add(info);
+            entitySectionsNow++;
         }
         if (compiled.getTileEntities().size() > 0) {
             tiles.add(info);
