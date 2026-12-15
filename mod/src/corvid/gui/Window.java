@@ -66,7 +66,9 @@ final class Window {
             Render.box(0, 0, screen.width, screen.height, Render.withAlpha(0x1A1A22, a * 0x90 / 255), Render.withAlpha(0x101016, a * 0xA8 / 255), true);
             float was = Render.fade;
             Render.fade = in * was;
+            corvid.theme.Theme.materialize = in;
             corvid.Modules.theme.glass(0, 0, screen.width, screen.height, 0);
+            corvid.theme.Theme.materialize = 1;
             Render.fade = was;
             return;
         }

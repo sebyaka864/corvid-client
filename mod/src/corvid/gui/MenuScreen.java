@@ -234,7 +234,10 @@ public class MenuScreen extends GuiScreen {
             // The description fades in after the mouse rests a moment, as macOS tooltips do.
             float tip = Draw.ease(tipAt + 150, 180);
             String d = shown.get(hovered).description;
-            int w = Math.min(Draw.width(d), width / 2), tx = Math.min(mouseX + 8, width - w - 10), ty = mouseY + 12 + Math.round((1 - tip) * 3);
+            int w = Math.min(Draw.width(d), width / 2);
+            // Moving to another card, the bubble glides there instead of jumping, as glass morphs.
+            int tx = Math.round(Draw.glide("menu-tip-x", Math.min(mouseX + 8, width - w - 10), 0.5f));
+            int ty = Math.round(Draw.glide("menu-tip-y", mouseY + 12, 0.5f)) + Math.round((1 - tip) * 3);
             if (tip > 0.02f) {
                 // In Liquid Glass the bubble pops out of the pointer.
                 float pop = Modules.theme.glass() ? 0.85f + 0.15f * tip : 1;

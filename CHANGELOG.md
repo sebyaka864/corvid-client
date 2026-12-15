@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.4
+
+### Liquid Glass
+- **Scoreboard:** the sidebar is one glass pane: its lines keep their backgrounds (so text stays readable), with Liquid Glass's light and rims over the whole of it.
+- **Windows materialize:** as a Corvid window opens, its glass rims grow out from the middle, like the buttons'.
+- **Tooltip morph:** moving between mod cards, the description bubble glides to the new card instead of jumping.
+
 ## 0.11.3
 
 ### Liquid Glass

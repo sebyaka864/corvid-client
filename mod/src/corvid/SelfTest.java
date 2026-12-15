@@ -685,6 +685,13 @@ final class SelfTest {
                 glassWas = Modules.theme.liquidGlass.on();
                 Modules.theme.liquidGlass.set(1);
                 glassMotion();
+                net.minecraft.scoreboard.Scoreboard glassBoard = mc.theWorld.getScoreboard();
+                net.minecraft.scoreboard.ScoreObjective glassSide = glassBoard.getObjective("glass") != null ? glassBoard.getObjective("glass")
+                        : glassBoard.addScoreObjective("glass", net.minecraft.scoreboard.IScoreObjectiveCriteria.DUMMY);
+                glassSide.setDisplayName("Corvid");
+                glassBoard.setObjectiveInDisplaySlot(1, glassSide);
+                glassBoard.getValueFromObjective("Glass sidebar", glassSide).setScorePoints(3);
+                glassBoard.getValueFromObjective("Second line", glassSide).setScorePoints(2);
                 mc.displayGuiScreen(new net.minecraft.client.gui.GuiIngameMenu());
                 break;
             case 77:
@@ -710,6 +717,7 @@ final class SelfTest {
                 Modules.theme.liquidGlass.set(1);
                 result("glass-cost", glassMs < plainMs + 2, String.format("mods menu drawn in %.2f ms with Liquid Glass, %.2f ms without", glassMs, plainMs));
                 Modules.theme.liquidGlass.set(glassWas ? 1 : 0);
+                mc.theWorld.getScoreboard().setObjectiveInDisplaySlot(1, null);
                 mc.displayGuiScreen(new SettingsScreen(null, Modules.theme));
                 break;
             case 83:

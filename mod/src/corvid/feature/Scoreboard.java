@@ -57,6 +57,12 @@ public final class Scoreboard extends Module {
     }
 
     public static void end() {
+        if (glassBottom > glassTop && Modules.theme.glass()) {
+            // The lines' own backgrounds stay (text stays readable); Liquid Glass's light lies over them as one pane.
+            Modules.theme.glassTinted(glassLeft, glassTop, glassRight, glassBottom, 0);
+        }
+        glassTop = Integer.MAX_VALUE;
+        glassBottom = Integer.MIN_VALUE;
         if (scaled) {
             scaled = false;
             GlStateManager.popMatrix();
@@ -106,7 +112,13 @@ public final class Scoreboard extends Module {
         return font.drawString(text, x, y, color, active() && Modules.scoreboard.shadow.on());
     }
 
+    private static int glassLeft, glassRight, glassTop = Integer.MAX_VALUE, glassBottom = Integer.MIN_VALUE;
+
     public static void rect(int left, int top, int right, int bottom, int color) {
+        glassLeft = left;
+        glassRight = right;
+        glassTop = Math.min(glassTop, top);
+        glassBottom = Math.max(glassBottom, bottom);
         if (active()) {
             try {
                 float f = (float) Modules.scoreboard.background.get() / 100;
