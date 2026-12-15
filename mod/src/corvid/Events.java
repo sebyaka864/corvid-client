@@ -170,15 +170,15 @@ public final class Events {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void onFireOverlay(RenderBlockOverlayEvent event) {
-        if (event.overlayType != RenderBlockOverlayEvent.OverlayType.FIRE || !Modules.lowFire.enabled()) {
+        if (event.isCanceled() || event.overlayType != RenderBlockOverlayEvent.OverlayType.FIRE || !Modules.cleanScreen.lowersFire()) {
             return;
         }
         try {
-            if (Modules.lowFire.draw(event.renderPartialTicks)) {
+            if (Modules.cleanScreen.drawFire(event.renderPartialTicks)) {
                 event.setCanceled(true);
             }
         } catch (ReflectiveOperationException | RuntimeException e) {
-            Failures.report(Modules.lowFire, e);
+            Failures.report(Modules.cleanScreen, e);
         }
     }
 
@@ -384,7 +384,6 @@ public final class Events {
         }
         Combat.tick();
         Profiler.tick();
-        Modules.discord.update();
         Modules.visuals.applyRawInput();
         Modules.visuals.tickPreset();
         if (++syncTicks % 40 == 0) {
@@ -444,13 +443,6 @@ public final class Events {
                 Modules.time.apply();
             } catch (RuntimeException e) {
                 Failures.report(Modules.time, e);
-            }
-        }
-        if (Modules.weather.enabled()) {
-            try {
-                Modules.weather.apply();
-            } catch (RuntimeException e) {
-                Failures.report(Modules.weather, e);
             }
         }
     }

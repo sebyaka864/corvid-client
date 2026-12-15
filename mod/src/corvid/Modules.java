@@ -4,12 +4,9 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-import corvid.feature.BackgroundFps;
 import corvid.feature.BossBar;
 import corvid.feature.Cape;
 import corvid.feature.HdFont;
-import corvid.feature.HideAchievements;
-import corvid.feature.LowFire;
 import corvid.feature.OldAnimations;
 import corvid.feature.RoundedChat;
 import corvid.feature.Chat;
@@ -35,7 +32,6 @@ import corvid.feature.CompactChat;
 import corvid.feature.Crosshair;
 import corvid.feature.DamageTint;
 import corvid.feature.DeathPosition;
-import corvid.feature.DiscordPresence;
 import corvid.feature.DurabilityTooltip;
 import corvid.feature.Fullbright;
 import corvid.feature.HitParticles;
@@ -49,7 +45,6 @@ import corvid.feature.TimeChanger;
 import corvid.feature.TntTimer;
 import corvid.feature.ToggleSprint;
 import corvid.feature.Waypoints;
-import corvid.feature.WeatherChanger;
 import corvid.feature.Zoom;
 import corvid.hud.ArmorHud;
 import corvid.hud.BlockInfoHud;
@@ -101,7 +96,6 @@ public final class Modules {
     public static final CompactChat compactChat = new CompactChat();
     public static final StopwatchHud stopwatch = new StopwatchHud();
     public static final StaticFov staticFov = new StaticFov();
-    public static final WeatherChanger weather = new WeatherChanger();
     public static final CleanScreen cleanScreen = new CleanScreen();
     public static final ChatMentions mentions = new ChatMentions();
     public static final MenuBlur menuBlur = new MenuBlur();
@@ -129,9 +123,7 @@ public final class Modules {
     public static final ChatAnimations chatAnimations = new ChatAnimations();
     public static final Chat chat = new Chat(roundedChat, chatAnimations, timestamps, compactChat, mentions, chatFilter, chatToggle,
             chatCopy);
-    public static final DiscordPresence discord = new DiscordPresence();
     public static final HdFont hdFont = new HdFont();
-    public static final LowFire lowFire = new LowFire();
     public static final BossBar bossBar = new BossBar();
     public static final corvid.feature.Visuals visuals = new corvid.feature.Visuals();
     public static final corvid.feature.NineFixOptions nineFix = new corvid.feature.NineFixOptions();
@@ -146,7 +138,6 @@ public final class Modules {
     public static final corvid.feature.ChunkBorders chunkBorders = new corvid.feature.ChunkBorders();
     public static final corvid.hud.CooldownsHud cooldowns = new corvid.hud.CooldownsHud();
     public static final corvid.feature.ShinyPots shinyPots = new corvid.feature.ShinyPots();
-    public static final corvid.feature.InventorySearch inventorySearch = new corvid.feature.InventorySearch();
     public static final corvid.feature.FriendInvites friendInvites = new corvid.feature.FriendInvites();
 
     public static final List<Module> all = Collections.unmodifiableList(new ArrayList<Module>(java.util.Arrays.asList(
@@ -156,12 +147,12 @@ public final class Modules {
             new MemoryHud(), new ItemCounterHud(), new CompassHud(), new InventoryHud(), new BowHud(), new SaturationHud(),
             new SessionHud(), stopwatch, new DayHud(), new PackHud(), new BlockInfoHud(), new PlayerCountHud(),
             new HealthHud(), new CustomTextHud(), new LightLevelHud(), new EntityCountHud(), frameGraph, cooldowns, autoGG, autoText,
-            chunkBorders, shinyPots, inventorySearch, new corvid.hud.MouseStrokesHud(), friendInvites, hitSounds, fog, ownNametag,
-            soundFilter, friends, reconnect, new DurabilityWarning(), foodTooltip, scoreboard, tabList, corvidUsers, lowFire, bossBar,
-            new Cape(), new HideAchievements(),
+            chunkBorders, shinyPots, new corvid.hud.MouseStrokesHud(), friendInvites, hitSounds, fog, ownNametag,
+            soundFilter, friends, reconnect, new DurabilityWarning(), foodTooltip, scoreboard, tabList, corvidUsers, bossBar,
+            new Cape(),
             toggleSprint, oldAnimations, hdFont, zoom, staticFov, crosshair, outline, particles, hitColor, hitboxes, itemPhysics, perspective, animations, debugMenu, theme, menuBlur, motionBlur, fullbright,
-            cleanScreen, damageTint, tntTimer, time, weather, chat,
-            shareCoordinates, nickHider, waypoints, durability, clipboard, new DeathPosition(), new BackgroundFps(), discord, visuals, nineFix)));
+            cleanScreen, damageTint, tntTimer, time, chat,
+            shareCoordinates, nickHider, waypoints, durability, clipboard, new DeathPosition(), visuals, nineFix)));
 
     static {
         for (HudModule h : hud()) {
@@ -173,7 +164,7 @@ public final class Modules {
         for (Module m : new Module[] {toggleSprint, zoom, staticFov, crosshair, outline, particles, hitColor, hitboxes, perspective}) {
             m.category = "PvP";
         }
-        for (Module m : new Module[] {theme, fullbright, cleanScreen, time, weather}) {
+        for (Module m : new Module[] {theme, fullbright, cleanScreen, time}) {
             m.category = "Visual";
         }
         for (Module m : new Module[] {nickHider}) {

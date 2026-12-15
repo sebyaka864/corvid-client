@@ -852,7 +852,6 @@ final class SelfTest {
                 result("rounded-chat", corvid.feature.RoundedChat.drawn > 0, corvid.feature.RoundedChat.drawn + " rounded chat panels");
                 break;
             case 102:
-                Modules.get("backgroundfps").setEnabled(false);
                 Modules.motionBlur.setEnabled(false);
                 mc.gameSettings.limitFramerate = 260;
                 mc.gameSettings.enableVsync = false;
@@ -921,7 +920,6 @@ final class SelfTest {
                     module.setEnabled(true);
                 }
                 Modules.motionBlur.setEnabled(false);
-                Modules.get("backgroundfps").setEnabled(false);
                 System.out.println("[corvid] preset: " + Modules.visuals.applyPreset(true));
                 break;
             }
@@ -1730,32 +1728,8 @@ final class SelfTest {
                 break;
             case 3284:
                 corvid.feature.FriendInvites.testPost();
-                Modules.inventorySearch.setEnabled(true);
-            {
-                net.minecraft.inventory.InventoryBasic chest = new net.minecraft.inventory.InventoryBasic("Search test", true, 27);
-                chest.setInventorySlotContents(0, new net.minecraft.item.ItemStack(net.minecraft.init.Items.diamond_sword));
-                chest.setInventorySlotContents(1, new net.minecraft.item.ItemStack(net.minecraft.init.Items.potionitem, 1, 16418));
-                chest.setInventorySlotContents(2, new net.minecraft.item.ItemStack(net.minecraft.init.Blocks.cobblestone, 64));
-                mc.displayGuiScreen(new net.minecraft.client.gui.inventory.GuiChest(mc.thePlayer.inventory, chest));
                 break;
-            }
-            case 3285:
-                if (!corvid.feature.InventorySearch.type("potion")) {
-                    this.step--;
-                    break;
-                }
-                corvid.feature.InventorySearch.dimmed = 0;
-                break;
-            case 3287: {
-                int dark = corvid.feature.InventorySearch.dimmed;
-                if (dark == 0 && searchWaits++ < 40) {
-                    this.step--;
-                    break;
-                }
-                searchWaits = 0;
-                screenshot("corvid-invsearch.png");
-                corvid.feature.InventorySearch.type("");
-                mc.displayGuiScreen(null);
+            case 3287:
                 if ((corvid.feature.FriendInvites.received == 0 || !corvid.feature.FriendInvites.nameRequestArrived()) && searchWaits++ < 500) {
                     this.step--;
                     break;
@@ -1763,9 +1737,7 @@ final class SelfTest {
                 searchWaits = 0;
                 result("friend-inbox", corvid.feature.FriendInvites.received > 0, corvid.feature.FriendInvites.received
                         + " messages read back from the player's ntfy inbox");
-                result("inventory-search", dark > 0, dark + " items left dark while searching \"potion\" in a chest");
                 break;
-            }
             case 3288:
                 corvid.feature.FriendInvites.testScreen();
                 break;

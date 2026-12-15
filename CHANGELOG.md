@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.15
+
+### Fewer, tidier mods
+- **Removed:** Inventory Search, Weather Changer, and Background FPS (already in Settings).
+- **Discord presence is launcher-only now:** the in-game module is gone; the launcher's Discord switch and text stay as they were.
+- **Clean Screen** takes in two former mods: *Lower fire by (%)* (was Low Fire) and *Achievement pop-ups* (was Hide Achievements). Its boss health bar option is gone; the Boss Bar mod covers it.
+- Server Address has a new icon (a Nether star instead of a command block).
+
 ## 0.11.14
 
 ### Fixes

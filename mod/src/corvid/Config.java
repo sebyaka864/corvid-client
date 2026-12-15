@@ -182,7 +182,7 @@ public final class Config {
      * type for you).
      */
     private static final java.util.Set<String> PRIVATE = new java.util.HashSet<String>(java.util.Arrays.asList("autogg",
-            "autotext", "chatfilter", "corvidusers", "discord", "invites", "friends", "nickhider", "reconnect", "sharecoords",
+            "autotext", "chatfilter", "corvidusers", "invites", "friends", "nickhider", "reconnect", "sharecoords",
             "waypoints"));
 
     /**
