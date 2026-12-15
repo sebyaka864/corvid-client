@@ -50,6 +50,11 @@ public final class ThemedButtons {
                     && mouseX < button.xPosition + width && mouseY < button.yPosition + height;
             float in = appear(mc, button);
             boolean down = hover && button.enabled && org.lwjgl.input.Mouse.isButtonDown(0);
+            if (down) {
+                pressX = button.xPosition + width / 2f;
+                pressY = button.yPosition + height / 2f;
+                pressTime = System.currentTimeMillis();
+            }
             Object pressKey = PRESS_KEYS.computeIfAbsent(button, b -> new Object());
             // Pressed, a button sinks a little, as on iOS; Liquid Glass instead swells like gel and wobbles back.
             float size = Modules.theme.glass() ? 1 + 0.06f * corvid.gui.Draw.spring(pressKey, down ? 1 : 0)
@@ -79,6 +84,9 @@ public final class ThemedButtons {
     }
 
     private static final Map<Object, Long> OPENED = new java.util.WeakHashMap<Object, Long>();
+    /** Where and when a button was last pressed, so a window it opens can grow out of it. */
+    public static float pressX, pressY;
+    public static long pressTime;
     private static final Map<GuiButton, Object> PRESS_KEYS = new java.util.WeakHashMap<GuiButton, Object>();
 
     /** 0 to 1 as a screen's buttons appear when it opens: a short rise and a fade, top ones first. */

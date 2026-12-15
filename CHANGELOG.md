@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.0
+
+### Liquid Glass motion
+- **Windows pop out of the button that opened them:** the mods menu and Corvid Options grow from the pressed button (from 82%), as Liquid Glass menus open from their button; opened by a key, they still open as a sheet from the middle.
+- **Switches:** on the way across, the knob lifts into a clear glass lens bigger than the track and lands solid again.
+- **Sliders:** under the mouse, the knob swells into a clear lens.
+- **Scroll edge:** mod cards passing under the window's top and bottom edges shrink and dissolve into them.
+
 ## 0.10.99
 
 ### Liquid Glass, closer to Apple's

@@ -167,9 +167,13 @@ public final class Draw {
             // Glass switch: a clear track that fills with the accent, and a white pill lit from above.
             Render.box(x, y, x + 20, y + 10, Render.mix(0x30FFFFFF, Render.alpha(accent, 0.8f), t), Render.mix(0x18FFFFFF, Render.alpha(accent, 0.6f), t), true);
             Render.outline(x, y, x + 20, y + 10, 0x50FFFFFF, true);
-            float k = x + 1 + 10 * t, g = 2f * (float) Math.sin(Math.PI * t);
-            Render.roundRect(k - g / 2, y + 1, k + 8 + g / 2, y + 9, 4, 0xF8FFFFFF);
-            Render.roundRect(k - g / 2 + 1, y + 1.5f, k + 7 + g / 2, y + 4, 2, 0x60FFFFFF);
+            // On the way across, the knob lifts into a clear glass lens, bigger than the track, and lands solid again.
+            float s = (float) Math.sin(Math.PI * t), cx = x + 5 + 10 * t, cy = y + 5, rh = 4 + 2.5f * s, rw = 4 + 1.5f * s + 1.5f * s;
+            Render.roundRect(cx - rw, cy - rh, cx + rw, cy + rh, rh, Render.mix(0xF8FFFFFF, 0x48FFFFFF, s));
+            Render.roundRect(cx - rw + 1, cy - rh + 0.5f, cx + rw - 1, cy - rh + 3, 1.5f, Render.withAlpha(0xFFFFFF, Math.round(0x60 + 0x80 * s)));
+            if (s > 0.05f) {
+                Render.roundRect(cx - rw + 1.5f, cy + rh - 2, cx + rw - 1.5f, cy + rh - 0.5f, 1, Render.withAlpha(0xFFFFFF, Math.round(0x70 * s)));
+            }
             return;
         }
         int top = Render.mix(OFF, accent, t), bottom = Render.mix(0xFF3A3A40, Render.mix(accent, 0xFF000000, 0.3f), t);

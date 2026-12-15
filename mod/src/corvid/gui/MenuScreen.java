@@ -189,6 +189,14 @@ public class MenuScreen extends GuiScreen {
             // Cards pop in one after another when the tab or the search changes.
             float pop = Draw.ease(tabChanged + Math.min(i, 24) * 12L, 200);
             y += Math.round((1 - pop) * 10);
+            // Scroll edge: cards passing under the window's edges shrink and dissolve into it.
+            float edge = Math.max(0, Math.min(1, Math.min(y + h - Header.TOP, Header.TOP + listH() - y) / (float) h * 1.6f));
+            float shrink = 0.92f + 0.08f * edge;
+            GlStateManager.pushMatrix();
+            GlStateManager.translate(x + cardW / 2f, y + h / 2f, 0);
+            GlStateManager.scale(shrink, shrink, 1);
+            GlStateManager.translate(-x - cardW / 2f, -y - h / 2f, 0);
+            Render.fade = 0.25f + 0.75f * edge;
             Module m = shown.get(i);
             float hover = Draw.motion(m.name, i == hovered);
             Render.box(x, y, x + cardW, y + h, Render.mix(0x40000000, 0x58FFFFFF, hover), Render.mix(0x50000000, 0x48FFFFFF, hover), true);
@@ -198,6 +206,8 @@ public class MenuScreen extends GuiScreen {
             int size = Math.max(16, Math.min(32, h - 44)), cy = y + 16 + (h - 36) / 2;
             Icons.draw(m.id, x + cardW / 2, cy, size);
             Draw.toggle(m, x + cardW / 2 - 10, y + h - 17, m.enabled());
+            Render.fade = 1;
+            GlStateManager.popMatrix();
         }
         if (shown.isEmpty()) {
             Draw.text("Nothing matches \"" + search.getText() + "\"", listX(), Header.TOP + 4, Draw.WEAK);

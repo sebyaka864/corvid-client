@@ -191,8 +191,11 @@ public final class Theme extends Module {
             glass(x, y, x + w, y + h, hover ? 1 : 0);
             int fill = x + 1 + Math.round((w - 2) * Math.max(0, Math.min(1, value)));
             Render.gradientH(x + 1, y + 1, fill, y + h - 1, Render.alpha(accent, 0.1f), Render.alpha(accent, 0.4f));
-            int knob = Math.max(x + 2, Math.min(x + w - 4, fill - 1));
-            Render.box(knob - 1, y + 2, knob + 3, y + h - 2, 0xF0FFFFFF, 0xD0E8E8F0, true);
+            // Under the mouse the knob swells into a clear lens, as Liquid Glass sliders do while dragged.
+            float lens = corvid.gui.Draw.motion("slider-" + x + "-" + y, hover), kx = Math.max(x + 3, Math.min(x + w - 3, fill));
+            float kw = 2 + 3 * lens, kh = (h - 4) / 2f + 2 * lens, ky = y + h / 2f;
+            Render.roundRect(kx - kw, ky - kh, kx + kw, ky + kh, Math.min(kw, kh), Render.mix(0xF0FFFFFF, 0x50FFFFFF, lens));
+            Render.roundRect(kx - kw + 1, ky - kh + 0.5f, kx + kw - 1, ky - kh + 2.5f, 1, Render.withAlpha(0xFFFFFF, Math.round(0x50 + 0x90 * lens)));
             font.drawStringWithShadow(text, x + (w - font.getStringWidth(text)) / 2f, y + (h - 8) / 2f, textFade(!active ? 0xFF8A8A92 : 0xFFFFFFFF));
             return;
         }

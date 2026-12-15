@@ -12,6 +12,7 @@ import net.minecraft.client.renderer.GlStateManager;
  */
 final class Window {
     int x, y, fullWidth, fullHeight, width, height;
+    private float originX = Float.NaN, originY, from;
 
     /** The window's size for the screen's current resolution: written into the screen's width and height. */
     void fit(GuiScreen screen) {
@@ -46,11 +47,18 @@ final class Window {
                 Render.alpha(world ? 0xB0000000 : 0x90000000, in));
         GlStateManager.pushMatrix();
         GlStateManager.translate(x, y, 0);
-        // The window opens as an iOS sheet: from 96% to full size about its middle, as it fades in.
-        float size = 0.96f + 0.04f * in;
-        GlStateManager.translate(screen.width / 2f, screen.height / 2f, 0);
+        if (Float.isNaN(originX)) {
+            // Opened by a button just pressed, the window pops out of it, as Liquid Glass menus do; otherwise it
+            // opens as an iOS sheet, from 96% about its middle.
+            boolean button = System.currentTimeMillis() - corvid.theme.ThemedButtons.pressTime < 800;
+            originX = button ? corvid.theme.ThemedButtons.pressX - x : screen.width / 2f;
+            originY = button ? corvid.theme.ThemedButtons.pressY - y : screen.height / 2f;
+            from = button ? 0.82f : 0.96f;
+        }
+        float size = from + (1 - from) * in;
+        GlStateManager.translate(originX, originY, 0);
         GlStateManager.scale(size, size, 1);
-        GlStateManager.translate(-screen.width / 2f, -screen.height / 2f, 0);
+        GlStateManager.translate(-originX, -originY, 0);
         if (corvid.Modules.theme.glass()) {
             // Glass over the blur, kept darker than a button so text stays easy to read.
             Render.box(0, 0, screen.width, screen.height, Render.withAlpha(0x1A1A22, a * 0x90 / 255), Render.withAlpha(0x101016, a * 0xA8 / 255), true);
