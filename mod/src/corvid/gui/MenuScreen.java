@@ -30,6 +30,7 @@ public class MenuScreen extends GuiScreen {
     private static String tab = "All";
     private final GuiScreen parent;
     private final long opened = System.currentTimeMillis();
+    private long tabChanged = opened;
     private GuiTextField search;
     private List<Module> shown = new ArrayList<Module>();
     private int scroll, columns, cardW;
@@ -160,14 +161,18 @@ public class MenuScreen extends GuiScreen {
 
         Draw.centered("Filter", 12 + Header.SIDE / 2, Header.TOP + 2, Draw.WEAK);
         int hoveredTab = tabAt(mouseX, mouseY);
+        int selectedTab = search.getText().isEmpty() ? java.util.Arrays.asList(TABS).indexOf(tab) : -1;
+        if (selectedTab >= 0) {
+            int sy = Math.round(Draw.glide("menu-tab", tabY(selectedTab), 0.5f));
+            Render.box(12, sy, 12 + Header.SIDE, sy + 16, accent, Render.mix(accent, 0xFF000000, 0.25f), true);
+        }
         for (int i = 0; i < TABS.length; i++) {
             int y = tabY(i);
-            if (TABS[i].equals(tab) && search.getText().isEmpty()) {
-                Render.box(12, y, 12 + Header.SIDE, y + 16, accent, Render.mix(accent, 0xFF000000, 0.25f), true);
-            } else if (i == hoveredTab) {
-                Render.box(12, y, 12 + Header.SIDE, y + 16, 0x30FFFFFF, 0x30FFFFFF, true);
+            float lit = Draw.motion(TABS[i] + "-tab", i == hoveredTab && i != selectedTab);
+            if (lit > 0) {
+                Render.box(12, y, 12 + Header.SIDE, y + 16, Render.alpha(0x30FFFFFF, lit), Render.alpha(0x30FFFFFF, lit), true);
             }
-            Draw.text(TABS[i], 18, y + 4, Draw.TEXT);
+            Draw.text(TABS[i], 18 + Math.round(2 * Draw.motion(TABS[i] + "-tab-in", i == hoveredTab || i == selectedTab)), y + 4, Draw.TEXT);
         }
         Header.side(height, 0, "Edit HUD", mouseX, mouseY);
         Header.side(height, 1, "Theme", mouseX, mouseY);
@@ -179,6 +184,9 @@ public class MenuScreen extends GuiScreen {
             if (y + h < Header.TOP || y > Header.TOP + listH()) {
                 continue;
             }
+            // Cards pop in one after another when the tab or the search changes.
+            float pop = Draw.ease(tabChanged + Math.min(i, 24) * 12L, 200);
+            y += Math.round((1 - pop) * 10);
             Module m = shown.get(i);
             float hover = Draw.motion(m.name, i == hovered);
             Render.box(x, y, x + cardW, y + h, Render.mix(0x40000000, 0x58FFFFFF, hover), Render.mix(0x50000000, 0x48FFFFFF, hover), true);
@@ -235,6 +243,7 @@ public class MenuScreen extends GuiScreen {
             mc.displayGuiScreen(OptionsScreen.theme(parent));
         } else if (tabAt(mouseX, mouseY) >= 0) {
             tab = TABS[tabAt(mouseX, mouseY)];
+            tabChanged = System.currentTimeMillis();
             search.setText("");
             scroll = 0;
             filter();

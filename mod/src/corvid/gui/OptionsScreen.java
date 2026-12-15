@@ -38,6 +38,7 @@ public class OptionsScreen extends GuiScreen {
 
     private final GuiScreen parent;
     private final long opened = System.currentTimeMillis();
+    private long pageAt;
     private boolean profiles;
     private GuiTextField search, name;
     private final List<Row> rows = new ArrayList<Row>();
@@ -315,15 +316,18 @@ public class OptionsScreen extends GuiScreen {
         if (!profiles) {
             Draw.centered("Overview", 12 + SIDE / 2, HEADER + 2, Draw.WEAK);
         }
+        if (selected >= 0) {
+            int sy = Math.round(Draw.glide(profiles ? "options-profiles-side" : "options-side", sideY(selected), 0.5f));
+            Render.box(12, sy, 12 + SIDE, sy + 16, accent, Render.mix(accent, 0xFF000000, 0.25f), true);
+        }
         for (int i = 0; i < side.length; i++) {
             int y = sideY(i);
             boolean hover = mouseX >= 12 && mouseX < 12 + SIDE && mouseY >= y && mouseY < y + 16;
-            if (i == selected) {
-                Render.box(12, y, 12 + SIDE, y + 16, accent, Render.mix(accent, 0xFF000000, 0.25f), true);
-            } else if (hover) {
-                Render.box(12, y, 12 + SIDE, y + 16, 0x30FFFFFF, 0x30FFFFFF, true);
+            float lit = Draw.motion(side[i] + "-side", hover && i != selected);
+            if (lit > 0) {
+                Render.box(12, y, 12 + SIDE, y + 16, Render.alpha(0x30FFFFFF, lit), Render.alpha(0x30FFFFFF, lit), true);
             }
-            Draw.text(side[i], 18, y + 4, Draw.TEXT);
+            Draw.text(side[i], 18 + Math.round(2 * Draw.motion(side[i] + "-in", hover || i == selected)), y + 4, Draw.TEXT);
         }
 
         if (profiles && profilePage == 0) {
@@ -346,11 +350,13 @@ public class OptionsScreen extends GuiScreen {
     private void drawRows(int mouseX, int mouseY, int accent) {
         int x = contentX(), w = contentW(), top = HEADER;
         scissor(x - 2, top + animTop(), w + 14, contentH());
+        float shown = Draw.ease(pageAt, 180);
+        int lift = Math.round((1 - shown) * 8);
         for (Row r : rows) {
             if (r.h == 0) {
                 continue;
             }
-            int y = top + r.y - scroll;
+            int y = top + r.y - scroll + lift;
             if (y + r.h < top || y > top + contentH()) {
                 continue;
             }
@@ -360,7 +366,7 @@ public class OptionsScreen extends GuiScreen {
                 Draw.text(r.label, x + 4, y + 2, Draw.TEXT);
                 String v = r.setting.display();
                 Draw.text(v, x + w - 6 - Draw.width(v), y + 2, Draw.WEAK);
-                float f = (float) ((r.setting.get() - r.setting.min) / (r.setting.max - r.setting.min));
+                float f = Draw.glide(System.identityHashCode(r.setting) + "-fill", (float) ((r.setting.get() - r.setting.min) / (r.setting.max - r.setting.min)), 0.002f);
                 int bx = x + 4, bw = w - 12, by = y + 16;
                 Render.box(bx, by, bx + bw, by + 3, 0xFF3A3A40, 0xFF3A3A40, true);
                 Render.box(bx, by, bx + Math.round(bw * f), by + 3, accent, accent, true);
@@ -383,8 +389,10 @@ public class OptionsScreen extends GuiScreen {
                 int n = r.setting.choices.length, seg = (cw - 20) / Math.max(1, n);
                 for (int i = 0; i < n; i++) {
                     int sx = cx + 10 + i * seg;
-                    Draw.rect(sx + 1, y + 13, sx + seg - 1, y + 14, i == r.setting.index() ? accent : 0xFF4A4A52);
+                    Draw.rect(sx + 1, y + 13, sx + seg - 1, y + 14, 0xFF4A4A52);
                 }
+                int at = cx + 10 + Math.round(Draw.glide(System.identityHashCode(r.setting) + "-choice", r.setting.index() * seg, 0.5f));
+                Draw.rect(at + 1, y + 13, at + seg - 1, y + 14, accent);
             } else if (r.setting != null && r.setting.kind == Setting.Kind.COLOR) {
                 Draw.text(r.label, x + 4, y + 5, Draw.TEXT);
                 String v = r.setting.effect() == 0 ? r.setting.display() : Setting.EFFECTS[r.setting.effect()];
@@ -515,9 +523,11 @@ public class OptionsScreen extends GuiScreen {
                     openFolder();
                 } else if (profiles) {
                     profilePage = i;
+                    pageAt = System.currentTimeMillis();
                     saved = Config.profiles();
                 } else {
                     page = i;
+                    pageAt = System.currentTimeMillis();
                     search.setText("");
                 }
                 scroll = 0;

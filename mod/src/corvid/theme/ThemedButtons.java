@@ -48,15 +48,13 @@ public final class ThemedButtons {
             Minecraft mc = Minecraft.getMinecraft();
             boolean hover = mouseX >= button.xPosition && mouseY >= button.yPosition
                     && mouseX < button.xPosition + width && mouseY < button.yPosition + height;
-            if (slider) {
-                float value = slide(button, mc, mouseX, mouseY);
-                Modules.theme.slider(mc.fontRendererObj, button.xPosition, button.yPosition, width, height, hover,
-                        button.enabled, button.displayString, value);
-            } else if (language) {
-                Modules.theme.globe(button.xPosition, button.yPosition, width, height, hover, button.enabled);
-            } else {
-                Modules.theme.button(mc.fontRendererObj, button.xPosition, button.yPosition, width, height, hover,
-                        button.enabled, button.displayString);
+            float rise = rise(mc, button);
+            GlStateManager.pushMatrix();
+            GlStateManager.translate(0, rise, 0);
+            try {
+                drawThemed(mc, button, slider, language, hover, mouseX, mouseY, width, height);
+            } finally {
+                GlStateManager.popMatrix();
             }
             drawn++;
             return hover ? 2 : 1;
@@ -64,6 +62,40 @@ public final class ThemedButtons {
             failed = true;
             Failures.report(Modules.theme, e);
             return 0;
+        }
+    }
+
+    private static final Map<Object, Long> OPENED = new java.util.WeakHashMap<Object, Long>();
+
+    /** A screen's buttons rise into place when it opens, top ones first. */
+    private static float rise(Minecraft mc, GuiButton button) {
+        Object screen = mc.currentScreen;
+        if (screen == null) {
+            return 0;
+        }
+        Long opened = OPENED.get(screen);
+        if (opened == null) {
+            opened = System.currentTimeMillis();
+            OPENED.put(screen, opened);
+        }
+        int height = Math.max(1, mc.currentScreen.height);
+        long delay = Math.max(0, Math.min(120, button.yPosition * 120L / height));
+        return (1 - corvid.gui.Draw.ease(opened + delay, 220)) * 12;
+    }
+
+    private static void drawThemed(Minecraft mc, GuiButton button, boolean slider, boolean language, boolean hover, int mouseX,
+            int mouseY, int width, int height) throws ReflectiveOperationException {
+        {
+            if (slider) {
+                float value = slide(button, mc, mouseX, mouseY);
+                Modules.theme.slider(mc.fontRendererObj, button.xPosition, button.yPosition, width, height, hover,
+                        button.enabled, button.displayString, value);
+            } else if (language) {
+                Modules.theme.globe(button.xPosition, button.yPosition, width, height, hover, button.enabled);
+            } else {
+                Modules.theme.button(mc.fontRendererObj, button.xPosition, button.yPosition, width, height,
+                        corvid.gui.Draw.motion(button, hover), button.enabled, button.displayString);
+            }
         }
     }
 

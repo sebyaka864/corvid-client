@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.10.92
+
+### Animations
+- **Minecraft's buttons** (title screen, pause menu, options, every themed button) rise into place when a screen opens, top ones first, and their hover fades in and out instead of switching.
+- **Corvid Options and the mods menu:** the selected page or tab's highlight glides to it, hovered entries fade and nudge, and a page's rows slide in when you switch to it. Cards in the mods menu pop in one after another when you change tab.
+- **Sliders** glide to their new value; the marker under a choice glides to the chosen one.
+- **Toasts:** when one leaves, the ones below glide up to their new place instead of jumping.
+- All follow Menu Animations and Menu Animation Speed in the theme settings.
+
 ## 0.10.91
 
 ### Performance

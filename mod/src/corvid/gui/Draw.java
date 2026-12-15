@@ -9,7 +9,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GlStateManager;
 
 /** Shapes and text the client's screens share, in the colours of the theme. */
-final class Draw {
+public final class Draw {
     static final int CARD = 0x2CFFFFFF, CARD_HOVER = 0x40FFFFFF, OFF = 0xFF4A4A52, TEXT = 0xFFFFFFFF, WEAK = 0xFF9A9AA4;
 
     private Draw() {
@@ -52,6 +52,7 @@ final class Draw {
     }
 
     private static final Map<Object, Motion> MOTION = new WeakHashMap<>();
+    private static final Map<Object, Motion> NAMED = new java.util.HashMap<>();
 
     private static final class Motion {
         float value;
@@ -62,24 +63,30 @@ final class Draw {
      * 0 to 1, following `on` smoothly for whatever `key` stands for (a module, a setting, a card): toggles slide and
      * hovers fade instead of jumping. Off when the theme's menu animations are.
      */
-    static float motion(Object key, boolean on) {
-        float target = on ? 1 : 0;
+    public static float motion(Object key, boolean on) {
+        return glide(key, on ? 1 : 0, 0.01f);
+    }
+
+    /** Any value following `target` smoothly for `key` (a highlight's place, a slider's fill); `snap` is how close counts as there. */
+    public static float glide(Object key, float target, float snap) {
         if (key == null || !Modules.theme.menuAnimations.on()) {
             return target;
         }
         long now = System.currentTimeMillis();
-        Motion m = MOTION.get(key);
+        // Names made while drawing are new strings each frame: kept by their text, not weakly by the object.
+        Map<Object, Motion> map = key instanceof String ? NAMED : MOTION;
+        Motion m = map.get(key);
         if (m == null) {
             m = new Motion();
             m.value = target;
             m.time = now;
-            MOTION.put(key, m);
+            map.put(key, m);
             return target;
         }
         float dt = Math.max(0, Math.min(100, now - m.time)) / 1000f * (float) Modules.theme.menuSpeed.get();
         m.time = now;
         m.value += (target - m.value) * (1 - (float) Math.exp(-dt * 16));
-        if (Math.abs(target - m.value) < 0.01f) {
+        if (Math.abs(target - m.value) < snap) {
             m.value = target;
         }
         return m.value;
@@ -113,7 +120,7 @@ final class Draw {
     }
 
     /** 0 to 1 over `ms` since `start`, easing out. */
-    static float ease(long start, float ms) {
+    public static float ease(long start, float ms) {
         if (!Modules.theme.menuAnimations.on()) {
             return 1;
         }

@@ -160,19 +160,23 @@ public final class Theme extends Module {
 
     /** A button in the theme. */
     public void button(FontRenderer font, int x, int y, int w, int h, boolean hover, boolean active, String text) {
+        button(font, x, y, w, h, hover ? 1 : 0, active, text);
+    }
+
+    /** `hover` from 0 to 1, so the mouse coming and going fades. */
+    public void button(FontRenderer font, int x, int y, int w, int h, float hover, boolean active, String text) {
         int accent = active ? accent() : 0xFF5A5A62;
         int top = backgroundTop(), bottom = backgroundBottom();
-        if (hover && active) {
-            top = Render.mix(top, Render.withAlpha(accent, 0xF0), 0.12f);
-            bottom = Render.mix(bottom, Render.withAlpha(accent, 0xF0), 0.18f);
-        }
+        float lit = active ? hover : 0;
+        top = Render.mix(top, Render.withAlpha(accent, 0xF0), 0.12f * lit);
+        bottom = Render.mix(bottom, Render.withAlpha(accent, 0xF0), 0.18f * lit);
         if (enabled() && glow.on() && active) {
-            Render.glow(x, y, x + w, y + h, accent, (int) glowSize.get(), (hover ? 0.55f : 0.3f) * pulse());
+            Render.glow(x, y, x + w, y + h, accent, (int) glowSize.get(), (0.3f + 0.25f * lit) * pulse());
         }
         Render.box(x, y, x + w, y + h, opacity(top, buttonOpacity), opacity(bottom, buttonOpacity), round());
         float edge = (float) (enabled() ? outline.get() / 100 : 0.85);
-        Render.outline(x, y, x + w, y + h, Render.alpha(accent, hover ? 1 : edge), round());
-        int color = !active ? 0xFF8A8A92 : hover ? Render.mix(0xFFFFFFFF, accent, 0.25f) : 0xFFF2F2F2;
+        Render.outline(x, y, x + w, y + h, Render.alpha(accent, edge + (1 - edge) * hover), round());
+        int color = !active ? 0xFF8A8A92 : Render.mix(0xFFF2F2F2, Render.mix(0xFFFFFFFF, accent, 0.25f), lit);
         font.drawStringWithShadow(text, x + (w - font.getStringWidth(text)) / 2f, y + (h - 8) / 2f, color);
     }
 }

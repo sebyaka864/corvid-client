@@ -26,7 +26,7 @@ public final class Toasts {
         if (shown.size() >= 4) {
             shown.remove(0);
         }
-        shown.add(new Object[] {title, text, System.currentTimeMillis(), ms});
+        shown.add(new Object[] {title, text, System.currentTimeMillis(), ms, Float.NaN});
     }
 
     /** After each frame. */
@@ -50,17 +50,25 @@ public final class Toasts {
                 continue;
             }
             String title = (String) t[0], text = (String) t[1];
+            // When one above leaves, the rest glide to their new place.
+            float at = (Float) t[4];
+            at = Float.isNaN(at) ? y : at + (y - at) * Math.min(1, (now - lastDraw) / 90f);
+            t[4] = at;
+            int place = Math.round(at);
             int w = Math.max(font.getStringWidth(title), font.getStringWidth(text)) + 16;
             float in = Math.min(1, age / (float) SLIDE), out = Math.min(1, (life - age) / (float) SLIDE);
             float k = Math.min(in, out);
             int x = res.getScaledWidth() - 6 - w + Math.round((w + 8) * (1 - k) * (1 - k));
-            Modules.theme.panel(x, y, x + w, y + 28);
+            Modules.theme.panel(x, place, x + w, place + 28);
             int accent = Modules.theme.accent();
-            Render.rect(x + 1, y + 26, x + 1 + Math.round((w - 2) * (1 - age / (float) life)), y + 27, accent);
-            font.drawStringWithShadow(title, x + 8, y + 5, accent);
-            font.drawStringWithShadow(text, x + 8, y + 16, 0xFFE8E8EE);
+            Render.rect(x + 1, place + 26, x + 1 + Math.round((w - 2) * (1 - age / (float) life)), place + 27, accent);
+            font.drawStringWithShadow(title, x + 8, place + 5, accent);
+            font.drawStringWithShadow(text, x + 8, place + 16, 0xFFE8E8EE);
             y -= 33;
         }
+        lastDraw = now;
         GlStateManager.enableDepth();
     }
+
+    private static long lastDraw;
 }
