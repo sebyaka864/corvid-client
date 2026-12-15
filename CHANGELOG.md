@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.8
+
+### A module's settings
+- The panel opens and closes as an iOS sheet: from 96% about its middle, its glass rims growing in; Escape or Done lets it shrink back and fade before it goes (input is ignored meanwhile).
+- In Liquid Glass, the row under the mouse is a glass pane, and slider knobs swell into clear lenses while held or under the mouse.
+
 ## 0.11.7
 
 ### Liquid Glass

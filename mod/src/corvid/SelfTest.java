@@ -736,11 +736,11 @@ final class SelfTest {
                 searchWaits = 0;
                 result("window-close", !(mc.currentScreen instanceof MenuScreen), "the mods menu played its closing and went back after "
                         + (System.currentTimeMillis() - closeAsked) + " ms");
-                Modules.theme.liquidGlass.set(glassWas ? 1 : 0);
                 mc.displayGuiScreen(new SettingsScreen(null, Modules.theme));
                 break;
             case 83:
                 screenshot("corvid-theme.png");
+                Modules.theme.liquidGlass.set(glassWas ? 1 : 0);
                 mc.displayGuiScreen(null);
                 break;
             case 84: {
