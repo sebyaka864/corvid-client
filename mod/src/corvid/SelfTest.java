@@ -797,6 +797,13 @@ final class SelfTest {
                 screenshot("corvid-glass-inventory.png");
                 result("container-glass", Failures.count == 0, "a chest and the inventory drawn in Liquid Glass");
                 mc.playerController.setGameType(WorldSettings.GameType.CREATIVE);
+                Modules.theme.hotbarNumbers.set(1);
+                mc.displayGuiScreen(new net.minecraft.client.gui.GuiOptions(null, mc.gameSettings));
+                break;
+            case 88:
+                screenshot("corvid-glass-options.png");
+                result("lock-button", corvid.theme.ThemedButtons.drawn > 0 && Failures.count == 0, "Options in a world, with the Difficulty lock and hotbar numbers, in Liquid Glass");
+                Modules.theme.hotbarNumbers.set(0);
                 Modules.theme.liquidGlass.set(glassWas ? 1 : 0);
                 mc.displayGuiScreen(null);
                 break;

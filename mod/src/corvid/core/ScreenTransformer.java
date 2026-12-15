@@ -175,7 +175,8 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         }
         try {
             boolean button = forgeButton || transformedName.equals("net.minecraft.client.gui.GuiButton")
-                    || transformedName.equals("net.minecraft.client.gui.GuiButtonLanguage");
+                    || transformedName.equals("net.minecraft.client.gui.GuiButtonLanguage")
+                    || transformedName.equals("net.minecraft.client.gui.GuiLockIconButton");
             boolean screen = transformedName.equals("net.minecraft.client.gui.GuiScreen");
             boolean menu = transformedName.equals("net.minecraft.client.gui.GuiMainMenu");
             boolean ingame = transformedName.equals("net.minecraft.client.gui.GuiIngame");

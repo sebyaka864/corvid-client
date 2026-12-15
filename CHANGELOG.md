@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.11.14
+
+### Fixes
+- **No crosshair behind menus:** with the inventory, a chest, the pause menu or any other screen open, the crosshair is no longer drawn behind it (chat keeps it).
+- **The Difficulty lock** (Options, in a world) is drawn as the theme's button with a drawn padlock, open or closed, instead of Minecraft's grey picture next to a themed button.
+- **Dark text on Liquid Glass:** grey labels and hints (Filter, Search 83 mods..., and the like) are lifted halfway to white on glass, so they no longer look like black text on black.
+
+### Hotbar
+- **Hotbar slot numbers** (Theme settings, off by default): 1 to 9 small in each slot's corner, the selected one in your accent colour.
+
 ## 0.11.13
 
 ### Performance

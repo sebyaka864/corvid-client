@@ -92,6 +92,15 @@ public final class ThemedButtons {
         }
     }
 
+    private static void padlock(int cx, int cy, boolean locked, int color) {
+        corvid.Render.rect(cx - 4, cy - 1, cx + 4, cy + 5, color);
+        corvid.Render.rect(cx - 1, cy + 1, cx + 1, cy + 3, 0xFF202026);
+        int sx = locked ? cx - 3 : cx + 1, top = cy - 6;
+        corvid.Render.rect(sx, top, sx + 1, cy - 1, color);
+        corvid.Render.rect(sx + 5, top, sx + 6, locked ? cy - 1 : cy - 3, color);
+        corvid.Render.rect(sx, top - 1, sx + 6, top, color);
+    }
+
     private static final Map<Object, Long> OPENED = new java.util.WeakHashMap<Object, Long>();
     /** Where and when a button was last pressed, so a window it opens can grow out of it. */
     public static float pressX, pressY;
@@ -124,6 +133,12 @@ public final class ThemedButtons {
                         button.enabled, button.displayString, value);
             } else if (language) {
                 Modules.theme.globe(button.xPosition, button.yPosition, width, height, hover, button.enabled);
+            } else if (button instanceof net.minecraft.client.gui.GuiLockIconButton) {
+                // Minecraft's lock picture has its own grey button around it: the theme's button with a drawn padlock instead.
+                Modules.theme.button(mc.fontRendererObj, button.xPosition, button.yPosition, width, height,
+                        corvid.gui.Draw.motion(button, hover), button.enabled, "");
+                padlock(button.xPosition + width / 2, button.yPosition + height / 2, ((net.minecraft.client.gui.GuiLockIconButton) button).func_175230_c(),
+                        button.enabled ? 0xFFF2F2F2 : 0xFF8A8A92);
             } else {
                 Modules.theme.button(mc.fontRendererObj, button.xPosition, button.yPosition, width, height,
                         corvid.gui.Draw.motion(button, hover), button.enabled, button.displayString);

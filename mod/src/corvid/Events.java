@@ -51,6 +51,12 @@ public final class Events {
             RenderGameOverlayEvent.Chat chat = (RenderGameOverlayEvent.Chat) event;
             chat.posY -= Modules.chat.lift(chat.posY, event.resolution.getScaledHeight());
         }
+        if (event.type == RenderGameOverlayEvent.ElementType.CROSSHAIRS && net.minecraft.client.Minecraft.getMinecraft().currentScreen != null
+                && !(net.minecraft.client.Minecraft.getMinecraft().currentScreen instanceof net.minecraft.client.gui.GuiChat)) {
+            // No crosshair behind the inventory or a menu; chat keeps it.
+            event.setCanceled(true);
+            return;
+        }
         if (event.type != RenderGameOverlayEvent.ElementType.CROSSHAIRS || !Modules.crosshair.replaces()) {
             return;
         }

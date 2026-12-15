@@ -23,6 +23,19 @@ public final class Hotbar {
     private Hotbar() {
     }
 
+    /** 1 to 9 in each slot's top left corner, small, the selected one in the accent colour. */
+    private static void numbers(Minecraft mc, int middle, int bottom, int current) {
+        GlStateManager.disableDepth();
+        for (int i = 0; i < 9; i++) {
+            GlStateManager.pushMatrix();
+            GlStateManager.translate(middle - 88 + i * 20, bottom - 20, 0);
+            GlStateManager.scale(0.6f, 0.6f, 1);
+            mc.fontRendererObj.drawStringWithShadow(String.valueOf(i + 1), 0, 0, i == current ? Modules.theme.accent() : 0xFFD8D8DE);
+            GlStateManager.popMatrix();
+        }
+        GlStateManager.enableDepth();
+    }
+
     /** True when drawn (Minecraft's hotbar is then skipped); spectators keep Minecraft's. */
     public static boolean draw(ScaledResolution res, float partialTicks, boolean themed) {
         Minecraft mc = Minecraft.getMinecraft();
@@ -96,6 +109,9 @@ public final class Hotbar {
         }
         RenderHelper.disableStandardItemLighting();
         GlStateManager.disableRescaleNormal();
+        if (Modules.theme.hotbarNumbers.on()) {
+            numbers(mc, middle, bottom, current);
+        }
         GlStateManager.disableBlend();
         drawn++;
         return true;

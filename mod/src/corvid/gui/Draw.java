@@ -32,7 +32,19 @@ public final class Draw {
     }
 
     static void text(String s, int x, int y, int color) {
-        Minecraft.getMinecraft().fontRendererObj.drawStringWithShadow(s, x, y, color);
+        Minecraft.getMinecraft().fontRendererObj.drawStringWithShadow(s, x, y, onGlass(color));
+    }
+
+    /** Dark grey text reads badly on Liquid Glass (its shadow is black too): lifted halfway to white there. */
+    static int onGlass(int color) {
+        if (!Modules.theme.glass()) {
+            return color;
+        }
+        int r = color >> 16 & 0xFF, g = color >> 8 & 0xFF, b = color & 0xFF;
+        if (r * 3 + g * 6 + b < 1500) {
+            return Render.mix(color, color & 0xFF000000 | 0xFFFFFF, 0.5f);
+        }
+        return color;
     }
 
     static void centered(String s, int cx, int y, int color) {
@@ -47,7 +59,7 @@ public final class Draw {
         GlStateManager.pushMatrix();
         GlStateManager.translate(x, y, 0);
         GlStateManager.scale(0.75f, 0.75f, 1);
-        Minecraft.getMinecraft().fontRendererObj.drawString(s, 0, 0, color);
+        Minecraft.getMinecraft().fontRendererObj.drawString(s, 0, 0, onGlass(color));
         GlStateManager.popMatrix();
     }
 
