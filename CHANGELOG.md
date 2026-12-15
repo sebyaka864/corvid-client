@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.10.99
+
+### Liquid Glass, closer to Apple's
+- **Light from the pointer:** glass under the mouse lights up from within where the pointer is, and the top rim's highlight gathers above it.
+- **Lensing and shadow:** the sides of each pane catch light like thick glass, and a soft shadow sits under it, deeper when it is lifted.
+- **Materializing:** as buttons appear, their rims grow out from the middle instead of only fading in.
+- **Gel press:** pressed, a glass button swells and wobbles back on a spring when let go (a plain theme still sinks a little).
+- **Liquid highlight:** the selected tab in the header and in the sidebars moves like a drop: its front runs ahead, its back follows, it stretches and thins on the way and draws together when it lands. In Liquid Glass it is a tinted drop of glass.
+
+### Self-test
+- `-Dcorvid.selftest.only` now runs only the world's setup, the chosen steps and Save and Quit (about 20 seconds for one feature).
+- `glass-motion` checks the press spring and the stretching highlight frame by frame.
+
 ## 0.10.98
 
 ### Loading screen

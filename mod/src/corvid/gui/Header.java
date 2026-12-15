@@ -53,8 +53,8 @@ final class Header {
             Render.outline(x, y, x + 80, y + 16, 0x50FFFFFF, true);
         }
         // The highlight carries over between Mods, Settings and Profiles, so it slides from the page you left.
-        int hx = Math.round(Draw.glide("header-active", 12 + active * 84, 0.5f));
-        Render.box(hx, 30, hx + 80, 46, accent, Render.mix(accent, 0xFF000000, 0.25f), true);
+        float[] drop = Draw.droplet("header-active", 12 + active * 84, 80);
+        Draw.highlight(drop[0], 30 + drop[2], drop[1], 46 - drop[2]);
         for (int i = 0; i < TABS.length; i++) {
             Draw.centered(TABS[i], 12 + i * 84 + 40, 34, Draw.TEXT);
         }

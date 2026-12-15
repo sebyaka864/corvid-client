@@ -128,6 +128,24 @@ final class SelfTest {
         }
     }
 
+    /** Liquid Glass's motion, frame by frame: a press swells past its size and settles; a highlight stretches as it moves. */
+    private void glassMotion() throws InterruptedException {
+        Object key = new Object();
+        corvid.gui.Draw.spring(key, 0);
+        float most = 0, last = 0;
+        for (int i = 0; i < 40; i++) {
+            Thread.sleep(16);
+            last = corvid.gui.Draw.spring(key, 1);
+            most = Math.max(most, last);
+        }
+        corvid.gui.Draw.droplet("selftest-drop", 0, 80);
+        Thread.sleep(16);
+        float[] drop = corvid.gui.Draw.droplet("selftest-drop", 84, 80);
+        float stretch = drop[1] - drop[0];
+        result("glass-motion", most > 1.02f && Math.abs(last - 1) < 0.02f && stretch > 82 && drop[2] > 0,
+                String.format("press swelled to %.3f and settled at %.3f; the moving highlight stretched to %.1f px (80 at rest)", most, last, stretch));
+    }
+
     private static final String BACKUP = "Selftest backup";
 
     private static void restoreSetup() {
@@ -389,7 +407,7 @@ final class SelfTest {
 
     private int moduleFailures;
 
-    /** -Dcorvid.selftest.only=a-b,c-d: after the world is made, only those steps and the closing ones run (a test of minutes). */
+    /** -Dcorvid.selftest.only=a-b,c-d: only the world's setup, those steps and Save and Quit run (a test of a minute or two). */
     private static final int[][] ONLY = only(System.getProperty("corvid.selftest.only"));
 
     private static int[][] only(String spec) {
@@ -456,8 +474,8 @@ final class SelfTest {
 
     private boolean run(int step) throws Exception {
         boolean chosen = false;
-        if (ONLY != null && step >= 102 && step < 3296) {
-            int next = 3296;
+        if (ONLY != null && step != 1 && step < 3360) {
+            int next = 3360;
             for (int[] r : ONLY) {
                 if (step >= r[0] && step <= r[1]) {
                     chosen = true;
@@ -647,10 +665,13 @@ final class SelfTest {
                 result("themed-buttons", corvid.theme.ThemedButtons.drawn > 0 && Failures.count == 0,
                         corvid.theme.ThemedButtons.drawn + " Minecraft buttons drawn in the theme");
                 result("loading-screen", corvid.theme.LoadingScreen.frames > 5, corvid.theme.LoadingScreen.frames + " frames of Corvid's loading screen drawn while the game loaded");
-                result("background-fade", corvid.feature.Animations.faded > 0, "the pause menu's dimming faded in over "
-                        + corvid.feature.Animations.faded + " frames");
+                if (ONLY == null || corvid.feature.Animations.faded > 0) {
+                    result("background-fade", corvid.feature.Animations.faded > 0, "the pause menu's dimming faded in over "
+                            + corvid.feature.Animations.faded + " frames");
+                }
                 glassWas = Modules.theme.liquidGlass.on();
                 Modules.theme.liquidGlass.set(1);
+                glassMotion();
                 mc.displayGuiScreen(new net.minecraft.client.gui.GuiIngameMenu());
                 break;
             case 77:

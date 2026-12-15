@@ -326,8 +326,8 @@ public class OptionsScreen extends GuiScreen {
             Draw.centered("Overview", 12 + SIDE / 2, HEADER + 2, Draw.WEAK);
         }
         if (selected >= 0) {
-            int sy = Math.round(Draw.glide(profiles ? "options-profiles-side" : "options-side", sideY(selected), 0.5f));
-            Render.box(12, sy, 12 + SIDE, sy + 16, accent, Render.mix(accent, 0xFF000000, 0.25f), true);
+            float[] drop = Draw.droplet(profiles ? "options-profiles-side" : "options-side", sideY(selected), 16);
+            Draw.highlight(12 + drop[2], drop[0], 12 + SIDE - drop[2], drop[1]);
         }
         for (int i = 0; i < side.length; i++) {
             int y = sideY(i);

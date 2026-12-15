@@ -165,8 +165,8 @@ public class MenuScreen extends GuiScreen {
         int hoveredTab = tabAt(mouseX, mouseY);
         int selectedTab = search.getText().isEmpty() ? java.util.Arrays.asList(TABS).indexOf(tab) : -1;
         if (selectedTab >= 0) {
-            int sy = Math.round(Draw.glide("menu-tab", tabY(selectedTab), 0.5f));
-            Render.box(12, sy, 12 + Header.SIDE, sy + 16, accent, Render.mix(accent, 0xFF000000, 0.25f), true);
+            float[] drop = Draw.droplet("menu-tab", tabY(selectedTab), 16);
+            Draw.highlight(12 + drop[2], drop[0], 12 + Header.SIDE - drop[2], drop[1]);
         }
         for (int i = 0; i < TABS.length; i++) {
             int y = tabY(i);

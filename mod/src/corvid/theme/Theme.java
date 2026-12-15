@@ -116,6 +116,8 @@ public final class Theme extends Module {
      * below, tinted a little by the accent. `lit` (0 to 1) brightens it, for hover.
      */
     public void glass(int x1, int y1, int x2, int y2, float lit) {
+        // A soft shadow under the pane, deeper when it is lifted.
+        Render.glow(x1, y1 + 1, x2, y2 + 1, 0xFF000000, 3, 0.10f + 0.08f * lit);
         Render.box(x1, y1, x2, y2, Render.withAlpha(0xFFFFFF, Math.round(0x2C + 0x18 * lit)),
                 Render.withAlpha(0xFFFFFF, Math.round(0x10 + 0x10 * lit)), true);
         glassLight(x1, y1, x2, y2, lit);
@@ -130,13 +132,47 @@ public final class Theme extends Module {
         glassLight(Math.round(x1), Math.round(y1), Math.round(x2), Math.round(y2), 0);
     }
 
+    /**
+     * 0 to 1 while a pane materializes (ThemedButtons sets it as buttons appear): Apple's glass does not just fade in,
+     * its light does, so the rims grow out from the middle.
+     */
+    public static float materialize = 1;
+
     private void glassLight(int x1, int y1, int x2, int y2, float lit) {
         int accent = accent();
         int h = Math.max(2, (y2 - y1) * 2 / 5);
         Render.gradient(x1 + 2, y1 + 1, x2 - 2, y1 + h, Render.withAlpha(0xFFFFFF, Math.round(0x30 + 0x18 * lit)), 0x00FFFFFF);
-        Render.outline(x1, y1, x2, y2, Render.alpha(Render.mix(0xFFFFFFFF, accent, 0.25f), 0.35f + 0.35f * lit), true);
-        Render.rect(x1 + 3, y1, x2 - 3, y1 + 1, Render.withAlpha(0xFFFFFF, Math.round(0x90 + 0x50 * lit)));
-        Render.rect(x1 + 3, y2 - 1, x2 - 3, y2, 0x30FFFFFF);
+        Render.outline(x1, y1, x2, y2, Render.alpha(Render.mix(0xFFFFFFFF, accent, 0.25f), (0.35f + 0.35f * lit) * materialize), true);
+        // Lensing: the sides of a thick pane catch light, brightest near the top.
+        Render.gradient(x1, y1 + 2, x1 + 1, y2 - 2, 0x40FFFFFF, 0x08FFFFFF);
+        Render.gradient(x2 - 1, y1 + 2, x2, y2 - 2, 0x40FFFFFF, 0x08FFFFFF);
+        float cx = (x1 + x2) / 2f, half = (x2 - x1 - 6) / 2f * materialize;
+        int rim = Render.withAlpha(0xFFFFFF, Math.round(0x90 + 0x50 * lit));
+        Render.rect(Math.round(cx - half), y1, Math.round(cx + half), y1 + 1, rim);
+        Render.rect(Math.round(cx - half), y2 - 1, Math.round(cx + half), y2, 0x30FFFFFF);
+        if (lit > 0.01f) {
+            pointerLight(x1, y1, x2, y2, lit);
+        }
+    }
+
+    /**
+     * Glass under the mouse lights up from within, where the pointer is (Apple's glow from the fingertip), and the
+     * top rim's highlight gathers above it.
+     */
+    private void pointerLight(int x1, int y1, int x2, int y2, float lit) {
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getMinecraft();
+        net.minecraft.client.gui.ScaledResolution sr = new net.minecraft.client.gui.ScaledResolution(mc);
+        float mx = org.lwjgl.input.Mouse.getX() * sr.getScaledWidth() / (float) mc.displayWidth;
+        float my = sr.getScaledHeight() - org.lwjgl.input.Mouse.getY() * sr.getScaledHeight() / (float) mc.displayHeight - 1;
+        float ry = (y2 - y1) / 2f - 1, rx = Math.min((x2 - x1) / 2f - 2, ry * 2.5f);
+        if (rx <= 1 || ry <= 1) {
+            return;
+        }
+        float cx = Math.max(x1 + rx + 1, Math.min(x2 - rx - 1, mx)), cy = Math.max(y1 + ry + 1, Math.min(y2 - ry - 1, my));
+        Render.radial(cx, cy, rx, ry, Render.withAlpha(0xFFFFFF, Math.round(0x38 * lit)), 0x00FFFFFF);
+        float sx = Math.max(x1 + 3, Math.min(x2 - 3, mx)), spread = Math.min(24, (x2 - x1) / 3f);
+        Render.gradientH(Math.round(Math.max(x1 + 3, sx - spread)), y1, Math.round(sx), y1 + 1, 0x00FFFFFF, Render.withAlpha(0xFFFFFF, Math.round(0xFF * lit)));
+        Render.gradientH(Math.round(sx), y1, Math.round(Math.min(x2 - 3, sx + spread)), y1 + 1, Render.withAlpha(0xFFFFFF, Math.round(0xFF * lit)), 0x00FFFFFF);
     }
 
     /** Whether plain Minecraft buttons are drawn in the theme. */

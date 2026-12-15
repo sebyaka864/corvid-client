@@ -256,6 +256,24 @@ public final class Render {
         GlStateManager.enableTexture2D();
     }
 
+    /** A round light: `center` in the middle fading to `edge` at the rim of an ellipse. */
+    public static void radial(float cx, float cy, float rx, float ry, int center, int edge) {
+        GlStateManager.disableTexture2D();
+        GlStateManager.enableBlend();
+        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+        Tessellator tessellator = Tessellator.getInstance();
+        WorldRenderer w = tessellator.getWorldRenderer();
+        w.begin(6, DefaultVertexFormats.POSITION_COLOR);
+        w.pos(cx, cy, 0).color(center >> 16 & 0xFF, center >> 8 & 0xFF, center & 0xFF, faded(center)).endVertex();
+        for (int i = 0; i <= 24; i++) {
+            double a = -Math.PI * 2 * i / 24;
+            w.pos(cx + Math.cos(a) * rx, cy + Math.sin(a) * ry, 0).color(edge >> 16 & 0xFF, edge >> 8 & 0xFF, edge & 0xFF, faded(edge)).endVertex();
+        }
+        tessellator.draw();
+        GlStateManager.disableBlend();
+        GlStateManager.enableTexture2D();
+    }
+
     /** A box filled with a vertical gradient; `rounded` cuts its corners. */
     public static void box(int x1, int y1, int x2, int y2, int top, int bottom, boolean rounded) {
         if (!rounded) {

@@ -55,7 +55,7 @@ public final class Draw {
     private static final Map<Object, Motion> NAMED = new java.util.HashMap<>();
 
     private static final class Motion {
-        float value;
+        float value, velocity;
         long time;
     }
 
@@ -69,6 +69,11 @@ public final class Draw {
 
     /** Any value following `target` smoothly for `key` (a highlight's place, a slider's fill); `snap` is how close counts as there. */
     public static float glide(Object key, float target, float snap) {
+        return glide(key, target, snap, 1);
+    }
+
+    /** As glide, `speed` times as quick. */
+    public static float glide(Object key, float target, float snap, float speed) {
         if (key == null || !Modules.theme.menuAnimations.on()) {
             return target;
         }
@@ -85,11 +90,66 @@ public final class Draw {
         }
         float dt = Math.max(0, Math.min(100, now - m.time)) / 1000f * (float) Modules.theme.menuSpeed.get();
         m.time = now;
-        m.value += (target - m.value) * (1 - (float) Math.exp(-dt * 16));
+        m.value += (target - m.value) * (1 - (float) Math.exp(-dt * 16 * speed));
         if (Math.abs(target - m.value) < snap) {
             m.value = target;
         }
         return m.value;
+    }
+
+    /**
+     * A gel spring towards `target` for `key`: it overshoots a little and wobbles back, as Liquid Glass flexes when
+     * pressed and let go.
+     */
+    public static float spring(Object key, float target) {
+        if (key == null || !Modules.theme.menuAnimations.on()) {
+            return target;
+        }
+        long now = System.currentTimeMillis();
+        Motion m = MOTION.get(key);
+        if (m == null) {
+            m = new Motion();
+            m.value = target;
+            m.time = now;
+            MOTION.put(key, m);
+            return target;
+        }
+        float dt = Math.max(0, Math.min(100, now - m.time)) / 1000f * (float) Modules.theme.menuSpeed.get();
+        m.time = now;
+        for (int i = 0; i < 8; i++) {
+            float h = dt / 8;
+            m.velocity += ((target - m.value) * 420 - m.velocity * 20) * h;
+            m.value += m.velocity * h;
+        }
+        if (Math.abs(target - m.value) < 0.001f && Math.abs(m.velocity) < 0.01f) {
+            m.value = target;
+            m.velocity = 0;
+        }
+        return m.value;
+    }
+
+    /**
+     * A highlight moving like a drop of liquid from one place to another: its front runs ahead and its back follows,
+     * so it stretches on the way and draws together when it lands. Returns its start, its end and how much to thin it
+     * across (0 at rest).
+     */
+    public static float[] droplet(String key, float start, float length) {
+        Motion back = NAMED.get(key + "-a");
+        boolean forward = back == null || start >= back.value;
+        float a = glide(key + "-a", start, 0.5f, forward ? 0.65f : 1.7f);
+        float b = glide(key + "-b", start + length, 0.5f, forward ? 1.7f : 0.65f);
+        float squeeze = Math.min(3, Math.max(0, (b - a - length) / length * 8));
+        return new float[] {a, b, squeeze};
+    }
+
+    /** A selected item's highlight: the accent, or a tinted drop of glass in Liquid Glass. */
+    public static void highlight(float x1, float y1, float x2, float y2) {
+        int accent = accent();
+        if (Modules.theme.glass()) {
+            Modules.theme.glassTinted(x1, y1, x2, y2, Render.withAlpha(accent, 0xA0));
+            return;
+        }
+        Render.box(Math.round(x1), Math.round(y1), Math.round(x2), Math.round(y2), accent, Render.mix(accent, 0xFF000000, 0.25f), true);
     }
 
     /** An on/off pill in the accent colour; with a key, its knob slides and its colour fades. */

@@ -49,20 +49,24 @@ public final class ThemedButtons {
             boolean hover = mouseX >= button.xPosition && mouseY >= button.yPosition
                     && mouseX < button.xPosition + width && mouseY < button.yPosition + height;
             float in = appear(mc, button);
-            // Pressed, the button sinks a little, as on iOS.
-            float press = corvid.gui.Draw.motion(PRESS_KEYS.computeIfAbsent(button, b -> new Object()),
-                    hover && button.enabled && org.lwjgl.input.Mouse.isButtonDown(0));
-            float size = 1 - 0.04f * press, cx = button.xPosition + width / 2f, cy = button.yPosition + height / 2f;
+            boolean down = hover && button.enabled && org.lwjgl.input.Mouse.isButtonDown(0);
+            Object pressKey = PRESS_KEYS.computeIfAbsent(button, b -> new Object());
+            // Pressed, a button sinks a little, as on iOS; Liquid Glass instead swells like gel and wobbles back.
+            float size = Modules.theme.glass() ? 1 + 0.06f * corvid.gui.Draw.spring(pressKey, down ? 1 : 0)
+                    : 1 - 0.04f * corvid.gui.Draw.motion(pressKey, down);
+            float cx = button.xPosition + width / 2f, cy = button.yPosition + height / 2f;
             GlStateManager.pushMatrix();
             GlStateManager.translate(cx, cy + (1 - in) * 4, 0);
             GlStateManager.scale(size, size, 1);
             GlStateManager.translate(-cx, -cy, 0);
             // From partly there, not from nothing: the screen never looks empty.
             corvid.Render.fade = 0.35f + 0.65f * in;
+            Theme.materialize = in;
             try {
                 drawThemed(mc, button, slider, language, hover, mouseX, mouseY, width, height);
             } finally {
                 corvid.Render.fade = 1;
+                Theme.materialize = 1;
                 GlStateManager.popMatrix();
             }
             drawn++;
