@@ -46,6 +46,11 @@ final class Window {
                 Render.alpha(world ? 0xB0000000 : 0x90000000, in));
         GlStateManager.pushMatrix();
         GlStateManager.translate(x, y, 0);
+        // The window opens as an iOS sheet: from 96% to full size about its middle, as it fades in.
+        float size = 0.96f + 0.04f * in;
+        GlStateManager.translate(screen.width / 2f, screen.height / 2f, 0);
+        GlStateManager.scale(size, size, 1);
+        GlStateManager.translate(-screen.width / 2f, -screen.height / 2f, 0);
         if (corvid.Modules.theme.glass()) {
             // Glass over the blur, kept darker than a button so text stays easy to read.
             Render.box(0, 0, screen.width, screen.height, Render.withAlpha(0x1A1A22, a * 0x90 / 255), Render.withAlpha(0x101016, a * 0xA8 / 255), true);
@@ -55,6 +60,7 @@ final class Window {
             Render.fade = was;
             return;
         }
+        a = Math.round((0.5f + 0.5f * in) * 255);
         Render.box(0, 0, screen.width, screen.height, Render.withAlpha(0x16161C, a * 0xD0 / 255),
                 Render.withAlpha(0x0E0E12, a * 0xE0 / 255), true);
         Render.outline(0, 0, screen.width, screen.height, Render.withAlpha(0xFFFFFF, a * 0x30 / 255), true);

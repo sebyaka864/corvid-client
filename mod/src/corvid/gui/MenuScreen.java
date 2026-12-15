@@ -30,7 +30,8 @@ public class MenuScreen extends GuiScreen {
     private static String tab = "All";
     private final GuiScreen parent;
     private final long opened = System.currentTimeMillis();
-    private long tabChanged = opened;
+    private long tabChanged = opened, tipAt;
+    private int tipFor = -1;
     private GuiTextField search;
     private List<Module> shown = new ArrayList<Module>();
     private int scroll, view, columns, cardW;
@@ -142,7 +143,7 @@ public class MenuScreen extends GuiScreen {
             drawDefaultBackground();
             window.inner(this);
         }
-        window.begin(this, mc.theWorld != null, 1);
+        window.begin(this, mc.theWorld != null, Draw.ease(opened, 260));
         try {
             drawWindow(mouseX - window.x, mouseY - window.y, partialTicks);
         } finally {
@@ -207,11 +208,20 @@ public class MenuScreen extends GuiScreen {
             int by = Header.TOP + (track - bar) * view / maxScroll();
             Render.box(width - 8, by, width - 5, by + bar, accent, accent, true);
         }
+        if (hovered != tipFor) {
+            tipFor = hovered;
+            tipAt = System.currentTimeMillis();
+        }
         if (hovered >= 0) {
+            // The description fades in after the mouse rests a moment, as macOS tooltips do.
+            float tip = Draw.ease(tipAt + 150, 180);
             String d = shown.get(hovered).description;
-            int w = Math.min(Draw.width(d), width / 2), tx = Math.min(mouseX + 8, width - w - 10), ty = mouseY + 12;
-            Render.box(tx - 3, ty - 3, tx + w + 3, ty + 11, 0xF0101014, 0xF0101014, true);
-            Draw.text(Draw.fit(d, w), tx, ty, Draw.TEXT);
+            int w = Math.min(Draw.width(d), width / 2), tx = Math.min(mouseX + 8, width - w - 10), ty = mouseY + 12 + Math.round((1 - tip) * 3);
+            if (tip > 0.02f) {
+                Render.box(tx - 3, ty - 3, tx + w + 3, ty + 11, Render.alpha(0xF0101014, tip), Render.alpha(0xF0101014, tip), true);
+                GlStateManager.enableBlend();
+                Draw.text(Draw.fit(d, w), tx, ty, Render.withAlpha(Draw.TEXT, Math.max(5, Math.round(tip * 255))));
+            }
         }
         GlStateManager.popMatrix();
     }

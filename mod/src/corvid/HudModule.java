@@ -89,6 +89,10 @@ public abstract class HudModule extends Module {
 
     /** This module's background and border over 0, 0 to w, h, as far as it has them. */
     public void background(int w, int h) {
+        if (background.on() && Modules.theme.glass()) {
+            Modules.theme.glassTinted(0, 0, w, h, backgroundArgb());
+            return;
+        }
         box(0, 0, w, h, background.on() ? backgroundArgb() : 0);
     }
 

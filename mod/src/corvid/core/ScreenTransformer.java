@@ -103,6 +103,10 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (transformedName.equals("net.minecraft.server.integrated.IntegratedServer")) {
             bytes = serverStop(bytes);
         }
+        if (transformedName.equals("net.minecraftforge.fml.common.ProgressManager")
+                || transformedName.equals("net.minecraftforge.fml.common.ProgressManager$ProgressBar")) {
+            bytes = loadingSteps(bytes);
+        }
         if (transformedName.equals("net.minecraft.client.entity.AbstractClientPlayer")) {
             bytes = playerInfoTick(bytes);
         }
@@ -1573,6 +1577,38 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         }
     }
 
+    /** ProgressManager's push, pop and step: each draws a frame of Corvid's loading screen as it returns. */
+    private static byte[] loadingSteps(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, 0);
+            int changes = 0;
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                boolean hooked = m.name.equals("push") && m.desc.endsWith("Z)Lnet/minecraftforge/fml/common/ProgressManager$ProgressBar;")
+                        || m.name.equals("pop") || m.name.equals("step") && m.desc.equals("(Ljava/lang/String;)V");
+                if (!hooked) {
+                    continue;
+                }
+                for (AbstractInsnNode insn : m.instructions.toArray()) {
+                    if (insn.getOpcode() == RETURN || insn.getOpcode() == ARETURN) {
+                        m.instructions.insertBefore(insn, new MethodInsnNode(INVOKESTATIC, "corvid/theme/LoadingScreen", "update", "()V", false));
+                        changes++;
+                    }
+                }
+            }
+            if (changes == 0) {
+                return bytes;
+            }
+            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            node.accept(writer);
+            return writer.toByteArray();
+        } catch (Throwable t) {
+            System.out.println("[corvid] loading screen steps left out: " + t);
+            return bytes;
+        }
+    }
+
     /** IntegratedServer.initiateShutdown: its wait for the server thread goes through ServerStop.await, which gives up once that thread is gone. */
     private static byte[] serverStop(byte[] bytes) {
         try {
@@ -1874,6 +1910,11 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                         }
                     }
                 } else if (m.name.equals("func_180510_a") && self.equals("net/minecraft/client/Minecraft")) {
+                    // Corvid's loading screen draws the first frame instead (theme/LoadingScreen).
+                    InsnList first = new InsnList();
+                    first.add(new MethodInsnNode(INVOKESTATIC, "corvid/theme/LoadingScreen", "first", "()V", false));
+                    first.add(new InsnNode(RETURN));
+                    m.instructions.insert(first);
                     // modern189's dark Mojang screen turns black into white: Corvid's picture is read as it is drawn.
                     // OptiFine swaps any dynamic texture named "logo" for mojang.png: Corvid's goes by another name.
                     for (AbstractInsnNode insn : m.instructions.toArray()) {

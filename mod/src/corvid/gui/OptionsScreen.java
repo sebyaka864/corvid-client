@@ -304,7 +304,7 @@ public class OptionsScreen extends GuiScreen {
             drawDefaultBackground();
             window.inner(this);
         }
-        window.begin(this, mc.theWorld != null, 1);
+        window.begin(this, mc.theWorld != null, Draw.ease(opened, 260));
         try {
             drawWindow(mouseX - window.x, mouseY - window.y, partialTicks);
         } finally {
@@ -461,12 +461,18 @@ public class OptionsScreen extends GuiScreen {
             GlStateManager.color(1, 1, 1, 1);
             mc.getTextureManager().bindTexture(corvid.theme.Tint.of(EMBLEM));
             Gui.drawModalRectWithCustomSizedTexture(x + CARD_W / 2 - 14, y + 17, 0, 0, 28, 28, 28, 28);
-            String[] actions = {"Load", "Copy", "Share", "Delete"};
-            for (int k = 0; k < 4; k++) {
-                int ax = x + 2 + k * 24, ay = y + CARD_H - 16;
-                boolean on = mouseX >= ax && mouseX < ax + 24 && mouseY >= ay && mouseY < ay + 12;
-                Draw.small(actions[k], ax + (24 - (int) (Draw.width(actions[k]) * 0.75f)) / 2, ay + 3,
+            String[] actions = {"Load", "Copy", "Share"};
+            for (int k = 0; k < 3; k++) {
+                int ax = x + 4 + k * 31, ay = y + CARD_H - 16;
+                boolean on = mouseX >= ax && mouseX < ax + 30 && mouseY >= ay && mouseY < ay + 12;
+                Draw.small(actions[k], ax + (30 - (int) (Draw.width(actions[k]) * 0.75f)) / 2, ay + 3,
                         on ? accent : Draw.WEAK);
+            }
+            // Delete stays apart from the rest, in the corner, red when the mouse is on it.
+            boolean del = mouseX >= x + CARD_W - 13 && mouseX < x + CARD_W - 2 && mouseY >= y + 2 && mouseY < y + 13;
+            if (hover || del) {
+                Render.box(x + CARD_W - 13, y + 2, x + CARD_W - 2, y + 13, del ? 0xC0E5263C : 0x40FFFFFF, del ? 0xC0B81C30 : 0x40FFFFFF, true);
+                Draw.centered("×", x + CARD_W - 7, y + 3, del ? 0xFFFFFFFF : Draw.WEAK);
             }
         }
     }
@@ -696,11 +702,12 @@ public class OptionsScreen extends GuiScreen {
     private void profileClicked(int mouseX, int mouseY) {
         for (int i = 0; i < saved.size(); i++) {
             int x = cardX(i), y = cardY(i), ay = y + CARD_H - 16;
-            if (mouseY < ay || mouseY >= ay + 12 || mouseX < x + 2 || mouseX >= x + 98) {
+            boolean del = mouseX >= x + CARD_W - 13 && mouseX < x + CARD_W - 2 && mouseY >= y + 2 && mouseY < y + 13;
+            if (!del && (mouseY < ay || mouseY >= ay + 12 || mouseX < x + 4 || mouseX >= x + 97)) {
                 continue;
             }
             String p = saved.get(i);
-            int k = (mouseX - x - 2) / 24;
+            int k = del ? 3 : (mouseX - x - 4) / 31;
             if (k == 2) {
                 corvid.feature.ProfileMarket.share(p, msg -> Toasts.show("Marketplace", msg));
                 click();

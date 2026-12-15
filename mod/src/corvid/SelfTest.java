@@ -103,6 +103,8 @@ final class SelfTest {
                 if (ticks == 60) {
                     ticks = 0;
                     started = true;
+                    // The run switches modules off and on; the setup it started with is put back when it ends.
+                    Config.saveProfile(BACKUP);
                     delete(new File(mc.mcDataDir, "saves/" + WORLD));
                     mc.launchIntegratedServer(WORLD, WORLD, new WorldSettings(189L, WorldSettings.GameType.CREATIVE,
                             false, false, WorldType.FLAT));
@@ -114,13 +116,25 @@ final class SelfTest {
             }
             if (run(++step)) {
                 FMLCommonHandler.instance().bus().unregister(this);
+                restoreSetup();
                 mc.shutdown();
             }
         } catch (Throwable t) {
             FMLCommonHandler.instance().bus().unregister(this);
             result("selftest", false, t.toString());
             t.printStackTrace();
+            restoreSetup();
             mc.shutdown();
+        }
+    }
+
+    private static final String BACKUP = "Selftest backup";
+
+    private static void restoreSetup() {
+        if (Config.profiles().contains(BACKUP)) {
+            Config.loadProfile(BACKUP);
+            Config.deleteProfile(BACKUP);
+            Config.active = null;
         }
     }
 
@@ -632,6 +646,7 @@ final class SelfTest {
                 screenshot("corvid-buttons.png");
                 result("themed-buttons", corvid.theme.ThemedButtons.drawn > 0 && Failures.count == 0,
                         corvid.theme.ThemedButtons.drawn + " Minecraft buttons drawn in the theme");
+                result("loading-screen", corvid.theme.LoadingScreen.frames > 5, corvid.theme.LoadingScreen.frames + " frames of Corvid's loading screen drawn while the game loaded");
                 result("background-fade", corvid.feature.Animations.faded > 0, "the pause menu's dimming faded in over "
                         + corvid.feature.Animations.faded + " frames");
                 glassWas = Modules.theme.liquidGlass.on();

@@ -256,6 +256,10 @@ public final class TabList extends Module {
 
     /** The background and border of one part of the list (header, players, footer). */
     private void panel(int x1, int y1, int x2, int y2) {
+        if (Modules.theme.glass()) {
+            Modules.theme.glassTinted(x1, y1, x2, y2, background.color());
+            return;
+        }
         float r = rounded.on() ? 3 : 0;
         if (r > 0) {
             Render.roundRect(x1, y1, x2, y2, r, background.color());

@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.10.98
+
+### Loading screen
+- **Corvid's own loading screen** replaces the still, off-centre picture shown while the game starts: the crow and the wordmark in the middle with a soft red light behind, a thin bar with how far loading is (a light runs along it), and what is loading now. Each of Forge's loading steps draws a new frame on the game's own thread (no second thread, so none of the crashes Forge's own screen can have on some drivers), and the window keeps answering.
+
+### Liquid Glass
+- Also on the HUD's backgrounds, the tab list and the chat (with your background colour as the glass's tint, so text stays readable), and on the switches: a clear track filling with the accent and a white pill lit from above.
+
+### Animations
+- Corvid's windows open like an iOS sheet: from 96% to full size as they fade in.
+- The mods menu's descriptions fade in after the mouse rests a moment.
+
+### Profiles
+- Delete moved to an × in the card's corner, away from Share; Load, Copy and Share have more room.
+
+### Self-test
+- The run puts back the setup it started with when it ends (it switches every module off along the way).
+- `loading-screen` counts its frames and keeps one as `corvid-loading.png`.
+
 ## 0.10.97
 
 ### Profiles

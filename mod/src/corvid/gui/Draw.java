@@ -103,6 +103,15 @@ public final class Draw {
         if (t > 0 && Modules.theme.enabled() && Modules.theme.glow.on()) {
             Render.glow(x, y, x + 20, y + 10, accent, 2, 0.35f * t * Modules.theme.pulse());
         }
+        if (Modules.theme.glass()) {
+            // Glass switch: a clear track that fills with the accent, and a white pill lit from above.
+            Render.box(x, y, x + 20, y + 10, Render.mix(0x30FFFFFF, Render.alpha(accent, 0.8f), t), Render.mix(0x18FFFFFF, Render.alpha(accent, 0.6f), t), true);
+            Render.outline(x, y, x + 20, y + 10, 0x50FFFFFF, true);
+            float k = x + 1 + 10 * t, g = 2f * (float) Math.sin(Math.PI * t);
+            Render.roundRect(k - g / 2, y + 1, k + 8 + g / 2, y + 9, 4, 0xF8FFFFFF);
+            Render.roundRect(k - g / 2 + 1, y + 1.5f, k + 7 + g / 2, y + 4, 2, 0x60FFFFFF);
+            return;
+        }
         int top = Render.mix(OFF, accent, t), bottom = Render.mix(0xFF3A3A40, Render.mix(accent, 0xFF000000, 0.3f), t);
         Render.box(x, y, x + 20, y + 10, top, bottom, true);
         float knob = x + 1 + 10 * t, grow = 1.5f * (float) Math.sin(Math.PI * t);

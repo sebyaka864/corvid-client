@@ -116,9 +116,22 @@ public final class Theme extends Module {
      * below, tinted a little by the accent. `lit` (0 to 1) brightens it, for hover.
      */
     public void glass(int x1, int y1, int x2, int y2, float lit) {
-        int accent = accent();
         Render.box(x1, y1, x2, y2, Render.withAlpha(0xFFFFFF, Math.round(0x2C + 0x18 * lit)),
                 Render.withAlpha(0xFFFFFF, Math.round(0x10 + 0x10 * lit)), true);
+        glassLight(x1, y1, x2, y2, lit);
+    }
+
+    /**
+     * Glass over the game itself (HUD, tab list, chat), where nothing behind is blurred: the body is `tint` (your
+     * background colour, so text stays readable), with the same light as glass().
+     */
+    public void glassTinted(float x1, float y1, float x2, float y2, int tint) {
+        Render.roundRect(x1, y1, x2, y2, 3, Render.mix(tint, Render.withAlpha(0xFFFFFF, tint >>> 24), 0.12f));
+        glassLight(Math.round(x1), Math.round(y1), Math.round(x2), Math.round(y2), 0);
+    }
+
+    private void glassLight(int x1, int y1, int x2, int y2, float lit) {
+        int accent = accent();
         int h = Math.max(2, (y2 - y1) * 2 / 5);
         Render.gradient(x1 + 2, y1 + 1, x2 - 2, y1 + h, Render.withAlpha(0xFFFFFF, Math.round(0x30 + 0x18 * lit)), 0x00FFFFFF);
         Render.outline(x1, y1, x2, y2, Render.alpha(Render.mix(0xFFFFFFFF, accent, 0.25f), 0.35f + 0.35f * lit), true);
