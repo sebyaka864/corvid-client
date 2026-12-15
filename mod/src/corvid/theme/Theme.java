@@ -22,6 +22,7 @@ public final class Theme extends Module {
     public final Setting speed = add(Setting.number("speed", "Animation speed", 1, 0.25, 3, 0.25));
     public final Setting rounded = add(Setting.bool("rounded", "Rounded corners", true));
     public final Setting liquidGlass = add(Setting.bool("liquidglass", "Liquid Glass", false));
+    public final Setting glassStyle = add(Setting.choice("glassstyle", "Glass style", 0, "Regular", "Clear", "Tinted"));
     public final Setting panelOpacity = add(Setting.number("panelopacity", "Panel opacity (%)", 94, 10, 100, 2));
     public final Setting buttonOpacity = add(Setting.number("buttonopacity", "Button and slider opacity (%)", 94, 10, 100, 2));
     public final Setting buttons = add(Setting.bool("buttons", "Theme buttons and sliders", true));
@@ -118,8 +119,15 @@ public final class Theme extends Module {
     public void glass(int x1, int y1, int x2, int y2, float lit) {
         // A soft shadow under the pane, deeper when it is lifted.
         Render.glow(x1, y1 + 1, x2, y2 + 1, 0xFF000000, 3, 0.10f + 0.08f * lit);
-        Render.box(x1, y1, x2, y2, Render.withAlpha(0xFFFFFF, Math.round(0x2C + 0x18 * lit)),
-                Render.withAlpha(0xFFFFFF, Math.round(0x10 + 0x10 * lit)), true);
+        // Apple's variants: Regular frosts a little, Clear lets nearly everything through, Tinted is coloured glass.
+        int style = glassStyle.index();
+        int top = style == 1 ? Render.withAlpha(0xFFFFFF, Math.round(0x10 + 0x14 * lit))
+                : style == 2 ? Render.withAlpha(Render.mix(0xFFFFFFFF, accent(), 0.55f), Math.round(0x48 + 0x20 * lit))
+                : Render.withAlpha(0xFFFFFF, Math.round(0x2C + 0x18 * lit));
+        int bottom = style == 1 ? Render.withAlpha(0xFFFFFF, Math.round(0x04 + 0x0C * lit))
+                : style == 2 ? Render.withAlpha(accent(), Math.round(0x30 + 0x18 * lit))
+                : Render.withAlpha(0xFFFFFF, Math.round(0x10 + 0x10 * lit));
+        Render.box(x1, y1, x2, y2, top, bottom, true);
         glassLight(x1, y1, x2, y2, lit);
     }
 

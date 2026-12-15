@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.5
+
+### Liquid Glass
+- **Glass style** (Theme settings), Apple's variants: **Regular** (a little frosted, as before), **Clear** (lets nearly everything through) and **Tinted** (coloured glass in your accent).
+- **Boss bar:** a glass capsule around it.
+
 ## 0.11.4
 
 ### Liquid Glass

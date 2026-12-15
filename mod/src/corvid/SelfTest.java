@@ -692,6 +692,9 @@ final class SelfTest {
                 glassBoard.setObjectiveInDisplaySlot(1, glassSide);
                 glassBoard.getValueFromObjective("Glass sidebar", glassSide).setScorePoints(3);
                 glassBoard.getValueFromObjective("Second line", glassSide).setScorePoints(2);
+                net.minecraft.entity.boss.BossStatus.bossName = "Glass boss";
+                net.minecraft.entity.boss.BossStatus.healthScale = 0.6f;
+                net.minecraft.entity.boss.BossStatus.statusBarTime = 1000;
                 mc.displayGuiScreen(new net.minecraft.client.gui.GuiIngameMenu());
                 break;
             case 77:
@@ -701,6 +704,7 @@ final class SelfTest {
                 }
                 searchWaits = 0;
                 screenshot("corvid-glass.png");
+                Modules.theme.glassStyle.set(2);
                 mc.displayGuiScreen(new MenuScreen(null));
                 break;
             case 79:
@@ -718,6 +722,8 @@ final class SelfTest {
                 result("glass-cost", glassMs < plainMs + 2, String.format("mods menu drawn in %.2f ms with Liquid Glass, %.2f ms without", glassMs, plainMs));
                 Modules.theme.liquidGlass.set(glassWas ? 1 : 0);
                 mc.theWorld.getScoreboard().setObjectiveInDisplaySlot(1, null);
+                Modules.theme.glassStyle.set(0);
+                net.minecraft.entity.boss.BossStatus.statusBarTime = 0;
                 mc.displayGuiScreen(new SettingsScreen(null, Modules.theme));
                 break;
             case 83:
