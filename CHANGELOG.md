@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.11.3
+
+### Liquid Glass
+- The search box is a glass field that darkens a little while you type in it.
+- Scrollbars are white glass capsules.
+- The chat's input bar gets the glass light and rims.
+
+### Self-test
+- `glass-cost` draws the mods menu 40 times with and without Liquid Glass: 0.80 ms against 0.60 ms a draw.
+
 ## 0.11.2
 
 ### Liquid Glass everywhere in Corvid's windows

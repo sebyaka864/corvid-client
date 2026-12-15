@@ -144,6 +144,10 @@ public final class ChatAnimations extends Module {
                 corvid.Failures.report(this, e);
             }
         }
+        if (corvid.Modules.theme.glass()) {
+            // Liquid Glass's light over Minecraft's dark input bar.
+            corvid.Modules.theme.glassTinted(2, chat.height - 14, chat.width - 2, chat.height - 2, 0);
+        }
         if (pushed) {
             GlStateManager.popMatrix();
             pushed = false;

@@ -146,6 +146,19 @@ final class SelfTest {
                 String.format("press swelled to %.3f and settled at %.3f; the moving highlight stretched to %.1f px (80 at rest)", most, last, stretch));
     }
 
+    /** The open screen drawn `n` times, waiting for the GPU each time: ms a draw. */
+    private double drawMs(int n) {
+        net.minecraft.client.gui.ScaledResolution sr = new net.minecraft.client.gui.ScaledResolution(mc);
+        mc.currentScreen.drawScreen(sr.getScaledWidth() / 2, sr.getScaledHeight() / 2, 0);
+        org.lwjgl.opengl.GL11.glFinish();
+        long start = System.nanoTime();
+        for (int i = 0; i < n; i++) {
+            mc.currentScreen.drawScreen(sr.getScaledWidth() / 2, sr.getScaledHeight() / 2, 0);
+            org.lwjgl.opengl.GL11.glFinish();
+        }
+        return (System.nanoTime() - start) / 1e6 / n;
+    }
+
     private static final String BACKUP = "Selftest backup";
 
     private static void restoreSetup() {
@@ -691,6 +704,11 @@ final class SelfTest {
                 searchWaits = 0;
                 screenshot("corvid-glass-menu.png");
                 result("liquid-glass", Failures.count == 0 && Modules.theme.glass(), "pause menu and mods menu drawn in Liquid Glass");
+                double glassMs = drawMs(40);
+                Modules.theme.liquidGlass.set(0);
+                double plainMs = drawMs(40);
+                Modules.theme.liquidGlass.set(1);
+                result("glass-cost", glassMs < plainMs + 2, String.format("mods menu drawn in %.2f ms with Liquid Glass, %.2f ms without", glassMs, plainMs));
                 Modules.theme.liquidGlass.set(glassWas ? 1 : 0);
                 mc.displayGuiScreen(new SettingsScreen(null, Modules.theme));
                 break;

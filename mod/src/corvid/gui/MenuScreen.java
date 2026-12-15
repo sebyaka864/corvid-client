@@ -220,7 +220,11 @@ public class MenuScreen extends GuiScreen {
         if (maxScroll() > 0) {
             int track = listH(), bar = Math.max(16, track * track / (track + maxScroll()));
             int by = Header.TOP + (track - bar) * view / maxScroll();
-            Render.box(width - 8, by, width - 5, by + bar, accent, accent, true);
+            if (Modules.theme.glass()) {
+                Render.roundRect(width - 8.5f, by, width - 4.5f, by + bar, 2, 0xC8FFFFFF);
+            } else {
+                Render.box(width - 8, by, width - 5, by + bar, accent, accent, true);
+            }
         }
         if (hovered != tipFor) {
             tipFor = hovered;
