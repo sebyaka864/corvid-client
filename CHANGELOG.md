@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.2
+
+### Liquid Glass everywhere in Corvid's windows
+- The header's tabs, the close button and the side buttons (Theme, Edit HUD) are glass panes, lit under the pointer.
+- Profile cards and marketplace rows are glass.
+- **Hotbar:** the selected slot is a drop of tinted glass that stretches as it moves between slots.
+
 ## 0.11.1
 
 ### Liquid Glass

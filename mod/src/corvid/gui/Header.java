@@ -41,16 +41,12 @@ final class Header {
         Draw.text("CORVID CLIENT", 0, 0, Draw.TEXT);
         GlStateManager.popMatrix();
         float close = Draw.motion("header-close", at(width, mouseX, mouseY) == CLOSE);
-        int closeFill = Render.mix(0x30000000, 0x50FFFFFF, close);
-        Render.box(width - 24, 6, width - 8, 22, closeFill, closeFill, true);
-        Render.outline(width - 24, 6, width - 8, 22, 0x60FFFFFF, true);
+        pane(width - 24, 6, width - 8, 22, close);
         Draw.centered("x", width - 16, 10, Draw.TEXT);
         for (int i = 0; i < TABS.length; i++) {
             int x = 12 + i * 84, y = 30;
             float hover = Draw.motion(TABS[i] + "-header", at(width, mouseX, mouseY) == i && i != active);
-            int fill = Render.mix(0x30000000, 0x40FFFFFF, hover);
-            Render.box(x, y, x + 80, y + 16, fill, fill, true);
-            Render.outline(x, y, x + 80, y + 16, 0x50FFFFFF, true);
+            pane(x, y, x + 80, y + 16, hover);
         }
         // The highlight carries over between Mods, Settings and Profiles, so it slides from the page you left.
         float[] drop = Draw.droplet("header-active", 12 + active * 84, 80);
@@ -83,10 +79,20 @@ final class Header {
     static boolean side(int height, int i, String label, int mouseX, int mouseY) {
         int y = height - 26 - i * 22;
         boolean hover = mouseX >= 12 && mouseX < 12 + SIDE && mouseY >= y && mouseY < y + 18;
-        Render.box(12, y, 12 + SIDE, y + 18, hover ? 0x50FFFFFF : 0x40000000, hover ? 0x50FFFFFF : 0x40000000, true);
-        Render.outline(12, y, 12 + SIDE, y + 18, 0x40FFFFFF, true);
+        pane(12, y, 12 + SIDE, y + 18, Draw.motion(label + "-side", hover));
         Draw.centered(label, 12 + SIDE / 2, y + 5, Draw.TEXT);
         return hover;
+    }
+
+    /** A header or side button: a glass pane in Liquid Glass, else a dark box lit by `hover` (0 to 1). */
+    static void pane(int x1, int y1, int x2, int y2, float hover) {
+        if (corvid.Modules.theme.glass()) {
+            corvid.Modules.theme.glass(x1, y1, x2, y2, hover);
+            return;
+        }
+        int fill = Render.mix(0x30000000, 0x50FFFFFF, hover);
+        Render.box(x1, y1, x2, y2, fill, fill, true);
+        Render.outline(x1, y1, x2, y2, 0x50FFFFFF, true);
     }
 
     static boolean sideAt(int height, int i, int mouseX, int mouseY) {

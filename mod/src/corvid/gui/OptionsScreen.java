@@ -451,8 +451,12 @@ public class OptionsScreen extends GuiScreen {
             int x = cardX(i), y = cardY(i);
             boolean hover = mouseX >= x && mouseX < x + CARD_W && mouseY >= y && mouseY < y + CARD_H;
             boolean inUse = saved.get(i).equals(Config.active);
-            Render.box(x, y, x + CARD_W, y + CARD_H, 0x60000000, 0x60000000, true);
-            Render.outline(x, y, x + CARD_W, y + CARD_H, hover || inUse ? accent : Render.alpha(accent, 0.5f), true);
+            if (Modules.theme.glass()) {
+                Modules.theme.glass(x, y, x + CARD_W, y + CARD_H, Draw.motion(saved.get(i) + "-card", hover));
+            } else {
+                Render.box(x, y, x + CARD_W, y + CARD_H, 0x60000000, 0x60000000, true);
+                Render.outline(x, y, x + CARD_W, y + CARD_H, hover || inUse ? accent : Render.alpha(accent, 0.5f), true);
+            }
             Draw.centered(Draw.fit(saved.get(i), CARD_W - 8), x + CARD_W / 2, y + 5, Draw.TEXT);
             if (inUse) {
                 Draw.small("In use", x + CARD_W - 4 - (int) (Draw.width("In use") * 0.75f), y + 17, accent);
@@ -496,8 +500,12 @@ public class OptionsScreen extends GuiScreen {
             corvid.feature.ProfileMarket.Entry e = list.get(i);
             boolean hover = mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + MARKET_ROW - 4 && mouseY >= HEADER + 14;
             float lit = Draw.motion(e, hover);
-            int fill = Render.mix(0x50000000, 0x30FFFFFF, lit);
-            Render.box(x, y, x + w, y + MARKET_ROW - 4, fill, fill, true);
+            if (Modules.theme.glass()) {
+                Modules.theme.glass(x, y, x + w, y + MARKET_ROW - 4, lit);
+            } else {
+                int fill = Render.mix(0x50000000, 0x30FFFFFF, lit);
+                Render.box(x, y, x + w, y + MARKET_ROW - 4, fill, fill, true);
+            }
             Draw.text(Draw.fit(e.name, w - 70), x + 6, y + 3, Draw.TEXT);
             Draw.small("by " + e.author + "  ·  " + age(now - e.time), x + 6, y + 14, Draw.WEAK);
             boolean get = hover && mouseX >= x + w - 46;
