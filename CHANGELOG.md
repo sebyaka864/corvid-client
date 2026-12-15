@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.11.10
+
+### Liquid Glass
+- **Server screens** (Add Server, Edit Server, Direct Connect): text boxes, the preview and the close button are glass; the main action is tinted glass in your accent, the others clear glass.
+- **Title screen:** the account card (your head and name, top right) is glass.
+- **Server search** box in the multiplayer list is glass.
+
+### Self-test
+- In a run with `-Dcorvid.selftest.only`, the game is unpaused before Save and Quit's check (a chosen step could leave a menu open, and the race it checks needs the server running).
+
 ## 0.11.9
 
 ### Friends

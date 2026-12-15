@@ -136,8 +136,12 @@ public final class ServerSearch {
             return;
         }
         int x = menu.width / 2 - 150, accent = Modules.theme.accent();
-        Render.box(x, 31, x + 300, 47, 0x60000000, 0x60000000, true);
-        Render.outline(x, 31, x + 300, 47, field.isFocused() ? accent : 0x50FFFFFF, true);
+        if (Modules.theme.glass()) {
+            Modules.theme.glassTinted(x, 31, x + 300, 47, field.isFocused() ? 0xC0101014 : 0x90101014);
+        } else {
+            Render.box(x, 31, x + 300, 47, 0x60000000, 0x60000000, true);
+            Render.outline(x, 31, x + 300, 47, field.isFocused() ? accent : 0x50FFFFFF, true);
+        }
         if (field.getText().isEmpty() && !field.isFocused()) {
             Minecraft.getMinecraft().fontRendererObj.drawString("Search servers...", x + 5, 35, 0xFF8A8A92);
         }

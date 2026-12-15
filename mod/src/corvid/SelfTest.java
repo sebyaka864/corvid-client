@@ -499,6 +499,10 @@ final class SelfTest {
                 }
             }
             if (!chosen) {
+                if (next == 3360 && mc.currentScreen != null) {
+                    // Save and Quit's race needs the server running, not paused behind a menu a chosen step left open.
+                    mc.displayGuiScreen(null);
+                }
                 this.step = next - 1;
                 return false;
             }
