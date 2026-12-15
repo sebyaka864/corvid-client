@@ -16,9 +16,9 @@ import net.minecraft.entity.Entity;
  * Batched Name Tags: Render.renderLivingLabel draws each name tag (holograms, players' names, the score under them)
  * with its own background and two passes of text, a handful of draw calls and state changes per tag. Here the same
  * quads, turned to face the camera on the CPU, are collected and drawn when RenderGlobal.renderEntities ends: all
- * backgrounds, all see-through text, then all solid text, three draws in all. Only text the Custom Font draws
- * entirely is collected (its letters come through HdFont); anything else, sneaking players' tags (vanilla draws those
- * elsewhere) and shaders stay vanilla.
+ * backgrounds, all see-through text, then all solid text, three draws in all. The letters come from the Custom Font
+ * (through HdFont) or, with it off, from Minecraft's font (through FontBatch) when all of a tag's letters are on one
+ * font picture; anything else, sneaking players' tags (vanilla draws those elsewhere) and shaders stay vanilla.
  */
 public final class NameTags {
     private static final Tessellator BACK = new Tessellator(0x20000), SEE = new Tessellator(0x100000), SOLID = new Tessellator(0x100000);
@@ -38,6 +38,14 @@ public final class NameTags {
     /** Tags in the last batch, for the self-test. */
     public static int lastTags;
     private static int tags;
+    /** The frame's tags come from: 1 the Custom Font, 2 Minecraft's font. */
+    private static int mode;
+    /** While Minecraft's font lays out a tag: its letters come to vanillaQuad instead of being drawn. */
+    static boolean capturing;
+    private static boolean spoiled;
+    private static Quads into;
+    private static Object captureTexture, vanillaTexture;
+    private static final java.util.HashMap<String, Object[]> VANILLA_CACHE = new java.util.HashMap<String, Object[]>();
 
     private NameTags() {
     }
@@ -50,7 +58,7 @@ public final class NameTags {
         }
         String font = HdFont.usable();
         if (font == null) {
-            return false;
+            return vanillaLabel(entity, text, x, y, z, maxDistance, rm);
         }
         long now = System.currentTimeMillis();
         // Cleared now and then too: colours can change with a resource pack, and tags come and go.
@@ -58,6 +66,9 @@ public final class NameTags {
             CACHE.clear();
             cacheFont = font;
             cacheTime = now;
+        }
+        if (collecting && frame == Events.renderFrames && mode != 1) {
+            return false;
         }
         Tag cached = CACHE.get(text);
         if (cached == null && !HdFont.covers(text)) {
@@ -77,21 +88,12 @@ public final class NameTags {
             collecting = true;
             frame = Events.renderFrames;
             tags = 0;
+            mode = 1;
         }
         tags++;
-        // Vanilla's translate, rotate by the view and scale by -1/60 * 1.6, worked out once for the tag's plane.
-        float scale = 0.016666668f * 1.6f;
-        double yaw = Math.toRadians(-rm.playerViewY), pitch = Math.toRadians(rm.playerViewX);
-        ox = x;
-        oy = y + entity.height + 0.5;
-        oz = z;
-        ux = -scale * Math.cos(yaw);
-        uy = 0;
-        uz = scale * Math.sin(yaw);
-        vx = -scale * Math.sin(pitch) * Math.sin(yaw);
-        vy = -scale * Math.cos(pitch);
-        vz = -scale * Math.sin(pitch) * Math.cos(yaw);
+        plane(entity, x, y, z, rm);
         FontRenderer fr = mc.fontRendererObj;
+        double yaw = Math.toRadians(-rm.playerViewY), pitch = Math.toRadians(rm.playerViewX);
         int shift = text.equals("deadmau5") ? -10 : 0;
         int half = cached != null ? cached.half : fr.getStringWidth(text) / 2;
         WorldRenderer back = BACK.getWorldRenderer();
@@ -121,6 +123,176 @@ public final class NameTags {
         }
         GlStateManager.color(1, 1, 1, 1);
         return true;
+    }
+
+    /** Vanilla's translate, rotate by the view and scale by -1/60 * 1.6, worked out once for the tag's plane. */
+    private static void plane(Entity entity, double x, double y, double z, RenderManager rm) {
+        float scale = 0.016666668f * 1.6f;
+        double yaw = Math.toRadians(-rm.playerViewY), pitch = Math.toRadians(rm.playerViewX);
+        ox = x;
+        oy = y + entity.height + 0.5;
+        oz = z;
+        ux = -scale * Math.cos(yaw);
+        uy = 0;
+        uz = scale * Math.sin(yaw);
+        vx = -scale * Math.sin(pitch) * Math.sin(yaw);
+        vy = -scale * Math.cos(pitch);
+        vz = -scale * Math.sin(pitch) * Math.cos(yaw);
+    }
+
+    /**
+     * A tag in Minecraft's font: its two passes are laid out by the font as vanilla would (FontBatch hands each letter's
+     * quad here instead of drawing it), and kept only when every letter came from one font picture, the same for all the
+     * frame's tags; otherwise vanilla draws the tag.
+     */
+    private static boolean vanillaLabel(Entity entity, String text, double x, double y, double z, int maxDistance, RenderManager rm) {
+        FontRenderer fr = mc.fontRendererObj;
+        long now = System.currentTimeMillis();
+        String key = "minecraft:" + fr.getUnicodeFlag();
+        if (!key.equals(cacheFont) || now - cacheTime > 5000 || VANILLA_CACHE.size() > 512) {
+            VANILLA_CACHE.clear();
+            CACHE.clear();
+            cacheFont = key;
+            cacheTime = now;
+        }
+        if (entity.getDistanceSqToEntity(rm.livingPlayer) > maxDistance * maxDistance) {
+            return true;
+        }
+        if (collecting && frame != Events.renderFrames) {
+            stop();
+        }
+        if (collecting && mode != 2) {
+            return false;
+        }
+        if (!collecting) {
+            BACK.getWorldRenderer().begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_COLOR);
+            SEE.getWorldRenderer().begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX_COLOR);
+            SOLID.getWorldRenderer().begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX_COLOR);
+            collecting = true;
+            frame = Events.renderFrames;
+            tags = 0;
+            mode = 2;
+            vanillaTexture = null;
+        }
+        plane(entity, x, y, z, rm);
+        int shift = text.equals("deadmau5") ? -10 : 0;
+        Object[] kept = VANILLA_CACHE.get(text);
+        Quads see, solid;
+        int half;
+        Object texture;
+        if (kept != null) {
+            half = (Integer) kept[0];
+            see = (Quads) kept[1];
+            solid = (Quads) kept[2];
+            texture = kept[3];
+        } else {
+            half = fr.getStringWidth(text) / 2;
+            see = new Quads();
+            solid = new Quads();
+            capturing = true;
+            spoiled = false;
+            captureTexture = null;
+            try {
+                into = see;
+                fr.drawString(text, -half, shift, 553648127);
+                into = solid;
+                fr.drawString(text, -half, shift, -1);
+            } finally {
+                capturing = false;
+                into = null;
+            }
+            if (spoiled) {
+                return false;
+            }
+            texture = captureTexture;
+            if (!obfuscated(text)) {
+                VANILLA_CACHE.put(text, new Object[] {half, see, solid, texture});
+            }
+        }
+        if (texture != null && vanillaTexture != null && texture != vanillaTexture || !see.fits(SEE.getWorldRenderer())
+                || !solid.fits(SOLID.getWorldRenderer())) {
+            return false;
+        }
+        if (texture != null) {
+            vanillaTexture = texture;
+        }
+        tags++;
+        WorldRenderer back = BACK.getWorldRenderer();
+        vertex(back, -half - 1, -1 + shift).color(0, 0, 0, 0.25f).endVertex();
+        vertex(back, -half - 1, 8 + shift).color(0, 0, 0, 0.25f).endVertex();
+        vertex(back, half + 1, 8 + shift).color(0, 0, 0, 0.25f).endVertex();
+        vertex(back, half + 1, -1 + shift).color(0, 0, 0, 0.25f).endVertex();
+        see.emit(SEE.getWorldRenderer());
+        solid.emit(SOLID.getWorldRenderer());
+        GlStateManager.color(1, 1, 1, 1);
+        return true;
+    }
+
+    /** FontBatch, for each letter of a tag being laid out: its quad (corners in drawing order), colour and picture. */
+    static void vanillaQuad(float[] x, float[] y, float[] u, float[] v, int[] order, int argb, Object texture) {
+        if (spoiled) {
+            return;
+        }
+        if (captureTexture == null) {
+            captureTexture = texture;
+        } else if (texture != captureTexture) {
+            spoiled = true;
+            return;
+        }
+        into.add(x, y, u, v, order, argb);
+    }
+
+    /** FontBatch: this tag's text needs something the batch cannot do (another picture, a line, an unknown colour). */
+    static void spoil() {
+        spoiled = true;
+    }
+
+    /** Letters of Minecraft's font in font units on the tag: four corners (a, b, u, v) and a colour each. */
+    private static final class Quads {
+        float[] q = new float[16 * 16];
+        int[] color = new int[16];
+        int count;
+        int[] data;
+
+        void add(float[] x, float[] y, float[] u, float[] v, int[] order, int argb) {
+            if (count == color.length) {
+                q = java.util.Arrays.copyOf(q, q.length * 2);
+                color = java.util.Arrays.copyOf(color, color.length * 2);
+            }
+            int o = count * 16;
+            for (int k : order) {
+                q[o++] = x[k];
+                q[o++] = y[k];
+                q[o++] = u[k];
+                q[o++] = v[k];
+            }
+            color[count++] = (argb >>> 24) << 24 | (argb & 0xFF) << 16 | (argb >> 8 & 0xFF) << 8 | (argb >> 16 & 0xFF);
+        }
+
+        boolean fits(WorldRenderer w) {
+            return (w.getVertexCount() + count * 4) * 6 <= w.getByteBuffer().capacity() / 4;
+        }
+
+        void emit(WorldRenderer w) {
+            if (count == 0) {
+                return;
+            }
+            if (data == null) {
+                data = new int[count * 24];
+            }
+            for (int i = 0, o = 0, d = 0; i < count; i++) {
+                for (int corner = 0; corner < 4; corner++, o += 4) {
+                    double a = q[o], b = q[o + 1];
+                    data[d++] = Float.floatToRawIntBits((float) (ox + a * ux + b * vx));
+                    data[d++] = Float.floatToRawIntBits((float) (oy + a * uy + b * vy));
+                    data[d++] = Float.floatToRawIntBits((float) (oz + a * uz + b * vz));
+                    data[d++] = Float.floatToRawIntBits(q[o + 2]);
+                    data[d++] = Float.floatToRawIntBits(q[o + 3]);
+                    data[d++] = color[i];
+                }
+            }
+            w.addVertexData(data);
+        }
     }
 
     /** §k letters change every frame. */
@@ -255,7 +427,13 @@ public final class NameTags {
         BACK.draw();
         GlStateManager.enableTexture2D();
         GlStateManager.alphaFunc(GL11.GL_GREATER, 0.004f);
-        HdFont.bindTexture();
+        if (mode == 2) {
+            if (vanillaTexture instanceof net.minecraft.util.ResourceLocation) {
+                mc.getTextureManager().bindTexture((net.minecraft.util.ResourceLocation) vanillaTexture);
+            }
+        } else {
+            HdFont.bindTexture();
+        }
         SEE.draw();
         GlStateManager.enableDepth();
         GlStateManager.depthMask(true);

@@ -23,6 +23,8 @@ public final class FontBatch {
     private static final float[] U = new float[4], V = new float[4], X = new float[4], Y = new float[4], Z = new float[4];
     private static boolean active, open, pending, direct;
     private static int vertex, color;
+    /** A triangle strip's corners in the order of a quad. */
+    private static final int[] ORDER = {0, 1, 3, 2};
     private static float u, v;
     private static Object texture;
 
@@ -86,7 +88,7 @@ public final class FontBatch {
      * otherwise Integer.MIN_VALUE, and this call is recorded if it can be.
      */
     public static int cached(net.minecraft.client.gui.FontRenderer renderer, String text, float x, float y, int color, boolean shadow) {
-        if (!enabled || !replay || text == null || recording != null || HdFont.wraps(renderer) || text.indexOf('\u00a7') >= 0
+        if (!enabled || !replay || text == null || recording != null || NameTags.capturing || HdFont.wraps(renderer) || text.indexOf('\u00a7') >= 0
                 && (text.indexOf("\u00a7k") >= 0 || text.indexOf("\u00a7K") >= 0)) {
             if (recording != null) {
                 recordValid = false;
@@ -159,6 +161,9 @@ public final class FontBatch {
     /** renderStringAtPos, before any other GL state change or drawing (underline, strikethrough): the string is not kept. */
     public static void stateFlush() {
         recordValid = false;
+        if (NameTags.capturing) {
+            NameTags.spoil();
+        }
         flush();
     }
 
@@ -193,6 +198,9 @@ public final class FontBatch {
         direct = !active || mode != GL11.GL_TRIANGLE_STRIP;
         if (direct) {
             recordValid = false;
+            if (NameTags.capturing) {
+                NameTags.spoil();
+            }
             GL11.glBegin(mode);
             return;
         }
@@ -205,6 +213,9 @@ public final class FontBatch {
             open = false;
             direct = true;
             recordValid = false;
+            if (NameTags.capturing) {
+                NameTags.spoil();
+            }
             flush();
             GL11.glBegin(mode);
         }
@@ -243,6 +254,14 @@ public final class FontBatch {
         open = false;
         if (vertex != 4) {
             recordValid = false;
+            if (NameTags.capturing) {
+                NameTags.spoil();
+            }
+            return;
+        }
+        if (NameTags.capturing) {
+            NameTags.vanillaQuad(X, Y, U, V, ORDER, color, texture);
+            letters++;
             return;
         }
         WorldRenderer w = BATCH.getWorldRenderer();

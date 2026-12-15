@@ -51,6 +51,7 @@ final class SelfTest {
 
     /** The frame as it is now (bottom row first), ARGB. */
     private long itemFrames;
+    private boolean lobbyHd;
     private final String[] entityDebug = new String[2];
     private final int[] entityCount = new int[2];
 
@@ -920,6 +921,20 @@ final class SelfTest {
                 scene(3);
                 break;
             case 1760:
+                // Minecraft's font, as most players have it: the name tags are batched from its letters.
+                if (searchWaits == 0) {
+                    lobbyHd = Modules.hdFont.enabled();
+                    Modules.hdFont.setEnabled(false);
+                    Modules.visuals.fastTags.set(1);
+                    Modules.visuals.culling.set(1);
+                    corvid.feature.NameTags.lastTags = 0;
+                }
+                // The stands' chunks are drawn some time after they are made (at once in a full run, later in a quick one).
+                if (corvid.feature.NameTags.lastTags < 50 && searchWaits++ < 600) {
+                    this.step--;
+                    break;
+                }
+                searchWaits = 0;
                 fpsStart();
                 GlCount.reset();
                 corvid.feature.NameTags.entityNanos = corvid.feature.NameTags.entityFrames = 0;
@@ -948,6 +963,7 @@ final class SelfTest {
             case 2060:
                 lobby[1] = fpsEnd();
                 Modules.visuals.culling.set(1);
+                Modules.hdFont.setEnabled(lobbyHd);
                 result("lobby", Failures.count == 0, String.format("1000 armour stands, 5 s each: %.0f fps (%.0f left out by Entity Culling,"
                         + " %.0f name tags in one batch), %.0f with vanilla name tags, %.0f without Entity Culling; worn heads' skins looked"
                         + " up off the client thread: %s; drawing the entities took %.2f ms a frame, %.2f with vanilla name tags", lobby[0], lobby[2],

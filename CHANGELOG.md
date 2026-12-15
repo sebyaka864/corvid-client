@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.91
+
+### Performance
+- **Batched Name Tags now work with Minecraft's own font**, not only with the HD font. Each tag is laid out once by the font as vanilla would, its letter quads kept (refreshed every 5 s), and all tags of the frame drawn in three draws. Tags whose letters span more than one font picture (unicode), use §k, or need anything the batch cannot do are left to vanilla. In a lobby with 80 holograms in view, drawing the entities went from 0.82 to 0.58 ms a frame.
+
+### Self-test
+- `lobby` runs with Minecraft's font, turns Batched Name Tags and Entity Culling on itself, and waits until the stands are drawn before measuring.
+
 ## 0.10.90
 
 ### Fixes
