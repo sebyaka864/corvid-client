@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.10.88
+
+### Item Physics
+- **Fixed: flat items flickering into the ground (z-fighting).** A stack is drawn as copies 3/64 of a block apart going down, so from two items up the lower copies sat at or under the block's top and fought it for the same depth. The stack now starts higher so its lowest copy rests clear of the ground; a single item sits a little higher too.
+
+### Performance
+- **Section search:** a column whose sections are all in view is taken whole, without testing its sections one by one (12% less time for that part of the frame at render distance 12: 29.9 to 26.2 us).
+
+### Self-test
+- `-Dcorvid.selftest.only=a-b,c-d` runs only those steps after the world is made, plus the closing ones: a test of about a minute instead of most of an hour.
+- A screenshot of item stacks lying on the ground with Item Physics on (`corvid-item-physics.png`), taken once frames with them have been drawn.
+
 ## 0.10.87
 
 ### Performance

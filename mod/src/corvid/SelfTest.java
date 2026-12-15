@@ -50,6 +50,8 @@ final class SelfTest {
     private int[] mobPixels;
 
     /** The frame as it is now (bottom row first), ARGB. */
+    private long itemFrames;
+
     private int[] pixels() {
         net.minecraft.client.shader.Framebuffer fb = mc.getFramebuffer();
         int w = fb.framebufferTextureWidth, h = fb.framebufferTextureHeight;
@@ -369,8 +371,39 @@ final class SelfTest {
 
     private int moduleFailures;
 
+    /** -Dcorvid.selftest.only=a-b,c-d: after the world is made, only those steps and the closing ones run (a test of minutes). */
+    private static final int[][] ONLY = only(System.getProperty("corvid.selftest.only"));
+
+    private static int[][] only(String spec) {
+        if (spec == null || spec.trim().isEmpty()) {
+            return null;
+        }
+        String[] parts = spec.split(",");
+        int[][] ranges = new int[parts.length][];
+        for (int i = 0; i < parts.length; i++) {
+            String[] ab = parts[i].trim().split("-");
+            ranges[i] = new int[] {Integer.parseInt(ab[0]), Integer.parseInt(ab[ab.length - 1])};
+        }
+        return ranges;
+    }
+
     private boolean run(int step) throws Exception {
-        if (!PERF) {
+        boolean chosen = false;
+        if (ONLY != null && step >= 102 && step < 3296) {
+            int next = 3296;
+            for (int[] r : ONLY) {
+                if (step >= r[0] && step <= r[1]) {
+                    chosen = true;
+                } else if (r[0] > step) {
+                    next = Math.min(next, r[0]);
+                }
+            }
+            if (!chosen) {
+                this.step = next - 1;
+                return false;
+            }
+        }
+        if (!PERF && !chosen) {
             for (int[] skip : PERF_STEPS) {
                 if (step == skip[0]) {
                     this.step = skip[1] - 1;
@@ -380,7 +413,7 @@ final class SelfTest {
         }
         if (step >= 3240 && step < 3280) {
             // Each tick the other way, so both see the same turning camera.
-            corvid.feature.ChunkSearch.columns = (step & 1) == 0;
+            corvid.feature.ChunkSearch.whole = (step & 1) == 0;
         }
         switch (step) {
             case 1:
@@ -1408,14 +1441,16 @@ final class SelfTest {
                 java.util.Arrays.fill(corvid.feature.ChunkSearch.fills, 0);
                 break;
             case 3280: {
-                corvid.feature.ChunkSearch.columns = true;
+                corvid.feature.ChunkSearch.whole = true;
                 Events.spin = 0;
                 long[] nanos = corvid.feature.ChunkSearch.fillNanos.clone(), fills = corvid.feature.ChunkSearch.fills.clone();
                 mc.gameSettings.renderDistanceChunks = skyDistance;
-                result("column-skip", Failures.count == 0 && fills[0] > 0 && fills[1] > 0, String.format(
-                        "render distance 12, at the ground, camera turning, 8 s to settle, then ticks taking turns for 2 s: sections tested"
-                        + " one by one %.1f us a frame (%d frames), columns out of view skipped whole %.1f us (%d frames), %d walks",
-                        nanos[0] / 1000.0 / Math.max(1, fills[0]), fills[0], nanos[1] / 1000.0 / Math.max(1, fills[1]), fills[1], corvid.feature.ChunkSearch.walks - skyWalks));
+                result("column-skip", Failures.count == 0 && fills[0] > 0 && fills[1] > 0 && corvid.feature.ChunkSearch.wholeColumns > 0
+                        && nanos[1] / (double) fills[1] < nanos[0] / (double) fills[0], String.format(
+                        "render distance 12, at the ground, camera turning, 8 s to settle, then ticks taking turns for 2 s: sections of"
+                        + " columns in view tested one by one %.1f us a frame (%d frames), columns wholly in view taken whole %.1f us (%d frames,"
+                        + " %d columns), %d walks", nanos[0] / 1000.0 / Math.max(1, fills[0]), fills[0], nanos[1] / 1000.0 / Math.max(1, fills[1]),
+                        fills[1], corvid.feature.ChunkSearch.wholeColumns, corvid.feature.ChunkSearch.walks - skyWalks));
                 break;
             }
             case 3282: {
@@ -1735,6 +1770,43 @@ final class SelfTest {
                         "%d strings like a lobby's name tags: laid out every time %.2f ms (%.1f us each), from the kept layout %.2f ms"
                         + " (%.1f us each), %.1fx; two names drawn both ways: %d of %d lit pixels differ", strings, took[0] / 1e6,
                         took[0] / 1e3 / strings, took[1] / 1e6, took[1] / 1e3 / strings, took[0] / (double) Math.max(1, took[1]), differ, lit));
+                break;
+            }
+            case 3298: {
+                // Item Physics: stacks of 1, 2 and 64 flat items and a block lying on the ground, seen from above.
+                Modules.itemPhysics.setEnabled(true);
+                mc.gameSettings.hideGUI = true;
+                mc.thePlayer.rotationPitch = 55;
+                double yaw = Math.toRadians(mc.thePlayer.rotationYaw);
+                net.minecraft.item.Item[] kinds = {net.minecraft.init.Items.diamond, net.minecraft.init.Items.stick, net.minecraft.init.Items.gold_ingot,
+                        net.minecraft.item.Item.getItemFromBlock(net.minecraft.init.Blocks.stone)};
+                int[] sizes = {1, 2, 64, 8};
+                for (int i = 0; i < kinds.length; i++) {
+                    double ax = mc.thePlayer.posX - Math.sin(yaw) * 2.5 + Math.cos(yaw) * (i - 1.5) * 0.8;
+                    double az = mc.thePlayer.posZ + Math.cos(yaw) * 2.5 + Math.sin(yaw) * (i - 1.5) * 0.8;
+                    net.minecraft.util.BlockPos top = mc.theWorld.getHeight(new net.minecraft.util.BlockPos(ax, 0, az));
+                    net.minecraft.entity.item.EntityItem item = new net.minecraft.entity.item.EntityItem(mc.theWorld, ax, top.getY(), az,
+                            new net.minecraft.item.ItemStack(kinds[i], sizes[i]));
+                    item.onGround = true;
+                    item.motionX = item.motionY = item.motionZ = 0;
+                    mc.theWorld.addEntityToWorld(-8000 - i, item);
+                }
+                itemFrames = Events.renderFrames;
+                break;
+            }
+            case 3299: {
+                // After a slow step ticks catch up without a frame: wait for frames with the items drawn.
+                if (Events.renderFrames < itemFrames + 10 && searchWaits++ < 200) {
+                    this.step--;
+                    break;
+                }
+                searchWaits = 0;
+                screenshot("corvid-item-physics.png");
+                for (int i = 0; i < 4; i++) {
+                    mc.theWorld.removeEntityFromWorld(-8000 - i);
+                }
+                Modules.itemPhysics.setEnabled(false);
+                mc.gameSettings.hideGUI = false;
                 break;
             }
             case 3300: {

@@ -55,6 +55,11 @@ public final class ChunkSearch {
      * once and skips it whole when it is out of view. Off only to measure the difference (self-test).
      */
     public static boolean columns = true;
+    /** Off only to measure: a column wholly in view still has its sections tested one by one. */
+    public static volatile boolean whole = true;
+    public static volatile long wholeColumns;
+    /** Per column: the lowest and highest block its found sections cover (from sortByColumn). */
+    private static int[] colLow = new int[0], colHigh = new int[0];
     public static final long[] fillNanos = new long[2], fills = new long[2];
     private static int[] colStart = new int[0], colAt = new int[0], colKs = new int[0];
     private static long[] pass = new long[0];
@@ -258,7 +263,7 @@ public final class ChunkSearch {
             } else if (!REBUILT.isEmpty()) {
                 grow();
             }
-            int way = columns ? 1 : 0;
+            int way = columns && whole ? 1 : 0;
             long start = System.nanoTime();
             boolean layeredFill = fill(infos, entities, tiles, camera, view, frame, renderDistanceSq, fog);
             fillNanos[way] += System.nanoTime() - start;
@@ -517,6 +522,19 @@ public final class ChunkSearch {
         for (int k = 0; k < count; k++) {
             colKs[colAt[colOf[k]]++] = k;
         }
+        if (colLow.length != cols) {
+            colLow = new int[cols];
+            colHigh = new int[cols];
+        }
+        for (int c = 0; c < cols; c++) {
+            int low = Integer.MAX_VALUE, high = Integer.MIN_VALUE;
+            for (int i = colStart[c]; i < colStart[c + 1]; i++) {
+                low = Math.min(low, posY[colKs[i]]);
+                high = Math.max(high, posY[colKs[i]] + 16);
+            }
+            colLow[c] = low;
+            colHigh[c] = high;
+        }
         sorted = true;
     }
 
@@ -561,6 +579,14 @@ public final class ChunkSearch {
                     }
                 }
                 if (p != null && outside(p, posX[k0] - vx, -vy, posZ[k0] - vz, 256)) {
+                    continue;
+                }
+                if (whole && p != null && whollyIn(p, posX[k0] - vx, colLow[col] - vy, posZ[k0] - vz, colHigh[col] - colLow[col])) {
+                    for (int i = from; i < to; i++) {
+                        int k = colKs[i];
+                        pass[k >> 6] |= 1L << k;
+                    }
+                    wholeColumns++;
                     continue;
                 }
                 for (int i = from; i < to; i++) {
@@ -856,6 +882,21 @@ public final class ChunkSearch {
             }
         }
         return false;
+    }
+
+    /**
+     * True when the box (16 blocks wide, h high, at x, y, z from the view's origin) is in front of all six planes with
+     * every corner: each section in it then has a corner in front of each plane, so OptiFine's test passes them all.
+     */
+    private static boolean whollyIn(float[][] p, double x, double y, double z, int h) {
+        for (int i = 0; i < 6; i++) {
+            float[] q = p[i];
+            double d = q[0] * (q[0] >= 0 ? x : x + 16) + q[1] * (q[1] >= 0 ? y : y + h) + q[2] * (q[2] >= 0 ? z : z + 16) + q[3];
+            if (d <= 0.05) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
