@@ -21,6 +21,7 @@ public final class Theme extends Module {
     public final Setting animation = add(Setting.choice("animation", "Animation", 1, "None", "Pulse", "Rainbow", "Wave"));
     public final Setting speed = add(Setting.number("speed", "Animation speed", 1, 0.25, 3, 0.25));
     public final Setting rounded = add(Setting.bool("rounded", "Rounded corners", true));
+    public final Setting liquidGlass = add(Setting.bool("liquidglass", "Liquid Glass", false));
     public final Setting panelOpacity = add(Setting.number("panelopacity", "Panel opacity (%)", 94, 10, 100, 2));
     public final Setting buttonOpacity = add(Setting.number("buttonopacity", "Button and slider opacity (%)", 94, 10, 100, 2));
     public final Setting buttons = add(Setting.bool("buttons", "Theme buttons and sliders", true));
@@ -105,6 +106,26 @@ public final class Theme extends Module {
         return !enabled() || rounded.on();
     }
 
+    public boolean glass() {
+        return enabled() && liquidGlass.on();
+    }
+
+    /**
+     * Liquid Glass: a clear pane over the blurred world (see Shaders), lit from above. A faint white body, brighter at
+     * the top; a highlight over the upper part like light on a curved edge; a bright rim on top and a faint one
+     * below, tinted a little by the accent. `lit` (0 to 1) brightens it, for hover.
+     */
+    public void glass(int x1, int y1, int x2, int y2, float lit) {
+        int accent = accent();
+        Render.box(x1, y1, x2, y2, Render.withAlpha(0xFFFFFF, Math.round(0x2C + 0x18 * lit)),
+                Render.withAlpha(0xFFFFFF, Math.round(0x10 + 0x10 * lit)), true);
+        int h = Math.max(2, (y2 - y1) * 2 / 5);
+        Render.gradient(x1 + 2, y1 + 1, x2 - 2, y1 + h, Render.withAlpha(0xFFFFFF, Math.round(0x30 + 0x18 * lit)), 0x00FFFFFF);
+        Render.outline(x1, y1, x2, y2, Render.alpha(Render.mix(0xFFFFFFFF, accent, 0.25f), 0.35f + 0.35f * lit), true);
+        Render.rect(x1 + 3, y1, x2 - 3, y1 + 1, Render.withAlpha(0xFFFFFF, Math.round(0x90 + 0x50 * lit)));
+        Render.rect(x1 + 3, y2 - 1, x2 - 3, y2, 0x30FFFFFF);
+    }
+
     /** Whether plain Minecraft buttons are drawn in the theme. */
     public boolean styleButtons() {
         return enabled() && buttons.on();
@@ -117,6 +138,15 @@ public final class Theme extends Module {
     /** A slider in the theme: the filled part in the accent colour, a light knob. */
     public void slider(FontRenderer font, int x, int y, int w, int h, boolean hover, boolean active, String text, float value) {
         int accent = active ? accent() : 0xFF5A5A62;
+        if (glass()) {
+            glass(x, y, x + w, y + h, hover ? 1 : 0);
+            int fill = x + 1 + Math.round((w - 2) * Math.max(0, Math.min(1, value)));
+            Render.gradientH(x + 1, y + 1, fill, y + h - 1, Render.alpha(accent, 0.1f), Render.alpha(accent, 0.4f));
+            int knob = Math.max(x + 2, Math.min(x + w - 4, fill - 1));
+            Render.box(knob - 1, y + 2, knob + 3, y + h - 2, 0xF0FFFFFF, 0xD0E8E8F0, true);
+            font.drawStringWithShadow(text, x + (w - font.getStringWidth(text)) / 2f, y + (h - 8) / 2f, textFade(!active ? 0xFF8A8A92 : 0xFFFFFFFF));
+            return;
+        }
         if (enabled() && glow.on() && active && hover) {
             Render.glow(x, y, x + w, y + h, accent, (int) glowSize.get(), 0.4f * pulse());
         }
@@ -145,6 +175,10 @@ public final class Theme extends Module {
 
     /** A panel: dark gradient, accent frame, glow. */
     public void panel(int x1, int y1, int x2, int y2) {
+        if (glass()) {
+            glass(x1, y1, x2, y2, 0);
+            return;
+        }
         if (enabled() && glow.on()) {
             Render.glow(x1, y1, x2, y2, accent(), (int) glowSize.get() + 2, 0.35f * pulse());
         }
@@ -154,6 +188,10 @@ public final class Theme extends Module {
 
     /** A panel without the glow, for the hotbar: a thin edge that stays inside its own bounds. */
     public void bar(int x1, int y1, int x2, int y2) {
+        if (glass()) {
+            glass(x1, y1, x2, y2, 0);
+            return;
+        }
         Render.box(x1, y1, x2, y2, opacity(backgroundTop(), panelOpacity), opacity(backgroundBottom(), panelOpacity), round());
         Render.outline(x1, y1, x2, y2, Render.alpha(accent(), (float) outline.get() / 200), round());
     }
@@ -166,6 +204,11 @@ public final class Theme extends Module {
     /** `hover` from 0 to 1, so the mouse coming and going fades. */
     public void button(FontRenderer font, int x, int y, int w, int h, float hover, boolean active, String text) {
         int accent = active ? accent() : 0xFF5A5A62;
+        if (glass()) {
+            glass(x, y, x + w, y + h, active ? hover : 0);
+            font.drawStringWithShadow(text, x + (w - font.getStringWidth(text)) / 2f, y + (h - 8) / 2f, textFade(!active ? 0xFF8A8A92 : 0xFFFFFFFF));
+            return;
+        }
         int top = backgroundTop(), bottom = backgroundBottom();
         float lit = active ? hover : 0;
         top = Render.mix(top, Render.withAlpha(accent, 0xF0), 0.12f * lit);

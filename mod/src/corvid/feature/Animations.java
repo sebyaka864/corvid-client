@@ -113,8 +113,7 @@ public final class Animations extends Module {
         }
         s[0] = frame;
         s[2] = now;
-        float t = Math.min(1, (now - s[1]) / (ms * 1e6f));
-        return 1 - (1 - t) * (1 - t) * (1 - t);
+        return corvid.gui.Draw.apple(Math.min(1, (now - s[1]) / (ms * 1e6f)));
     }
 
     /**

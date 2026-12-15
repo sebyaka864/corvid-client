@@ -51,7 +51,8 @@ final class SelfTest {
 
     /** The frame as it is now (bottom row first), ARGB. */
     private long itemFrames;
-    private boolean lobbyHd;
+    private boolean lobbyHd, glassWas;
+    private String marketStatus;
     private final String[] entityDebug = new String[2];
     private final int[] entityCount = new int[2];
 
@@ -390,6 +391,55 @@ final class SelfTest {
         return ranges;
     }
 
+    /**
+     * A profile shared and got back, without the network: what is shared is only what differs from how Corvid starts,
+     * never a private module or text; getting it brings its looks back and leaves your friends and texts alone.
+     */
+    private void marketCheck() {
+        Setting friends = setting(Modules.get("friends"), "names"), text = setting(Modules.get("customtext"), "text");
+        String friendsWas = friends.text(), textWas = text.text();
+        boolean fogWas = Modules.fog.enabled();
+        friends.setText("MarketFriend");
+        text.setText("MarketText9");
+        Modules.fog.setEnabled(!fogWas);
+        Config.saveProfile("Market test");
+        com.google.gson.JsonObject shared = Config.shareable("Market test");
+        String body = corvid.feature.ProfileMarket.body("Market test", shared);
+        com.google.gson.JsonObject message = new com.google.gson.JsonObject();
+        message.addProperty("event", "message");
+        message.addProperty("id", "Selftest1");
+        message.addProperty("time", System.currentTimeMillis() / 1000);
+        message.addProperty("message", body);
+        corvid.feature.ProfileMarket.Entry entry = corvid.feature.ProfileMarket.fromMessage(message.toString());
+        Modules.fog.setEnabled(fogWas);
+        friends.setText("Kept");
+        text.setText("kept");
+        boolean got = entry != null && Config.saveShared("Market got", entry.profile);
+        boolean ok = shared != null && body != null && !shared.has("friends") && !shared.toString().contains("MarketText9")
+                && got && Modules.fog.enabled() == !fogWas && friends.text().equals("Kept") && text.text().equals("kept")
+                && Config.profiles().contains("Default");
+        result("marketplace", ok, "shared " + (shared == null ? "nothing" : shared.entrySet().size() + " changed modules") + " in "
+                + (body == null ? "-" : body.length()) + " bytes; got back: " + got + ", Fog as shared " + (Modules.fog.enabled() == !fogWas)
+                + ", friends and texts kept " + (friends.text().equals("Kept") && text.text().equals("kept")) + "; Default profile there "
+                + Config.profiles().contains("Default"));
+        Config.deleteProfile("Market test");
+        Config.deleteProfile("Market got");
+        Config.active = null;
+        Modules.fog.setEnabled(fogWas);
+        friends.setText(friendsWas);
+        text.setText(textWas);
+        Config.save();
+    }
+
+    private static Setting setting(Module module, String id) {
+        for (Setting s : module.settings) {
+            if (s.id.equals(id)) {
+                return s;
+            }
+        }
+        throw new IllegalStateException(module.id + "." + id);
+    }
+
     private boolean run(int step) throws Exception {
         boolean chosen = false;
         if (ONLY != null && step >= 102 && step < 3296) {
@@ -570,6 +620,7 @@ final class SelfTest {
                 boolean deleted = Config.deleteProfile("Self test") && !Config.profiles().contains("Self test");
                 result("profiles", saved && loaded && listed && deleted, "saved " + saved + ", loaded back " + loaded
                         + ", listed " + listed + ", deleted " + deleted);
+                marketCheck();
                 Toasts.show("Corvid self test", "A toast over the pause menu");
                 mc.displayGuiScreen(new net.minecraft.client.gui.GuiIngameMenu());
                 break;
@@ -583,6 +634,28 @@ final class SelfTest {
                         corvid.theme.ThemedButtons.drawn + " Minecraft buttons drawn in the theme");
                 result("background-fade", corvid.feature.Animations.faded > 0, "the pause menu's dimming faded in over "
                         + corvid.feature.Animations.faded + " frames");
+                glassWas = Modules.theme.liquidGlass.on();
+                Modules.theme.liquidGlass.set(1);
+                mc.displayGuiScreen(new net.minecraft.client.gui.GuiIngameMenu());
+                break;
+            case 77:
+                if (searchWaits++ < 12) {
+                    this.step--;
+                    break;
+                }
+                searchWaits = 0;
+                screenshot("corvid-glass.png");
+                mc.displayGuiScreen(new MenuScreen(null));
+                break;
+            case 79:
+                if (searchWaits++ < 10) {
+                    this.step--;
+                    break;
+                }
+                searchWaits = 0;
+                screenshot("corvid-glass-menu.png");
+                result("liquid-glass", Failures.count == 0 && Modules.theme.glass(), "pause menu and mods menu drawn in Liquid Glass");
+                Modules.theme.liquidGlass.set(glassWas ? 1 : 0);
                 mc.displayGuiScreen(new SettingsScreen(null, Modules.theme));
                 break;
             case 83:
@@ -1913,6 +1986,32 @@ final class SelfTest {
                         + " sections holding entities %d (%s)", entityCount[0], drawn0, entityCount[1], drawn1));
                 break;
             }
+            case 3340:
+                mc.displayGuiScreen(corvid.gui.OptionsScreen.market(null));
+                break;
+            case 3341:
+                if (corvid.feature.ProfileMarket.status.startsWith("Loading") && searchWaits++ < 300) {
+                    this.step--;
+                    break;
+                }
+                searchWaits = 0;
+                marketStatus = corvid.feature.ProfileMarket.status;
+                // How a listed profile looks, shown on this screen only: nothing is shared.
+                java.util.List<corvid.feature.ProfileMarket.Entry> shown = new java.util.ArrayList<>(corvid.feature.ProfileMarket.entries);
+                com.google.gson.JsonObject message = new com.google.gson.JsonObject();
+                message.addProperty("event", "message");
+                message.addProperty("id", "Selftest2");
+                message.addProperty("time", System.currentTimeMillis() / 1000 - 7200);
+                message.addProperty("message", corvid.feature.ProfileMarket.body("Bedwars Clean", new com.google.gson.JsonObject()));
+                shown.add(0, corvid.feature.ProfileMarket.fromMessage(message.toString()));
+                corvid.feature.ProfileMarket.entries = shown;
+                break;
+            case 3350:
+                screenshot("corvid-marketplace.png");
+                String status = marketStatus;
+                result("marketplace-online", status.endsWith("shared profiles") || status.startsWith("Nobody"), "the marketplace read: " + status);
+                mc.displayGuiScreen(null);
+                break;
             case 3360: {
                 long start = System.currentTimeMillis();
                 // The race that froze Save and Quit, made certain: the server runs its queued tasks (held 300 ms here) while

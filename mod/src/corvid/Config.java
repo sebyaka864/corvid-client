@@ -28,6 +28,11 @@ public final class Config {
     static void load(File configDir) {
         file = new File(configDir, "corvid.json");
         profiles = new File(configDir, "corvid-profiles");
+        defaults = json();
+        File first = new File(profiles, "Default.json");
+        if (!first.isFile() && (profiles.isDirectory() || profiles.mkdirs())) {
+            write(first, filtered(defaults));
+        }
         if (!file.isFile()) {
             return;
         }
@@ -166,6 +171,128 @@ public final class Config {
         return true;
     }
 
+    /** Every module as it starts, before corvid.json: what the Default profile and shared profiles build on. */
+    private static JsonObject defaults;
+    /** The profile last loaded or saved, shown as in use. */
+    public static String active;
+
+    /**
+     * Modules a shared profile never carries or changes: they hold who your friends are, what you say and where you
+     * have been. Text settings are left out everywhere for the same reason (and a profile from someone else must not
+     * type for you).
+     */
+    private static final java.util.Set<String> PRIVATE = new java.util.HashSet<String>(java.util.Arrays.asList("autogg",
+            "autotext", "chatfilter", "corvidusers", "discord", "invites", "friends", "nickhider", "reconnect", "sharecoords",
+            "waypoints"));
+
+    /**
+     * Only what a shared profile may hold, checked as it comes (it may come from anyone): known modules not in PRIVATE,
+     * a boolean switch, a HUD place within the screen and a scale, and settings that are numbers, not text or keys.
+     */
+    public static JsonObject filtered(JsonObject root) {
+        JsonObject out = new JsonObject();
+        for (Module module : Modules.all) {
+            JsonElement e = root.get(module.id);
+            if (PRIVATE.contains(module.id) || e == null || !e.isJsonObject()) {
+                continue;
+            }
+            JsonObject o = e.getAsJsonObject(), clean = new JsonObject();
+            if (bool(o.get("enabled"))) {
+                clean.addProperty("enabled", o.get("enabled").getAsBoolean());
+            }
+            if (module instanceof HudModule) {
+                if (number(o.get("x")) && number(o.get("y"))) {
+                    clean.addProperty("x", Math.max(0, Math.min(1, o.get("x").getAsFloat())));
+                    clean.addProperty("y", Math.max(0, Math.min(1, o.get("y").getAsFloat())));
+                }
+                if (number(o.get("scale"))) {
+                    clean.addProperty("scale", o.get("scale").getAsFloat());
+                }
+            }
+            JsonElement settings = o.get("settings");
+            if (settings != null && settings.isJsonObject()) {
+                JsonObject s = new JsonObject();
+                for (Setting setting : module.settings) {
+                    JsonElement v = settings.getAsJsonObject().get(setting.id);
+                    if (setting.kind != Setting.Kind.TEXT && setting.kind != Setting.Kind.KEY && number(v)) {
+                        s.addProperty(setting.id, v.getAsDouble());
+                    }
+                }
+                clean.add("settings", s);
+            }
+            out.add(module.id, clean);
+        }
+        return out;
+    }
+
+    private static boolean bool(JsonElement e) {
+        return e != null && e.isJsonPrimitive() && e.getAsJsonPrimitive().isBoolean();
+    }
+
+    private static boolean number(JsonElement e) {
+        return e != null && e.isJsonPrimitive() && e.getAsJsonPrimitive().isNumber() && Double.isFinite(e.getAsDouble());
+    }
+
+    /** A saved profile as shared: only what differs from how Corvid starts, filtered; null if it cannot be read. */
+    public static JsonObject shareable(String name) {
+        try {
+            return shareable(read(new File(profiles, profileName(name) + ".json")));
+        } catch (IOException | RuntimeException e) {
+            return null;
+        }
+    }
+
+    static JsonObject shareable(JsonObject root) {
+        JsonObject now = filtered(root), base = filtered(defaults), out = new JsonObject();
+        for (Map.Entry<String, JsonElement> m : now.entrySet()) {
+            JsonObject o = m.getValue().getAsJsonObject(), d = base.getAsJsonObject(m.getKey()), diff = new JsonObject();
+            for (Map.Entry<String, JsonElement> f : o.entrySet()) {
+                if (f.getKey().equals("settings")) {
+                    JsonObject s = new JsonObject(), ds = d.getAsJsonObject("settings");
+                    for (Map.Entry<String, JsonElement> v : f.getValue().getAsJsonObject().entrySet()) {
+                        if (ds == null || !v.getValue().equals(ds.get(v.getKey()))) {
+                            s.add(v.getKey(), v.getValue());
+                        }
+                    }
+                    if (s.entrySet().size() > 0) {
+                        diff.add("settings", s);
+                    }
+                } else if (!f.getValue().equals(d.get(f.getKey()))) {
+                    diff.add(f.getKey(), f.getValue());
+                }
+            }
+            if (diff.entrySet().size() > 0) {
+                out.add(m.getKey(), diff);
+            }
+        }
+        return out;
+    }
+
+    /**
+     * A shared profile, from anyone: every module it may change goes back to how Corvid starts, then gets the profile's
+     * values, all filtered first. Private modules and text stay yours. Saved under `name` and loaded.
+     */
+    public static boolean saveShared(String name, JsonObject shared) {
+        String clean = profileName(name);
+        if (clean == null || profiles == null || !(profiles.isDirectory() || profiles.mkdirs())) {
+            return false;
+        }
+        JsonObject base = filtered(defaults), extra = filtered(shared);
+        for (Map.Entry<String, JsonElement> m : extra.entrySet()) {
+            JsonObject into = base.getAsJsonObject(m.getKey());
+            for (Map.Entry<String, JsonElement> f : m.getValue().getAsJsonObject().entrySet()) {
+                if (f.getKey().equals("settings") && into.has("settings")) {
+                    for (Map.Entry<String, JsonElement> v : f.getValue().getAsJsonObject().entrySet()) {
+                        into.getAsJsonObject("settings").add(v.getKey(), v.getValue());
+                    }
+                } else {
+                    into.add(f.getKey(), f.getValue());
+                }
+            }
+        }
+        return write(new File(profiles, clean + ".json"), base) && loadProfile(clean);
+    }
+
     /** Saved setups in config/corvid-profiles, by name. */
     public static List<String> profiles() {
         List<String> names = new ArrayList<String>();
@@ -189,14 +316,19 @@ public final class Config {
 
     public static boolean saveProfile(String name) {
         String clean = profileName(name);
-        return clean != null && profiles != null && (profiles.isDirectory() || profiles.mkdirs())
+        boolean ok = clean != null && profiles != null && (profiles.isDirectory() || profiles.mkdirs())
                 && write(new File(profiles, clean + ".json"), json());
+        if (ok) {
+            active = clean;
+        }
+        return ok;
     }
 
     public static boolean loadProfile(String name) {
         try {
             apply(read(new File(profiles, profileName(name) + ".json")));
             save();
+            active = profileName(name);
             return true;
         } catch (IOException | RuntimeException e) {
             System.out.println("[corvid] profile " + name + " unreadable: " + e);

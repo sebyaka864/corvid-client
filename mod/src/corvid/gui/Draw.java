@@ -126,6 +126,38 @@ public final class Draw {
         }
         ms /= (float) Modules.theme.menuSpeed.get();
         float t = Math.min(1, (System.currentTimeMillis() - start) / ms);
-        return 1 - (1 - t) * (1 - t) * (1 - t);
+        return apple(t);
+    }
+
+    /**
+     * Apple's curve, cubic-bezier(0.32, 0.72, 0, 1) as iOS moves its sheets: quick to start, long soft landing. `t` is
+     * time from 0 to 1; the curve's x is solved for it by Newton's method, then its y returned.
+     */
+    public static float apple(float t) {
+        if (t <= 0) {
+            return 0;
+        }
+        if (t >= 1) {
+            return 1;
+        }
+        float u = t;
+        for (int i = 0; i < 6; i++) {
+            float x = bezier(u, 0.32f, 0) - t, dx = slope(u, 0.32f, 0);
+            if (Math.abs(x) < 1e-4f || dx == 0) {
+                break;
+            }
+            u = Math.max(0, Math.min(1, u - x / dx));
+        }
+        return bezier(u, 0.72f, 1);
+    }
+
+    private static float bezier(float u, float p1, float p2) {
+        float v = 1 - u;
+        return 3 * v * v * u * p1 + 3 * v * u * u * p2 + u * u * u;
+    }
+
+    private static float slope(float u, float p1, float p2) {
+        float v = 1 - u;
+        return 3 * v * v * p1 + 6 * v * u * (p2 - p1) + 3 * u * u * (1 - p2);
     }
 }

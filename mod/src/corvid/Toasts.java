@@ -57,8 +57,8 @@ public final class Toasts {
             int place = Math.round(at);
             int w = Math.max(font.getStringWidth(title), font.getStringWidth(text)) + 16;
             float in = Math.min(1, age / (float) SLIDE), out = Math.min(1, (life - age) / (float) SLIDE);
-            float k = Math.min(in, out);
-            int x = res.getScaledWidth() - 6 - w + Math.round((w + 8) * (1 - k) * (1 - k));
+            float k = corvid.gui.Draw.apple(Math.min(in, out));
+            int x = res.getScaledWidth() - 6 - w + Math.round((w + 8) * (1 - k));
             Modules.theme.panel(x, place, x + w, place + 28);
             int accent = Modules.theme.accent();
             Render.rect(x + 1, place + 26, x + 1 + Math.round((w - 2) * (1 - age / (float) life)), place + 27, accent);

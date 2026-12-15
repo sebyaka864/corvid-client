@@ -49,9 +49,16 @@ public final class ThemedButtons {
             boolean hover = mouseX >= button.xPosition && mouseY >= button.yPosition
                     && mouseX < button.xPosition + width && mouseY < button.yPosition + height;
             float in = appear(mc, button);
+            // Pressed, the button sinks a little, as on iOS.
+            float press = corvid.gui.Draw.motion(PRESS_KEYS.computeIfAbsent(button, b -> new Object()),
+                    hover && button.enabled && org.lwjgl.input.Mouse.isButtonDown(0));
+            float size = 1 - 0.04f * press, cx = button.xPosition + width / 2f, cy = button.yPosition + height / 2f;
             GlStateManager.pushMatrix();
-            GlStateManager.translate(0, (1 - in) * 4, 0);
-            corvid.Render.fade = in;
+            GlStateManager.translate(cx, cy + (1 - in) * 4, 0);
+            GlStateManager.scale(size, size, 1);
+            GlStateManager.translate(-cx, -cy, 0);
+            // From partly there, not from nothing: the screen never looks empty.
+            corvid.Render.fade = 0.35f + 0.65f * in;
             try {
                 drawThemed(mc, button, slider, language, hover, mouseX, mouseY, width, height);
             } finally {
@@ -68,6 +75,7 @@ public final class ThemedButtons {
     }
 
     private static final Map<Object, Long> OPENED = new java.util.WeakHashMap<Object, Long>();
+    private static final Map<GuiButton, Object> PRESS_KEYS = new java.util.WeakHashMap<GuiButton, Object>();
 
     /** 0 to 1 as a screen's buttons appear when it opens: a short rise and a fade, top ones first. */
     private static float appear(Minecraft mc, GuiButton button) {

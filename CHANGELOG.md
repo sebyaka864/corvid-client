@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.10.97
+
+### Profiles
+- **Default profile:** Corvid comes with a "Default" profile (how it starts), so you can always go back.
+- **Profile Marketplace** (Profiles → Marketplace): share your profiles and get other players'. Share on a profile's card posts it; Get saves one to your profiles and loads it. Newest first, with who shared it and when.
+- A shared profile carries only the look: modules on or off, HUD places and sizes, and number settings, and only what differs from the defaults. It never carries text (auto messages, chat filters, custom text) or private modules (friends, invites, waypoints, Nick Hider, Discord, Auto GG, reconnect), and getting one never changes yours. Everything is checked again when it arrives.
+- Shared profiles show at once (from ntfy) and are kept for good on the repository's `market` branch by a workflow that runs every 30 minutes (`tools/market.py`).
+- The profile in use is marked "In use".
+
+### Theme
+- **Liquid Glass** (Theme → Liquid Glass): buttons, sliders, panels, the hotbar and Corvid's windows become clear glass lit from above (a soft highlight, a bright top rim), over the world blurred behind menus.
+
+### Animations
+- Every eased animation follows Apple's curve, cubic-bezier(0.32, 0.72, 0, 1): quick to start, long soft landing.
+- Buttons fade in from 35% instead of from nothing, and sink a little while pressed.
+
+### Self-test
+- `marketplace`: a profile shared and got back offline (no private module or text in it, yours kept); `marketplace-online`: the market read; `liquid-glass` with screenshots.
+
 ## 0.10.96
 
 ### Animations

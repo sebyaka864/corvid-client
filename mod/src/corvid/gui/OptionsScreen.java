@@ -31,7 +31,8 @@ import net.minecraft.util.ResourceLocation;
 public class OptionsScreen extends GuiScreen {
     private static final ResourceLocation EMBLEM = new ResourceLocation("corvid", "textures/gui/emblem.png");
     private static final String[] PAGES = {"General", "Graphics", "Menus", "Theme"};
-    private static final String[] PROFILE_PAGES = {"Profiles", "New Profile", "Profile Settings", "Open Folder"};
+    private static final String[] PROFILE_PAGES = {"Profiles", "Marketplace", "New Profile", "Profile Settings", "Open Folder"};
+    private static final int MARKET_ROW = 28;
     private static final int SIDE = 84, HEADER = 50;
     private static int page;
     private static int profilePage;
@@ -80,6 +81,13 @@ public class OptionsScreen extends GuiScreen {
     static OptionsScreen theme(GuiScreen parent) {
         page = 3;
         return new OptionsScreen(parent, false);
+    }
+
+    /** Corvid Options at the profile marketplace, read anew. */
+    public static OptionsScreen market(GuiScreen parent) {
+        profilePage = 1;
+        corvid.feature.ProfileMarket.refresh();
+        return new OptionsScreen(parent, true);
     }
 
     public OptionsScreen(GuiScreen parent, boolean profiles) {
@@ -216,7 +224,7 @@ public class OptionsScreen extends GuiScreen {
     }
 
     private boolean profileLookShown() {
-        return profiles && profilePage == 2;
+        return profiles && profilePage == 3;
     }
 
     private void build() {
@@ -334,6 +342,8 @@ public class OptionsScreen extends GuiScreen {
         if (profiles && profilePage == 0) {
             drawProfiles(mouseX, mouseY, accent);
         } else if (profiles && profilePage == 1) {
+            drawMarket(mouseX, mouseY, accent);
+        } else if (profiles && profilePage == 2) {
             drawNewProfile(accent);
         } else {
             drawRows(mouseX, mouseY, accent);
@@ -440,19 +450,80 @@ public class OptionsScreen extends GuiScreen {
         for (int i = 0; i < saved.size(); i++) {
             int x = cardX(i), y = cardY(i);
             boolean hover = mouseX >= x && mouseX < x + CARD_W && mouseY >= y && mouseY < y + CARD_H;
+            boolean inUse = saved.get(i).equals(Config.active);
             Render.box(x, y, x + CARD_W, y + CARD_H, 0x60000000, 0x60000000, true);
-            Render.outline(x, y, x + CARD_W, y + CARD_H, hover ? accent : Render.alpha(accent, 0.5f), true);
+            Render.outline(x, y, x + CARD_W, y + CARD_H, hover || inUse ? accent : Render.alpha(accent, 0.5f), true);
             Draw.centered(Draw.fit(saved.get(i), CARD_W - 8), x + CARD_W / 2, y + 5, Draw.TEXT);
+            if (inUse) {
+                Draw.small("In use", x + CARD_W - 4 - (int) (Draw.width("In use") * 0.75f), y + 17, accent);
+            }
             GlStateManager.enableBlend();
             GlStateManager.color(1, 1, 1, 1);
             mc.getTextureManager().bindTexture(corvid.theme.Tint.of(EMBLEM));
             Gui.drawModalRectWithCustomSizedTexture(x + CARD_W / 2 - 14, y + 17, 0, 0, 28, 28, 28, 28);
-            String[] actions = {"Load", "Copy", "Delete"};
-            for (int k = 0; k < 3; k++) {
-                int ax = x + 4 + k * 32, ay = y + CARD_H - 16;
-                boolean on = mouseX >= ax && mouseX < ax + 30 && mouseY >= ay && mouseY < ay + 12;
-                Draw.small(actions[k], ax + (30 - (int) (Draw.width(actions[k]) * 0.75f)) / 2, ay + 3,
+            String[] actions = {"Load", "Copy", "Share", "Delete"};
+            for (int k = 0; k < 4; k++) {
+                int ax = x + 2 + k * 24, ay = y + CARD_H - 16;
+                boolean on = mouseX >= ax && mouseX < ax + 24 && mouseY >= ay && mouseY < ay + 12;
+                Draw.small(actions[k], ax + (24 - (int) (Draw.width(actions[k]) * 0.75f)) / 2, ay + 3,
                         on ? accent : Draw.WEAK);
+            }
+        }
+    }
+
+    private int marketY(int i) {
+        return HEADER + 16 + i * MARKET_ROW - view;
+    }
+
+    /** Shared profiles, newest first: name, who shared it and when, and Get. */
+    private void drawMarket(int mouseX, int mouseY, int accent) {
+        int x = contentX(), w = contentW();
+        Draw.text(corvid.feature.ProfileMarket.status, x, HEADER + 2, Draw.WEAK);
+        java.util.List<corvid.feature.ProfileMarket.Entry> list = corvid.feature.ProfileMarket.entries;
+        scissor(x - 2, HEADER + 14 + animTop(), w + 14, contentH() - 14);
+        long now = System.currentTimeMillis() / 1000;
+        for (int i = 0; i < list.size(); i++) {
+            int y = marketY(i) + Math.round((1 - Draw.ease(pageAt + Math.min(i, 20) * 20L, 200)) * 8);
+            if (y + MARKET_ROW < HEADER || y > HEADER + contentH()) {
+                continue;
+            }
+            corvid.feature.ProfileMarket.Entry e = list.get(i);
+            boolean hover = mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + MARKET_ROW - 4 && mouseY >= HEADER + 14;
+            float lit = Draw.motion(e, hover);
+            int fill = Render.mix(0x50000000, 0x30FFFFFF, lit);
+            Render.box(x, y, x + w, y + MARKET_ROW - 4, fill, fill, true);
+            Draw.text(Draw.fit(e.name, w - 70), x + 6, y + 3, Draw.TEXT);
+            Draw.small("by " + e.author + "  ·  " + age(now - e.time), x + 6, y + 14, Draw.WEAK);
+            boolean get = hover && mouseX >= x + w - 46;
+            Render.box(x + w - 46, y + 4, x + w - 6, y + 20, get ? accent : Render.alpha(accent, 0.6f),
+                    Render.mix(accent, 0xFF000000, 0.25f), true);
+            Draw.centered("Get", x + w - 26, y + 8, Draw.TEXT);
+        }
+        GL11.glDisable(GL11.GL_SCISSOR_TEST);
+    }
+
+    private static String age(long seconds) {
+        if (seconds < 3600) {
+            return Math.max(1, seconds / 60) + " min ago";
+        }
+        if (seconds < 86400) {
+            return seconds / 3600 + " h ago";
+        }
+        return seconds / 86400 + " days ago";
+    }
+
+    private void marketClicked(int mouseX, int mouseY) {
+        int x = contentX(), w = contentW();
+        java.util.List<corvid.feature.ProfileMarket.Entry> list = corvid.feature.ProfileMarket.entries;
+        for (int i = 0; i < list.size(); i++) {
+            int y = marketY(i);
+            if (mouseY >= HEADER + 14 && mouseY >= y + 4 && mouseY < y + 20 && mouseX >= x + w - 46 && mouseX < x + w - 6) {
+                corvid.feature.ProfileMarket.get(list.get(i), msg -> {
+                    Toasts.show("Marketplace", msg);
+                    saved = Config.profiles();
+                });
+                click();
+                return;
             }
         }
     }
@@ -520,9 +591,12 @@ public class OptionsScreen extends GuiScreen {
         for (int i = 0; i < side.length; i++) {
             int y = sideY(i);
             if (mouseX >= 12 && mouseX < 12 + SIDE && mouseY >= y && mouseY < y + 16) {
-                if (profiles && i == 3) {
+                if (profiles && i == 4) {
                     openFolder();
                 } else if (profiles) {
+                    if (i == 1) {
+                        corvid.feature.ProfileMarket.refresh();
+                    }
                     profilePage = i;
                     pageAt = System.currentTimeMillis();
                     saved = Config.profiles();
@@ -541,6 +615,10 @@ public class OptionsScreen extends GuiScreen {
             return;
         }
         if (profiles && profilePage == 1) {
+            marketClicked(mouseX, mouseY);
+            return;
+        }
+        if (profiles && profilePage == 2) {
             int x = contentX();
             if (mouseX >= x + 178 && mouseX < x + 238 && mouseY >= HEADER + 18 && mouseY < HEADER + 34) {
                 saveProfile();
@@ -618,17 +696,25 @@ public class OptionsScreen extends GuiScreen {
     private void profileClicked(int mouseX, int mouseY) {
         for (int i = 0; i < saved.size(); i++) {
             int x = cardX(i), y = cardY(i), ay = y + CARD_H - 16;
-            if (mouseY < ay || mouseY >= ay + 12 || mouseX < x + 4 || mouseX >= x + 100) {
+            if (mouseY < ay || mouseY >= ay + 12 || mouseX < x + 2 || mouseX >= x + 98) {
                 continue;
             }
             String p = saved.get(i);
-            int k = (mouseX - x - 4) / 32;
+            int k = (mouseX - x - 2) / 24;
+            if (k == 2) {
+                corvid.feature.ProfileMarket.share(p, msg -> Toasts.show("Marketplace", msg));
+                click();
+                return;
+            }
             if (k == 0) {
                 Toasts.show("Profiles", Config.loadProfile(p) ? "Loaded " + p : "Could not load " + p);
             } else if (k == 1) {
                 String copy = Config.profileName(p + " copy");
                 Toasts.show("Profiles", copy != null && Config.copyProfile(p, copy) ? "Copied to " + copy : "Could not copy " + p);
             } else {
+                if (p.equals(Config.active)) {
+                    Config.active = null;
+                }
                 Toasts.show("Profiles", Config.deleteProfile(p) ? "Deleted " + p : "Could not delete " + p);
             }
             saved = Config.profiles();
@@ -670,7 +756,9 @@ public class OptionsScreen extends GuiScreen {
         }
         int wheel = Mouse.getEventDWheel();
         if (wheel != 0) {
-            int max = profiles && profilePage == 0 ? Math.max(0, cardY(saved.size() - 1) + view + CARD_H - HEADER - contentH()) : maxScroll();
+            int max = profiles && profilePage == 0 ? Math.max(0, cardY(saved.size() - 1) + view + CARD_H - HEADER - contentH())
+                    : profiles && profilePage == 1 ? Math.max(0, 16 + corvid.feature.ProfileMarket.entries.size() * MARKET_ROW - contentH())
+                    : maxScroll();
             scroll = MathHelper.clamp_int(scroll - Integer.signum(wheel) * 20, 0, max);
         }
     }
@@ -702,7 +790,7 @@ public class OptionsScreen extends GuiScreen {
             mc.displayGuiScreen(parent);
             return;
         }
-        if (profiles && profilePage == 1) {
+        if (profiles && profilePage == 2) {
             if (key == Keyboard.KEY_RETURN) {
                 saveProfile();
             } else {

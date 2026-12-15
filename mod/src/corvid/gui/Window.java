@@ -46,6 +46,15 @@ final class Window {
                 Render.alpha(world ? 0xB0000000 : 0x90000000, in));
         GlStateManager.pushMatrix();
         GlStateManager.translate(x, y, 0);
+        if (corvid.Modules.theme.glass()) {
+            // Glass over the blur, kept darker than a button so text stays easy to read.
+            Render.box(0, 0, screen.width, screen.height, Render.withAlpha(0x1A1A22, a * 0x90 / 255), Render.withAlpha(0x101016, a * 0xA8 / 255), true);
+            float was = Render.fade;
+            Render.fade = in * was;
+            corvid.Modules.theme.glass(0, 0, screen.width, screen.height, 0);
+            Render.fade = was;
+            return;
+        }
         Render.box(0, 0, screen.width, screen.height, Render.withAlpha(0x16161C, a * 0xD0 / 255),
                 Render.withAlpha(0x0E0E12, a * 0xE0 / 255), true);
         Render.outline(0, 0, screen.width, screen.height, Render.withAlpha(0xFFFFFF, a * 0x30 / 255), true);
