@@ -578,6 +578,8 @@ final class SelfTest {
                 screenshot("corvid-buttons.png");
                 result("themed-buttons", corvid.theme.ThemedButtons.drawn > 0 && Failures.count == 0,
                         corvid.theme.ThemedButtons.drawn + " Minecraft buttons drawn in the theme");
+                result("background-fade", corvid.feature.Animations.faded > 0, "the pause menu's dimming faded in over "
+                        + corvid.feature.Animations.faded + " frames");
                 mc.displayGuiScreen(new SettingsScreen(null, Modules.theme));
                 break;
             case 83:

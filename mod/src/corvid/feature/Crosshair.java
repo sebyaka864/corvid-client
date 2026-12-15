@@ -20,6 +20,7 @@ public final class Crosshair extends Module {
     private final Setting width = add(Setting.number("width", "Width", 5, 1, 40, 1));
     private final Setting height = add(Setting.number("height", "Height", 5, 1, 40, 1));
     private final Setting gap = add(Setting.number("gap", "Gap", 0, 0, 40, 1));
+    private final Setting hitSpread = add(Setting.bool("hitspread", "Spread on hit", true));
     private final Setting thickness = add(Setting.number("thickness", "Thickness", 2, 1, 10, 1));
     private final Setting color = add(Setting.color("color", "Colour", 0));
     private final Setting outline = add(Setting.bool("outline", "Outline", true));
@@ -135,9 +136,15 @@ public final class Crosshair extends Module {
         }
     }
 
+    /** The gap opens by 3 when a hit lands and closes over 250 ms. */
+    private float spread() {
+        float t = (System.currentTimeMillis() - corvid.Combat.lastHit) / 250f;
+        return hitSpread.on() && t < 1 ? 3 * (1 - t) * (1 - t) : 0;
+    }
+
     /** The shape around 0, 0, grown by `grow` on every side (the outline is the shape grown, drawn first). */
     private void shape(int kind, float grow, int c) {
-        float w = (float) width.get(), h = (float) height.get(), g = (float) gap.get(), t = (float) thickness.get();
+        float w = (float) width.get(), h = (float) height.get(), g = (float) gap.get() + spread(), t = (float) thickness.get();
         begin(c);
         switch (kind) {
             case 0:

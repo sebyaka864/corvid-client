@@ -186,6 +186,14 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                     m.instructions.insert(buttonHook(readable));
                     changes++;
                 }
+                if (screen && (m.name.equals("func_146270_b") || m.name.equals("drawWorldBackground")) && m.desc.equals("(I)V")) {
+                    InsnList test = new InsnList();
+                    test.add(new VarInsnNode(ALOAD, 0));
+                    test.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/Animations", "worldBackground",
+                            "(Lnet/minecraft/client/gui/GuiScreen;)Z", false));
+                    returnIf(m, test, "net/minecraft/client/gui/GuiScreen", INTEGER);
+                    changes++;
+                }
                 if (screen && (m.name.equals("func_146278_c") || m.name.equals("drawBackground")) && m.desc.equals("(I)V")) {
                     m.instructions.insert(backgroundHook());
                     changes++;

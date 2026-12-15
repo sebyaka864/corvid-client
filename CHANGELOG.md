@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.10.95
+
+### Animations
+- **Menu background fades in:** the dimming over the game fades in over 160 ms when you open a menu (pause, inventory, chat-less screens), not when you go from one menu to another (Animations → Menu background fades in).
+- **Crosshair spread on hit:** the gap opens by 3 when your hit lands and closes over 250 ms (Crosshair → Spread on hit).
+- **Combo counter pop:** each new hit makes the counter grow to 125% and settle back.
+
+### Self-test
+- `background-fade` checks the pause menu's dimming faded in.
+
 ## 0.10.94
 
 ### Animations

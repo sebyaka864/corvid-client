@@ -13,6 +13,7 @@ public final class Animations extends Module {
     private final Setting hotbarBounce = add(Setting.bool("hotbarbounce", "Hotbar item bounce", true));
     private final Setting inventoryOpen = add(Setting.bool("inventoryopen", "Inventory open animation", true));
     private final Setting tabOpen = add(Setting.bool("tabopen", "Tab list drop-down", true));
+    private final Setting backgroundFade = add(Setting.bool("backgroundfade", "Menu background fades in", true));
     private final Setting appearing = add(Setting.bool("appear", "Scoreboard, boss bar and title screen slide in", true));
     private final java.util.Map<String, long[]> shown = new java.util.HashMap<String, long[]>();
     private float selector = -1;
@@ -114,6 +115,27 @@ public final class Animations extends Module {
         s[2] = now;
         float t = Math.min(1, (now - s[1]) / (ms * 1e6f));
         return 1 - (1 - t) * (1 - t) * (1 - t);
+    }
+
+    /**
+     * GuiScreen.drawWorldBackground in a world: the dimming over the game fades in when a menu opens from the game
+     * (not between menus). True when drawn here.
+     */
+    /** Frames of a fading menu background, for the self-test. */
+    public static int faded;
+
+    public static boolean worldBackground(GuiScreen screen) {
+        Animations m = Modules.animations;
+        if (!corvid.theme.Menus.ready || net.minecraft.client.Minecraft.getMinecraft().theWorld == null || !m.enabled() || !m.backgroundFade.on()) {
+            return false;
+        }
+        float in = m.appear("background", 160);
+        if (in >= 1) {
+            return false;
+        }
+        corvid.Render.gradient(0, 0, screen.width, screen.height, corvid.Render.alpha(0xC0101010, in), corvid.Render.alpha(0xD0101010, in));
+        faded++;
+        return true;
     }
 
     /** After the screen is drawn. */

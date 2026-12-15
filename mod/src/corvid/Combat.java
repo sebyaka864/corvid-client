@@ -17,7 +17,8 @@ public final class Combat {
     public static double reach = -1;
     public static long reachTime;
     public static int combo;
-    private static long lastHit;
+    /** When your last hit landed. */
+    public static long lastHit;
     private static EntityLivingBase target;
     private static long attackTime;
     private static int targetHurt, ownHurt;
