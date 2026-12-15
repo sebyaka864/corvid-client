@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.7
+
+### Liquid Glass
+- **Pointer pull**, as iPadOS's pointer effect: glass buttons and mod cards under the mouse lean a couple of pixels towards it and glide back when it leaves.
+
 ## 0.11.6
 
 ### Animations

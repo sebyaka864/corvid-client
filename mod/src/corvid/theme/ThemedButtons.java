@@ -62,7 +62,15 @@ public final class ThemedButtons {
                     : 1 - 0.04f * corvid.gui.Draw.motion(pressKey, down);
             float cx = button.xPosition + width / 2f, cy = button.yPosition + height / 2f;
             GlStateManager.pushMatrix();
-            GlStateManager.translate(cx, cy + (1 - in) * 4, 0);
+            float pullX = 0, pullY = 0;
+            if (Modules.theme.glass()) {
+                // iPad's pointer effect: glass under the mouse leans a little towards it.
+                Object[] keys = PULL_KEYS.computeIfAbsent(button, b -> new Object[] {new Object(), new Object()});
+                boolean pulled = hover && button.enabled;
+                pullX = corvid.gui.Draw.glide(keys[0], pulled ? (mouseX - cx) / (width / 2f) * 2 : 0, 0.05f);
+                pullY = corvid.gui.Draw.glide(keys[1], pulled ? (mouseY - cy) / (height / 2f) : 0, 0.05f);
+            }
+            GlStateManager.translate(cx + pullX, cy + (1 - in) * 4 + pullY, 0);
             GlStateManager.scale(size, size, 1);
             GlStateManager.translate(-cx, -cy, 0);
             // From partly there, not from nothing: the screen never looks empty.
@@ -88,6 +96,7 @@ public final class ThemedButtons {
     /** Where and when a button was last pressed, so a window it opens can grow out of it. */
     public static float pressX, pressY;
     public static long pressTime;
+    private static final Map<GuiButton, Object[]> PULL_KEYS = new java.util.WeakHashMap<GuiButton, Object[]>();
     private static final Map<GuiButton, Object> PRESS_KEYS = new java.util.WeakHashMap<GuiButton, Object>();
 
     /** 0 to 1 as a screen's buttons appear when it opens: a short rise and a fade, top ones first. */

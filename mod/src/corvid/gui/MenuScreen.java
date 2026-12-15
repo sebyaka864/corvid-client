@@ -202,7 +202,10 @@ public class MenuScreen extends GuiScreen {
             float edge = Math.max(0, Math.min(1, Math.min(y + h - Header.TOP, Header.TOP + listH() - y) / (float) h * 1.6f));
             float shrink = 0.92f + 0.08f * edge;
             GlStateManager.pushMatrix();
-            GlStateManager.translate(x + cardW / 2f, y + h / 2f, 0);
+            boolean pulled = i == hovered && Modules.theme.glass();
+            float pullX = Draw.glide(shown.get(i).id + "-pull-x", pulled ? (mouseX - x - cardW / 2f) / (cardW / 2f) * 2 : 0, 0.05f);
+            float pullY = Draw.glide(shown.get(i).id + "-pull-y", pulled ? (mouseY - y - h / 2f) / (h / 2f) * 1.5f : 0, 0.05f);
+            GlStateManager.translate(x + cardW / 2f + pullX, y + h / 2f + pullY, 0);
             GlStateManager.scale(shrink, shrink, 1);
             GlStateManager.translate(-x - cardW / 2f, -y - h / 2f, 0);
             Render.fade = 0.25f + 0.75f * edge;
