@@ -131,9 +131,34 @@ public final class OptiFineCalls {
         return callBoolean(tile, m, a);
     }
 
+    private static final java.util.IdentityHashMap<Object, Object> BOXES = new java.util.IdentityHashMap<Object, Object>();
+    private static int boxTicks;
+    /** Self-test: false works every box out each time, as before. */
+    public static boolean keepBoxes = true;
+
+    /** Each second the kept boxes go, so a block changed under its tile entity is boxed again within a second. */
+    public static void tickBoxes() {
+        if (++boxTicks >= 20) {
+            boxTicks = 0;
+            BOXES.clear();
+        }
+    }
+
+    /**
+     * Forge's TileEntity.getRenderBoundingBox reads the block twice from the world (signs, skulls...) for each tile entity
+     * on every frame; the box only changes with the block, so it is kept (boxes are immutable).
+     */
     public static Object tileBox(Object tile, Object m, Object[] a) {
         if (!broken && TILE_BOX != null && tile instanceof TileEntity && (a == null || a.length == 0)) {
             try {
+                if (keepBoxes) {
+                    Object box = BOXES.get(tile);
+                    if (box == null) {
+                        box = (Object) TILE_BOX.invokeExact(tile);
+                        BOXES.put(tile, box);
+                    }
+                    return box;
+                }
                 return (Object) TILE_BOX.invokeExact(tile);
             } catch (LinkageError e) {
                 broken(e);

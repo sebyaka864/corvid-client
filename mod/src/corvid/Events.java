@@ -397,6 +397,7 @@ public final class Events {
         }
         Combat.tick();
         Modules.cape.launcherChoice();
+        corvid.feature.OptiFineCalls.tickBoxes();
         Profiler.tick();
         Modules.visuals.applyRawInput();
         Modules.visuals.tickPreset();

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.44
+
+### Performance
+- **Tile entity render boxes kept**: with OptiFine, Forge's TileEntity.getRenderBoundingBox read the block twice from the world for every sign, skull and other tile entity on every frame (3.4% of the client thread in a profile with exact lines). The box only changes with the block, so it is kept, and all kept boxes are dropped every second so a changed block is boxed again within a second. A skull's box 500,000 times each way: 89 ns worked out, 25 ns kept, the same box.
+
+### Self-test
+- `tile-boxes` times both ways and checks the box.
+
 ## 0.11.43
 
 ### Performance

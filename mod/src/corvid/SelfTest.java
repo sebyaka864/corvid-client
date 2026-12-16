@@ -2534,6 +2534,32 @@ final class SelfTest {
                 result("entity-data", watchedRight && fromArray < fromMap, String.format(
                         "1000000 reads of a sneak flag and a framed item each way: from the map %.1f ns each, by id %.1f ns each; a changed item read back: %s%s",
                         fromMap / 1e6, fromArray / 1e6, watchedRight, flags ? "" : " "));
+                net.minecraft.util.BlockPos signAt = new net.minecraft.util.BlockPos(mc.thePlayer.posX, mc.thePlayer.posY + 3, mc.thePlayer.posZ + 3);
+                mc.theWorld.setBlockState(signAt, net.minecraft.init.Blocks.skull.getDefaultState());
+                net.minecraft.tileentity.TileEntity skull = mc.theWorld.getTileEntity(signAt);
+                Object boxVanilla = null, boxKept = null;
+                long workNs = 0, boxNs = 0;
+                for (int round = 0; round < 10 && skull != null; round++) {
+                    corvid.feature.OptiFineCalls.keepBoxes = (round & 1) == 1;
+                    long t0 = System.nanoTime();
+                    for (int i = 0; i < 100000; i++) {
+                        if (corvid.feature.OptiFineCalls.keepBoxes) {
+                            boxKept = corvid.feature.OptiFineCalls.tileBox(skull, null, null);
+                        } else {
+                            boxVanilla = corvid.feature.OptiFineCalls.tileBox(skull, null, null);
+                        }
+                    }
+                    if (corvid.feature.OptiFineCalls.keepBoxes) {
+                        boxNs += System.nanoTime() - t0;
+                    } else {
+                        workNs += System.nanoTime() - t0;
+                    }
+                }
+                corvid.feature.OptiFineCalls.keepBoxes = true;
+                mc.theWorld.setBlockToAir(signAt);
+                boolean sameBox = boxVanilla != null && String.valueOf(boxVanilla).equals(String.valueOf(boxKept));
+                result("tile-boxes", sameBox && boxNs < workNs, String.format("500000 skull render boxes each way: worked out %.0f ns each, kept %.1f ns each; same box: %s (%s)",
+                        workNs / 5e5, boxNs / 5e5, sameBox, boxKept));
                 result("map-colours", same, String.format("400 map texture updates: vanilla colour loop %.0f us each, whole update with the table %.0f us each (upload included);"
                         + " 400 updates with the same pixels %.1f us each (skipped); a changed pixel redrawn: %s",
                         vanilla / 400e3, cached / 400e3, unchanged / 400e3, redrawn));
