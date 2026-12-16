@@ -335,6 +335,34 @@ public final class Visuals extends Module {
         return frameEntity;
     }
 
+    private static net.minecraft.world.storage.MapData[] frameMaps = new net.minecraft.world.storage.MapData[64];
+    private static net.minecraft.world.World frameMapsWorld;
+
+    /**
+     * RenderItemFrame.renderItem's ItemMap.getMapData: it built "map_" + the number and looked it up by that new string,
+     * every frame for every map. A loaded map stays the same object for the world, so it is kept by number.
+     */
+    public static net.minecraft.world.storage.MapData frameMap(net.minecraft.item.ItemMap item, net.minecraft.item.ItemStack stack,
+            net.minecraft.world.World world) {
+        int id = stack.getMetadata();
+        if (!ready() || !m().itemCache.on() || id < 0 || id >= 32768) {
+            return item.getMapData(stack, world);
+        }
+        if (world != frameMapsWorld) {
+            frameMapsWorld = world;
+            java.util.Arrays.fill(frameMaps, null);
+        }
+        if (id >= frameMaps.length) {
+            frameMaps = java.util.Arrays.copyOf(frameMaps, Math.max(id + 1, frameMaps.length * 2));
+        }
+        net.minecraft.world.storage.MapData data = frameMaps[id];
+        if (data == null) {
+            data = item.getMapData(stack, world);
+            frameMaps[id] = data;
+        }
+        return data;
+    }
+
     private static int mapQuadList;
     /** Self-test: map squares drawn from the display list. */
     public static int mapQuads;

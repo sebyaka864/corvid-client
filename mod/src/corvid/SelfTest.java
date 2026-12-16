@@ -2489,6 +2489,24 @@ final class SelfTest {
                     net.minecraft.block.material.MapColor colour = net.minecraft.block.material.MapColor.mapColorArray[c / 4];
                     same &= corvid.feature.Visuals.mapColor(colour, c & 3) == colour.getMapColor(c & 3);
                 }
+                net.minecraft.item.ItemStack mapStack = new net.minecraft.item.ItemStack(net.minecraft.init.Items.filled_map, 1, 7000);
+                net.minecraft.world.storage.MapData sink = null;
+                long lookup = 0, kept = 0;
+                for (int round = 0; round < 5; round++) {
+                    long t0 = System.nanoTime();
+                    for (int i = 0; i < 100000; i++) {
+                        sink = net.minecraft.init.Items.filled_map.getMapData(mapStack, mc.theWorld);
+                    }
+                    lookup += System.nanoTime() - t0;
+                    t0 = System.nanoTime();
+                    for (int i = 0; i < 100000; i++) {
+                        sink = corvid.feature.Visuals.frameMap(net.minecraft.init.Items.filled_map, mapStack, mc.theWorld);
+                    }
+                    kept += System.nanoTime() - t0;
+                }
+                boolean sameMap = sink != null && sink == net.minecraft.init.Items.filled_map.getMapData(mapStack, mc.theWorld);
+                result("map-lookup", sameMap && kept < lookup, String.format("500000 map lookups: by name %.0f ns each, kept by number %.1f ns each; same map: %s",
+                        lookup / 5e5, kept / 5e5, sameMap));
                 result("map-colours", same, String.format("400 map texture updates: vanilla colour loop %.0f us each, whole update with the table %.0f us each (upload included);"
                         + " 400 updates with the same pixels %.1f us each (skipped); a changed pixel redrawn: %s",
                         vanilla / 400e3, cached / 400e3, unchanged / 400e3, redrawn));

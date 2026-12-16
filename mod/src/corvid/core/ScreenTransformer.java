@@ -2256,6 +2256,10 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                                 && insn.getNext().getOpcode() == DUP) {
                             m.instructions.remove(insn.getNext());
                             m.instructions.remove(insn);
+                        } else if (insn.getOpcode() == INVOKEVIRTUAL && ((MethodInsnNode) insn).owner.equals("net/minecraft/item/ItemMap")
+                                && ((MethodInsnNode) insn).desc.equals("(Lnet/minecraft/item/ItemStack;Lnet/minecraft/world/World;)Lnet/minecraft/world/storage/MapData;")) {
+                            m.instructions.set(insn, new MethodInsnNode(INVOKESTATIC, "corvid/feature/Visuals", "frameMap",
+                                    "(Lnet/minecraft/item/ItemMap;Lnet/minecraft/item/ItemStack;Lnet/minecraft/world/World;)Lnet/minecraft/world/storage/MapData;", false));
                         } else if (insn.getOpcode() == INVOKESPECIAL && ((MethodInsnNode) insn).owner.equals("net/minecraft/entity/item/EntityItem")) {
                             m.instructions.set(insn, new MethodInsnNode(INVOKESTATIC, "corvid/feature/Visuals", "frameEntity",
                                     "(Lnet/minecraft/world/World;DDDLnet/minecraft/item/ItemStack;)Lnet/minecraft/entity/item/EntityItem;", false));

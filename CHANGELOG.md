@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.41
+
+### Performance
+- **Maps in item frames are found by number** (part of Cached Item Models): each framed map built the text "map_" + its number and looked it up by that new string, every frame (1.4% of the client thread in a profile of a map wall). A loaded map stays the same object for the world, so it is kept by number: 80 ns down to 26 ns a lookup, the same map returned.
+
+### Self-test
+- `map-lookup` times both lookups and checks the map is the same.
+
 ## 0.11.40
 
 ### Performance
