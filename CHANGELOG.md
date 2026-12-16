@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.11.35
+
+### Fixes
+- **See-through scoreboard text:** Minecraft draws the sidebar's lines in 0x20FFFFFF, white only while blending is off; with Liquid Glass or GUI Pre Render they came out nearly transparent. They are drawn solid now.
+
+### Scoreboard
+- New options: *Text colour*, *Title colour*, *Number colour* and *Background colour* (the background's opacity stays a separate slider).
+
+### Performance (from a profile with OptiFine)
+- **Section search:** a column's chunk is kept from frame to frame while it stays loaded, instead of being looked up in the world every frame (about a twelfth of the client thread in the profile).
+- **Sections added one by one** (OptiFine's renderBlockLayer): the container's list gets its size at once instead of growing step by step each frame (about a thirtieth).
+
+### Self-test
+- `scoreboard-colours` (solid, chosen colours with Liquid Glass on) and `chunk-reuse`.
+
 ## 0.11.34
 
 ### New mod

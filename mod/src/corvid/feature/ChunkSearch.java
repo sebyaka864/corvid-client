@@ -693,11 +693,16 @@ public final class ChunkSearch {
                 }
             }
         }
-        // A column's sections share one chunk: looked up once per frame.
+        // A column's sections share one chunk: kept from frame to frame while it is loaded and still this column's (the
+        // world's lookup was a twelfth of an OptiFine frame), its entity flag read again each frame.
         if (chunkSeen[col] != now) {
             chunkSeen[col] = now;
-            net.minecraft.world.chunk.Chunk chunk = (net.minecraft.world.chunk.Chunk) H.CHUNK.invokeExact(c);
-            chunkOf[col] = chunk;
+            net.minecraft.world.chunk.Chunk chunk = chunkOf[col];
+            if (chunk == null || !chunk.isLoaded() || chunk.xPosition != posX[k] >> 4 || chunk.zPosition != posZ[k] >> 4) {
+                chunk = (net.minecraft.world.chunk.Chunk) H.CHUNK.invokeExact(c);
+                chunkOf[col] = chunk;
+                chunkLookups++;
+            }
             chunkEntities[col] = (boolean) H.HAS_ENTITIES.invokeExact(chunk);
         }
         // The chunk's flag stays set once any entity was ever in it; the entity pass then walks every section of it. Each
@@ -765,9 +770,36 @@ public final class ChunkSearch {
                 bulkPending[layer.ordinal()] = true;
                 return java.util.Collections.emptyList();
             }
+            presize(LAYERS[layer.ordinal()].size());
             return LAYERS[layer.ordinal()];
         }
         return infos;
+    }
+
+    private static java.lang.reflect.Field containerField;
+    private static boolean containerLooked;
+    /** Self-test: chunks looked up in the world (a column's chunk is kept while it stays loaded). */
+    public static long chunkLookups;
+
+    /**
+     * Where the sections are still added one by one (OptiFine's renderBlockLayer), the container's list gets its size at
+     * once: it grew step by step every frame, a thirtieth of the frame in copies.
+     */
+    private static void presize(int n) {
+        try {
+            if (!containerLooked) {
+                containerLooked = true;
+                containerField = field(net.minecraft.client.renderer.RenderGlobal.class, "field_174996_N", "renderContainer");
+            }
+            if (containerField != null && B.LIST != null) {
+                Object list = B.LIST.get(containerField.get(net.minecraft.client.Minecraft.getMinecraft().renderGlobal));
+                if (list instanceof java.util.ArrayList) {
+                    ((java.util.ArrayList<?>) list).ensureCapacity(n);
+                }
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            containerField = null;
+        }
     }
 
     /**

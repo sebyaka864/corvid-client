@@ -2378,6 +2378,36 @@ final class SelfTest {
                 mc.theWorld.removeEntityFromWorld(-9001);
                 Modules.nametags.setEnabled(false);
                 break;
+            case 2604:
+                result("chunk-reuse", Failures.count == 0, corvid.feature.ChunkSearch.chunkLookups + " chunk lookups in " + Events.renderFrames
+                        + " frames (a column's chunk is kept while loaded)");
+                break;
+            case 3220: {
+                net.minecraft.scoreboard.Scoreboard board = mc.theWorld.getScoreboard();
+                net.minecraft.scoreboard.ScoreObjective side = board.getObjective("colours") != null ? board.getObjective("colours")
+                        : board.addScoreObjective("colours", net.minecraft.scoreboard.IScoreObjectiveCriteria.DUMMY);
+                side.setDisplayName("Corvid Title");
+                board.setObjectiveInDisplaySlot(1, side);
+                board.getValueFromObjective("Red line", side).setScorePoints(2);
+                board.getValueFromObjective("Second line", side).setScorePoints(1);
+                frostWas = Modules.theme.liquidGlass.on();
+                Modules.theme.liquidGlass.set(1);
+                Modules.scoreboard.setEnabled(true);
+                setting("scoreboard", "textcolor", 1);
+                setting("scoreboard", "titlecolor", 2);
+                setting("scoreboard", "numbers", 1);
+                break;
+            }
+            case 3224:
+                screenshot("corvid-scoreboard-colours.png");
+                result("scoreboard-colours", (corvid.feature.Scoreboard.lastColor >>> 24) == 0xFF && corvid.feature.Scoreboard.drawn > 0,
+                        String.format("lines drawn solid: last colour %08X", corvid.feature.Scoreboard.lastColor));
+                setting("scoreboard", "textcolor", 0);
+                setting("scoreboard", "titlecolor", 0);
+                setting("scoreboard", "numbers", 0);
+                Modules.theme.liquidGlass.set(frostWas ? 1 : 0);
+                mc.theWorld.getScoreboard().setObjectiveInDisplaySlot(1, null);
+                break;
             case 3340:
                 mc.displayGuiScreen(corvid.gui.OptionsScreen.market(null));
                 break;

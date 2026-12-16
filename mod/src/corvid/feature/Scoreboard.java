@@ -22,6 +22,12 @@ public final class Scoreboard extends Module {
     private final Setting scale = add(Setting.number("scale", "Size (%)", 100, 50, 150, 5));
     private final Setting background = add(Setting.number("background", "Background (%)", 160, 0, 300, 10));
     private final Setting shadow = add(Setting.bool("shadow", "Text shadow", true));
+    private final Setting textColor = add(Setting.colorArgb("textcolor", "Text colour", 0xFFFFFFFF));
+    private final Setting titleColor = add(Setting.colorArgb("titlecolor", "Title colour", 0xFFFFFFFF));
+    private final Setting numberColor = add(Setting.colorArgb("numbercolor", "Number colour", 0xFFFF5555));
+    private final Setting backgroundColor = add(Setting.colorArgb("backgroundcolor", "Background colour", 0xFF000000));
+    /** Self-test: the colour the last line was drawn in. */
+    public static int lastColor;
     private static boolean scaled;
     /** Sidebars drawn so far; the self test checks the hook works. */
     public static int drawn;
@@ -107,10 +113,27 @@ public final class Scoreboard extends Module {
 
     public static int text(FontRenderer font, String text, int x, int y, int color) {
         note(text);
-        if (active() && !Modules.scoreboard.numbers.on() && text != null && text.startsWith("§c")) {
+        boolean number = text != null && text.startsWith("§c");
+        if (active() && !Modules.scoreboard.numbers.on() && number) {
             return 0;
         }
+        if (active()) {
+            // Minecraft draws the lines in 0x20FFFFFF, white only while blending is off; with blending on (Liquid Glass,
+            // GUI Pre Render) they came out see-through. The chosen colour is drawn solid.
+            Scoreboard s = Modules.scoreboard;
+            Setting pick = number ? s.numberColor : title(text) ? s.titleColor : s.textColor;
+            color = 0xFF000000 | pick.color();
+            if (number && (pick.color() & 0xFFFFFF) != 0xFF5555) {
+                text = text.substring(2);
+            }
+        }
+        lastColor = color;
         return font.drawString(text, x, y, color, active() && Modules.scoreboard.shadow.on());
+    }
+
+    private static boolean title(String text) {
+        net.minecraft.scoreboard.ScoreObjective side = net.minecraft.client.Minecraft.getMinecraft().theWorld == null ? null : net.minecraft.client.Minecraft.getMinecraft().theWorld.getScoreboard().getObjectiveInDisplaySlot(1);
+        return side != null && text.equals(side.getDisplayName());
     }
 
     private static int glassLeft, glassRight, glassTop = Integer.MAX_VALUE, glassBottom = Integer.MIN_VALUE;
@@ -123,7 +146,7 @@ public final class Scoreboard extends Module {
         if (active()) {
             try {
                 float f = (float) Modules.scoreboard.background.get() / 100;
-                color = Render.withAlpha(color, Math.min(255, Math.round((color >>> 24) * f)));
+                color = Render.withAlpha(Modules.scoreboard.backgroundColor.color(), Math.min(255, Math.round((color >>> 24) * f)));
             } catch (RuntimeException e) {
                 Failures.report(Modules.scoreboard, e);
             }
