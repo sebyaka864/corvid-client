@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.28
+
+### Launcher
+- **Ping colours:** a server's line is green under 120 ms, yellow under 250 ms and red above.
+- **Copy address:** each server has a button that copies its address.
+- **Live server list:** player counts and pings refresh every minute on their own.
+
 ## 0.11.27
 
 ### Launcher

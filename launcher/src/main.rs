@@ -224,6 +224,8 @@ struct App {
     folder: String,
     optifine: Option<String>,
     optifine_checked: std::time::Instant,
+    /// When the servers were last pinged; they are pinged again each minute while shown.
+    pinged: std::time::Instant,
     /// Off after Remove, so a jar still in Downloads does not come straight back.
     optifine_auto: bool,
     catalog: Arc<Mutex<Catalog>>,
@@ -408,7 +410,7 @@ impl App {
         let optifine = optifine::installed(&home);
         let mut app = App {
             saved: String::new(), status, page, settings_tab: SettingsTab::Game, browsing: false, new_name: String::new(), slim_skin: false,
-            step: 0, folder, optifine, optifine_checked: std::time::Instant::now(), optifine_auto: true,
+            step: 0, folder, optifine, optifine_checked: std::time::Instant::now(), pinged: std::time::Instant::now(), optifine_auto: true,
             catalog: Arc::new(Mutex::new(Catalog::default())), source: Source::Modrinth, kind: Kind::Mod,
             query: String::new(), sort: Sort::Popularity, category: None, all_categories: false,
             server_name: String::new(), server_address: String::new(), reset_armed: false,
@@ -883,8 +885,14 @@ impl App {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui.small_button("⟳").on_hover_text(tr("refresh")).clicked() {
                         self.status.lock().unwrap().pings.clear();
+                        self.pinged = std::time::Instant::now();
                         self.ping_all(ctx);
                     }
+                    if self.pinged.elapsed() >= Duration::from_secs(60) {
+                        self.pinged = std::time::Instant::now();
+                        self.ping_all(ctx);
+                    }
+                    ctx.request_repaint_after(Duration::from_secs(60));
                 });
             });
             ui.add_space(6.0);
@@ -903,6 +911,8 @@ impl App {
                                 Some(Err(_)) => tr("offline").to_string(),
                             };
                             let color = match pings.get(&server.address) {
+                                Some(Ok(p)) if p.ping_ms >= 250 => RED_TEXT,
+                                Some(Ok(p)) if p.ping_ms >= 120 => egui::Color32::from_rgb(0xF2, 0xC9, 0x4C),
                                 Some(Ok(_)) => egui::Color32::from_rgb(0x7C, 0xD9, 0x92),
                                 Some(Err(_)) => RED_TEXT,
                                 None => egui::Color32::GRAY,
@@ -915,6 +925,9 @@ impl App {
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             if editable && ui.small_button(tr("remove")).clicked() {
                                 remove = Some(i);
+                            }
+                            if ui.small_button("⧉").on_hover_text(format!("Copy {}", server.address)).clicked() {
+                                ui.ctx().copy_text(server.address.clone());
                             }
                             let button = egui::Button::new(egui::RichText::new(tr("play")).color(egui::Color32::WHITE)).fill(ACCENT);
                             if ui.add_enabled(!busy && self.settings.account().is_some(), button).clicked() {
