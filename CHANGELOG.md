@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.11.30
+
+### Menu
+- **Mods, Settings and Profiles switch in place:** clicking a header tab no longer closes and reopens the window (fade, zoom, dimming); it stays open and the highlight slides to the tab, as between Settings and Profiles.
+
+### More options in existing mods
+- **Session Time:** *Seconds*.
+- **Light Level:** *Sky light* and *Red where mobs can spawn* (block light 7 and below).
+- **Hunger:** *Show* food and saturation, saturation only, or food only.
+
+### Self-test
+- `tab-switch` / `tab-back` click the header tabs; `hud-options` covers the new options.
+
 ## 0.11.29
 
 ### More options in existing mods

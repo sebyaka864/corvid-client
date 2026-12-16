@@ -16,7 +16,21 @@ final class Header {
     private static final String[] TABS = {"Mods", "Settings", "Profiles"};
     private static final ResourceLocation EMBLEM = new ResourceLocation("corvid", "textures/gui/emblem.png");
 
+    private static long switched;
+
     private Header() {
+    }
+
+    /** A tab opens another screen: the window stays as it is, as between Settings and Profiles, instead of opening again. */
+    static void switchTo(net.minecraft.client.gui.GuiScreen screen) {
+        switched = System.currentTimeMillis();
+        Minecraft.getMinecraft().displayGuiScreen(screen);
+    }
+
+    /** When a menu screen counts as opened: long ago if a tab just switched to it, so it shows already open. */
+    static long opened() {
+        long now = System.currentTimeMillis();
+        return now - switched < 300 ? now - 10000 : now;
     }
 
     static GuiTextField search(int width, String text) {

@@ -38,7 +38,7 @@ public class OptionsScreen extends GuiScreen {
     private static int profilePage;
 
     private final GuiScreen parent;
-    private final long opened = System.currentTimeMillis();
+    private final long opened = Header.opened();
     private long pageAt;
     private boolean profiles;
     private GuiTextField search, name;
@@ -600,7 +600,7 @@ public class OptionsScreen extends GuiScreen {
             return;
         }
         if (h == Header.MODS) {
-            mc.displayGuiScreen(new MenuScreen(parent));
+            Header.switchTo(new MenuScreen(parent));
             return;
         }
         if (h == Header.SETTINGS || h == Header.PROFILES) {

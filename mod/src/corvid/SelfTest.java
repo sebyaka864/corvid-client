@@ -69,6 +69,23 @@ final class SelfTest {
     }
     private boolean mobBlur;
 
+    /** Clicks a header tab of the menu window, x from the window's left edge. */
+    private static void clickTab(int x) {
+        net.minecraft.client.gui.GuiScreen screen = Minecraft.getMinecraft().currentScreen;
+        net.minecraft.client.gui.ScaledResolution res = new net.minecraft.client.gui.ScaledResolution(Minecraft.getMinecraft());
+        int wx = Math.max(6, res.getScaledWidth() / 40), wy = Math.max(6, Math.min(res.getScaledHeight() / 8, (res.getScaledHeight() - 250) / 2));
+        try {
+            for (java.lang.reflect.Method click : screen.getClass().getDeclaredMethods()) {
+                if ((click.getName().equals("mouseClicked") || click.getName().equals("func_73864_a")) && click.getParameterCount() == 3) {
+                    click.setAccessible(true);
+                    click.invoke(screen, wx + 12 + x, wy + 38, 0);
+                }
+            }
+        } catch (ReflectiveOperationException e) {
+            System.out.println("[corvid] clickTab " + e);
+        }
+    }
+
     private void screenshot(String name) {
         ScreenShotHelper.saveScreenshot(mc.mcDataDir, name, mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
     }
@@ -2213,7 +2230,7 @@ final class SelfTest {
                 StringBuilder seen = new StringBuilder();
                 boolean ok = true;
                 String[][] checks = {{"speed", "unit", "1", "km/h"}, {"memory", "show", "1", "%"}, {"health", "hearts", "1", "f10"},
-                        {"day", "clock", "1", ":"}, {"reach", "decimals", "3", "blocks"}};
+                        {"day", "clock", "1", ":"}, {"reach", "decimals", "3", "blocks"}, {"saturation", "show", "2", "Food"}, {"light", "sky", "0", "Light"}, {"session", "seconds", "0", "Session"}};
                 for (String[] c : checks) {
                     Module m = Modules.get(c[0]);
                     for (Setting st : m.settings) {
@@ -2229,12 +2246,28 @@ final class SelfTest {
                     } catch (ReflectiveOperationException e) {
                         text = e.toString();
                     }
-                    ok &= text.contains(c[3]) && !(c[0].equals("memory") && text.contains("MB"));
+                    ok &= text.contains(c[3]) && !(c[0].equals("memory") && text.contains("MB")) && !(c[0].equals("light") && text.contains("sky"))
+                            && !(c[0].equals("saturation") && text.contains("Saturation")) && !(c[0].equals("session") && text.matches(".*:.*:.*"));
                     seen.append(c[0]).append('=').append(text).append("; ");
                 }
                 result("hud-options", ok, seen.toString());
                 break;
             }
+            case 3336:
+                mc.displayGuiScreen(new corvid.gui.MenuScreen(null));
+                break;
+            case 3337:
+                clickTab(84 + 40);
+                break;
+            case 3338:
+                screenshot("corvid-tab-switch.png");
+                result("tab-switch", mc.currentScreen instanceof corvid.gui.OptionsScreen, "Mods -> Settings by clicking the tab: " + mc.currentScreen);
+                clickTab(40);
+                break;
+            case 3339:
+                result("tab-back", mc.currentScreen instanceof corvid.gui.MenuScreen, "Settings -> Mods: " + mc.currentScreen);
+                mc.displayGuiScreen(null);
+                break;
             case 3340:
                 mc.displayGuiScreen(corvid.gui.OptionsScreen.market(null));
                 break;

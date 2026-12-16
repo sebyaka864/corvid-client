@@ -29,7 +29,7 @@ public class MenuScreen extends GuiScreen {
     private static final int GAP = 6;
     private static String tab = "All";
     private final GuiScreen parent;
-    private final long opened = System.currentTimeMillis();
+    private final long opened = Header.opened();
     private long tabChanged = opened, tipAt;
     private int tipFor = -1;
     private GuiTextField search;
@@ -296,7 +296,7 @@ public class MenuScreen extends GuiScreen {
         if (h == Header.CLOSE) {
             window.close();
         } else if (h == Header.SETTINGS || h == Header.PROFILES) {
-            mc.displayGuiScreen(new OptionsScreen(parent, h == Header.PROFILES));
+            Header.switchTo(new OptionsScreen(parent, h == Header.PROFILES));
         } else if (Header.sideAt(height, 0, mouseX, mouseY)) {
             mc.displayGuiScreen(new HudEditorScreen(this));
         } else if (Header.sideAt(height, 1, mouseX, mouseY)) {
