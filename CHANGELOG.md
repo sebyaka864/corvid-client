@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.48
+
+### Launcher
+- **Get ggmen neo**: a button on Home downloads seby's 16x PvP resource pack (credits in its list.txt) into Resource Packs, checked against its SHA-1. It is not switched on: pick it in Options → Resource Packs.
+
 ## 0.11.47
 
 ### Performance

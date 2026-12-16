@@ -38,6 +38,9 @@ const RED_TEXT: egui::Color32 = egui::Color32::from_rgb(0xF2, 0x6D, 0x6D);
 const RESOLUTIONS: [(u32, u32); 6] = [(854, 480), (1280, 720), (1366, 768), (1600, 900), (1920, 1080), (2560, 1440)];
 const WORDMARK: &[u8] = include_bytes!("../../mod/resources/pack.png");
 const ART: &[u8] = include_bytes!("../art/background.png");
+const PACK_FILE: &str = "ggmen-neo-16x.zip";
+const PACK_URL: &str = "https://github.com/sebyaka864/corvid-client/releases/download/pack-ggmen-neo/ggmen-neo-16x.zip";
+const PACK_SHA1: &str = "5592fcfb1a8fca79bc99a95089cf5bf036c59250";
 const ICON: &[u8] = include_bytes!("../art/icon.png");
 
 /// What the worker threads report to the window.
@@ -863,6 +866,20 @@ impl App {
                                 let _ = std::fs::create_dir_all(&path);
                                 open(&path.display().to_string());
                             }
+                        }
+                        let pack = game.join("resourcepacks").join(PACK_FILE);
+                        if ui.add_enabled(!pack.exists(), egui::Button::new("🎨 Get ggmen neo"))
+                            .on_hover_text("seby's 16x PvP pack; pick it in Options → Resource Packs").clicked() {
+                            let (status, ctx2) = (self.status.clone(), ctx.clone());
+                            status.lock().unwrap().text = "Downloading ggmen neo".into();
+                            std::thread::spawn(move || {
+                                let job = net::Job::new(PACK_URL, pack, Some(PACK_SHA1.into()));
+                                status.lock().unwrap().text = match net::download(&net::agent(), &job) {
+                                    Ok(()) => "ggmen neo is in Resource Packs".into(),
+                                    Err(e) => format!("ggmen neo: {e:#}"),
+                                };
+                                ctx2.request_repaint();
+                            });
                         }
                     });
                     let rect = hero.response.rect;
