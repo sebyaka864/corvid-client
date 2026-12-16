@@ -2082,6 +2082,15 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                             break;
                         }
                     }
+                    // The glint's purple, GlStateManager.color(0.38, 0.19, 0.608, 1): Glint Colour may change it.
+                    for (org.objectweb.asm.tree.AbstractInsnNode insn : m.instructions.toArray()) {
+                        if (insn instanceof MethodInsnNode && ((MethodInsnNode) insn).owner.endsWith("GlStateManager")
+                                && (((MethodInsnNode) insn).name.equals("func_179131_c") || ((MethodInsnNode) insn).name.equals("color"))
+                                && ((MethodInsnNode) insn).desc.equals("(FFFF)V")) {
+                            m.instructions.set(insn, new MethodInsnNode(INVOKESTATIC, "corvid/feature/OldAnimations", "armorGlint", "(FFFF)V", false));
+                            changes++;
+                        }
+                    }
                 } else if (is(m, "func_175045_a", "renderModel",
                         "(Lnet/minecraft/client/resources/model/IBakedModel;ILnet/minecraft/item/ItemStack;)V")) {
                     InsnList test = new InsnList();

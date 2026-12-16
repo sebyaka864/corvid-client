@@ -176,7 +176,20 @@ public final class OldAnimations extends Module {
         }
     }
 
+    /** LayerArmorBase.renderGlint's colour: Glint Colour's for the purple glint, anything else as it was. */
+    public static void armorGlint(float r, float g, float b, float a) {
+        if (Modules.glintColour.enabled() && r != 1) {
+            int c = Modules.glintColour.colour();
+            GlStateManager.color((c >> 16 & 0xFF) / 255f * 0.76f, (c >> 8 & 0xFF) / 255f * 0.76f, (c & 0xFF) / 255f * 0.76f, a);
+            return;
+        }
+        GlStateManager.color(r, g, b, a);
+    }
+
     public static int glintColor(int color) {
+        if (Modules.glintColour.enabled()) {
+            return Modules.glintColour.colour();
+        }
         return on(m().glint) ? 0xFF61309B : color;
     }
 
@@ -194,11 +207,25 @@ public final class OldAnimations extends Module {
             GlStateManager.scale(-1, 1, 1);
             GL11.glFrontFace(GL11.GL_CW);
         }
+        sized = Modules.itemSize.enabled();
+        if (sized) {
+            sizedFrames++;
+            GlStateManager.pushMatrix();
+            Modules.itemSize.apply();
+        }
     }
+
+    private static boolean sized;
+    /** Frames whose hand Item Size moved, for the self-test. */
+    public static int sizedFrames;
 
     private static boolean mirrored;
 
     public static void handEnd() {
+        if (sized) {
+            sized = false;
+            GlStateManager.popMatrix();
+        }
         if (mirrored) {
             mirrored = false;
             GlStateManager.scale(-1, 1, 1);

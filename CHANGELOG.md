@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.20
+
+### New mods
+- **Glint Colour:** the enchantment glint on items and armour in a colour of your own, also breathing, rainbow or chroma.
+- **Item Size:** the item in your hand (and the empty hand) from 40 to 160%, and moved left or right, up or down, nearer or farther.
+
 ## 0.11.19
 
 ### Liquid Glass

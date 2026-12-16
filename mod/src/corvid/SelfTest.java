@@ -2143,6 +2143,32 @@ final class SelfTest {
                     }
                 }
                 break;
+            case 3324: {
+                net.minecraft.item.ItemStack sword = new net.minecraft.item.ItemStack(net.minecraft.init.Items.diamond_sword);
+                sword.addEnchantment(net.minecraft.enchantment.Enchantment.sharpness, 1);
+                mc.thePlayer.inventory.mainInventory[mc.thePlayer.inventory.currentItem] = sword;
+                Modules.glintColour.setEnabled(true);
+                Modules.itemSize.setEnabled(true);
+                for (corvid.Setting setting : Modules.itemSize.settings) {
+                    if (setting.id.equals("size")) {
+                        setting.set(150);
+                    }
+                }
+                mc.gameSettings.thirdPersonView = 0;
+                break;
+            }
+            case 3326:
+                screenshot("corvid-glint-size.png");
+                result("glint-size", corvid.feature.OldAnimations.glintColor(-8372020) == Modules.glintColour.colour() && Failures.count == 0,
+                        "an enchanted sword held at 150% with a coloured glint; hand frames sized: " + corvid.feature.OldAnimations.sizedFrames);
+                for (corvid.Setting setting : Modules.itemSize.settings) {
+                    if (setting.id.equals("size")) {
+                        setting.set(100);
+                    }
+                }
+                Modules.glintColour.setEnabled(false);
+                Modules.itemSize.setEnabled(false);
+                break;
             case 3340:
                 mc.displayGuiScreen(corvid.gui.OptionsScreen.market(null));
                 break;
