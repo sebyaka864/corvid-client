@@ -44,7 +44,9 @@ $gen = Join-Path $build "mod-gen\corvid"
 New-Item -ItemType Directory -Force $gen | Out-Null
 [IO.File]::WriteAllText((Join-Path $gen "Version.java"), "package corvid;`n`n/** Written by tools/build.ps1 from VERSION. */`npublic final class Version {`n    public static final String VALUE = `"$version`";`n`n    private Version() {`n    }`n}`n", (New-Object Text.UTF8Encoding $false))
 $srcs = @(Get-ChildItem -Recurse (Join-Path $root "mod\src") -Filter *.java | ForEach-Object FullName) + @(Join-Path $gen "Version.java")
-javac --release 8 -nowarn -Xlint:-options -encoding UTF-8 -cp $cp -d $classes $srcs
+$argfile = Join-Path $build "javac-sources.txt"
+[IO.File]::WriteAllLines($argfile, [string[]]($srcs | ForEach-Object { '"' + ($_ -replace '\\', '/') + '"' }))
+javac --release 8 -nowarn -Xlint:-options -encoding UTF-8 -cp $cp -d $classes "@$argfile"
 if ($LASTEXITCODE -ne 0) { throw "javac failed" }
 java -cp $asm $tools reobf $classes $srg $mcpDir $out $mcpJar $forgeMcp
 if ($LASTEXITCODE -ne 0) { throw "reobf failed" }
