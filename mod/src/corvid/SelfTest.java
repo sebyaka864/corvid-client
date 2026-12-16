@@ -195,6 +195,7 @@ final class SelfTest {
     private final int[] turningScans = new int[4];
     private final double[] searchFps = new double[2], searchCpu = new double[2], regionFps = new double[2], fontFps = new double[2], identityFps = new double[2];
     private double bulkFps, translucentFps;
+    private boolean spritesCovered;
     private final double[] npcFps = new double[3], borderFps = new double[2], namesFps = new double[2], namesCpu = new double[2];
     private double mapBuiltFps, mapBuiltCpu;
     private int namesLimit;
@@ -1432,7 +1433,6 @@ final class SelfTest {
                 break;
             case 2664:
                 regionFps[1] = fpsEnd();
-                screenshot("corvid-regions-before.png");
                 corvid.feature.ChunkSearch.bulk = true;
                 corvid.feature.ChunkSearch.bulkServed = 0;
                 break;
@@ -1441,7 +1441,6 @@ final class SelfTest {
                 break;
             case 2686:
                 bulkFps = fpsEnd();
-                screenshot("corvid-regions-solid.png");
                 corvid.feature.ChunkSearch.translucentBulk = true;
                 break;
             case 2688:
@@ -1449,6 +1448,11 @@ final class SelfTest {
                 break;
             case 2698:
                 translucentFps = fpsEnd();
+                try {
+                    spritesCovered = corvid.feature.ChunkSearch.spritesCovered();
+                } catch (Throwable t) {
+                    spritesCovered = false;
+                }
                 break;
             case 2699:
                 screenshot("corvid-regions.png");
@@ -1456,7 +1460,8 @@ final class SelfTest {
                 mc.gameSettings.hideGUI = false;
                 mc.thePlayer.rotationPitch = 0;
                 result("region-groups", Failures.count == 0 && corvid.feature.ChunkSearch.layerMismatch == 0
-                        && corvid.feature.ChunkSearch.bulkServed > 0, String.format("1 s each, paused: by distance %.0f fps, grouped by"
+                        && corvid.feature.ChunkSearch.bulkServed > 0 && spritesCovered, String.format("animated sprites covered: " + spritesCovered + "; "
+                        + "1 s each, paused: by distance %.0f fps, grouped by"
                         + " region %.0f fps, each layer's sections handed over at once %.0f fps, translucent too %.0f fps (%d times)", regionFps[0], regionFps[1], bulkFps, translucentFps,
                         corvid.feature.ChunkSearch.bulkServed));
                 break;
@@ -2475,7 +2480,6 @@ final class SelfTest {
             case 2239:
                 mapBuiltFps = fpsEnd();
                 mapBuiltCpu = cpuEnd();
-                screenshot("corvid-frames-built.png");
                 corvid.feature.Visuals.skipMapVertices = true;
                 fpsStart();
                 cpuStart();

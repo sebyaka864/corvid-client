@@ -111,6 +111,13 @@ public final class ChunkSearch {
     private static final java.util.ArrayList<RenderChunk>[] CHUNKS = new java.util.ArrayList[] {new java.util.ArrayList<RenderChunk>(),
         new java.util.ArrayList<RenderChunk>(), new java.util.ArrayList<RenderChunk>(), new java.util.ArrayList<RenderChunk>()};
     private static final java.util.BitSet[] SPRITES = new java.util.BitSet[4];
+    /**
+     * Smart Animations: the animated sprites of each layer's sections, added in keep only when a section shows a compiled
+     * chunk not seen before, so each frame does not read every section's sprite set again. Cleared every second, so
+     * sprites that left the view stop animating within a second.
+     */
+    private static final java.util.BitSet[] SEEN = {new java.util.BitSet(), new java.util.BitSet(), new java.util.BitSet(), new java.util.BitSet()};
+    private static long seenSince;
     private static Object[] groupTemp = new Object[0];
     private static int[] groupKey = new int[64], groupStart = new int[65];
 
@@ -576,6 +583,14 @@ public final class ChunkSearch {
             vz = H.Z.getDouble(view);
         }
         int bx = camera.getX(), bz = camera.getZ(), now = ++stamp;
+        long time = System.nanoTime();
+        if (time - seenSince > 1_000_000_000L) {
+            seenSince = time;
+            for (java.util.BitSet seen : SEEN) {
+                seen.clear();
+            }
+            java.util.Arrays.fill(compiledOf, null);
+        }
         if (columns) {
             if (!sorted) {
                 sortByColumn();
@@ -709,6 +724,12 @@ public final class ChunkSearch {
                 }
                 compiledOf[k] = compiled;
                 compiledBits[k] = bits;
+                for (int l = 0; l < SEEN.length && l < LAYERS.length && B.SPRITES != null; l++) {
+                    java.util.BitSet s = (bits & 4 << l) == 0 ? null : (java.util.BitSet) B.SPRITES.invokeExact(compiled, LAYER_VALUES[l]);
+                    if (s != null) {
+                        SEEN[l].or(s);
+                    }
+                }
             }
         }
         if ((bits & 1) == 0 || c.isNeedsUpdate()) {
@@ -856,7 +877,7 @@ public final class ChunkSearch {
             for (Object info : LAYERS[l]) {
                 RenderChunk c = (RenderChunk) H.INFO_CHUNK.invokeExact(info);
                 chunks.add(c);
-                if (B.SPRITES != null) {
+                if (!keepBits && B.SPRITES != null) {
                     java.util.BitSet s = (java.util.BitSet) B.SPRITES.invokeExact(c.compiledChunk, layer);
                     if (s != null) {
                         if (sprites == null) {
@@ -869,7 +890,7 @@ public final class ChunkSearch {
             if (layer == net.minecraft.util.EnumWorldBlockLayer.TRANSLUCENT) {
                 java.util.Collections.reverse(chunks);
             }
-            SPRITES[l] = sprites;
+            SPRITES[l] = keepBits && B.SPRITES != null && l < SEEN.length ? SEEN[l] : sprites;
         }
         @SuppressWarnings("unchecked")
         List<RenderChunk> list = (List<RenderChunk>) B.LIST.get(container);
@@ -882,6 +903,19 @@ public final class ChunkSearch {
         }
         bulkServed++;
         return chunks.size();
+    }
+
+    /** Self-test: every animated sprite of the frame's sections is in the kept sets. */
+    public static boolean spritesCovered() throws Throwable {
+        for (int l = 0; l < SEEN.length && l < LAYERS.length && B.SPRITES != null; l++) {
+            for (Object info : LAYERS[l]) {
+                java.util.BitSet s = (java.util.BitSet) B.SPRITES.invokeExact(((RenderChunk) H.INFO_CHUNK.invokeExact(info)).compiledChunk, LAYER_VALUES[l]);
+                if (s != null && !s.stream().allMatch(SEEN[l]::get)) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     /** ChunkRenderContainer's list, and OptiFine's Smart Animations bits it fills as sections are added. */

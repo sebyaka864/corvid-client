@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.47
+
+### Performance
+- **Animated textures gathered once per section**: with OptiFine's Smart Animations, every frame read the animated sprite set of every section in view (water, lava, fire, portal) and merged them, about 3% of the client thread in a profile. The sets are now merged only when a section shows new blocks, and the merged set is started over every second, so a texture that left the view stops animating within a second.
+
+### Self-test
+- `region-groups` checks that the kept sets hold every animated sprite of the frame's sections; fewer screenshots.
+
 ## 0.11.46
 
 ### Performance
