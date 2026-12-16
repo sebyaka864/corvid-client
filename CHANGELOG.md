@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.50
+
+### Performance
+- **View tests worked out once per column**: each section in a column partly in view was tested against the view's planes with its x and z worked out again, though every section of a column shares them (the plane tests were about 10% of the client thread in a profile). The x and z part is now worked out once per column, and each section adds only its height. The plane tests alone: 120 us before, 90 us after for 17,000 sections; the same answers in 1,000,000 random cases.
+
 ## 0.11.49
 
 ### Performance

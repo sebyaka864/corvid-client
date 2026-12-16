@@ -550,10 +550,13 @@ final class SelfTest {
             java.util.Arrays.fill(corvid.feature.ChunkSearch.bitsFills, 0);
             java.util.Arrays.fill(corvid.feature.ChunkSearch.markNanos, 0);
             java.util.Arrays.fill(corvid.feature.ChunkSearch.markFills, 0);
+            java.util.Arrays.fill(corvid.feature.ChunkSearch.hoistNanos, 0);
+            java.util.Arrays.fill(corvid.feature.ChunkSearch.hoistFills, 0);
         }
         if (step >= 3222 && step < 3240) {
             corvid.feature.ChunkSearch.keepBits = (step & 1) == 0;
             corvid.feature.ChunkSearch.markFrames = (step >> 1 & 1) == 0;
+            corvid.feature.ChunkSearch.hoist = (step >> 2 & 1) == 0;
         }
         if (step >= 3240 && step < 3280) {
             // Each tick the other way, so both see the same turning camera.
@@ -1725,6 +1728,12 @@ final class SelfTest {
                 java.util.Arrays.fill(corvid.feature.ChunkSearch.fills, 0);
                 corvid.feature.ChunkSearch.keepBits = true;
                 corvid.feature.ChunkSearch.markFrames = false;
+                corvid.feature.ChunkSearch.hoist = true;
+                int hoistWrong = corvid.feature.ChunkSearch.hoistMismatches(1000000);
+                long[] hn = corvid.feature.ChunkSearch.hoistNanos.clone(), hf = corvid.feature.ChunkSearch.hoistFills.clone();
+                result("column-planes", hf[0] > 0 && hf[1] > 0 && hoistWrong == 0, String.format("ticks taking turns: each section's"
+                        + " planes worked out whole %.0f us a frame (%d), x and z once per column %.0f us (%d); answers differing in 1000000 random cases %d",
+                        hf[0] == 0 ? 0 : hn[0] / 1e3 / hf[0], hf[0], hf[1] == 0 ? 0 : hn[1] / 1e3 / hf[1], hf[1], hoistWrong));
                 long[] mn = corvid.feature.ChunkSearch.markNanos.clone(), mf = corvid.feature.ChunkSearch.markFills.clone();
                 result("frame-marks", mf[0] > 0 && mf[1] > 0, String.format("ticks taking turns: sections marked with the frame %.0f us a frame (%d),"
                         + " not marked %.0f us (%d)", mf[1] == 0 ? 0 : mn[1] / 1e3 / mf[1], mf[1], mf[0] == 0 ? 0 : mn[0] / 1e3 / mf[0], mf[0]));

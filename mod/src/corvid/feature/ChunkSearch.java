@@ -304,6 +304,8 @@ public final class ChunkSearch {
             bitsFills[keepBits ? 1 : 0]++;
             markNanos[markFrames ? 1 : 0] += took;
             markFills[markFrames ? 1 : 0]++;
+            hoistNanos[hoist ? 1 : 0] += took;
+            hoistFills[hoist ? 1 : 0]++;
             fills[way]++;
             filtered++;
             if (layeredFill) {
@@ -635,12 +637,25 @@ public final class ChunkSearch {
                     wholeColumns++;
                     continue;
                 }
+                if (hoist && p != null) {
+                    columnPlanes(p, posX[k0] - vx, posZ[k0] - vz);
+                }
                 for (int i = from; i < to; i++) {
                     int k = colKs[i];
                     if (k == 0) {
                         continue;
                     }
-                    if (p != null) {
+                    if (hoist && p != null) {
+                        double y = posY[k] - vy;
+                        if (outsideY(p, y)) {
+                            continue;
+                        }
+                        if (inViewY(p, y)) {
+                            quick++;
+                        } else if (!sectionIn(p, k, vx, vy, vz)) {
+                            continue;
+                        }
+                    } else if (p != null) {
                         double x = posX[k] - vx, y = posY[k] - vy, z = posZ[k] - vz;
                         if (outside(p, x, y, z, 16)) {
                             continue;
@@ -1032,6 +1047,64 @@ public final class ChunkSearch {
      * box with a corner in front of each of the six planes, and here the farthest corner in front is clear by a margin
      * that float rounding cannot take away.
      */
+    /** Self-test: false tests each section with x and z worked out again, as before. */
+    public static boolean hoist = true;
+    public static final long[] hoistNanos = new long[2], hoistFills = new long[2];
+    /** The x and z part of outside's four and inView's six plane tests, the same for every section of a column. */
+    private static final double[] OUT_XZ = new double[4], IN_XZ = new double[6];
+
+    private static void columnPlanes(float[][] p, double x, double z) {
+        for (int i = 0; i < 6; i++) {
+            float[] q = p[i];
+            if (i < 4) {
+                OUT_XZ[i] = q[0] * (q[0] >= 0 ? x + 17 : x - 1) + q[2] * (q[2] >= 0 ? z + 17 : z - 1) + q[3];
+            }
+            IN_XZ[i] = q[0] * (q[0] >= 0 ? x + 16 : x) + q[2] * (q[2] >= 0 ? z + 16 : z) + q[3];
+        }
+    }
+
+    /** Self-test: random planes and sections where the column tests answer otherwise than outside and inView. */
+    public static int hoistMismatches(int cases) {
+        java.util.Random r = new java.util.Random(189);
+        float[][] p = new float[6][4];
+        int wrong = 0;
+        for (int n = 0; n < cases; n++) {
+            for (float[] q : p) {
+                for (int j = 0; j < 4; j++) {
+                    q[j] = (float) (r.nextGaussian() * (j == 3 ? 200 : 1));
+                }
+            }
+            double x = r.nextInt(1024) - 512 + r.nextDouble(), y = r.nextInt(512) - 256 + r.nextDouble(), z = r.nextInt(1024) - 512 + r.nextDouble();
+            columnPlanes(p, x, z);
+            if (outsideY(p, y) != outside(p, x, y, z, 16) || inViewY(p, y) != inView(p, x, y, z)) {
+                wrong++;
+            }
+        }
+        return wrong;
+    }
+
+    /** outside(p, x, y, z, 16) for the column columnPlanes was given. */
+    private static boolean outsideY(float[][] p, double y) {
+        for (int i = 0; i < 4; i++) {
+            float b = p[i][1];
+            if (OUT_XZ[i] + b * (b >= 0 ? y + 17 : y - 1) < -0.01) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** inView(p, x, y, z) for the column columnPlanes was given. */
+    private static boolean inViewY(float[][] p, double y) {
+        for (int i = 0; i < 6; i++) {
+            float b = p[i][1];
+            if (IN_XZ[i] + b * (b >= 0 ? y + 16 : y) <= 0.01) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     private static boolean inView(float[][] p, double x, double y, double z) {
         for (int i = 0; i < 6; i++) {
             float[] q = p[i];
