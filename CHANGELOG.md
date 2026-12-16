@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.11.29
+
+### More options in existing mods
+- **Combo Counter:** *Shown from (hits)* and *Best combo this session*.
+- **Reach Display:** *Decimals* (1–3) and *Shown for (seconds)*.
+- **Speed:** *Unit* (m/s, km/h, blocks/tick) and *Count falling and jumping*.
+- **Health:** *In hearts* and *Show the maximum*.
+- **Day Counter:** *Time of day* (Minecraft time as a clock).
+- **Memory:** *Show* percent and MB, percent only, or MB only.
+
+### Self-test
+- `hud-options` switches the new options and checks each HUD's text.
+
 ## 0.11.28
 
 ### Launcher

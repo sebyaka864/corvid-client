@@ -1,11 +1,14 @@
 package corvid.hud;
 
+import corvid.Setting;
 import corvid.TextHud;
 
 public final class MemoryHud extends TextHud {
     public MemoryHud() {
         super("memory", "Memory", "Memory the game uses", false, 1.0f, 0.11f);
     }
+
+    private final Setting show = add(Setting.choice("show", "Show", 0, "Percent and MB", "Percent", "MB"));
 
     @Override
     protected String text(boolean editing) {
@@ -22,6 +25,13 @@ public final class MemoryHud extends TextHud {
         }
         long used = live >> 20;
         long max = Runtime.getRuntime().maxMemory() >> 20;
-        return used * 100 / max + "% " + used + "/" + max + " MB";
+        switch (show.index()) {
+            case 1:
+                return used * 100 / max + "%";
+            case 2:
+                return used + "/" + max + " MB";
+            default:
+                return used * 100 / max + "% " + used + "/" + max + " MB";
+        }
     }
 }

@@ -2209,6 +2209,32 @@ final class SelfTest {
                 mc.playerController.setGameType(WorldSettings.GameType.CREATIVE);
                 Modules.killEffects.setEnabled(false);
                 break;
+            case 3334: {
+                StringBuilder seen = new StringBuilder();
+                boolean ok = true;
+                String[][] checks = {{"speed", "unit", "1", "km/h"}, {"memory", "show", "1", "%"}, {"health", "hearts", "1", "f10"},
+                        {"day", "clock", "1", ":"}, {"reach", "decimals", "3", "blocks"}};
+                for (String[] c : checks) {
+                    Module m = Modules.get(c[0]);
+                    for (Setting st : m.settings) {
+                        if (st.id.equals(c[1])) {
+                            st.set(Double.parseDouble(c[2]));
+                        }
+                    }
+                    String text;
+                    try {
+                        java.lang.reflect.Method t = corvid.TextHud.class.getDeclaredMethod("text", boolean.class);
+                        t.setAccessible(true);
+                        text = String.valueOf(t.invoke(m, c[0].equals("reach")));
+                    } catch (ReflectiveOperationException e) {
+                        text = e.toString();
+                    }
+                    ok &= text.contains(c[3]) && !(c[0].equals("memory") && text.contains("MB"));
+                    seen.append(c[0]).append('=').append(text).append("; ");
+                }
+                result("hud-options", ok, seen.toString());
+                break;
+            }
             case 3340:
                 mc.displayGuiScreen(corvid.gui.OptionsScreen.market(null));
                 break;

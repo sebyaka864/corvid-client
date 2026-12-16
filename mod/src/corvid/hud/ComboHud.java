@@ -1,19 +1,25 @@
 package corvid.hud;
 
 import corvid.Combat;
+import corvid.Setting;
 import corvid.TextHud;
 
 public final class ComboHud extends TextHud {
+    private final Setting from = add(Setting.number("from", "Shown from (hits)", 1, 1, 10, 1));
+    private final Setting best = add(Setting.bool("best", "Best combo this session", false));
+    public static int top;
     public ComboHud() {
         super("combo", "Combo Counter", "Hits landed in a row without being hit", false, 0.0f, 0.44f);
     }
 
     @Override
     protected String text(boolean editing) {
-        if (Combat.combo == 0) {
-            return editing ? "3 Combo" : null;
+        top = Math.max(top, Combat.combo);
+        String tail = best.on() && top > 0 ? " §7(best " + top + ")" : "";
+        if (Combat.combo == 0 || Combat.combo < from.get()) {
+            return editing ? "3 Combo" + tail : best.on() && top > 0 ? "§7Best " + top + " Combo" : null;
         }
-        return Combat.combo + " Combo";
+        return Combat.combo + " Combo" + tail;
     }
 
     /** Each new hit makes the counter pop: up to 125% and back over 250 ms. */
