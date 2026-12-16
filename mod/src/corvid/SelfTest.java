@@ -548,9 +548,12 @@ final class SelfTest {
         if (step == 3222) {
             java.util.Arrays.fill(corvid.feature.ChunkSearch.bitsNanos, 0);
             java.util.Arrays.fill(corvid.feature.ChunkSearch.bitsFills, 0);
+            java.util.Arrays.fill(corvid.feature.ChunkSearch.markNanos, 0);
+            java.util.Arrays.fill(corvid.feature.ChunkSearch.markFills, 0);
         }
         if (step >= 3222 && step < 3240) {
             corvid.feature.ChunkSearch.keepBits = (step & 1) == 0;
+            corvid.feature.ChunkSearch.markFrames = (step >> 1 & 1) == 0;
         }
         if (step >= 3240 && step < 3280) {
             // Each tick the other way, so both see the same turning camera.
@@ -1721,6 +1724,10 @@ final class SelfTest {
                 java.util.Arrays.fill(corvid.feature.ChunkSearch.fillNanos, 0);
                 java.util.Arrays.fill(corvid.feature.ChunkSearch.fills, 0);
                 corvid.feature.ChunkSearch.keepBits = true;
+                corvid.feature.ChunkSearch.markFrames = false;
+                long[] mn = corvid.feature.ChunkSearch.markNanos.clone(), mf = corvid.feature.ChunkSearch.markFills.clone();
+                result("frame-marks", mf[0] > 0 && mf[1] > 0, String.format("ticks taking turns: sections marked with the frame %.0f us a frame (%d),"
+                        + " not marked %.0f us (%d)", mf[1] == 0 ? 0 : mn[1] / 1e3 / mf[1], mf[1], mf[0] == 0 ? 0 : mn[0] / 1e3 / mf[0], mf[0]));
                 long[] bn = corvid.feature.ChunkSearch.bitsNanos.clone(), bf = corvid.feature.ChunkSearch.bitsFills.clone();
                 result("compiled-bits", bf[0] > 0 && bf[1] > 0 && bn[1] / (double) bf[1] < bn[0] / (double) bf[0], String.format(
                         "render distance %d, camera turning, ticks taking turns for 0.9 s: compiled chunks read every frame %.1f us a frame (%d frames), kept by section %.1f us (%d frames)",

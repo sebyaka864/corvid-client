@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.49
+
+### Performance
+- **Sections in view no longer marked with the frame**: the section search wrote the frame number into every section in view each frame, as OptiFine's own walk does to remember where it has been. Only that walk reads the mark, and Corvid's search runs in its place, so the write only cost a trip to memory for each section (4% of the client thread in a profile). Render distance 32, camera turning, ticks taking turns: 177 us a frame marked, 171 us not.
+
+### Launcher
+- The ggmen neo pack is saved under its own name, `§5!     §b§lggmen neo §7§l[§8§l16x§7§l]§0.zip`.
+
 ## 0.11.48
 
 ### Launcher

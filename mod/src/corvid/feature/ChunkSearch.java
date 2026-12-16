@@ -60,6 +60,13 @@ public final class ChunkSearch {
     /** Self-test: false reads the compiled chunk every frame, as before. */
     public static boolean keepBits = true;
     public static final long[] bitsNanos = new long[2], bitsFills = new long[2];
+    /**
+     * Self-test: true marks each kept section with the frame, as before. The mark is only read by OptiFine's own walk
+     * (RenderChunk.setFrameIndex, its private field has no other reader), and frames only count up, so an old mark never
+     * stops that walk; writing it touched every section in view each frame.
+     */
+    public static boolean markFrames;
+    public static final long[] markNanos = new long[2], markFills = new long[2];
     /** Off only to measure: every section of a chunk that ever had an entity goes in the entity list, as before. */
     public static volatile boolean sectionEntities = true;
     /** Sections handed to the entity pass in the last frame searched here. */
@@ -295,6 +302,8 @@ public final class ChunkSearch {
             fillNanos[way] += took;
             bitsNanos[keepBits ? 1 : 0] += took;
             bitsFills[keepBits ? 1 : 0]++;
+            markNanos[markFrames ? 1 : 0] += took;
+            markFills[markFrames ? 1 : 0]++;
             fills[way]++;
             filtered++;
             if (layeredFill) {
@@ -704,7 +713,9 @@ public final class ChunkSearch {
     private static void keep(int k, List infos, List entities, List tiles, int frame, boolean layered, int now) throws Throwable {
         int col = colOf[k];
         RenderChunk c = chunks[k];
-        c.setFrameIndex(frame);
+        if (markFrames) {
+            c.setFrameIndex(frame);
+        }
         Object info = H.RENDER_INFO.invokeExact(c);
         CompiledChunk compiled = c.compiledChunk;
         int bits;
