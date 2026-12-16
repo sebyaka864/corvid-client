@@ -290,6 +290,12 @@ public final class Visuals extends Module {
         }
     }
 
+    /** BlockModelRenderer.renderModelBrightnessColor (item frames' wooden frame): true when it came from a display list. */
+    public static boolean blockModel(net.minecraft.client.renderer.BlockModelRenderer renderer, net.minecraft.client.resources.model.IBakedModel model,
+            float brightness, float red, float green, float blue) {
+        return ready() && m().itemCache.on() && BlockModelCache.draw(renderer, model, brightness, red, green, blue);
+    }
+
     /** RenderItem.renderModel: true when the model came from Cached Item Models. */
     public static boolean itemModel(net.minecraft.client.renderer.entity.RenderItem renderer, net.minecraft.client.resources.model.IBakedModel model,
             int color, net.minecraft.item.ItemStack stack) {

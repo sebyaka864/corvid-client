@@ -1927,7 +1927,7 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
     }
 
     private static final java.util.Set<String> VISUALS =new java.util.HashSet<String>(java.util.Arrays.asList(
-            "net.minecraft.client.renderer.BlockRendererDispatcher", "net.minecraft.client.renderer.entity.RenderManager",
+            "net.minecraft.client.renderer.BlockRendererDispatcher", "net.minecraft.client.renderer.BlockModelRenderer", "net.minecraft.client.renderer.entity.RenderManager",
             "net.minecraft.client.renderer.entity.layers.LayerArrow", "net.minecraft.client.renderer.tileentity.TileEntityRendererDispatcher",
             "net.minecraft.client.particle.EffectRenderer", "net.minecraft.client.renderer.tileentity.RenderItemFrame",
             "net.minecraft.client.renderer.EntityRenderer", "net.minecraft.client.Minecraft",
@@ -2091,6 +2091,19 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                             changes++;
                         }
                     }
+                } else if (is(m, "func_178262_a", "renderModelBrightnessColor", "(Lnet/minecraft/client/resources/model/IBakedModel;FFFF)V")
+                        && self.equals("net/minecraft/client/renderer/BlockModelRenderer")) {
+                    InsnList test = new InsnList();
+                    test.add(new VarInsnNode(ALOAD, 0));
+                    test.add(new VarInsnNode(ALOAD, 1));
+                    test.add(new VarInsnNode(FLOAD, 2));
+                    test.add(new VarInsnNode(FLOAD, 3));
+                    test.add(new VarInsnNode(FLOAD, 4));
+                    test.add(new VarInsnNode(FLOAD, 5));
+                    test.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/Visuals", "blockModel", "(Lnet/minecraft/client/renderer/BlockModelRenderer;"
+                            + "Lnet/minecraft/client/resources/model/IBakedModel;FFFF)Z", false));
+                    returnIf(m, test, self, "net/minecraft/client/resources/model/IBakedModel", FLOAT, FLOAT, FLOAT, FLOAT);
+                    changes++;
                 } else if (is(m, "func_175045_a", "renderModel",
                         "(Lnet/minecraft/client/resources/model/IBakedModel;ILnet/minecraft/item/ItemStack;)V")) {
                     InsnList test = new InsnList();

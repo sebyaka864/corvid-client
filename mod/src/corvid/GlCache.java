@@ -140,7 +140,7 @@ public final class GlCache {
 
     public static void afterDraw() {
         // While an item model is compiled into a display list, glColor would be compiled too and replayed every time.
-        if (restore && !corvid.feature.ItemModelCache.compiling()) {
+        if (restore && !corvid.feature.ItemModelCache.compiling() && !corvid.feature.BlockModelCache.compiling()) {
             restore = false;
             org.lwjgl.opengl.GL11.glColor4f(red0, green0, blue0, alpha0);
         }

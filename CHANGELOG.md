@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.36
+
+### Performance
+- **Cached item frames** (part of Cached Item Models): an item frame's wooden frame was built vertex by vertex and drawn on its own every frame, half of the client thread in a profile of a lobby with map walls. Each block model drawn this way (BlockModelRenderer.renderModelBrightnessColor) is now built once into a display list and replayed. 200 item frames, same run, uncapped: 208 fps (4720 us CPU a frame) before, 1748 fps (474 us) after; screenshots identical. Off with OptiFine shaders.
+
+### Self-test
+- `frame-cache` measures 200 item frames with the cache off and on.
+
 ## 0.11.35
 
 ### Fixes

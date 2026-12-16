@@ -2408,6 +2408,50 @@ final class SelfTest {
                 Modules.theme.liquidGlass.set(frostWas ? 1 : 0);
                 mc.theWorld.getScoreboard().setObjectiveInDisplaySlot(1, null);
                 break;
+            case 2190: {
+                int px = (int) Math.floor(mc.thePlayer.posX), py = (int) Math.floor(mc.thePlayer.posY), pz = (int) Math.floor(mc.thePlayer.posZ);
+                for (int i = 0; i < 200; i++) {
+                    net.minecraft.entity.item.EntityItemFrame frame = new net.minecraft.entity.item.EntityItemFrame(mc.theWorld,
+                            new net.minecraft.util.BlockPos(px - 10 + i % 20, py + i / 20, pz + 8), net.minecraft.util.EnumFacing.NORTH);
+                    mc.theWorld.addEntityToWorld(-9100 - i, frame);
+                }
+                mc.thePlayer.rotationYaw = 0;
+                mc.thePlayer.rotationPitch = -15;
+                namesLimit = mc.gameSettings.limitFramerate;
+                namesVsync = mc.gameSettings.enableVsync;
+                mc.gameSettings.limitFramerate = 260;
+                mc.gameSettings.enableVsync = false;
+                setting("graphics", "itemcache", 0);
+                break;
+            }
+            case 2192:
+                screenshot("corvid-frames.png");
+                fpsStart();
+                cpuStart();
+                break;
+            case 2222:
+                namesFps[0] = fpsEnd();
+                namesCpu[0] = cpuEnd();
+                setting("graphics", "itemcache", 1);
+                corvid.feature.BlockModelCache.served = 0;
+                break;
+            case 2224:
+                screenshot("corvid-frames-cached.png");
+                fpsStart();
+                cpuStart();
+                break;
+            case 2254:
+                namesFps[1] = fpsEnd();
+                namesCpu[1] = cpuEnd();
+                mc.gameSettings.limitFramerate = namesLimit;
+                mc.gameSettings.enableVsync = namesVsync;
+                for (int i = 0; i < 200; i++) {
+                    mc.theWorld.removeEntityFromWorld(-9100 - i);
+                }
+                result("frame-cache", corvid.feature.BlockModelCache.served > 0 && namesCpu[1] < namesCpu[0], String.format(
+                        "200 item frames, 1.5 s each: built every frame %.0f fps (%.0f us CPU a frame), from display lists %.0f fps (%.0f us); %d models built, %d replays",
+                        namesFps[0], namesCpu[0], namesFps[1], namesCpu[1], corvid.feature.BlockModelCache.built, corvid.feature.BlockModelCache.served));
+                break;
             case 3340:
                 mc.displayGuiScreen(corvid.gui.OptionsScreen.market(null));
                 break;
