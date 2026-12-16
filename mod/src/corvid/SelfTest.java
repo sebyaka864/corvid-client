@@ -2507,6 +2507,32 @@ final class SelfTest {
                 boolean sameMap = sink != null && sink == net.minecraft.init.Items.filled_map.getMapData(mapStack, mc.theWorld);
                 result("map-lookup", sameMap && kept < lookup, String.format("500000 map lookups: by name %.0f ns each, kept by number %.1f ns each; same map: %s",
                         lookup / 5e5, kept / 5e5, sameMap));
+                net.minecraft.entity.item.EntityItemFrame watched = new net.minecraft.entity.item.EntityItemFrame(mc.theWorld);
+                watched.setDisplayedItem(new net.minecraft.item.ItemStack(net.minecraft.init.Items.apple));
+                mc.theWorld.addEntityToWorld(-9400, watched);
+                boolean flags = false;
+                long fromMap = 0, fromArray = 0;
+                for (int round = 0; round < 10; round++) {
+                    corvid.feature.Watchers.arrays = (round & 1) == 1;
+                    net.minecraft.entity.item.EntityItemFrame probe = new net.minecraft.entity.item.EntityItemFrame(mc.theWorld);
+                    probe.setDisplayedItem(new net.minecraft.item.ItemStack(net.minecraft.init.Items.apple));
+                    long t0 = System.nanoTime();
+                    for (int i = 0; i < 200000; i++) {
+                        flags ^= mc.thePlayer.isSneaking() | probe.getDisplayedItem() == null;
+                    }
+                    if (corvid.feature.Watchers.arrays) {
+                        fromArray += System.nanoTime() - t0;
+                    } else {
+                        fromMap += System.nanoTime() - t0;
+                    }
+                }
+                corvid.feature.Watchers.arrays = true;
+                watched.setDisplayedItem(new net.minecraft.item.ItemStack(net.minecraft.init.Items.diamond));
+                boolean watchedRight = watched.getDisplayedItem() != null && watched.getDisplayedItem().getItem() == net.minecraft.init.Items.diamond;
+                mc.theWorld.removeEntityFromWorld(-9400);
+                result("entity-data", watchedRight && fromArray < fromMap, String.format(
+                        "1000000 reads of a sneak flag and a framed item each way: from the map %.1f ns each, by id %.1f ns each; a changed item read back: %s%s",
+                        fromMap / 1e6, fromArray / 1e6, watchedRight, flags ? "" : " "));
                 result("map-colours", same, String.format("400 map texture updates: vanilla colour loop %.0f us each, whole update with the table %.0f us each (upload included);"
                         + " 400 updates with the same pixels %.1f us each (skipped); a changed pixel redrawn: %s",
                         vanilla / 400e3, cached / 400e3, unchanged / 400e3, redrawn));

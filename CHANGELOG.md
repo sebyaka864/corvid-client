@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.42
+
+### Performance
+- **Entity data read by id**: every read of an entity's data (sneaking, burning, a framed item...) boxed the id and looked it up in a hash map, 2.6% of the client thread in a profile of a map wall. Entries are never replaced, only their values, so each one is kept in an array by id the first time it is read. A sneak flag and a framed item read 1,000,000 times each way: 52.8 ns before, 44.1 ns after; a changed item reads back right. Client thread only, as the lock-free reads since 0.10.25.
+
+### Self-test
+- `entity-data` times both ways and checks a changed framed item.
+
 ## 0.11.41
 
 ### Performance

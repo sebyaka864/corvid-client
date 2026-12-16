@@ -1872,6 +1872,28 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                     list.add(new FieldInsnNode(GETFIELD, node.name, "field_151511_a", "Lnet/minecraft/entity/Entity;"));
                     list.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/Watchers", "lockFree", "(Lnet/minecraft/entity/Entity;)Z", false));
                     list.add(new JumpInsnNode(IFEQ, locked));
+                    // By id from an array filled as entries are read: entries are never replaced, only their values.
+                    node.fields.add(new org.objectweb.asm.tree.FieldNode(ACC_PRIVATE, "corvid$ids", "[Ljava/lang/Object;", null, null));
+                    LabelNode miss = new LabelNode();
+                    list.add(new VarInsnNode(ALOAD, 0));
+                    list.add(new FieldInsnNode(GETFIELD, node.name, "corvid$ids", "[Ljava/lang/Object;"));
+                    list.add(new VarInsnNode(ILOAD, 1));
+                    list.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/Watchers", "byId", "([Ljava/lang/Object;I)Ljava/lang/Object;", false));
+                    list.add(new InsnNode(DUP));
+                    list.add(new JumpInsnNode(IFNULL, miss));
+                    list.add(new TypeInsnNode(CHECKCAST, node.name + "$WatchableObject"));
+                    list.add(new InsnNode(ARETURN));
+                    list.add(miss);
+                    list.add(new FrameNode(F_NEW, 2, new Object[] {node.name, INTEGER}, 1, new Object[] {"java/lang/Object"}));
+                    list.add(new InsnNode(POP));
+                    list.add(new VarInsnNode(ALOAD, 0));
+                    list.add(new VarInsnNode(ALOAD, 0));
+                    list.add(new FieldInsnNode(GETFIELD, node.name, "corvid$ids", "[Ljava/lang/Object;"));
+                    list.add(new VarInsnNode(ALOAD, 0));
+                    list.add(new FieldInsnNode(GETFIELD, node.name, "field_75695_b", "Ljava/util/Map;"));
+                    list.add(new VarInsnNode(ILOAD, 1));
+                    list.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/Watchers", "remember", "([Ljava/lang/Object;Ljava/util/Map;I)[Ljava/lang/Object;", false));
+                    list.add(new FieldInsnNode(PUTFIELD, node.name, "corvid$ids", "[Ljava/lang/Object;"));
                     list.add(new VarInsnNode(ALOAD, 0));
                     list.add(new FieldInsnNode(GETFIELD, node.name, "field_75695_b", "Ljava/util/Map;"));
                     list.add(new VarInsnNode(ILOAD, 1));
