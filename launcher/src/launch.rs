@@ -304,6 +304,48 @@ pub fn log_file(home: &Home) -> PathBuf {
     home.path("logs/game.log")
 }
 
+/// Seconds played in all, kept beside the settings.
+pub fn played(home: &Home) -> u64 {
+    std::fs::read_to_string(home.path("playtime")).ok().and_then(|s| s.trim().parse().ok()).unwrap_or(0)
+}
+
+pub fn add_played(home: &Home, seconds: u64) -> u64 {
+    let total = played(home) + seconds;
+    let _ = std::fs::write(home.path("playtime"), total.to_string());
+    total
+}
+
+/// Why the game stopped, from the end of its log: a crash report's description, else the last exception.
+pub fn crash_reason(home: &Home) -> Option<String> {
+    let bytes = std::fs::read(log_file(home)).ok()?;
+    let tail = String::from_utf8_lossy(&bytes[bytes.len().saturating_sub(64 * 1024)..]).into_owned();
+    reason_in(&tail)
+}
+
+fn reason_in(log: &str) -> Option<String> {
+    let lines: Vec<&str> = log.lines().collect();
+    if let Some(i) = lines.iter().rposition(|l| l.trim_start().starts_with("Description:")) {
+        let what = lines[i].trim_start().trim_start_matches("Description:").trim();
+        let cause = lines[i + 1..].iter().map(|l| l.trim()).find(|l| !l.is_empty()).unwrap_or("");
+        return Some(format!("{what}: {cause}").chars().take(240).collect());
+    }
+    let line = lines.iter().rev().find(|l| (l.contains("Exception") || l.contains("Error:")) && !l.trim_start().starts_with("at "))?;
+    let line = line.rsplit("]: ").next().unwrap_or(line).trim();
+    Some(line.chars().take(240).collect())
+}
+
+#[cfg(test)]
+mod crash_tests {
+    #[test]
+    fn reasons() {
+        let report = "x\n---- Minecraft Crash Report ----\nDescription: Unexpected error\n\njava.lang.OutOfMemoryError: Java heap space\n\tat a.b(c)\n";
+        assert_eq!(super::reason_in(report).unwrap(), "Unexpected error: java.lang.OutOfMemoryError: Java heap space");
+        let log = "[12:00:00] [Client thread/ERROR]: java.lang.IllegalStateException: bad\n\tat x.y(z)\n[12:00:01] [main/INFO]: Stopping!";
+        assert_eq!(super::reason_in(log).unwrap(), "java.lang.IllegalStateException: bad");
+        assert!(super::reason_in("[main/INFO]: Stopping!").is_none());
+    }
+}
+
 #[cfg(test)]
 mod tests {
     #[test]

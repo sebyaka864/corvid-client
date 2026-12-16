@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.26
+
+### Launcher
+- **Crash reason:** when the game crashes, the launcher says why (the crash report's description and cause, or the last exception in the log) instead of only an exit code.
+- **Play time:** the home page shows how long you have played in all.
+- **Enter to play:** pressing Enter on the home page launches the game.
+
 ## 0.11.25
 
 ### Fixes

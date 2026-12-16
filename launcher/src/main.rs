@@ -65,6 +65,8 @@ struct Status {
     /// The installer's download finished.
     setup_finished: bool,
     pings: HashMap<String, Result<servers::Status, String>>,
+    /// Seconds played in all.
+    played: u64,
 }
 
 type Shared = Arc<Mutex<Status>>;
@@ -380,7 +382,7 @@ impl App {
         let home = Home::locate();
         let settings = Settings::load(&home);
         let installed = (install::client_installed(&home), home.installed_version());
-        let status = Arc::new(Mutex::new(Status { installed, ..Default::default() }));
+        let status = Arc::new(Mutex::new(Status { installed, played: launch::played(&home), ..Default::default() }));
         selfupdate::cleanup();
         let (news, repaint) = (status.clone(), ctx.clone());
         std::thread::spawn(move || {
@@ -496,7 +498,9 @@ impl App {
                 s.hide = settings.hide_on_launch;
             }
             ctx2.request_repaint();
+            let started = std::time::Instant::now();
             let exit = child.wait()?;
+            status.lock().unwrap().played = launch::add_played(home, started.elapsed().as_secs());
             if settings.quit_on_close {
                 std::process::exit(0);
             }
@@ -506,7 +510,10 @@ impl App {
             }
             report("", 0.0);
             if !exit.success() {
-                bail!("the game stopped with code {}; see the log", exit.code().unwrap_or(-1));
+                match launch::crash_reason(home) {
+                    Some(reason) => bail!("the game crashed: {reason}"),
+                    None => bail!("the game stopped with code {}; see the log", exit.code().unwrap_or(-1)),
+                }
             }
             Ok(())
         });
@@ -777,7 +784,8 @@ impl App {
                         let play = egui::Button::new(egui::RichText::new(label).size(22.0).strong().color(egui::Color32::WHITE))
                             .fill(ACCENT).min_size(egui::vec2(ui.available_width(), 54.0)).corner_radius(10.0);
                         let can = self.settings.account().is_some();
-                        if ui.add_enabled(!busy && can, play).clicked() {
+                        let enter = ctx.memory(|m| m.focused().is_none()) && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                        if ui.add_enabled(!busy && can, play).on_hover_text("Enter").clicked() || enter && !busy && can {
                             self.start_game(ctx, None);
                         }
                         ui.horizontal(|ui| {
@@ -785,6 +793,10 @@ impl App {
                                 Some(account) => {
                                     ui.label(egui::RichText::new(format!("👤 {}", account.name)).strong());
                                     ui.label(egui::RichText::new(if account.microsoft() { "Microsoft" } else { "offline" }).weak());
+                                    let played = self.status.lock().unwrap().played;
+                                    if played >= 60 {
+                                        ui.label(egui::RichText::new(format!("· played {}h {:02}m", played / 3600, played / 60 % 60)).weak());
+                                    }
                                 }
                                 None => {
                                     if ui.link(tr("no_account")).clicked() {
