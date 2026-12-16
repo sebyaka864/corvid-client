@@ -335,6 +335,28 @@ public final class Visuals extends Module {
         return frameEntity;
     }
 
+    private static final java.util.Map<Object, byte[]> MAP_PIXELS = new java.util.WeakHashMap<Object, byte[]>();
+    /** Self-test: map texture updates skipped. */
+    public static int mapsSkipped;
+
+    /**
+     * MapItemRenderer$Instance.updateMapTexture: true when the map's pixels are those already in its texture. Servers send
+     * marker-only map packets every few ticks, and each one recoloured and uploaded the whole texture.
+     */
+    public static boolean mapUnchanged(Object instance, net.minecraft.world.storage.MapData data) {
+        byte[] last = MAP_PIXELS.get(instance);
+        if (last != null && java.util.Arrays.equals(last, data.colors)) {
+            mapsSkipped++;
+            return true;
+        }
+        if (last == null || last.length != data.colors.length) {
+            MAP_PIXELS.put(instance, data.colors.clone());
+        } else {
+            System.arraycopy(data.colors, 0, last, 0, last.length);
+        }
+        return false;
+    }
+
     /** MapItemRenderer's texture update: each map colour and shade worked out once (three divisions a pixel otherwise). */
     public static int mapColor(net.minecraft.block.material.MapColor color, int shade) {
         int at = color.colorIndex << 2 | shade;

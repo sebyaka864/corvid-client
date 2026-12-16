@@ -2463,17 +2463,29 @@ final class SelfTest {
                         pixels[i] = net.minecraft.block.material.MapColor.mapColorArray[c / 4].getMapColor(c & 3);
                     }
                     vanilla += System.nanoTime() - t;
+                    map.colors[0] = (byte) ((round & 1) == 0 ? 4 : 8);
                     t = System.nanoTime();
                     mc.entityRenderer.getMapItemRenderer().updateMapTexture(map);
                     cached += System.nanoTime() - t;
                 }
-                boolean same = true;
+                int skippedBefore = corvid.feature.Visuals.mapsSkipped;
+                long t = System.nanoTime();
+                for (int round = 0; round < 400; round++) {
+                    mc.entityRenderer.getMapItemRenderer().updateMapTexture(map);
+                }
+                long unchanged = System.nanoTime() - t;
+                map.colors[5] = (byte) (map.colors[5] == 8 ? 12 : 8);
+                mc.entityRenderer.getMapItemRenderer().updateMapTexture(map);
+                boolean redrawn = corvid.feature.Visuals.mapsSkipped == skippedBefore + 400;
+                boolean same = redrawn;
                 for (int i = 0; i < 16384; i++) {
                     int c = map.colors[i] & 255;
-                    same &= corvid.feature.Visuals.mapColor(net.minecraft.block.material.MapColor.mapColorArray[c / 4], c & 3) == pixels[i];
+                    net.minecraft.block.material.MapColor colour = net.minecraft.block.material.MapColor.mapColorArray[c / 4];
+                    same &= corvid.feature.Visuals.mapColor(colour, c & 3) == colour.getMapColor(c & 3);
                 }
-                result("map-colours", same, String.format("400 map texture updates: vanilla colour loop %.0f us each, whole update with the table %.0f us each (upload included)",
-                        vanilla / 400e3, cached / 400e3));
+                result("map-colours", same, String.format("400 map texture updates: vanilla colour loop %.0f us each, whole update with the table %.0f us each (upload included);"
+                        + " 400 updates with the same pixels %.1f us each (skipped); a changed pixel redrawn: %s",
+                        vanilla / 400e3, cached / 400e3, unchanged / 400e3, redrawn));
                 result("frame-cache", corvid.feature.BlockModelCache.served > 0 && namesCpu[1] < namesCpu[0], String.format(
                         "200 item frames with items, 1.5 s each: built every frame %.0f fps (%.0f us CPU a frame), from display lists %.0f fps (%.0f us); %d models built, %d replays",
                         namesFps[0], namesCpu[0], namesFps[1], namesCpu[1], corvid.feature.BlockModelCache.built, corvid.feature.BlockModelCache.served));

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.39
+
+### Performance
+- **Maps that did not change are not redrawn**: servers send marker-only map packets every few ticks, and each one recoloured all 16384 pixels and uploaded the texture again (2.4% of the client thread in a profile of a map wall, upload alone). A map whose pixels are those already in its texture is now skipped: 0.4 us instead of 53 us per update; a changed pixel is still redrawn.
+
 ## 0.11.38
 
 ### Launcher

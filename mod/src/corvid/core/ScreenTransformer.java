@@ -2262,6 +2262,22 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                         }
                     }
                 } else if (is(m, "func_148236_a", "updateMapTexture", "()V")) {
+                    FieldInsnNode data = null;
+                    for (org.objectweb.asm.tree.AbstractInsnNode insn : m.instructions.toArray()) {
+                        if (data == null && insn.getOpcode() == GETFIELD && ((FieldInsnNode) insn).desc.equals("Lnet/minecraft/world/storage/MapData;")) {
+                            data = (FieldInsnNode) insn;
+                        }
+                    }
+                    if (data != null) {
+                        InsnList test = new InsnList();
+                        test.add(new VarInsnNode(ALOAD, 0));
+                        test.add(new VarInsnNode(ALOAD, 0));
+                        test.add(new FieldInsnNode(GETFIELD, data.owner, data.name, data.desc));
+                        test.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/Visuals", "mapUnchanged",
+                                "(Ljava/lang/Object;Lnet/minecraft/world/storage/MapData;)Z", false));
+                        returnIf(m, test, self);
+                        changes++;
+                    }
                     for (org.objectweb.asm.tree.AbstractInsnNode insn : m.instructions.toArray()) {
                         if (insn.getOpcode() == INVOKEVIRTUAL && ((MethodInsnNode) insn).desc.equals("(I)I")
                                 && (((MethodInsnNode) insn).name.equals("func_151643_b") || ((MethodInsnNode) insn).name.equals("getMapColor"))) {
