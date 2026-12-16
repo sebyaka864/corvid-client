@@ -2324,6 +2324,8 @@ final class SelfTest {
                 mc.displayGuiScreen(null);
                 break;
             case 3100: {
+                corvid.Modules.nametags.setEnabled(false);
+                corvid.Modules.hdFont.setEnabled(false);
                 int px = (int) Math.floor(mc.thePlayer.posX), py = (int) Math.floor(mc.thePlayer.posY), pz = (int) Math.floor(mc.thePlayer.posZ);
                 for (int i = 0; i < 150; i++) {
                     net.minecraft.client.entity.EntityOtherPlayerMP npc = new net.minecraft.client.entity.EntityOtherPlayerMP(mc.theWorld,
@@ -2331,6 +2333,10 @@ final class SelfTest {
                     npc.setPositionAndRotation(px - 15 + (i % 15) * 2, py, pz + 20 + (i / 15) * 2, 180, 0);
                     mc.theWorld.addEntityToWorld(-8000 - i, npc);
                 }
+                net.minecraft.client.entity.EntityOtherPlayerMP close = new net.minecraft.client.entity.EntityOtherPlayerMP(mc.theWorld,
+                        new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "CloseTag"));
+                close.setPositionAndRotation(px, py, pz + 4, 180, 0);
+                mc.theWorld.addEntityToWorld(-8200, close);
                 mc.thePlayer.rotationYaw = 0;
                 mc.thePlayer.rotationPitch = 5;
                 setting("graphics", "namedistance", 64);
@@ -2356,6 +2362,8 @@ final class SelfTest {
                 cpuStart();
                 break;
             case 3184: {
+                corvid.Modules.nametags.setEnabled(true);
+                corvid.Modules.hdFont.setEnabled(true);
                 namesFps[1] = fpsEnd();
                 namesCpu[1] = cpuEnd();
                 mc.gameSettings.limitFramerate = namesLimit;
@@ -2370,6 +2378,7 @@ final class SelfTest {
                 for (int i = 0; i < 150; i++) {
                     mc.theWorld.removeEntityFromWorld(-8000 - i);
                 }
+                mc.theWorld.removeEntityFromWorld(-8200);
                 result("name-distance", namesCpu[1] < namesCpu[0], String.format("150 players 20-38 blocks away, 2 s each: all name tags %.0f fps (%.0f us CPU a frame),"
                         + " tags within 16 blocks %.0f fps (%.0f us)", namesFps[0], namesCpu[0], namesFps[1], namesCpu[1]));
                 result("particle-distance", dropped && kept, "at 8 blocks a particle 12 blocks away is dropped " + dropped + ", one 2 blocks away kept " + kept);

@@ -121,8 +121,18 @@ public final class GlCache {
      * the colour set before. Code that draws without setting a colour (the hearts, hunger and XP bar) then came out
      * tinted. The remembered colour is kept here and given back to OpenGL in {@link #afterDraw}.
      */
+    /** Dev: -Dcorvid.emulateNvidia=true leaves OpenGL on the last vertex's colour after each such draw, as NVIDIA does. */
+    private static final boolean EMULATE = Boolean.getBoolean("corvid.emulateNvidia");
+    private static int lastVertexColour;
+
     public static void beforeDraw(net.minecraft.client.renderer.WorldRenderer w) {
         restore = false;
+        if (EMULATE && w.getVertexCount() > 0 && w.getVertexFormat().hasColor()) {
+            net.minecraft.client.renderer.vertex.VertexFormat f = w.getVertexFormat();
+            lastVertexColour = w.getByteBuffer().getInt((w.getVertexCount() - 1) * f.getNextOffset() + f.getColorOffset());
+            restore = true;
+            return;
+        }
         Object c = Color.STATE;
         if (c == null || w.getVertexCount() == 0 || !w.getVertexFormat().hasColor()) {
             return;
@@ -140,6 +150,12 @@ public final class GlCache {
 
     public static void afterDraw() {
         // While an item model is compiled into a display list, glColor would be compiled too and replayed every time.
+        if (EMULATE && restore) {
+            restore = false;
+            int c = lastVertexColour;
+            org.lwjgl.opengl.GL11.glColor4ub((byte) c, (byte) (c >> 8), (byte) (c >> 16), (byte) (c >> 24));
+            return;
+        }
         if (restore && !corvid.feature.ItemModelCache.compiling() && !corvid.feature.BlockModelCache.compiling()) {
             restore = false;
             org.lwjgl.opengl.GL11.glColor4f(red0, green0, blue0, alpha0);
