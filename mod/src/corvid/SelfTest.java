@@ -197,6 +197,7 @@ final class SelfTest {
     private double bulkFps;
     private final double[] npcFps = new double[3], borderFps = new double[2], namesFps = new double[2], namesCpu = new double[2];
     private int namesLimit;
+    private boolean frostWas;
     private boolean namesVsync;
 
     private static void setting(String module, String id, double value) {
@@ -2330,6 +2331,33 @@ final class SelfTest {
                 result("particle-distance", dropped && kept, "at 8 blocks a particle 12 blocks away is dropped " + dropped + ", one 2 blocks away kept " + kept);
                 break;
             }
+            case 3200:
+                frostWas = Modules.theme.liquidGlass.on();
+                Modules.theme.liquidGlass.set(1);
+                Modules.theme.glassStyle.set(3);
+                mc.thePlayer.rotationPitch = 35;
+                try {
+                    java.io.File choice = new java.io.File(mc.mcDataDir, "config/corvid/cape-choice");
+                    choice.getParentFile().mkdirs();
+                    java.nio.file.Files.write(choice.toPath(), "optifine".getBytes("UTF-8"));
+                } catch (java.io.IOException e) {
+                    result("cape-choice", false, e.toString());
+                }
+                break;
+            case 3260 - 40 - 10:
+                screenshot("corvid-frosted.png");
+                {
+                    java.awt.image.BufferedImage of = corvid.feature.Cape.optifineLayout(new java.awt.image.BufferedImage(92, 44, java.awt.image.BufferedImage.TYPE_INT_ARGB));
+                    boolean fileGone = !new java.io.File(mc.mcDataDir, "config/corvid/cape-choice").exists();
+                    result("cape-choice", Modules.cape.choice() == 2 && Modules.cape.enabled() && fileGone && of.getWidth() == 128 && of.getHeight() == 64,
+                            "launcher wrote optifine: choice " + Modules.cape.choice() + ", on " + Modules.cape.enabled() + ", file taken " + fileGone
+                            + "; a 92x44 OptiFine cape goes on a " + of.getWidth() + "x" + of.getHeight() + " canvas");
+                }
+                result("frosted-glass", corvid.theme.Frost.drawn > 0, corvid.theme.Frost.drawn + " frosted panes drawn");
+                Modules.theme.glassStyle.set(0);
+                Modules.theme.liquidGlass.set(frostWas ? 1 : 0);
+                Modules.cape.setEnabled(false);
+                break;
             case 3340:
                 mc.displayGuiScreen(corvid.gui.OptionsScreen.market(null));
                 break;

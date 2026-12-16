@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.11.33
+
+### Capes
+- **Cape** mod: four sources now: *Corvid*, *Yours (from the launcher)*, *OptiFine* (your OptiFine cape, downloaded from OptiFine's server and laid out as OptiFine does) and *Minecraft* (Corvid leaves your Minecraft cape as it is).
+- **Launcher, Accounts → Skin and cape → Cape in game:** pick Corvid, yours or OptiFine; the game switches to it (and turns the Cape mod on). *Minecraft capes...* lists the capes your account owns (Migrator, Pan...): click one to wear it at Mojang, or *None*.
+
+### Liquid Glass
+- **Frosted** glass style (Theme → Glass style): HUD glass blurs the game behind it, like visionOS panels. The game is copied once a frame into a mipmapped texture and each pane draws a small level of it.
+
+### Self-test
+- `cape-choice` (a choice left by the launcher is applied, OptiFine's layout) and `frosted-glass`.
+
 ## 0.11.32
 
 ### Performance (works with OptiFine)

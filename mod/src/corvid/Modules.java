@@ -140,6 +140,7 @@ public final class Modules {
     public static final corvid.feature.ShinyPots shinyPots = new corvid.feature.ShinyPots();
     public static final corvid.feature.GlintColour glintColour = new corvid.feature.GlintColour();
     public static final corvid.feature.ItemSize itemSize = new corvid.feature.ItemSize();
+    public static final Cape cape = new Cape();
     public static final corvid.feature.KillEffects killEffects = new corvid.feature.KillEffects();
     public static final corvid.hud.PickupHud pickups = new corvid.hud.PickupHud();
     public static final corvid.feature.FriendInvites friendInvites = new corvid.feature.FriendInvites();
@@ -153,7 +154,7 @@ public final class Modules {
             new HealthHud(), new CustomTextHud(), new LightLevelHud(), new EntityCountHud(), frameGraph, cooldowns, autoGG, autoText,
             chunkBorders, shinyPots, glintColour, itemSize, killEffects, pickups, new corvid.hud.MouseStrokesHud(), friendInvites, hitSounds, fog, ownNametag,
             soundFilter, friends, reconnect, new DurabilityWarning(), foodTooltip, scoreboard, tabList, corvidUsers, bossBar,
-            new Cape(),
+            cape,
             toggleSprint, oldAnimations, hdFont, zoom, staticFov, crosshair, outline, particles, hitColor, hitboxes, itemPhysics, perspective, animations, debugMenu, theme, menuBlur, motionBlur, fullbright,
             cleanScreen, damageTint, tntTimer, time, chat,
             shareCoordinates, nickHider, waypoints, durability, clipboard, new DeathPosition(), visuals, nineFix)));

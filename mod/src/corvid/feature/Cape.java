@@ -13,12 +13,17 @@ import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.util.ResourceLocation;
 
 /**
- * A cape on your own player: Corvid's, or the one you shared from the launcher's Accounts page (saved as
- * config/corvid/cape.png; Corvid players see it through SharedCapes).
+ * A cape on your own player: Corvid's, the one you shared from the launcher's Accounts page (saved as
+ * config/corvid/cape.png; Corvid players see it through SharedCapes), your OptiFine cape, or your Minecraft cape as is.
+ * The launcher picks one by writing config/corvid/cape-choice.
  * Minecraft shows capes only with Skin Customization → Cape on.
  */
 public final class Cape extends Module {
-    private final Setting own = add(Setting.choice("style", "Cape", 0, "Corvid", "Yours (from the launcher)"));
+    public static final String[] CHOICES = {"corvid", "yours", "optifine", "minecraft"};
+    private final Setting own = add(Setting.choice("style", "Cape", 0, "Corvid", "Yours (from the launcher)", "OptiFine", "Minecraft"));
+    private volatile BufferedImage downloaded;
+    private volatile boolean downloading;
+    private long checked;
     private Field field;
     private ResourceLocation texture;
     private int loaded = -1;
@@ -30,8 +35,49 @@ public final class Cape extends Module {
         category = "Visual";
     }
 
+    /** A choice the launcher left: applied and the file taken away. Checked every two seconds, on or off. */
+    public void launcherChoice() {
+        long time = System.currentTimeMillis();
+        if (time - checked < 2000) {
+            return;
+        }
+        checked = time;
+        File file = new File(mc.mcDataDir, "config/corvid/cape-choice");
+        if (!file.isFile()) {
+            return;
+        }
+        try {
+            String choice = new String(java.nio.file.Files.readAllBytes(file.toPath()), "UTF-8").trim();
+            file.delete();
+            int i = java.util.Arrays.asList(CHOICES).indexOf(choice);
+            if (i >= 0) {
+                own.set(i);
+                loaded = -1;
+                setEnabled(true);
+                corvid.Config.save();
+            }
+        } catch (java.io.IOException e) {
+            System.out.println("[corvid] cape-choice: " + e);
+        }
+    }
+
+    public int choice() {
+        return own.index();
+    }
+
     @Override
     public void tick() {
+        if (own.index() == 3) {
+            // Minecraft's own cape: Corvid leaves it alone.
+            onDisable();
+            return;
+        }
+        if (own.index() == 2 && downloaded == null) {
+            // Until it is downloaded (or if there is none) Minecraft's own cape shows.
+            optifine();
+            onDisable();
+            return;
+        }
         NetworkPlayerInfo now = mc.getNetHandler() == null ? null : mc.getNetHandler().getPlayerInfo(mc.thePlayer.getUniqueID());
         if (now == null) {
             return;
@@ -90,8 +136,49 @@ public final class Cape extends Module {
         return cape;
     }
 
+    /** The OptiFine cape of this name, from OptiFine's server, once; none if there is none. */
+    private void optifine() {
+        if (downloading) {
+            return;
+        }
+        downloading = true;
+        String name = mc.getSession().getUsername();
+        Thread t = new Thread(() -> {
+            try {
+                java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL("http://s.optifine.net/capes/" + name + ".png").openConnection();
+                c.setConnectTimeout(5000);
+                c.setReadTimeout(5000);
+                BufferedImage image = c.getResponseCode() == 200 ? ImageIO.read(c.getInputStream()) : null;
+                if (image != null) {
+                    downloaded = optifineLayout(image);
+                    loaded = -1;
+                } else {
+                    System.out.println("[corvid] no OptiFine cape for " + name);
+                }
+            } catch (java.io.IOException e) {
+                System.out.println("[corvid] OptiFine cape: " + e);
+            }
+        }, "Corvid OptiFine cape");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    /** OptiFine's capes are 46x22 (or a multiple): drawn at the top left of a 64x32 cape canvas, as OptiFine does. */
+    public static BufferedImage optifineLayout(BufferedImage image) {
+        int w = 64, h = 32;
+        while (w < image.getWidth() || h < image.getHeight()) {
+            w *= 2;
+            h *= 2;
+        }
+        BufferedImage cape = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        java.awt.Graphics2D g = cape.createGraphics();
+        g.drawImage(image, 0, 0, null);
+        g.dispose();
+        return cape;
+    }
+
     private ResourceLocation load() {
-        BufferedImage image = null;
+        BufferedImage image = own.index() == 2 ? downloaded : null;
         if (own.index() == 1) {
             File file = new File(mc.mcDataDir, "config/corvid/cape.png");
             try {
@@ -101,8 +188,11 @@ public final class Cape extends Module {
                 System.out.println("[corvid] cape.png: " + e);
             }
         }
-        if (image == null) {
+        if (image == null && own.index() != 2) {
             image = corvid();
+        }
+        if (image == null) {
+            return original;
         }
         return mc.getTextureManager().getDynamicTextureLocation("corvid_cape", new DynamicTexture(image));
     }

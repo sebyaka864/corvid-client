@@ -67,6 +67,8 @@ struct Status {
     pings: HashMap<String, Result<servers::Status, String>>,
     /// Seconds played in all.
     played: u64,
+    /// The Minecraft capes of the account, once loaded.
+    mojang_capes: Option<Vec<cosmetics::MojangCape>>,
 }
 
 type Shared = Arc<Mutex<Status>>;
@@ -566,6 +568,27 @@ impl App {
                 }
                 report(if png.is_some() { "Cape shared: Corvid players see it within about half an hour" } else { "Cape taken away" }, 1.0);
             }
+            Ok(())
+        });
+    }
+
+    /// Loads the account's Minecraft capes, or wears one of them (Some(None): none) and has the game show it.
+    fn mojang_cape(&self, ctx: &egui::Context, account: Account, wear: Option<Option<String>>) {
+        self.spawn(ctx, move |home, status, report| {
+            let agent = net::agent();
+            report("Signing in", 0.2);
+            let account = auth::refresh(&agent, auth::CLIENT_ID, &account)?;
+            status.lock().unwrap().account = Some(account.clone());
+            if let Some(id) = &wear {
+                report("Changing your Minecraft cape", 0.6);
+                cosmetics::wear_mojang_cape(&agent, &account, id.as_deref())?;
+                cosmetics::choose_in_game(&home.game(), "minecraft")?;
+            }
+            let capes = cosmetics::mojang_capes(&agent, &account)?;
+            let text = if wear.is_some() { "Minecraft cape changed: everyone sees it from your next join".to_string() }
+                else { format!("{} Minecraft capes", capes.len()) };
+            status.lock().unwrap().mojang_capes = Some(capes);
+            report(&text, 1.0);
             Ok(())
         });
     }
@@ -1300,6 +1323,40 @@ impl App {
                 });
             });
             ui.label(egui::RichText::new("A cape is any PNG: a cape texture, or a picture put on both sides.").weak());
+            ui.add_space(8.0);
+            ui.label(egui::RichText::new("Cape in game").strong());
+            ui.add_enabled_ui(!busy, |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    for (label, choice) in [("Corvid", "corvid"), ("Yours (uploaded)", "yours"), ("OptiFine", "optifine")] {
+                        if ui.button(label).clicked() {
+                            let text = match cosmetics::choose_in_game(&self.home.game(), choice) {
+                                Ok(()) => format!("The game shows the {label} cape"),
+                                Err(e) => format!("{e:#}"),
+                            };
+                            self.status.lock().unwrap().text = text;
+                        }
+                    }
+                    if ui.button("Minecraft capes...").clicked() {
+                        self.mojang_cape(ctx, account.clone(), None);
+                    }
+                });
+                let capes = self.status.lock().unwrap().mojang_capes.clone();
+                if let Some(capes) = capes {
+                    ui.horizontal_wrapped(|ui| {
+                        if capes.is_empty() {
+                            ui.label(egui::RichText::new("This account has no Minecraft capes.").weak());
+                        }
+                        for cape in &capes {
+                            if ui.selectable_label(cape.active, &cape.alias).on_hover_text("Wear it: everyone sees it").clicked() && !cape.active {
+                                self.mojang_cape(ctx, account.clone(), Some(Some(cape.id.clone())));
+                            }
+                        }
+                        if !capes.is_empty() && ui.selectable_label(!capes.iter().any(|c| c.active), "None").clicked() {
+                            self.mojang_cape(ctx, account.clone(), Some(None));
+                        }
+                    });
+                }
+            });
         });
         ui.add_space(10.0);
         card(ui, |ui| {

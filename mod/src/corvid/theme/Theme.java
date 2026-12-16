@@ -22,7 +22,7 @@ public final class Theme extends Module {
     public final Setting speed = add(Setting.number("speed", "Animation speed", 1, 0.25, 3, 0.25));
     public final Setting rounded = add(Setting.bool("rounded", "Rounded corners", true));
     public final Setting liquidGlass = add(Setting.bool("liquidglass", "Liquid Glass", false));
-    public final Setting glassStyle = add(Setting.choice("glassstyle", "Glass style", 0, "Regular", "Clear", "Tinted"));
+    public final Setting glassStyle = add(Setting.choice("glassstyle", "Glass style", 0, "Regular", "Clear", "Tinted", "Frosted"));
     public final Setting menusGlass = add(Setting.bool("glassmenus", "Glass on menus and buttons", true).showIf(() -> liquidGlass.on()));
     public final Setting inventoriesGlass = add(Setting.bool("glassinventories", "Glass on inventories and lists", true)
             .showIf(() -> liquidGlass.on()));
@@ -129,6 +129,11 @@ public final class Theme extends Module {
         return glassAny() && inventoriesGlass.on();
     }
 
+    /** Frosted: the HUD's glass blurs the game behind it, as in visionOS. */
+    public boolean frosted() {
+        return glassAny() && glassStyle.index() == 3;
+    }
+
     public boolean glassHotbar() {
         return glassAny() && hotbarGlass.on();
     }
@@ -147,9 +152,11 @@ public final class Theme extends Module {
         int style = glassStyle.index();
         int top = style == 1 ? Render.withAlpha(0xFFFFFF, Math.round(0x10 + 0x14 * lit))
                 : style == 2 ? Render.withAlpha(Render.mix(0xFFFFFFFF, accent(), 0.55f), Math.round(0x48 + 0x20 * lit))
+                : style == 3 ? Render.withAlpha(0xD8DCE4, Math.round(0x40 + 0x18 * lit))
                 : Render.withAlpha(0xFFFFFF, Math.round(0x2C + 0x18 * lit));
         int bottom = style == 1 ? Render.withAlpha(0xFFFFFF, Math.round(0x04 + 0x0C * lit))
                 : style == 2 ? Render.withAlpha(accent(), Math.round(0x30 + 0x18 * lit))
+                : style == 3 ? Render.withAlpha(0xB8BCC8, Math.round(0x28 + 0x10 * lit))
                 : Render.withAlpha(0xFFFFFF, Math.round(0x10 + 0x10 * lit));
         Render.box(x1, y1, x2, y2, top, bottom, true);
         glassLight(x1, y1, x2, y2, lit);
@@ -160,6 +167,12 @@ public final class Theme extends Module {
      * background colour, so text stays readable), with the same light as glass().
      */
     public void glassTinted(float x1, float y1, float x2, float y2, int tint) {
+        if (Frost.draw(x1, y1, x2, y2, 2)) {
+            // Over the blur the pane is a grey veil like frosted glass, a little of your background colour in it.
+            Render.roundRect(x1, y1, x2, y2, 3, Render.mix(Render.withAlpha(0x2A2C33, 0x70), Render.withAlpha(tint, 0x70), 0.35f));
+            glassLight(Math.round(x1), Math.round(y1), Math.round(x2), Math.round(y2), 0);
+            return;
+        }
         Render.roundRect(x1, y1, x2, y2, 3, Render.mix(tint, Render.withAlpha(0xFFFFFF, tint >>> 24), 0.12f));
         glassLight(Math.round(x1), Math.round(y1), Math.round(x2), Math.round(y2), 0);
     }

@@ -12,6 +12,8 @@ use serde_json::{Value, json};
 use crate::auth::Account;
 
 const SKINS: &str = "https://api.minecraftservices.com/minecraft/profile/skins";
+const PROFILE: &str = "https://api.minecraftservices.com/minecraft/profile";
+const ACTIVE_CAPE: &str = "https://api.minecraftservices.com/minecraft/profile/capes/active";
 const CERTIFICATES: &str = "https://api.minecraftservices.com/player/certificates";
 const CAPES: &str = "https://ntfy.sh/corvid-capes-v1";
 /// The market workflow refuses bigger files.
@@ -54,6 +56,47 @@ pub fn upload_skin(agent: &ureq::Agent, account: &Account, png: &[u8], slim: boo
     let mut response = agent.post(SKINS).header("Authorization", &bearer(account))
         .header("Content-Type", &format!("multipart/form-data; boundary={boundary}")).send(&body[..])?;
     check(&mut response, "Mojang refused the skin")
+}
+
+/// A Minecraft cape the account owns (Migrator, Pan, a Minecon cape...).
+#[derive(Clone)]
+pub struct MojangCape {
+    pub id: String,
+    pub alias: String,
+    pub active: bool,
+}
+
+pub fn mojang_capes(agent: &ureq::Agent, account: &Account) -> Result<Vec<MojangCape>> {
+    let mut response = agent.get(PROFILE).header("Authorization", &bearer(account)).call()?;
+    check(&mut response, "Mojang gave no profile")?;
+    let profile: Value = response.body_mut().read_json()?;
+    Ok(parse_capes(&profile))
+}
+
+fn parse_capes(profile: &Value) -> Vec<MojangCape> {
+    profile["capes"].as_array().map(|capes| capes.iter().filter_map(|c| Some(MojangCape {
+        id: c["id"].as_str()?.to_string(),
+        alias: c["alias"].as_str().unwrap_or("Cape").to_string(),
+        active: c["state"].as_str() == Some("ACTIVE"),
+    })).collect()).unwrap_or_default()
+}
+
+/// Wears one of the account's Minecraft capes at Mojang (everyone sees it), or none.
+pub fn wear_mojang_cape(agent: &ureq::Agent, account: &Account, id: Option<&str>) -> Result<()> {
+    let mut response = match id {
+        Some(id) => agent.put(ACTIVE_CAPE).header("Authorization", &bearer(account)).header("Content-Type", "application/json")
+            .send(json!({ "capeId": id }).to_string().as_bytes())?,
+        None => agent.delete(ACTIVE_CAPE).header("Authorization", &bearer(account)).call()?,
+    };
+    check(&mut response, "Mojang refused the cape")
+}
+
+/// Tells the game which cape to show (Corvid's Cape module reads and removes the file): corvid, yours, optifine or minecraft.
+pub fn choose_in_game(game: &std::path::Path, choice: &str) -> Result<()> {
+    let file = game.join("config/corvid/cape-choice");
+    std::fs::create_dir_all(file.parent().unwrap())?;
+    std::fs::write(file, choice)?;
+    Ok(())
 }
 
 /// Any PNG as a cape: a cape texture (twice as wide as high) is kept, up to 1024 wide; any other picture goes on both
@@ -121,6 +164,23 @@ pub fn share_cape(agent: &ureq::Agent, account: &Account, png: Option<&[u8]>) ->
         None => agent.post(CAPES).send(meta.to_string().as_bytes())?,
     };
     check(&mut response, "posting the cape failed")
+}
+
+#[cfg(test)]
+mod mojang_tests {
+    #[test]
+    fn capes() {
+        let profile: serde_json::Value = serde_json::from_str(r#"{"id":"x","capes":[{"id":"a1","state":"INACTIVE","alias":"Migrator"},{"id":"b2","state":"ACTIVE","alias":"Pan"}]}"#).unwrap();
+        let capes = super::parse_capes(&profile);
+        assert_eq!(capes.len(), 2);
+        assert_eq!((capes[0].alias.as_str(), capes[0].active), ("Migrator", false));
+        assert_eq!((capes[1].id.as_str(), capes[1].active), ("b2", true));
+        assert!(super::parse_capes(&serde_json::json!({"id": "x"})).is_empty());
+        let dir = std::env::temp_dir().join("corvid-cape-choice-test");
+        super::choose_in_game(&dir, "optifine").unwrap();
+        assert_eq!(std::fs::read_to_string(dir.join("config/corvid/cape-choice")).unwrap(), "optifine");
+        let _ = std::fs::remove_dir_all(dir);
+    }
 }
 
 #[cfg(test)]

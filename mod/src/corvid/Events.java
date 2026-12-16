@@ -52,6 +52,7 @@ public final class Events {
             }
         }
         if (event.type == RenderGameOverlayEvent.ElementType.ALL) {
+            corvid.theme.Frost.capture();
             corvid.feature.Chat.frame();
         }
         if (event.type == RenderGameOverlayEvent.ElementType.CHAT && Modules.chatToggle.enabled()
@@ -395,6 +396,7 @@ public final class Events {
             return;
         }
         Combat.tick();
+        Modules.cape.launcherChoice();
         Profiler.tick();
         Modules.visuals.applyRawInput();
         Modules.visuals.tickPreset();
