@@ -543,6 +543,13 @@ final class SelfTest {
                 }
             }
         }
+        if (step == 3222) {
+            java.util.Arrays.fill(corvid.feature.ChunkSearch.bitsNanos, 0);
+            java.util.Arrays.fill(corvid.feature.ChunkSearch.bitsFills, 0);
+        }
+        if (step >= 3222 && step < 3240) {
+            corvid.feature.ChunkSearch.keepBits = (step & 1) == 0;
+        }
         if (step >= 3240 && step < 3280) {
             // Each tick the other way, so both see the same turning camera.
             corvid.feature.ChunkSearch.whole = (step & 1) == 0;
@@ -1688,7 +1695,7 @@ final class SelfTest {
             case 3061: {
                 // As on a Bed Wars map: render distance 12, the camera turning among the blocks.
                 skyDistance = mc.gameSettings.renderDistanceChunks;
-                mc.gameSettings.renderDistanceChunks = 12;
+                mc.gameSettings.renderDistanceChunks = Integer.getInteger("corvid.selftest.distance", 12);
                 mc.thePlayer.rotationPitch = 10;
                 Events.spin = 3;
                 break;
@@ -1697,6 +1704,11 @@ final class SelfTest {
                 skyWalks = corvid.feature.ChunkSearch.walks;
                 java.util.Arrays.fill(corvid.feature.ChunkSearch.fillNanos, 0);
                 java.util.Arrays.fill(corvid.feature.ChunkSearch.fills, 0);
+                corvid.feature.ChunkSearch.keepBits = true;
+                long[] bn = corvid.feature.ChunkSearch.bitsNanos.clone(), bf = corvid.feature.ChunkSearch.bitsFills.clone();
+                result("compiled-bits", bf[0] > 0 && bf[1] > 0 && bn[1] / (double) bf[1] < bn[0] / (double) bf[0], String.format(
+                        "render distance %d, camera turning, ticks taking turns for 0.9 s: compiled chunks read every frame %.1f us a frame (%d frames), kept by section %.1f us (%d frames)",
+                        mc.gameSettings.renderDistanceChunks, bn[0] / 1000.0 / Math.max(1, bf[0]), bf[0], bn[1] / 1000.0 / Math.max(1, bf[1]), bf[1]));
                 break;
             case 3280: {
                 corvid.feature.ChunkSearch.whole = true;
@@ -1705,7 +1717,7 @@ final class SelfTest {
                 mc.gameSettings.renderDistanceChunks = skyDistance;
                 result("column-skip", Failures.count == 0 && fills[0] > 0 && fills[1] > 0 && corvid.feature.ChunkSearch.wholeColumns > 0
                         && nanos[1] / (double) fills[1] < nanos[0] / (double) fills[0], String.format(
-                        "render distance 12, at the ground, camera turning, 8 s to settle, then ticks taking turns for 2 s: sections of"
+                        "render distance " + mc.gameSettings.renderDistanceChunks + ", at the ground, camera turning, 8 s to settle, then ticks taking turns for 2 s: sections of"
                         + " columns in view tested one by one %.1f us a frame (%d frames), columns wholly in view taken whole %.1f us (%d frames,"
                         + " %d columns), %d walks", nanos[0] / 1000.0 / Math.max(1, fills[0]), fills[0], nanos[1] / 1000.0 / Math.max(1, fills[1]),
                         fills[1], corvid.feature.ChunkSearch.wholeColumns, corvid.feature.ChunkSearch.walks - skyWalks));

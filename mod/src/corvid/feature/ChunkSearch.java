@@ -50,6 +50,16 @@ public final class ChunkSearch {
     private static int[] colSeen = new int[0], chunkSeen = new int[0];
     private static boolean[] colOut = new boolean[0], chunkEntities = new boolean[0];
     private static net.minecraft.world.chunk.Chunk[] chunkOf = new net.minecraft.world.chunk.Chunk[0];
+    /**
+     * What keep reads from a section's compiled chunk (empty, tile entities, the layers it has), by the compiled chunk it
+     * came from: a compiled chunk does not change once set, so while the section holds the same one the answer is the
+     * same, and that compiled chunk is not read from memory again each frame.
+     */
+    private static Object[] compiledOf = new Object[0];
+    private static int[] compiledBits = new int[0];
+    /** Self-test: false reads the compiled chunk every frame, as before. */
+    public static boolean keepBits = true;
+    public static final long[] bitsNanos = new long[2], bitsFills = new long[2];
     /** Off only to measure: every section of a chunk that ever had an entity goes in the entity list, as before. */
     public static volatile boolean sectionEntities = true;
     /** Sections handed to the entity pass in the last frame searched here. */
@@ -272,7 +282,10 @@ public final class ChunkSearch {
             int way = columns && whole ? 1 : 0;
             long start = System.nanoTime();
             boolean layeredFill = fill(infos, entities, tiles, camera, view, frame, renderDistanceSq, fog);
-            fillNanos[way] += System.nanoTime() - start;
+            long took = System.nanoTime() - start;
+            fillNanos[way] += took;
+            bitsNanos[keepBits ? 1 : 0] += took;
+            bitsFills[keepBits ? 1 : 0]++;
             fills[way]++;
             filtered++;
             if (layeredFill) {
@@ -677,12 +690,31 @@ public final class ChunkSearch {
         c.setFrameIndex(frame);
         Object info = H.RENDER_INFO.invokeExact(c);
         CompiledChunk compiled = c.compiledChunk;
-        if (!compiled.isEmpty() || c.isNeedsUpdate()) {
+        int bits;
+        if (keepBits && k < compiledOf.length && compiledOf[k] == compiled) {
+            bits = compiledBits[k];
+        } else {
+            bits = (compiled.isEmpty() ? 1 : 0) | (compiled.getTileEntities().size() > 0 ? 2 : 0);
+            for (int l = 0; l < LAYERS.length && l < 8; l++) {
+                if (!compiled.isLayerEmpty(LAYER_VALUES[l])) {
+                    bits |= 4 << l;
+                }
+            }
+            if (keepBits) {
+                if (compiledOf.length < chunks.length) {
+                    compiledOf = new Object[chunks.length];
+                    compiledBits = new int[chunks.length];
+                }
+                compiledOf[k] = compiled;
+                compiledBits[k] = bits;
+            }
+        }
+        if ((bits & 1) == 0 || c.isNeedsUpdate()) {
             infos.add(info);
             if (layered) {
                 int region = (posX[k] >> 8 & 0xFFFF) << 16 | (posZ[k] >> 8 & 0xFFFF);
                 for (int l = 0; l < LAYERS.length; l++) {
-                    if (!compiled.isLayerEmpty(LAYER_VALUES[l])) {
+                    if ((bits & 4 << l) != 0) {
                         int at = LAYERS[l].size();
                         if (layerRegion[l].length <= at) {
                             layerRegion[l] = java.util.Arrays.copyOf(layerRegion[l], Math.max(1024, at * 2));
@@ -711,7 +743,7 @@ public final class ChunkSearch {
             entities.add(info);
             entitySectionsNow++;
         }
-        if (compiled.getTileEntities().size() > 0) {
+        if ((bits & 2) != 0) {
             tiles.add(info);
         }
     }

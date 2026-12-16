@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.45
+
+### Performance
+- **Section search reads each compiled chunk once**: for every section in view, the search asked the section's compiled chunk every frame whether it is empty, has tile entities and which layers it holds. Each compiled chunk is a separate object in memory, and waiting for those reads was most of the search (a profile with exact lines put 16% of the client thread on the first reads of each section). A compiled chunk does not change once set, so the answers are kept per section with the compiled chunk they came from, and read again only when the section gets a new one. Render distance 32, camera turning, ticks taking turns in the same run: 191 us a frame before, 118 us after.
+
+### Self-test
+- `compiled-bits` measures both ways; `-Dcorvid.selftest.distance=N` sets the render distance of the turning-camera scene.
+
 ## 0.11.44
 
 ### Performance
