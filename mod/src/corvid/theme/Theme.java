@@ -26,6 +26,9 @@ public final class Theme extends Module {
     public final Setting menusGlass = add(Setting.bool("glassmenus", "Glass on menus and buttons", true).showIf(() -> liquidGlass.on()));
     public final Setting inventoriesGlass = add(Setting.bool("glassinventories", "Glass on inventories and lists", true)
             .showIf(() -> liquidGlass.on()));
+    public final Setting glassShine = add(Setting.number("glassshine", "Glass shine (%)", 100, 0, 200, 10).showIf(() -> liquidGlass.on()));
+    public final Setting glassShadow = add(Setting.bool("glassshadow", "Shadow under glass", true).showIf(() -> liquidGlass.on()));
+    public final Setting glassPointer = add(Setting.bool("glasspointer", "Light follows the mouse", true).showIf(() -> liquidGlass.on()));
     public final Setting hotbarGlass = add(Setting.bool("glasshotbar", "Glass on the hotbar", true).showIf(() -> liquidGlass.on()));
     public final Setting panelOpacity = add(Setting.number("panelopacity", "Panel opacity (%)", 94, 10, 100, 2));
     public final Setting buttonOpacity = add(Setting.number("buttonopacity", "Button and slider opacity (%)", 94, 10, 100, 2));
@@ -137,7 +140,9 @@ public final class Theme extends Module {
      */
     public void glass(int x1, int y1, int x2, int y2, float lit) {
         // A soft shadow under the pane, deeper when it is lifted.
-        Render.glow(x1, y1 + 1, x2, y2 + 1, 0xFF000000, 3, 0.10f + 0.08f * lit);
+        if (glassShadow.on()) {
+            Render.glow(x1, y1 + 1, x2, y2 + 1, 0xFF000000, 3, 0.10f + 0.08f * lit);
+        }
         // Apple's variants: Regular frosts a little, Clear lets nearly everything through, Tinted is coloured glass.
         int style = glassStyle.index();
         int top = style == 1 ? Render.withAlpha(0xFFFFFF, Math.round(0x10 + 0x14 * lit))
@@ -170,19 +175,25 @@ public final class Theme extends Module {
     private static long downAt;
     private static boolean wasDown;
 
+    /** An alpha scaled by Glass shine. */
+    private int shine(float alpha) {
+        return Math.max(0, Math.min(255, Math.round(alpha * (float) glassShine.get() / 100)));
+    }
+
     private void glassLight(int x1, int y1, int x2, int y2, float lit) {
         int accent = accent();
         int h = Math.max(2, (y2 - y1) * 2 / 5);
-        Render.gradient(x1 + 2, y1 + 1, x2 - 2, y1 + h, Render.withAlpha(0xFFFFFF, Math.round(0x30 + 0x18 * lit)), 0x00FFFFFF);
-        Render.outline(x1, y1, x2, y2, Render.alpha(Render.mix(0xFFFFFFFF, accent, 0.25f), (0.35f + 0.35f * lit) * materialize), true);
+        Render.gradient(x1 + 2, y1 + 1, x2 - 2, y1 + h, Render.withAlpha(0xFFFFFF, shine(0x30 + 0x18 * lit)), 0x00FFFFFF);
+        Render.outline(x1, y1, x2, y2, Render.alpha(Render.mix(0xFFFFFFFF, accent, 0.25f), Math.min(1, (0.35f + 0.35f * lit) * materialize * (float) glassShine.get() / 100)), true);
         // Lensing: the sides of a thick pane catch light, brightest near the top.
-        Render.gradient(x1, y1 + 2, x1 + 1, y2 - 2, 0x40FFFFFF, 0x08FFFFFF);
-        Render.gradient(x2 - 1, y1 + 2, x2, y2 - 2, 0x40FFFFFF, 0x08FFFFFF);
+        int side = Render.withAlpha(0xFFFFFF, shine(0x40)), sideEnd = Render.withAlpha(0xFFFFFF, shine(0x08));
+        Render.gradient(x1, y1 + 2, x1 + 1, y2 - 2, side, sideEnd);
+        Render.gradient(x2 - 1, y1 + 2, x2, y2 - 2, side, sideEnd);
         float cx = (x1 + x2) / 2f, half = (x2 - x1 - 6) / 2f * materialize;
-        int rim = Render.withAlpha(0xFFFFFF, Math.round(0x90 + 0x50 * lit));
+        int rim = Render.withAlpha(0xFFFFFF, shine(0x90 + 0x50 * lit));
         Render.rect(Math.round(cx - half), y1, Math.round(cx + half), y1 + 1, rim);
-        Render.rect(Math.round(cx - half), y2 - 1, Math.round(cx + half), y2, 0x30FFFFFF);
-        if (lit > 0.01f) {
+        Render.rect(Math.round(cx - half), y2 - 1, Math.round(cx + half), y2, Render.withAlpha(0xFFFFFF, shine(0x30)));
+        if (lit > 0.01f && glassPointer.on()) {
             pointerLight(x1, y1, x2, y2, lit);
         }
     }

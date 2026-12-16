@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.19
+
+### Liquid Glass
+- **Glass shine (%)**: 0 to 200, how bright the highlight, rims and lit sides are.
+- **Shadow under glass**: the soft shadow under panes can be switched off.
+- **Light follows the mouse**: the glow under the pointer and the click ripple can be switched off.
+
 ## 0.11.18
 
 ### Liquid Glass by part
