@@ -17,7 +17,7 @@ mod system;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -30,7 +30,50 @@ use install::Home;
 use launch::Settings;
 
 const TITLE: &str = "Corvid Client";
-const ACCENT: egui::Color32 = egui::Color32::from_rgb(0xE5, 0x39, 0x35);
+/// Launcher themes: the accent colour; the logo's red is turned to its hue.
+const THEMES: [(&str, [u8; 3]); 7] = [("Red", [0xE5, 0x39, 0x35]), ("Blue", [0x1E, 0x88, 0xE5]), ("Green", [0x43, 0xA0, 0x47]),
+    ("Purple", [0x8E, 0x24, 0xAA]), ("Orange", [0xFB, 0x8C, 0x00]), ("Pink", [0xD8, 0x1B, 0x60]), ("Cyan", [0x00, 0xAC, 0xC1])];
+static ACCENT_RGB: AtomicU32 = AtomicU32::new(0xE53935);
+
+fn accent() -> egui::Color32 {
+    let c = ACCENT_RGB.load(Ordering::Relaxed);
+    egui::Color32::from_rgb((c >> 16) as u8, (c >> 8) as u8, c as u8)
+}
+
+fn theme_rgb(theme: &str) -> [u8; 3] {
+    THEMES.iter().find(|t| t.0 == theme).map(|t| t.1).unwrap_or(THEMES[0].1)
+}
+
+fn hsv([r, g, b]: [u8; 3]) -> (f32, f32, f32) {
+    let (r, g, b) = (r as f32 / 255.0, g as f32 / 255.0, b as f32 / 255.0);
+    let (max, min) = (r.max(g).max(b), r.min(g).min(b));
+    let d = max - min;
+    let h = if d == 0.0 { 0.0 } else if max == r { 60.0 * ((g - b) / d).rem_euclid(6.0) } else if max == g { 60.0 * ((b - r) / d + 2.0) } else { 60.0 * ((r - g) / d + 4.0) };
+    (h, if max == 0.0 { 0.0 } else { d / max }, max)
+}
+
+fn rgb(h: f32, s: f32, v: f32) -> [u8; 3] {
+    let c = v * s;
+    let x = c * (1.0 - ((h / 60.0).rem_euclid(2.0) - 1.0).abs());
+    let (r, g, b) = match (h / 60.0) as u32 % 6 { 0 => (c, x, 0.0), 1 => (x, c, 0.0), 2 => (0.0, c, x), 3 => (0.0, x, c), 4 => (x, 0.0, c), _ => (c, 0.0, x) };
+    let m = v - c;
+    [((r + m) * 255.0).round() as u8, ((g + m) * 255.0).round() as u8, ((b + m) * 255.0).round() as u8]
+}
+
+/// A logo picture with its red turned to the theme's hue; brightness and saturation stay, so black and white stay.
+fn themed(png: &[u8], theme: &str) -> image::RgbaImage {
+    let mut image = image::load_from_memory_with_format(png, image::ImageFormat::Png).map(|i| i.to_rgba8()).unwrap_or_else(|_| image::RgbaImage::new(1, 1));
+    let shift = hsv(theme_rgb(theme)).0 - hsv(THEMES[0].1).0;
+    if shift != 0.0 {
+        for p in image.pixels_mut() {
+            let [r, g, b, a] = p.0;
+            let (h, s, v) = hsv([r, g, b]);
+            let [r, g, b] = rgb((h + shift).rem_euclid(360.0), s, v);
+            p.0 = [r, g, b, a];
+        }
+    }
+    image
+}
 const SIDEBAR: egui::Color32 = egui::Color32::from_rgb(0x12, 0x12, 0x16);
 const BACKGROUND: egui::Color32 = egui::Color32::from_rgb(0x1A, 0x1A, 0x20);
 const CARD: egui::Color32 = egui::Color32::from_rgb(0x24, 0x24, 0x2C);
@@ -287,6 +330,11 @@ fn texture(ctx: &egui::Context, name: &str, png: &[u8]) -> egui::TextureHandle {
     ctx.load_texture(name, color, egui::TextureOptions::LINEAR)
 }
 
+fn themed_texture(ctx: &egui::Context, name: &str, png: &[u8], theme: &str) -> egui::TextureHandle {
+    let i = themed(png, theme);
+    ctx.load_texture(name, egui::ColorImage::from_rgba_unmultiplied([i.width() as usize, i.height() as usize], i.as_raw()), egui::TextureOptions::LINEAR)
+}
+
 fn open(target: &str) {
     // Explorer does not open a path with '/' in it (home.path("logs/game.log") makes one).
     #[cfg(windows)]
@@ -328,7 +376,7 @@ fn toggle(ui: &mut egui::Ui, on: &mut bool, text: &str) -> egui::Response {
             response.mark_changed();
         }
         let t = ui.ctx().animate_bool(response.id, *on);
-        let fill = egui::Color32::from_gray(70).lerp_to_gamma(ACCENT, t);
+        let fill = egui::Color32::from_gray(70).lerp_to_gamma(accent(), t);
         ui.painter().rect_filled(rect, 10.0, fill);
         let x = egui::lerp((rect.left() + 10.0)..=(rect.right() - 10.0), t);
         ui.painter().circle_filled(egui::pos2(x, rect.center().y), 7.0, egui::Color32::WHITE);
@@ -377,8 +425,12 @@ fn heading(ui: &mut egui::Ui, text: &str) {
 impl App {
     fn new(cc: &eframe::CreationContext<'_>) -> App {
         let ctx = &cc.egui_ctx;
+        let home = Home::locate();
+        let settings = Settings::load(&home);
+        let [r, g, b] = theme_rgb(&settings.theme);
+        ACCENT_RGB.store(u32::from(r) << 16 | u32::from(g) << 8 | u32::from(b), Ordering::Relaxed);
         let mut visuals = egui::Visuals::dark();
-        visuals.selection.bg_fill = ACCENT;
+        visuals.selection.bg_fill = accent();
         visuals.panel_fill = BACKGROUND;
         visuals.window_fill = BACKGROUND;
         visuals.hyperlink_color = egui::Color32::from_rgb(0xFF, 0x8A, 0x80);
@@ -386,8 +438,6 @@ impl App {
         visuals.widgets.hovered.corner_radius = egui::CornerRadius::same(6);
         visuals.widgets.active.corner_radius = egui::CornerRadius::same(6);
         ctx.set_visuals(visuals);
-        let home = Home::locate();
-        let settings = Settings::load(&home);
         let installed = (install::client_installed(&home), home.installed_version());
         let status = Arc::new(Mutex::new(Status { installed, played: launch::played(&home), ..Default::default() }));
         selfupdate::cleanup();
@@ -419,7 +469,7 @@ impl App {
             catalog: Arc::new(Mutex::new(Catalog::default())), source: Source::Modrinth, kind: Kind::Mod,
             query: String::new(), sort: Sort::Popularity, category: None, all_categories: false,
             server_name: String::new(), server_address: String::new(), reset_armed: false,
-            wordmark: texture(ctx, "wordmark", WORDMARK), icon: texture(ctx, "icon", ICON),
+            wordmark: themed_texture(ctx, "wordmark", WORDMARK, &settings.theme), icon: themed_texture(ctx, "icon", ICON, &settings.theme),
             art: texture(ctx, "art", ART), presence_test: None, home, settings,
         };
         app.settings.open_settings = false;
@@ -666,7 +716,7 @@ impl App {
                 ui.label(egui::RichText::new(i18n::t(lang, "installing_about")).weak());
                 ui.add_space(12.0);
                 let s = self.status.lock().unwrap();
-                ui.add(egui::ProgressBar::new(s.progress).text(&s.text).fill(ACCENT));
+                ui.add(egui::ProgressBar::new(s.progress).text(&s.text).fill(accent()));
                 if let Some(error) = &s.error {
                     ui.colored_label(RED_TEXT, error);
                 }
@@ -686,7 +736,7 @@ impl App {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if self.step < 2 {
                     let button = egui::Button::new(egui::RichText::new(i18n::t(lang, "next")).color(egui::Color32::WHITE).size(15.0))
-                        .fill(ACCENT).min_size(egui::vec2(120.0, 36.0));
+                        .fill(accent()).min_size(egui::vec2(120.0, 36.0));
                     next = ui.add(button).clicked();
                 }
             });
@@ -752,10 +802,10 @@ impl App {
             let selected = self.page == page;
             let (rect, response) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 40.0), egui::Sense::click());
             let rect = rect.shrink2(egui::vec2(10.0, 2.0));
-            let fill = if selected { ACCENT.gamma_multiply(0.22) } else if response.hovered() { CARD } else { egui::Color32::TRANSPARENT };
+            let fill = if selected { accent().gamma_multiply(0.22) } else if response.hovered() { CARD } else { egui::Color32::TRANSPARENT };
             ui.painter().rect_filled(rect, 8.0, fill);
             if selected {
-                ui.painter().rect_filled(egui::Rect::from_min_size(rect.min + egui::vec2(0.0, 9.0), egui::vec2(3.0, 22.0)), 2.0, ACCENT);
+                ui.painter().rect_filled(egui::Rect::from_min_size(rect.min + egui::vec2(0.0, 9.0), egui::vec2(3.0, 22.0)), 2.0, accent());
             }
             let color = if selected { egui::Color32::WHITE } else { egui::Color32::from_gray(180) };
             ui.painter().text(rect.left_center() + egui::vec2(14.0, 0.0), egui::Align2::LEFT_CENTER,
@@ -783,7 +833,7 @@ impl App {
             }
             card(ui, |ui| {
                 ui.horizontal(|ui| {
-                    ui.colored_label(ACCENT, format!("Launcher {} ({})", release.version, selfupdate::VERSION))
+                    ui.colored_label(accent(), format!("Launcher {} ({})", release.version, selfupdate::VERSION))
                         .on_hover_text(&release.notes);
                     if ui.add_enabled(!busy, egui::Button::new(tr("update_now"))).clicked() {
                         self.update_launcher(ctx, release);
@@ -813,7 +863,7 @@ impl App {
                         ui.add_space(10.0);
                         let label = if running { tr("playing") } else if busy { tr("wait") } else { tr("launch") };
                         let play = egui::Button::new(egui::RichText::new(label).size(22.0).strong().color(egui::Color32::WHITE))
-                            .fill(ACCENT).min_size(egui::vec2(ui.available_width(), 54.0)).corner_radius(10.0);
+                            .fill(accent()).min_size(egui::vec2(ui.available_width(), 54.0)).corner_radius(10.0);
                         let can = self.settings.account().is_some();
                         let enter = ctx.memory(|m| m.focused().is_none()) && ui.input(|i| i.key_pressed(egui::Key::Enter));
                         if ui.add_enabled(!busy && can, play).on_hover_text("Enter").clicked() || enter && !busy && can {
@@ -899,7 +949,7 @@ impl App {
                                 }
                                 Some(Ok(list)) => {
                                     for (version, notes) in list {
-                                        ui.label(egui::RichText::new(format!("{TITLE} {version}")).strong().color(ACCENT));
+                                        ui.label(egui::RichText::new(format!("{TITLE} {version}")).strong().color(accent()));
                                         for item in paragraphs(&notes) {
                                             ui.label(egui::RichText::new(item).color(egui::Color32::from_gray(200)));
                                         }
@@ -969,7 +1019,7 @@ impl App {
                             if ui.small_button("⧉").on_hover_text(format!("Copy {}", server.address)).clicked() {
                                 ui.ctx().copy_text(server.address.clone());
                             }
-                            let button = egui::Button::new(egui::RichText::new(tr("play")).color(egui::Color32::WHITE)).fill(ACCENT);
+                            let button = egui::Button::new(egui::RichText::new(tr("play")).color(egui::Color32::WHITE)).fill(accent());
                             if ui.add_enabled(!busy && self.settings.account().is_some(), button).clicked() {
                                 join = Some(server.address.clone());
                             }
@@ -1157,7 +1207,7 @@ impl App {
                                 for (i, c) in list.iter().take(shown).enumerate() {
                                     let selected = self.category.as_deref() == Some(c.id.as_str());
                                     let button = egui::Button::new(egui::RichText::new(&c.name).small())
-                                        .fill(if selected { ACCENT.gamma_multiply(0.5) } else { CARD }).min_size(egui::vec2(110.0, 26.0));
+                                        .fill(if selected { accent().gamma_multiply(0.5) } else { CARD }).min_size(egui::vec2(110.0, 26.0));
                                     if ui.add(button).clicked() {
                                         self.category = if selected { None } else { Some(c.id.clone()) };
                                         reload = Some(false);
@@ -1207,7 +1257,7 @@ impl App {
                     (c.hits.clone(), c.loading, c.message.clone())
                 };
                 if let Some(message) = message {
-                    ui.label(egui::RichText::new(message).color(ACCENT));
+                    ui.label(egui::RichText::new(message).color(accent()));
                 }
                 if loading {
                     ui.spinner();
@@ -1230,7 +1280,7 @@ impl App {
                                         });
                                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                                             if ui.add(egui::Button::new(egui::RichText::new(tr("install")).color(egui::Color32::WHITE))
-                                                .fill(ACCENT)).clicked() {
+                                                .fill(accent())).clicked() {
                                                 self.install_hit(ctx, hit.clone());
                                             }
                                         });
@@ -1497,6 +1547,22 @@ impl App {
                         ui.selectable_value(&mut self.settings.language, code.to_string(), name);
                     }
                 });
+            });
+            ui.horizontal(|ui| {
+                ui.label(tr("theme"));
+                for (name, [r, g, b]) in THEMES {
+                    let colour = egui::Color32::from_rgb(r, g, b);
+                    let chosen = self.settings.theme == name;
+                    let swatch = egui::Button::new("").fill(colour).min_size(egui::vec2(26.0, 26.0)).corner_radius(13.0)
+                        .stroke(if chosen { egui::Stroke::new(2.0, egui::Color32::WHITE) } else { egui::Stroke::NONE });
+                    if ui.add(swatch).on_hover_text(name).clicked() && !chosen {
+                        self.settings.theme = name.to_string();
+                        ACCENT_RGB.store(u32::from(r) << 16 | u32::from(g) << 8 | u32::from(b), Ordering::Relaxed);
+                        ctx.all_styles_mut(|s| s.visuals.selection.bg_fill = colour);
+                        self.wordmark = themed_texture(ctx, "wordmark", WORDMARK, name);
+                        self.icon = themed_texture(ctx, "icon", ICON, name);
+                    }
+                }
             });
             ui.add_space(4.0);
             let keys = [tr("hardware"), tr("animations"), tr("auto_launcher"), tr("auto_game"), tr("discord")];
@@ -1775,7 +1841,7 @@ impl eframe::App for App {
                             ui.colored_label(RED_TEXT, error);
                         });
                     } else if busy && !running && !s.text.is_empty() {
-                        ui.add(egui::ProgressBar::new(s.progress).text(&s.text).fill(ACCENT));
+                        ui.add(egui::ProgressBar::new(s.progress).text(&s.text).fill(accent()));
                     } else if !s.text.is_empty() {
                         ui.label(egui::RichText::new(&s.text).weak());
                     }
@@ -1804,10 +1870,7 @@ fn main() -> Result<()> {
         std::process::exit(headless(&args)?);
     }
     let settings = Settings::load(&Home::locate());
-    let icon = image::load_from_memory_with_format(ICON, image::ImageFormat::Png).ok().map(|i| {
-        let i = i.to_rgba8();
-        egui::IconData { width: i.width(), height: i.height(), rgba: i.into_raw() }
-    });
+    let icon = Some(themed(ICON, &settings.theme)).map(|i| egui::IconData { width: i.width(), height: i.height(), rgba: i.into_raw() });
     let mut viewport = egui::ViewportBuilder::default().with_title(TITLE).with_inner_size([980.0, 580.0])
         .with_min_inner_size([820.0, 500.0]).with_drag_and_drop(true);
     if let Some(icon) = icon {
@@ -1831,4 +1894,22 @@ fn main() -> Result<()> {
     }))
         .map_err(|e| anyhow::anyhow!("{e}"))
         .context("cannot open the launcher window")
+}
+
+#[cfg(test)]
+mod theme_tests {
+    #[test]
+    fn hue_round_trip_and_red_unchanged() {
+        for c in [[0u8, 0, 0], [255, 255, 255], [229, 57, 53], [30, 136, 229], [12, 200, 90], [128, 128, 128]] {
+            let (h, s, v) = super::hsv(c);
+            let back = super::rgb(h, s, v);
+            assert!(c.iter().zip(back).all(|(a, b)| (*a as i32 - b as i32).abs() <= 1), "{c:?} -> {back:?}");
+        }
+        assert_eq!(super::themed(super::ICON, "Red"), image::load_from_memory(super::ICON).unwrap().to_rgba8());
+        let dir = std::env::temp_dir();
+        for t in ["Blue", "Green", "Purple"] {
+            super::themed(super::WORDMARK, t).save(dir.join(format!("corvid-wordmark-{t}.png"))).unwrap();
+            super::themed(super::ICON, t).save(dir.join(format!("corvid-icon-{t}.png"))).unwrap();
+        }
+    }
 }

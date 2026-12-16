@@ -160,6 +160,8 @@ pub struct Settings {
     pub servers: Vec<crate::servers::Server>,
     /// The server joined last from the launcher, for Rejoin.
     pub last_server: String,
+    /// The launcher's colour (one of main.rs THEMES), which also tints the logo.
+    pub theme: String,
     /// Before accounts: a single offline name, moved into `accounts` on load.
     #[serde(skip_serializing)]
     name: Option<String>,
@@ -196,6 +198,7 @@ impl Default for Settings {
             presence: crate::discord::Activity::default(),
             servers: crate::servers::defaults(),
             last_server: String::new(),
+            theme: "Red".into(),
             name: None,
             account: None,
         }

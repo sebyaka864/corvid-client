@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.52
+
+### Launcher
+- **Themes**: Settings → General has seven colours (red, blue, green, purple, orange, pink, cyan). The launcher's accent, the Corvid logo, the sidebar icon and the window icon take the chosen colour; it is kept between starts.
+
 ## 0.11.51
 
 ### Performance
