@@ -114,6 +114,9 @@ pub fn jvm_flags(settings: &Settings, memory: crate::system::Memory) -> Vec<Stri
     if options.string_dedup {
         flags.push("-XX:+UseStringDeduplication".into());
     }
+    // The in-game FPS profile then names the line that costs, not the nearest call (no change to compiled code).
+    flags.push("-XX:+UnlockDiagnosticVMOptions".into());
+    flags.push("-XX:+DebugNonSafepoints".into());
     flags.extend(extra);
     flags
 }
@@ -368,7 +371,7 @@ mod tests {
     fn defaults_are_the_recommended_flags() {
         let settings = Settings { memory_mb: 4096, ..Settings::default() };
         assert_eq!(jvm_flags(&settings, PLENTY), ["-Xms4096M", "-Xmx4096M", "-XX:+UseZGC",
-            "-XX:+UseCompactObjectHeaders", "-XX:+UseStringDeduplication"]);
+            "-XX:+UseCompactObjectHeaders", "-XX:+UseStringDeduplication", "-XX:+UnlockDiagnosticVMOptions", "-XX:+DebugNonSafepoints"]);
     }
 
     #[test]
@@ -382,7 +385,8 @@ mod tests {
     fn own_arguments_replace_ours() {
         let mut settings = Settings { memory_mb: 4096, extra_jvm_args: "-XX:+UseG1GC -Xmx6G".into(), ..Settings::default() };
         settings.launch.string_dedup = false;
-        assert_eq!(jvm_flags(&settings, PLENTY), ["-Xms4096M", "-XX:+UseCompactObjectHeaders", "-XX:+UseG1GC", "-Xmx6G"]);
+        assert_eq!(jvm_flags(&settings, PLENTY), ["-Xms4096M", "-XX:+UseCompactObjectHeaders", "-XX:+UnlockDiagnosticVMOptions",
+            "-XX:+DebugNonSafepoints", "-XX:+UseG1GC", "-Xmx6G"]);
         assert_eq!(warnings(&settings.extra_jvm_args).len(), 2);
     }
 

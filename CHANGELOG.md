@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.38
+
+### Launcher
+- **Precise FPS profiles**: the game starts with `-XX:+DebugNonSafepoints`, so the in-game FPS Profile names the line that costs time instead of the nearest call. Three profiles put 15-18% of the client thread on `ArrayList.grow` in the chunk search; the lists keep their size from frame to frame (checked with a log), so that time belongs to the search loop around it and could not be pinned down. The flag adds debug information only; compiled code is unchanged.
+
 ## 0.11.37
 
 ### Performance
