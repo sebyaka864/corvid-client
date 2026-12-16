@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.27
+
+### Launcher
+- **Rejoin:** the home page has a button to join the server you last joined from the launcher.
+- **Folder shortcuts:** Screenshots, Mods and Resource packs open from the home page.
+- **Page hotkeys:** Ctrl+1 to Ctrl+5 switch between Home, Servers, Mods, Accounts and Settings.
+
 ## 0.11.26
 
 ### Launcher

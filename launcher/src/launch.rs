@@ -155,6 +155,8 @@ pub struct Settings {
     pub discord: bool,
     pub presence: crate::discord::Activity,
     pub servers: Vec<crate::servers::Server>,
+    /// The server joined last from the launcher, for Rejoin.
+    pub last_server: String,
     /// Before accounts: a single offline name, moved into `accounts` on load.
     #[serde(skip_serializing)]
     name: Option<String>,
@@ -190,6 +192,7 @@ impl Default for Settings {
             discord: true,
             presence: crate::discord::Activity::default(),
             servers: crate::servers::defaults(),
+            last_server: String::new(),
             name: None,
             account: None,
         }

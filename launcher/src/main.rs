@@ -469,6 +469,9 @@ impl App {
 
     /// Starts the game, straight onto `server` for quick play.
     fn start_game(&mut self, ctx: &egui::Context, server: Option<String>) {
+        if let Some(address) = &server {
+            self.settings.last_server = address.clone();
+        }
         self.save();
         let settings = self.settings.clone();
         let mut extra = Vec::new();
@@ -818,6 +821,24 @@ impl App {
                                 }
                             });
                         });
+                    });
+                    ui.add_space(8.0);
+                    ui.horizontal(|ui| {
+                        let last = self.settings.last_server.clone();
+                        if !last.is_empty() {
+                            let name = self.settings.servers.iter().find(|s| s.address == last).map(|s| s.name.clone()).unwrap_or(last.clone());
+                            if ui.add_enabled(!busy && self.settings.account().is_some(), egui::Button::new(format!("↻ Rejoin {name}"))).clicked() {
+                                self.start_game(ctx, Some(last));
+                            }
+                        }
+                        let game = self.home.game();
+                        for (label, folder) in [("📷 Screenshots", "screenshots"), ("🧩 Mods", "mods"), ("🎨 Resource packs", "resourcepacks")] {
+                            if ui.button(label).clicked() {
+                                let path = game.join(folder);
+                                let _ = std::fs::create_dir_all(&path);
+                                open(&path.display().to_string());
+                            }
+                        }
                     });
                     let rect = hero.response.rect;
                     ui.painter().set(behind, paint_art(rect, &self.art, egui::vec2(0.72, 0.36), 10.0, 210, 30));
@@ -1632,6 +1653,15 @@ impl eframe::App for App {
                 }
             }
             ctx.request_repaint_after(Duration::from_secs(2));
+        }
+        if self.settings.setup_done {
+            let pages = [Page::Home, Page::Servers, Page::Mods, Page::Accounts, Page::Settings];
+            let keys = [egui::Key::Num1, egui::Key::Num2, egui::Key::Num3, egui::Key::Num4, egui::Key::Num5];
+            for (page, key) in pages.into_iter().zip(keys) {
+                if ctx.input_mut(|i| i.consume_key(egui::Modifiers::CTRL, key)) {
+                    self.page = page;
+                }
+            }
         }
         if !self.settings.setup_done {
             egui::CentralPanel::default().show(ui, |ui| self.wizard(ui, ctx));
