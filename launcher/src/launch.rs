@@ -129,8 +129,6 @@ pub struct Settings {
     pub accounts: Vec<Account>,
     pub selected: usize,
     pub memory_mb: u32,
-    /// A Microsoft sign-in has worked here: from then on offline names need a Microsoft account (see offline_allowed).
-    pub microsoft_verified: bool,
     pub extra_jvm_args: String,
     pub launch: LaunchOptions,
     /// A java (or javaw) of the player's choice instead of the one found or downloaded.
@@ -170,7 +168,6 @@ impl Default for Settings {
             accounts: Vec::new(),
             selected: 0,
             memory_mb: 4096,
-            microsoft_verified: false,
             extra_jvm_args: String::new(),
             launch: LaunchOptions::default(),
             java_path: String::new(),
@@ -225,11 +222,10 @@ impl Settings {
         self.accounts.get(self.selected).or(self.accounts.first())
     }
 
-    /// Mojang's rules for a launcher that signs in with Microsoft: the game starts only for someone who owns it. Once a
-    /// Microsoft sign-in has worked (Mojang has approved the launcher), offline names play only next to a Microsoft
-    /// account, whose sign-in checks it owns the game.
+    /// Mojang's rules for an approved launcher: the game starts only for someone who owns it, so offline names play
+    /// only next to a Microsoft account, whose sign-in checks it owns the game.
     pub fn offline_allowed(&self) -> bool {
-        !self.microsoft_verified || self.accounts.iter().any(|a| a.microsoft())
+        self.accounts.iter().any(|a| a.microsoft())
     }
 
     /// Adds or replaces (same UUID) an account and selects it.
@@ -311,10 +307,8 @@ pub fn log_file(home: &Home) -> PathBuf {
 #[cfg(test)]
 mod tests {
     #[test]
-    fn offline_needs_a_microsoft_account_once_microsoft_sign_in_is_set_up() {
+    fn offline_needs_a_microsoft_account() {
         let mut s = Settings { accounts: vec![Account::offline("Steve")], ..Settings::default() };
-        assert!(s.offline_allowed());
-        s.microsoft_verified = true;
         assert!(!s.offline_allowed());
         s.accounts.push(Account { refresh_token: Some("r".into()), ..Account::offline("Alex") });
         assert!(s.offline_allowed());

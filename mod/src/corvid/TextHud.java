@@ -30,8 +30,8 @@ public abstract class TextHud extends HudModule {
     }
 
     protected static final class Part {
-        final String text;
-        final int color;
+        public final String text;
+        public final int color;
 
         public Part(String text, int color) {
             this.text = text;
@@ -39,7 +39,7 @@ public abstract class TextHud extends HudModule {
         }
     }
 
-    private List<Part> shown(boolean editing) {
+    protected List<Part> shown(boolean editing) {
         List<Part> parts = parts(editing);
         if (parts.isEmpty()) {
             return null;

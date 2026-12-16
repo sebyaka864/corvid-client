@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.11.16
+
+### Launcher
+- **Microsoft sign-in is approved by Mojang**, so offline names now play only when a Microsoft account that owns Minecraft is added in Accounts (Mojang's rule for approved launchers).
+
+### Mods
+- **Pack Display** shows the pack's icon and its name.
+- **Memory** shows what stays in use after the last collection (plus code and classes), so it holds steady like Task Manager instead of climbing and dropping like F3.
+- **Cape:** *Choose an image...* opens a file picker; any picture works. A 2:1 cape texture is used as it is, anything else (a logo, a photo) is put on both sides of a dark cape.
+
 ## 0.11.15
 
 ### Fewer, tidier mods

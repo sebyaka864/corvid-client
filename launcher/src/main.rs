@@ -1521,7 +1521,6 @@ impl eframe::App for App {
         let (busy, running, exit, hide, reveal) = {
             let mut s = self.status.lock().unwrap();
             if let Some(account) = s.account.take() {
-                self.settings.microsoft_verified |= account.microsoft();
                 self.settings.add_account(account);
             }
             (s.busy, s.running, s.exit, std::mem::take(&mut s.hide), std::mem::take(&mut s.reveal))
