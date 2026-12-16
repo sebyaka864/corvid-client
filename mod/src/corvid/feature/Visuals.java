@@ -351,16 +351,77 @@ public final class Visuals extends Module {
         if (world != frameMapsWorld) {
             frameMapsWorld = world;
             java.util.Arrays.fill(frameMaps, null);
+            mapsCleared();
         }
         if (id >= frameMaps.length) {
             frameMaps = java.util.Arrays.copyOf(frameMaps, Math.max(id + 1, frameMaps.length * 2));
+            frameInstances = java.util.Arrays.copyOf(frameInstances, frameMaps.length);
         }
         net.minecraft.world.storage.MapData data = frameMaps[id];
         if (data == null) {
             data = item.getMapData(stack, world);
             frameMaps[id] = data;
         }
+        lastFrameMapId = id;
+        lastFrameMap = data;
         return data;
+    }
+
+    private static Object[] frameInstances = new Object[64];
+    private static int lastFrameMapId = -1;
+    private static net.minecraft.world.storage.MapData lastFrameMap;
+    private static final java.lang.invoke.MethodHandle MAP_INSTANCE = mapInstanceHandle();
+    /** Self-test: map drawers taken from the kept ones. */
+    public static int mapInstancesKept;
+
+    private static java.lang.invoke.MethodHandle mapInstanceHandle() {
+        for (java.lang.reflect.Method method : net.minecraft.client.gui.MapItemRenderer.class.getDeclaredMethods()) {
+            if ((method.getName().equals("func_148248_b") || method.getName().equals("getMapRendererInstance")) && method.getParameterTypes().length == 1) {
+                try {
+                    method.setAccessible(true);
+                    return java.lang.invoke.MethodHandles.lookup().unreflect(method)
+                            .asType(java.lang.invoke.MethodType.methodType(Object.class, Object.class, net.minecraft.world.storage.MapData.class));
+                } catch (ReflectiveOperationException | RuntimeException e) {
+                    return null;
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * MapItemRenderer.renderMap's getMapRendererInstance: a lookup by the map's name among every map drawn, for each framed map
+     * each frame. The drawer of a framed map (found by number just before, in frameMap) is kept until the maps are cleared.
+     */
+    public static Object mapInstance(Object renderer, net.minecraft.world.storage.MapData data) throws Throwable {
+        int id = lastFrameMapId;
+        boolean framed = data == lastFrameMap && id >= 0 && id < frameInstances.length;
+        lastFrameMap = null;
+        if (framed && frameInstances[id] != null) {
+            mapInstancesKept++;
+            return frameInstances[id];
+        }
+        Object instance = MAP_INSTANCE.invokeExact(renderer, data);
+        if (framed) {
+            frameInstances[id] = instance;
+        }
+        return instance;
+    }
+
+    /** MapItemRenderer.clearLoadedMaps: the kept drawers' textures are deleted with them. */
+    public static void mapsCleared() {
+        java.util.Arrays.fill(frameInstances, null);
+        lastFrameMap = null;
+    }
+
+    /** MapItemRenderer$Instance.render's bindTexture(location): the map's own texture by its id (by name with shaders). */
+    public static void mapBind(net.minecraft.client.renderer.texture.TextureManager manager, net.minecraft.util.ResourceLocation location,
+            net.minecraft.client.renderer.texture.DynamicTexture texture) {
+        if (!ready() || !m().itemCache.on() || NameTags.shaders()) {
+            manager.bindTexture(location);
+        } else {
+            net.minecraft.client.renderer.GlStateManager.bindTexture(texture.getGlTextureId());
+        }
     }
 
     private static int mapQuadList;

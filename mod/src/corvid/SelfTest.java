@@ -2415,6 +2415,7 @@ final class SelfTest {
                     wall.colors[i] = (byte) (4 + (i / 128 + i % 128) % 120);
                 }
                 mc.theWorld.setItemData("map_7000", wall);
+                mc.entityRenderer.getMapItemRenderer().updateMapTexture(wall);
                 for (int i = 0; i < 200; i++) {
                     net.minecraft.entity.item.EntityItemFrame frame = new net.minecraft.entity.item.EntityItemFrame(mc.theWorld,
                             new net.minecraft.util.BlockPos(px - 10 + i % 20, py + i / 20, pz + 8), net.minecraft.util.EnumFacing.NORTH);
@@ -2536,8 +2537,8 @@ final class SelfTest {
                 result("map-colours", same, String.format("400 map texture updates: vanilla colour loop %.0f us each, whole update with the table %.0f us each (upload included);"
                         + " 400 updates with the same pixels %.1f us each (skipped); a changed pixel redrawn: %s",
                         vanilla / 400e3, cached / 400e3, unchanged / 400e3, redrawn));
-                result("frame-cache", corvid.feature.BlockModelCache.served > 0 && corvid.feature.Visuals.mapQuads > 0 && namesCpu[1] < namesCpu[0], String.format(
-                        "200 item frames, 100 with maps, %d map squares from the list, 1.5 s each:", corvid.feature.Visuals.mapQuads) + String.format(" built every frame %.0f fps (%.0f us CPU a frame), from display lists %.0f fps (%.0f us); %d models built, %d replays",
+                result("frame-cache", corvid.feature.BlockModelCache.served > 0 && corvid.feature.Visuals.mapQuads > 0 && corvid.feature.Visuals.mapInstancesKept > 0 && namesCpu[1] < namesCpu[0], String.format(
+                        "200 item frames, 100 with maps, %d map squares from the list, %d map drawers kept, 1.5 s each:", corvid.feature.Visuals.mapQuads, corvid.feature.Visuals.mapInstancesKept) + String.format(" built every frame %.0f fps (%.0f us CPU a frame), from display lists %.0f fps (%.0f us); %d models built, %d replays",
                         namesFps[0], namesCpu[0], namesFps[1], namesCpu[1], corvid.feature.BlockModelCache.built, corvid.feature.BlockModelCache.served));
                 break;
             case 3340:

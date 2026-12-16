@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.11.43
+
+### Performance
+- **Framed maps keep their drawer and bind their texture by id** (part of Cached Item Models). In the first FPS profiles with exact lines, a map wall spent 24% of the client thread in item frames. Two hash map lookups per map per frame stood out: finding the map's drawer by the map's name (2.6%) and finding its texture by name among all the game's textures (about 2%). Now:
+  - a framed map's drawer is kept by map number until the maps are cleared;
+  - its texture is bound by its OpenGL id; with OptiFine shaders, by name as before.
+
+  Measured with 200 item frames, 100 of them with drawn maps, same run, uncapped: 169 fps (5866 us CPU a frame) without Cached Item Models, 833 fps (854 us) with it. Screenshots are identical, the maps' pixels included.
+
+### Self-test
+- `frame-cache`: its maps now have pixels, and it checks that the drawers are kept.
+
 ## 0.11.42
 
 ### Performance

@@ -1949,7 +1949,7 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
     }
 
     private static final java.util.Set<String> VISUALS =new java.util.HashSet<String>(java.util.Arrays.asList(
-            "net.minecraft.client.renderer.BlockRendererDispatcher", "net.minecraft.client.renderer.BlockModelRenderer", "net.minecraft.client.gui.MapItemRenderer$Instance", "net.minecraft.client.renderer.entity.RenderManager",
+            "net.minecraft.client.renderer.BlockRendererDispatcher", "net.minecraft.client.renderer.BlockModelRenderer", "net.minecraft.client.gui.MapItemRenderer$Instance", "net.minecraft.client.gui.MapItemRenderer", "net.minecraft.client.renderer.entity.RenderManager",
             "net.minecraft.client.renderer.entity.layers.LayerArrow", "net.minecraft.client.renderer.tileentity.TileEntityRendererDispatcher",
             "net.minecraft.client.particle.EffectRenderer", "net.minecraft.client.renderer.tileentity.RenderItemFrame",
             "net.minecraft.client.renderer.EntityRenderer", "net.minecraft.client.Minecraft",
@@ -2287,7 +2287,46 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                                     "(Lnet/minecraft/world/World;DDDLnet/minecraft/item/ItemStack;)Lnet/minecraft/entity/item/EntityItem;", false));
                         }
                     }
+                } else if (is(m, "func_148250_a", "renderMap", "(Lnet/minecraft/world/storage/MapData;Z)V") && self.equals("net/minecraft/client/gui/MapItemRenderer")) {
+                    for (org.objectweb.asm.tree.AbstractInsnNode insn : m.instructions.toArray()) {
+                        if (insn instanceof MethodInsnNode && ((MethodInsnNode) insn).owner.equals(self)
+                                && (((MethodInsnNode) insn).name.equals("func_148248_b") || ((MethodInsnNode) insn).name.equals("getMapRendererInstance"))) {
+                            String desc = ((MethodInsnNode) insn).desc;
+                            InsnList found = new InsnList();
+                            found.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/Visuals", "mapInstance",
+                                    "(Ljava/lang/Object;Lnet/minecraft/world/storage/MapData;)Ljava/lang/Object;", false));
+                            found.add(new TypeInsnNode(CHECKCAST, Type.getReturnType(desc).getInternalName()));
+                            m.instructions.insert(insn, found);
+                            m.instructions.remove(insn);
+                            changes++;
+                            break;
+                        }
+                    }
+                } else if (is(m, "func_148249_a", "clearLoadedMaps", "()V") && self.equals("net/minecraft/client/gui/MapItemRenderer")) {
+                    m.instructions.insert(new MethodInsnNode(INVOKESTATIC, "corvid/feature/Visuals", "mapsCleared", "()V", false));
+                    changes++;
                 } else if (is(m, "func_148237_a", "render", "(Z)V") && self.endsWith("MapItemRenderer$Instance")) {
+                    String texture = null;
+                    for (Object f : node.fields) {
+                        if (((org.objectweb.asm.tree.FieldNode) f).desc.equals("Lnet/minecraft/client/renderer/texture/DynamicTexture;")) {
+                            texture = ((org.objectweb.asm.tree.FieldNode) f).name;
+                        }
+                    }
+                    // The map's texture: bound by its id, not looked up among all the game's textures by name.
+                    for (org.objectweb.asm.tree.AbstractInsnNode insn : m.instructions.toArray()) {
+                        if (texture != null && insn.getOpcode() == INVOKEVIRTUAL && ((MethodInsnNode) insn).owner.endsWith("TextureManager")
+                                && (((MethodInsnNode) insn).name.equals("func_110577_a") || ((MethodInsnNode) insn).name.equals("bindTexture"))) {
+                            InsnList bind = new InsnList();
+                            bind.add(new VarInsnNode(ALOAD, 0));
+                            bind.add(new FieldInsnNode(GETFIELD, self, texture, "Lnet/minecraft/client/renderer/texture/DynamicTexture;"));
+                            bind.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/Visuals", "mapBind", "(Lnet/minecraft/client/renderer/texture/TextureManager;"
+                                    + "Lnet/minecraft/util/ResourceLocation;Lnet/minecraft/client/renderer/texture/DynamicTexture;)V", false));
+                            m.instructions.insert(insn, bind);
+                            m.instructions.remove(insn);
+                            changes++;
+                            break;
+                        }
+                    }
                     // The map's own square, the same 128x128 quad for every map, every frame: the first draw in render.
                     for (org.objectweb.asm.tree.AbstractInsnNode insn : m.instructions.toArray()) {
                         if (insn.getOpcode() == INVOKEVIRTUAL && ((MethodInsnNode) insn).owner.endsWith("Tessellator") && ((MethodInsnNode) insn).desc.equals("()V")
