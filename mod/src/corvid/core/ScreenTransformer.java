@@ -2328,12 +2328,34 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                         }
                     }
                     // The map's own square, the same 128x128 quad for every map, every frame: the first draw in render.
+                    MethodInsnNode begin = null;
                     for (org.objectweb.asm.tree.AbstractInsnNode insn : m.instructions.toArray()) {
+                        if (begin == null && insn.getOpcode() == INVOKEVIRTUAL && ((MethodInsnNode) insn).owner.endsWith("WorldRenderer")
+                                && (((MethodInsnNode) insn).name.equals("func_181668_a") || ((MethodInsnNode) insn).name.equals("begin"))) {
+                            begin = (MethodInsnNode) insn;
+                        }
                         if (insn.getOpcode() == INVOKEVIRTUAL && ((MethodInsnNode) insn).owner.endsWith("Tessellator") && ((MethodInsnNode) insn).desc.equals("()V")
                                 && (((MethodInsnNode) insn).name.equals("func_78381_a") || ((MethodInsnNode) insn).name.equals("draw"))) {
-                            m.instructions.set(insn, new MethodInsnNode(INVOKESTATIC, "corvid/feature/Visuals", "mapQuad",
-                                    "(Lnet/minecraft/client/renderer/Tessellator;)V", false));
+                            MethodInsnNode quad = new MethodInsnNode(INVOKESTATIC, "corvid/feature/Visuals", "mapQuad",
+                                    "(Lnet/minecraft/client/renderer/Tessellator;)V", false);
+                            m.instructions.set(insn, quad);
                             changes++;
+                            // Once the square is in its list, its vertices are not built at all: from the begin's statement
+                            // (aload worldRenderer, bipush 7, getstatic format) straight past the draw. Vanilla's locals there:
+                            // this, the flag, x, y, the Tessellator, its WorldRenderer and the inset.
+                            org.objectweb.asm.tree.AbstractInsnNode start = begin == null ? null : begin.getPrevious().getPrevious().getPrevious();
+                            if (start != null && start.getOpcode() == ALOAD && m.maxLocals >= 7 && ((VarInsnNode) start).var == 5) {
+                                LabelNode after = new LabelNode();
+                                InsnList skip = new InsnList();
+                                skip.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/Visuals", "mapQuadDrawn", "()Z", false));
+                                skip.add(new JumpInsnNode(IFNE, after));
+                                m.instructions.insertBefore(start, skip);
+                                InsnList land = new InsnList();
+                                land.add(after);
+                                land.add(new FrameNode(F_NEW, 7, new Object[] {self, INTEGER, INTEGER, INTEGER,
+                                    "net/minecraft/client/renderer/Tessellator", "net/minecraft/client/renderer/WorldRenderer", FLOAT}, 0, new Object[0]));
+                                m.instructions.insert(quad, land);
+                            }
                             break;
                         }
                     }

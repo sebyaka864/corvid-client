@@ -428,6 +428,19 @@ public final class Visuals extends Module {
     /** Self-test: map squares drawn from the display list. */
     public static int mapQuads;
 
+    /** Self-test: false builds the square's vertices and throws them away, as before. */
+    public static boolean skipMapVertices = true;
+
+    /** True when the square was drawn from its list, so render skips building its vertices. */
+    public static boolean mapQuadDrawn() {
+        if (!skipMapVertices || mapQuadList == 0 || !ready() || !m().itemCache.on() || NameTags.shaders()) {
+            return false;
+        }
+        net.minecraft.client.renderer.GlStateManager.callList(mapQuadList);
+        mapQuads++;
+        return true;
+    }
+
     /**
      * MapItemRenderer$Instance.render's first Tessellator.draw: the map's square, built vertex by vertex and drawn on its own
      * for every map every frame. With Cached Item Models it is built once into a display list; the vertices the game added

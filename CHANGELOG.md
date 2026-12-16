@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.11.46
+
+### Performance
+- **Translucent sections handed over at once**: water, glass and ice sections were still added to the renderer one by one every frame, each merging its animated textures into OptiFine's Smart Animations set (about 4% of the client thread in a profile). They now go in with one copy, in the same far-to-near order, like the solid and cutout layers already did.
+- **Map squares in item frames not rebuilt**: once a map's square is in its display list, its four vertices are no longer built and thrown away for every map on every frame. 100 maps in frames: 716 fps (970 us CPU a frame) before, 806 fps (746 us) after; the frames look the same.
+
+### Build
+- javac reads the source list from a file, so the build works in folders with long paths.
+
 ## 0.11.45
 
 ### Performance

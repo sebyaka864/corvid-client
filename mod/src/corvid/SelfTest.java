@@ -194,8 +194,9 @@ final class SelfTest {
     private int visibleHidden, shadowQuads;
     private final int[] turningScans = new int[4];
     private final double[] searchFps = new double[2], searchCpu = new double[2], regionFps = new double[2], fontFps = new double[2], identityFps = new double[2];
-    private double bulkFps;
+    private double bulkFps, translucentFps;
     private final double[] npcFps = new double[3], borderFps = new double[2], namesFps = new double[2], namesCpu = new double[2];
+    private double mapBuiltFps, mapBuiltCpu;
     private int namesLimit;
     private boolean frostWas;
     private boolean namesVsync;
@@ -1417,6 +1418,7 @@ final class SelfTest {
                 });
                 corvid.feature.ChunkSearch.regions = false;
                 corvid.feature.ChunkSearch.bulk = false;
+                corvid.feature.ChunkSearch.translucentBulk = false;
                 break;
             case 2622:
                 fpsStart();
@@ -1430,6 +1432,7 @@ final class SelfTest {
                 break;
             case 2664:
                 regionFps[1] = fpsEnd();
+                screenshot("corvid-regions-before.png");
                 corvid.feature.ChunkSearch.bulk = true;
                 corvid.feature.ChunkSearch.bulkServed = 0;
                 break;
@@ -1438,15 +1441,23 @@ final class SelfTest {
                 break;
             case 2686:
                 bulkFps = fpsEnd();
+                screenshot("corvid-regions-solid.png");
+                corvid.feature.ChunkSearch.translucentBulk = true;
                 break;
             case 2688:
+                fpsStart();
+                break;
+            case 2698:
+                translucentFps = fpsEnd();
+                break;
+            case 2699:
                 screenshot("corvid-regions.png");
                 mc.displayGuiScreen(null);
                 mc.gameSettings.hideGUI = false;
                 mc.thePlayer.rotationPitch = 0;
                 result("region-groups", Failures.count == 0 && corvid.feature.ChunkSearch.layerMismatch == 0
                         && corvid.feature.ChunkSearch.bulkServed > 0, String.format("1 s each, paused: by distance %.0f fps, grouped by"
-                        + " region %.0f fps, each layer's sections handed over at once %.0f fps (%d times)", regionFps[0], regionFps[1], bulkFps,
+                        + " region %.0f fps, each layer's sections handed over at once %.0f fps, translucent too %.0f fps (%d times)", regionFps[0], regionFps[1], bulkFps, translucentFps,
                         corvid.feature.ChunkSearch.bulkServed));
                 break;
             case 2700:
@@ -2457,6 +2468,15 @@ final class SelfTest {
                 break;
             case 2224:
                 screenshot("corvid-frames-cached.png");
+                corvid.feature.Visuals.skipMapVertices = false;
+                fpsStart();
+                cpuStart();
+                break;
+            case 2239:
+                mapBuiltFps = fpsEnd();
+                mapBuiltCpu = cpuEnd();
+                screenshot("corvid-frames-built.png");
+                corvid.feature.Visuals.skipMapVertices = true;
                 fpsStart();
                 cpuStart();
                 break;
@@ -2575,6 +2595,8 @@ final class SelfTest {
                 result("map-colours", same, String.format("400 map texture updates: vanilla colour loop %.0f us each, whole update with the table %.0f us each (upload included);"
                         + " 400 updates with the same pixels %.1f us each (skipped); a changed pixel redrawn: %s",
                         vanilla / 400e3, cached / 400e3, unchanged / 400e3, redrawn));
+                result("map-vertices", Failures.count == 0 && corvid.feature.Visuals.mapQuads > 0, String.format("100 maps in frames, display lists on, 0.75 s each: square's vertices built and thrown away %.0f fps (%.0f us CPU a frame), skipped %.0f fps (%.0f us)",
+                        mapBuiltFps, mapBuiltCpu, namesFps[1], namesCpu[1]));
                 result("frame-cache", corvid.feature.BlockModelCache.served > 0 && corvid.feature.Visuals.mapQuads > 0 && corvid.feature.Visuals.mapInstancesKept > 0 && namesCpu[1] < namesCpu[0], String.format(
                         "200 item frames, 100 with maps, %d map squares from the list, %d map drawers kept, 1.5 s each:", corvid.feature.Visuals.mapQuads, corvid.feature.Visuals.mapInstancesKept) + String.format(" built every frame %.0f fps (%.0f us CPU a frame), from display lists %.0f fps (%.0f us); %d models built, %d replays",
                         namesFps[0], namesCpu[0], namesFps[1], namesCpu[1], corvid.feature.BlockModelCache.built, corvid.feature.BlockModelCache.served));

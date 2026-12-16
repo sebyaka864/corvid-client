@@ -100,6 +100,8 @@ public final class ChunkSearch {
     public static volatile boolean regions = true;
     /** Self-test: off to let OptiFine add the sections one by one. */
     public static volatile boolean bulk = true;
+    /** Off only to measure: translucent sections still go in one by one (OptiFine adds them far to near, from the end). */
+    public static volatile boolean translucentBulk = true;
     public static long bulkServed;
     /** Bumped by every layered fill, so each layer's sections are taken out of their infos once per fill. */
     private static int layerVersion;
@@ -798,7 +800,7 @@ public final class ChunkSearch {
     public static List layerInfos(List infos, net.minecraft.util.EnumWorldBlockLayer layer) {
         if (infos == layerOwner && !layersStale && infos.size() == layerSize) {
             layersServed++;
-            if (bulk && B.OK && layer != net.minecraft.util.EnumWorldBlockLayer.TRANSLUCENT) {
+            if (bulk && B.OK && (translucentBulk || layer != net.minecraft.util.EnumWorldBlockLayer.TRANSLUCENT)) {
                 bulkPending[layer.ordinal()] = true;
                 return java.util.Collections.emptyList();
             }
@@ -863,6 +865,9 @@ public final class ChunkSearch {
                         sprites.or(s);
                     }
                 }
+            }
+            if (layer == net.minecraft.util.EnumWorldBlockLayer.TRANSLUCENT) {
+                java.util.Collections.reverse(chunks);
             }
             SPRITES[l] = sprites;
         }
