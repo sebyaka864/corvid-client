@@ -1561,6 +1561,9 @@ impl App {
                         ctx.all_styles_mut(|s| s.visuals.selection.bg_fill = colour);
                         self.wordmark = themed_texture(ctx, "wordmark", WORDMARK, name);
                         self.icon = themed_texture(ctx, "icon", ICON, name);
+                        let file = self.home.game().join("config/corvid/theme-choice");
+                        let _ = std::fs::create_dir_all(file.parent().unwrap())
+                            .and_then(|_| std::fs::write(&file, format!("#{r:02x}{g:02x}{b:02x}")));
                     }
                 }
             });

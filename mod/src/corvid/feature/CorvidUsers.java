@@ -37,7 +37,9 @@ public final class CorvidUsers extends Module {
     /** alonee: Mojang's UUID and the offline one (offline servers give the name's, which anyone named so gets). */
     private static final Set<UUID> DEVS = new HashSet<UUID>(java.util.Arrays.asList(UUID.fromString("3f6a0e0c-dba4-4f95-8446-4fd124e13749"),
             offline("alonee")));
-    private static final long POLL_MS = 5 * 60_000L, ANNOUNCE_MS = 6 * 3_600_000L;
+    private static final long POLL_MS = 5 * 60_000L, ANNOUNCE_MS = 6 * 3_600_000L, QUICK_MS = 10_000L, STEP_MS = 2_000L;
+    /** The id of the newest message read, so the reads between full ones fetch only what is new. */
+    private static String lastId;
     private static final int MAX_USERS = 20000, MAX_BYTES = 4 << 20;
 
     private final Setting tab = add(Setting.bool("tab", "Badges in the tab list", true));
@@ -74,19 +76,31 @@ public final class CorvidUsers extends Module {
     }
 
     private static void run() {
-        long announced = 0;
+        long announced = 0, fullRead = 0, quickRead = 0;
         int announcedColor = -1;
         boolean logged = false;
         while (true) {
             try {
                 if (m().enabled()) {
                     int color = ownColor();
-                    if (m().announce.on() && (System.currentTimeMillis() - announced > ANNOUNCE_MS || color != announcedColor)) {
+                    long now = System.currentTimeMillis();
+                    if (m().announce.on() && (now - announced > ANNOUNCE_MS || color != announcedColor)) {
                         post(TOPIC, own() + String.format(" #%06x", color));
-                        announced = System.currentTimeMillis();
+                        announced = now;
                         announcedColor = color;
                     }
-                    users = read(TOPIC);
+                    if (lastId == null || now - fullRead > POLL_MS) {
+                        users = read(TOPIC, "12h");
+                        fullRead = quickRead = now;
+                    } else if (now - quickRead > QUICK_MS) {
+                        quickRead = now;
+                        java.util.Map<UUID, Integer> added = read(TOPIC, lastId);
+                        if (!added.isEmpty()) {
+                            java.util.Map<UUID, Integer> all = new java.util.HashMap<UUID, Integer>(users);
+                            all.putAll(added);
+                            users = all;
+                        }
+                    }
                 }
             } catch (Exception e) {
                 if (!logged) {
@@ -95,7 +109,7 @@ public final class CorvidUsers extends Module {
                 }
             }
             try {
-                Thread.sleep(POLL_MS);
+                Thread.sleep(STEP_MS);
             } catch (InterruptedException e) {
                 return;
             }
@@ -139,7 +153,11 @@ public final class CorvidUsers extends Module {
 
     /** The UUIDs posted to the topic in the last 12 hours, with their colour (the newest post's); anything else is ignored. */
     private static java.util.Map<UUID, Integer> read(String topic) throws java.io.IOException {
-        HttpURLConnection c = open(topic + "/json?poll=1&since=12h");
+        return read(topic, "12h");
+    }
+
+    private static java.util.Map<UUID, Integer> read(String topic, String since) throws java.io.IOException {
+        HttpURLConnection c = open(topic + "/json?poll=1&since=" + since);
         byte[] data;
         try (InputStream in = c.getInputStream()) {
             java.io.ByteArrayOutputStream buffer = new java.io.ByteArrayOutputStream();
@@ -155,6 +173,9 @@ public final class CorvidUsers extends Module {
                 com.google.gson.JsonObject event = new com.google.gson.JsonParser().parse(line).getAsJsonObject();
                 if (!event.has("message") || !"message".equals(event.get("event").getAsString())) {
                     continue;
+                }
+                if (topic.equals(TOPIC) && event.has("id")) {
+                    lastId = event.get("id").getAsString();
                 }
                 String[] words = event.get("message").getAsString().split(" ", 4);
                 int color = DEFAULT_COLOR;

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.53
+
+### Launcher
+- **Theme colour in game**: picking a launcher theme also sets Corvid's accent colour in game (within two seconds, even while playing), so your Corvid badge in the tab list and on name tags takes that colour.
+
+### Corvid Users
+- Badge colours update for everyone within about ten seconds of a change: between the full reads every five minutes the client now fetches only the new announcements every ten seconds.
+
 ## 0.11.52
 
 ### Launcher

@@ -11,6 +11,33 @@ import net.minecraft.client.gui.FontRenderer;
  */
 public final class Theme extends Module {
     private static final int DEFAULT_ACCENT = 0xFFE5263C;
+    private long choiceChecked;
+
+    /**
+     * A colour the launcher's theme picker left in config/corvid/theme-choice ("#rrggbb"): becomes the accent (and so the
+     * Corvid badge others see) and the file is taken away. Checked every two seconds, so it applies while playing too.
+     */
+    public void launcherChoice() {
+        long time = System.currentTimeMillis();
+        if (time - choiceChecked < 2000) {
+            return;
+        }
+        choiceChecked = time;
+        java.io.File file = new java.io.File(net.minecraft.client.Minecraft.getMinecraft().mcDataDir, "config/corvid/theme-choice");
+        if (!file.isFile()) {
+            return;
+        }
+        try {
+            String choice = new String(java.nio.file.Files.readAllBytes(file.toPath()), "UTF-8").trim();
+            file.delete();
+            if (choice.matches("#[0-9a-fA-F]{6}")) {
+                accentColor.set(0xFF000000L | Long.parseLong(choice.substring(1), 16));
+                corvid.Config.save();
+            }
+        } catch (java.io.IOException e) {
+            System.out.println("[corvid] theme-choice: " + e);
+        }
+    }
     public final Setting accentColor = add(Setting.colorArgb("accent", "Accent colour", Render.hsb(355, 0.85f, 1)));
     public final Setting background = add(Setting.number("background", "Background brightness", 4, 0, 40, 1));
     public final Setting gradient = add(Setting.bool("gradient", "Gradient", true));
