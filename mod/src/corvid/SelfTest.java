@@ -2124,6 +2124,15 @@ final class SelfTest {
             case 3322:
                 screenshot("corvid-pack-memory.png");
                 result("pack-icon", Failures.count == 0, "Pack Display with its icon and the steady memory reading");
+                {
+                    double was = Modules.theme.liquidGlass.get();
+                    Modules.theme.liquidGlass.set(1);
+                    Modules.theme.menusGlass.set(0);
+                    boolean split = !Modules.theme.glass() && Modules.theme.glassInventories() && Modules.theme.glassHotbar();
+                    Modules.theme.menusGlass.set(1);
+                    Modules.theme.liquidGlass.set(was);
+                    result("glass-parts", split, "menus without glass while inventories and the hotbar keep it");
+                }
                 result("own-glass", Modules.get("memory").glassy() != Modules.get("pack").glassy(),
                         "Memory set to " + (Modules.get("memory").glassy() ? "Liquid Glass" : "no glass") + " on its own, Pack Display follows the theme");
                 for (corvid.Setting setting : Modules.get("memory").settings) {

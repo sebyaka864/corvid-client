@@ -52,7 +52,7 @@ public final class Hotbar {
             Theme theme = Modules.theme;
             theme.bar(middle - 91, bottom - 22, middle + 91, bottom);
             int accent = theme.accent();
-            if (theme.glass()) {
+            if (theme.glassHotbar()) {
                 // In Liquid Glass the selected slot is a drop of tinted glass that stretches as it moves.
                 float[] drop = corvid.gui.Draw.droplet("hotbar-slot", middle - 89 + current * 20, 18);
                 theme.glassTinted(drop[0], bottom - 20 + drop[2], drop[1], bottom - 2 - drop[2], Render.withAlpha(accent, 0x70));

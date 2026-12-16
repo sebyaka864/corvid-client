@@ -66,7 +66,7 @@ public final class Menus {
     }
 
     private static boolean containerGlass() {
-        return corvid.Modules.theme.glass() && corvid.Modules.theme.menuArt();
+        return corvid.Modules.theme.glassInventories() && corvid.Modules.theme.menuArt();
     }
 
     /** The grey of a chest's or the inventory's labels; light on glass. */
@@ -120,7 +120,7 @@ public final class Menus {
 
     /** GuiSlot.overlayBackground (the dirt above and below a list): a dark glass bar in Liquid Glass. */
     public static boolean slotBand(int y1, int y2) {
-        if (!corvid.Modules.theme.glass() || !corvid.Modules.theme.menuArt()) {
+        if (!corvid.Modules.theme.glassInventories() || !corvid.Modules.theme.menuArt()) {
             return false;
         }
         int w = new net.minecraft.client.gui.ScaledResolution(net.minecraft.client.Minecraft.getMinecraft()).getScaledWidth();
@@ -134,7 +134,7 @@ public final class Menus {
 
     /** GuiSlot.drawContainerBackground (the dirt behind a list): a light dimming in Liquid Glass, so the menu shows through. */
     public static boolean slotBack(Object slot) {
-        if (!corvid.Modules.theme.glass() || !corvid.Modules.theme.menuArt()) {
+        if (!corvid.Modules.theme.glassInventories() || !corvid.Modules.theme.menuArt()) {
             return false;
         }
         try {

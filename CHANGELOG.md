@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.18
+
+### Liquid Glass by part
+- Theme settings, under Liquid Glass: **Glass on menus and buttons**, **Glass on inventories and lists** and **Glass on the hotbar**, each on by default. Keep glass inventories with plain menus, or a glass hotbar only.
+- Mods set to *As the theme* follow Liquid Glass itself, whatever these three say.
+
 ## 0.11.17
 
 ### Liquid Glass per mod

@@ -59,7 +59,7 @@ public abstract class Module {
 
     /** Whether this module draws its panels in Liquid Glass: its own choice, or the theme's. */
     public boolean glassy() {
-        return glass == null || glass.index() == 0 ? Modules.theme.glass() : glass.index() == 1;
+        return glass == null || glass.index() == 0 ? Modules.theme.glassAny() : glass.index() == 1;
     }
 
     protected Setting add(Setting setting) {

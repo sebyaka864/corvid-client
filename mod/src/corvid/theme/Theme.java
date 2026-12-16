@@ -23,6 +23,10 @@ public final class Theme extends Module {
     public final Setting rounded = add(Setting.bool("rounded", "Rounded corners", true));
     public final Setting liquidGlass = add(Setting.bool("liquidglass", "Liquid Glass", false));
     public final Setting glassStyle = add(Setting.choice("glassstyle", "Glass style", 0, "Regular", "Clear", "Tinted"));
+    public final Setting menusGlass = add(Setting.bool("glassmenus", "Glass on menus and buttons", true).showIf(() -> liquidGlass.on()));
+    public final Setting inventoriesGlass = add(Setting.bool("glassinventories", "Glass on inventories and lists", true)
+            .showIf(() -> liquidGlass.on()));
+    public final Setting hotbarGlass = add(Setting.bool("glasshotbar", "Glass on the hotbar", true).showIf(() -> liquidGlass.on()));
     public final Setting panelOpacity = add(Setting.number("panelopacity", "Panel opacity (%)", 94, 10, 100, 2));
     public final Setting buttonOpacity = add(Setting.number("buttonopacity", "Button and slider opacity (%)", 94, 10, 100, 2));
     public final Setting buttons = add(Setting.bool("buttons", "Theme buttons and sliders", true));
@@ -108,8 +112,22 @@ public final class Theme extends Module {
         return !enabled() || rounded.on();
     }
 
-    public boolean glass() {
+    /** Liquid Glass is on at all: the default for mods with their own choice. */
+    public boolean glassAny() {
         return enabled() && liquidGlass.on();
+    }
+
+    /** Glass on menus, windows and buttons. */
+    public boolean glass() {
+        return glassAny() && menusGlass.on();
+    }
+
+    public boolean glassInventories() {
+        return glassAny() && inventoriesGlass.on();
+    }
+
+    public boolean glassHotbar() {
+        return glassAny() && hotbarGlass.on();
     }
 
     /**
@@ -267,7 +285,7 @@ public final class Theme extends Module {
 
     /** A panel without the glow, for the hotbar: a thin edge that stays inside its own bounds. */
     public void bar(int x1, int y1, int x2, int y2) {
-        if (glass()) {
+        if (glassHotbar()) {
             glass(x1, y1, x2, y2, 0);
             return;
         }
