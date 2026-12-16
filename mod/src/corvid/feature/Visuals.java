@@ -318,6 +318,34 @@ public final class Visuals extends Module {
         return ready() && m().fastShadows.on() && FastShadows.draw(render, e, x, y, z, alpha, partialTicks);
     }
 
+    private static net.minecraft.entity.item.EntityItem frameEntity;
+    private static final int[] MAP_COLORS = new int[256];
+
+    /** RenderItemFrame.renderItem's new EntityItem: with Cached Item Models one, given the stack, serves every frame. */
+    public static net.minecraft.entity.item.EntityItem frameEntity(net.minecraft.world.World world, double x, double y, double z,
+            net.minecraft.item.ItemStack stack) {
+        if (!ready() || !m().itemCache.on()) {
+            return new net.minecraft.entity.item.EntityItem(world, x, y, z, stack);
+        }
+        if (frameEntity == null || frameEntity.worldObj != world) {
+            frameEntity = new net.minecraft.entity.item.EntityItem(world, x, y, z, stack);
+        } else {
+            frameEntity.setEntityItemStack(stack);
+        }
+        return frameEntity;
+    }
+
+    /** MapItemRenderer's texture update: each map colour and shade worked out once (three divisions a pixel otherwise). */
+    public static int mapColor(net.minecraft.block.material.MapColor color, int shade) {
+        int at = color.colorIndex << 2 | shade;
+        int argb = MAP_COLORS[at];
+        if (argb == 0) {
+            argb = color.getMapColor(shade);
+            MAP_COLORS[at] = argb;
+        }
+        return argb;
+    }
+
     /** RenderItemFrame.renderItem: true draws the frame without its map. */
     public static boolean frameItem(EntityItemFrame frame) {
         return ready() && m().maps.on() && frame.getDisplayedItem() != null && frame.getDisplayedItem().getItem() instanceof ItemMap;

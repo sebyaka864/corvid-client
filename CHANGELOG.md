@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.11.37
+
+### Performance
+- **Map updates ten times cheaper**: each map packet recoloured all 16384 pixels with three divisions each. Every map colour and shade is now worked out once. 400 updates: the vanilla colour loop took 477 us each, the whole update with the table 49 us (texture upload included). Colours checked identical for every pixel.
+- **Item frames with items**: a new item entity was created for every framed item, every frame. With Cached Item Models one is kept and given the stack. 200 frames with items, same run, uncapped: 164 fps (5925 us CPU a frame) before, 757 fps (834 us) after, together with the frame model cache; screenshots identical.
+
+### Self-test
+- `map-colours` times map texture updates and checks every pixel's colour; `frame-cache` now puts items in its frames.
+
 ## 0.11.36
 
 ### Performance

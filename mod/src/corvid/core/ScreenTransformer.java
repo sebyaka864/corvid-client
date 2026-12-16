@@ -1927,7 +1927,7 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
     }
 
     private static final java.util.Set<String> VISUALS =new java.util.HashSet<String>(java.util.Arrays.asList(
-            "net.minecraft.client.renderer.BlockRendererDispatcher", "net.minecraft.client.renderer.BlockModelRenderer", "net.minecraft.client.renderer.entity.RenderManager",
+            "net.minecraft.client.renderer.BlockRendererDispatcher", "net.minecraft.client.renderer.BlockModelRenderer", "net.minecraft.client.gui.MapItemRenderer$Instance", "net.minecraft.client.renderer.entity.RenderManager",
             "net.minecraft.client.renderer.entity.layers.LayerArrow", "net.minecraft.client.renderer.tileentity.TileEntityRendererDispatcher",
             "net.minecraft.client.particle.EffectRenderer", "net.minecraft.client.renderer.tileentity.RenderItemFrame",
             "net.minecraft.client.renderer.EntityRenderer", "net.minecraft.client.Minecraft",
@@ -2250,6 +2250,26 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                     hideIf(m, "frameItem", "(Lnet/minecraft/entity/item/EntityItemFrame;)Z", 1, false, self,
                             "net/minecraft/entity/item/EntityItemFrame");
                     changes++;
+                    // new EntityItem(world, 0, 0, 0, stack) each frame for each framed item: one is kept and given the stack.
+                    for (org.objectweb.asm.tree.AbstractInsnNode insn : m.instructions.toArray()) {
+                        if (insn.getOpcode() == NEW && ((TypeInsnNode) insn).desc.equals("net/minecraft/entity/item/EntityItem")
+                                && insn.getNext().getOpcode() == DUP) {
+                            m.instructions.remove(insn.getNext());
+                            m.instructions.remove(insn);
+                        } else if (insn.getOpcode() == INVOKESPECIAL && ((MethodInsnNode) insn).owner.equals("net/minecraft/entity/item/EntityItem")) {
+                            m.instructions.set(insn, new MethodInsnNode(INVOKESTATIC, "corvid/feature/Visuals", "frameEntity",
+                                    "(Lnet/minecraft/world/World;DDDLnet/minecraft/item/ItemStack;)Lnet/minecraft/entity/item/EntityItem;", false));
+                        }
+                    }
+                } else if (is(m, "func_148236_a", "updateMapTexture", "()V")) {
+                    for (org.objectweb.asm.tree.AbstractInsnNode insn : m.instructions.toArray()) {
+                        if (insn.getOpcode() == INVOKEVIRTUAL && ((MethodInsnNode) insn).desc.equals("(I)I")
+                                && (((MethodInsnNode) insn).name.equals("func_151643_b") || ((MethodInsnNode) insn).name.equals("getMapColor"))) {
+                            m.instructions.set(insn, new MethodInsnNode(INVOKESTATIC, "corvid/feature/Visuals", "mapColor",
+                                    "(Lnet/minecraft/block/material/MapColor;I)I", false));
+                            changes++;
+                        }
+                    }
                 }
             }
             if (changes == 0) {

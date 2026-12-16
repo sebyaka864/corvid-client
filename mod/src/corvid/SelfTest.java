@@ -2413,6 +2413,7 @@ final class SelfTest {
                 for (int i = 0; i < 200; i++) {
                     net.minecraft.entity.item.EntityItemFrame frame = new net.minecraft.entity.item.EntityItemFrame(mc.theWorld,
                             new net.minecraft.util.BlockPos(px - 10 + i % 20, py + i / 20, pz + 8), net.minecraft.util.EnumFacing.NORTH);
+                    frame.setDisplayedItem(new net.minecraft.item.ItemStack(i % 2 == 0 ? net.minecraft.init.Items.diamond_sword : net.minecraft.init.Items.apple));
                     mc.theWorld.addEntityToWorld(-9100 - i, frame);
                 }
                 mc.thePlayer.rotationYaw = 0;
@@ -2448,8 +2449,33 @@ final class SelfTest {
                 for (int i = 0; i < 200; i++) {
                     mc.theWorld.removeEntityFromWorld(-9100 - i);
                 }
+                net.minecraft.world.storage.MapData map = new net.minecraft.world.storage.MapData("map_corvidtest");
+                java.util.Random random = new java.util.Random(1);
+                for (int i = 0; i < map.colors.length; i++) {
+                    map.colors[i] = (byte) (4 + random.nextInt(140));
+                }
+                int[] pixels = new int[16384];
+                long vanilla = 0, cached = 0;
+                for (int round = 0; round < 400; round++) {
+                    long t = System.nanoTime();
+                    for (int i = 0; i < 16384; i++) {
+                        int c = map.colors[i] & 255;
+                        pixels[i] = net.minecraft.block.material.MapColor.mapColorArray[c / 4].getMapColor(c & 3);
+                    }
+                    vanilla += System.nanoTime() - t;
+                    t = System.nanoTime();
+                    mc.entityRenderer.getMapItemRenderer().updateMapTexture(map);
+                    cached += System.nanoTime() - t;
+                }
+                boolean same = true;
+                for (int i = 0; i < 16384; i++) {
+                    int c = map.colors[i] & 255;
+                    same &= corvid.feature.Visuals.mapColor(net.minecraft.block.material.MapColor.mapColorArray[c / 4], c & 3) == pixels[i];
+                }
+                result("map-colours", same, String.format("400 map texture updates: vanilla colour loop %.0f us each, whole update with the table %.0f us each (upload included)",
+                        vanilla / 400e3, cached / 400e3));
                 result("frame-cache", corvid.feature.BlockModelCache.served > 0 && namesCpu[1] < namesCpu[0], String.format(
-                        "200 item frames, 1.5 s each: built every frame %.0f fps (%.0f us CPU a frame), from display lists %.0f fps (%.0f us); %d models built, %d replays",
+                        "200 item frames with items, 1.5 s each: built every frame %.0f fps (%.0f us CPU a frame), from display lists %.0f fps (%.0f us); %d models built, %d replays",
                         namesFps[0], namesCpu[0], namesFps[1], namesCpu[1], corvid.feature.BlockModelCache.built, corvid.feature.BlockModelCache.served));
                 break;
             case 3340:
