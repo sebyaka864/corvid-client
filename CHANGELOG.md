@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.24
+
+### Fixes
+- **The whole hotbar purple (NVIDIA):** text and vertex-coloured drawing can leave OpenGL on its last colour (the slot numbers' accent, a glint's purple) while Minecraft still believes it set white, so its "white" before the hotbar picture was skipped and the bar came out tinted. The hotbar now makes Minecraft forget the colour and sets white for real, before it draws and after its numbers.
+
+### Self-test
+- `hotbar-white` sets a purple colour behind Minecraft's back, draws the plain hotbar and checks OpenGL is white again.
+
 ## 0.11.23
 
 ### Fixes

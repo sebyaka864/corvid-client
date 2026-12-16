@@ -2170,6 +2170,13 @@ final class SelfTest {
                             | Math.round(gl.get(1) * 255) << 8 | Math.round(gl.get(2) * 255);
                     result("glint-colour-leak", known == have, String.format("after enchanted items OpenGL has %08X, Minecraft remembers %08X; cached models %d",
                             have, known, corvid.feature.ItemModelCache.size()));
+                    net.minecraft.client.renderer.GlStateManager.color(1, 1, 1, 1);
+                    org.lwjgl.opengl.GL11.glColor4f(0.38f, 0.19f, 0.61f, 1);
+                    corvid.theme.Hotbar.draw(new net.minecraft.client.gui.ScaledResolution(mc), 0, false);
+                    gl.clear();
+                    org.lwjgl.opengl.GL11.glGetFloat(org.lwjgl.opengl.GL11.GL_CURRENT_COLOR, gl);
+                    result("hotbar-white", gl.get(0) == 1 && gl.get(1) == 1 && gl.get(2) == 1,
+                            "a purple OpenGL colour that Minecraft did not know about, then the plain hotbar: " + gl.get(0) + ", " + gl.get(1) + ", " + gl.get(2));
                 }
                 result("glint-size", corvid.feature.OldAnimations.glintColor(-8372020) == Modules.glintColour.colour() && Failures.count == 0,
                         "an enchanted sword held at 150% with a coloured glint");

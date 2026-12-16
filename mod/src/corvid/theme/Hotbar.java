@@ -23,6 +23,16 @@ public final class Hotbar {
     private Hotbar() {
     }
 
+    /**
+     * White for real. Text and vertex-coloured draws leave OpenGL on their last colour on some drivers (NVIDIA: the
+     * accent of the slot numbers, a glint's purple) while GlStateManager still remembers white, so color(1, 1, 1, 1)
+     * alone is skipped and the whole hotbar came out tinted. resetColor makes it forget first.
+     */
+    private static void white() {
+        GlStateManager.resetColor();
+        GlStateManager.color(1, 1, 1, 1);
+    }
+
     /** 1 to 9 in each slot's top left corner, small, the selected one in the accent colour. */
     private static void numbers(Minecraft mc, int middle, int bottom, int current) {
         GlStateManager.disableDepth();
@@ -33,8 +43,7 @@ public final class Hotbar {
             mc.fontRendererObj.drawStringWithShadow(String.valueOf(i + 1), 0, 0, i == current ? Modules.theme.accent() : 0xFFD8D8DE);
             GlStateManager.popMatrix();
         }
-        // The text leaves its colour set: without this the next items and their glint are tinted by it.
-        GlStateManager.color(1, 1, 1, 1);
+        white();
         GlStateManager.enableDepth();
     }
 
@@ -48,6 +57,7 @@ public final class Hotbar {
         int middle = res.getScaledWidth() / 2, bottom = res.getScaledHeight();
         int current = player.inventory.currentItem;
         float slide = Animations.selector(current) * 20;
+        white();
         GlStateManager.enableBlend();
         GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
         if (themed) {
