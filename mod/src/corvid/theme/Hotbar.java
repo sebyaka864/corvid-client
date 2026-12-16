@@ -33,6 +33,8 @@ public final class Hotbar {
             mc.fontRendererObj.drawStringWithShadow(String.valueOf(i + 1), 0, 0, i == current ? Modules.theme.accent() : 0xFFD8D8DE);
             GlStateManager.popMatrix();
         }
+        // The text leaves its colour set: without this the next items and their glint are tinted by it.
+        GlStateManager.color(1, 1, 1, 1);
         GlStateManager.enableDepth();
     }
 

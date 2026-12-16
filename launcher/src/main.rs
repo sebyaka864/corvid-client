@@ -2,6 +2,7 @@
 
 mod auth;
 mod browse;
+mod cosmetics;
 mod discord;
 mod i18n;
 mod install;
@@ -214,6 +215,8 @@ struct App {
     settings_tab: SettingsTab,
     browsing: bool,
     new_name: String,
+    /// The skin to upload is the slim (Alex) model.
+    slim_skin: bool,
     /// The installer's page: welcome, folder, installing.
     step: usize,
     folder: String,
@@ -402,7 +405,7 @@ impl App {
         let folder = installer::dir_of(&settings.install_dir).map(|d| d.display().to_string()).unwrap_or_default();
         let optifine = optifine::installed(&home);
         let mut app = App {
-            saved: String::new(), status, page, settings_tab: SettingsTab::Game, browsing: false, new_name: String::new(),
+            saved: String::new(), status, page, settings_tab: SettingsTab::Game, browsing: false, new_name: String::new(), slim_skin: false,
             step: 0, folder, optifine, optifine_checked: std::time::Instant::now(), optifine_auto: true,
             catalog: Arc::new(Mutex::new(Catalog::default())), source: Source::Modrinth, kind: Kind::Mod,
             query: String::new(), sort: Sort::Popularity, category: None, all_categories: false,
@@ -520,6 +523,37 @@ impl App {
             let account = auth::finish(&agent, client_id, &code)?;
             report(&format!("Signed in as {}", account.name), 1.0);
             status.lock().unwrap().account = Some(account);
+            Ok(())
+        });
+    }
+
+    /// Signs the account in again (its token may be old), then uploads a skin or shares a cape (None: takes it away).
+    fn cosmetic(&self, ctx: &egui::Context, account: Account, skin: Option<(Vec<u8>, bool)>, cape: Option<Option<Vec<u8>>>) {
+        self.spawn(ctx, move |home, status, report| {
+            let agent = net::agent();
+            report("Signing in", 0.2);
+            let account = auth::refresh(&agent, auth::CLIENT_ID, &account)?;
+            status.lock().unwrap().account = Some(account.clone());
+            if let Some((png, slim)) = skin {
+                report("Uploading the skin", 0.6);
+                cosmetics::upload_skin(&agent, &account, &png, slim)?;
+                report("Skin changed: everyone sees it from your next join", 1.0);
+            }
+            if let Some(png) = cape {
+                report("Sharing the cape", 0.6);
+                cosmetics::share_cape(&agent, &account, png.as_deref())?;
+                let local = home.game().join("config/corvid/cape.png");
+                match &png {
+                    Some(png) => {
+                        std::fs::create_dir_all(local.parent().unwrap())?;
+                        std::fs::write(&local, png)?;
+                    }
+                    None => {
+                        let _ = std::fs::remove_file(&local);
+                    }
+                }
+                report(if png.is_some() { "Cape shared: Corvid players see it within about half an hour" } else { "Cape taken away" }, 1.0);
+            }
             Ok(())
         });
     }
@@ -1181,6 +1215,45 @@ impl App {
             } else if !self.new_name.is_empty() && !valid_name(self.new_name.trim()) {
                 ui.label(egui::RichText::new("3 to 16 letters, digits or _").weak());
             }
+        });
+        ui.add_space(10.0);
+        card(ui, |ui| {
+            heading(ui, "Skin and cape");
+            let account = self.settings.account().filter(|a| a.microsoft()).cloned();
+            let Some(account) = account else {
+                ui.label(egui::RichText::new("Choose a Microsoft account above to change its skin and share a cape.").weak());
+                return;
+            };
+            ui.label(egui::RichText::new(format!("For {}. The skin changes everywhere; the cape shows for Corvid players.", account.name)).weak());
+            ui.add_space(4.0);
+            ui.add_enabled_ui(!busy, |ui| {
+                ui.horizontal(|ui| {
+                    ui.radio_value(&mut self.slim_skin, false, "Classic arms");
+                    ui.radio_value(&mut self.slim_skin, true, "Slim arms");
+                    if ui.button("Upload skin...").clicked() {
+                        if let Some(path) = rfd::FileDialog::new().add_filter("PNG", &["png"]).pick_file() {
+                            match cosmetics::read_skin(&path) {
+                                Ok(png) => self.cosmetic(ctx, account.clone(), Some((png, self.slim_skin)), None),
+                                Err(e) => self.status.lock().unwrap().error = Some(e.to_string()),
+                            }
+                        }
+                    }
+                });
+                ui.horizontal(|ui| {
+                    if ui.button("Upload cape...").clicked() {
+                        if let Some(path) = rfd::FileDialog::new().add_filter("PNG", &["png"]).pick_file() {
+                            match cosmetics::read_cape(&path) {
+                                Ok(png) => self.cosmetic(ctx, account.clone(), None, Some(Some(png))),
+                                Err(e) => self.status.lock().unwrap().error = Some(e.to_string()),
+                            }
+                        }
+                    }
+                    if ui.button("Remove cape").clicked() {
+                        self.cosmetic(ctx, account.clone(), None, Some(None));
+                    }
+                });
+            });
+            ui.label(egui::RichText::new("A cape is any PNG: a cape texture, or a picture put on both sides.").weak());
         });
         ui.add_space(10.0);
         card(ui, |ui| {

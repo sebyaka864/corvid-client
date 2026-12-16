@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.11.22
+
+### Skins and capes in the launcher
+- **Accounts → Skin and cape** (Microsoft accounts): *Upload skin...* sets your skin at Mojang (classic or slim arms), so everyone on every server sees it. *Upload cape...* shares any PNG as your cape with Corvid players: a cape texture as it is, any other picture on both sides of a dark cape. *Remove cape* takes it away.
+- A shared cape shows for Corvid players within about half an hour. It is signed with the key pair Mojang gives your account, and the market workflow keeps it only if both Mojang's and your signature hold, so nobody can put a cape on someone else.
+- In game, **Corvid Users → Capes Corvid players shared** (on by default) puts those capes on players; each file is checked against its SHA-256 first.
+- The Cape module no longer has the file picker: its choice is Corvid's cape or yours from the launcher.
+
+### Fixes
+- **Hotbar slot numbers** left their text colour set, which tinted the hotbar's items and enchantment glint purple on some graphics cards (NVIDIA). The colour is reset after them.
+
 ## 0.11.21
 
 ### Self-test

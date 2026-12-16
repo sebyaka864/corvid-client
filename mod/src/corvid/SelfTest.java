@@ -2094,27 +2094,15 @@ final class SelfTest {
                         + " sections holding entities %d (%s)", entityCount[0], drawn0, entityCount[1], drawn1));
                 break;
             }
-            case 3320:
-                try {
-                    java.io.File square = java.io.File.createTempFile("corvid-cape", ".png");
-                    java.awt.image.BufferedImage logo = new java.awt.image.BufferedImage(40, 40, java.awt.image.BufferedImage.TYPE_INT_ARGB);
-                    for (int i = 0; i < 40; i++) {
-                        logo.setRGB(i, i, 0xFFFF2040);
-                        logo.setRGB(39 - i, i, 0xFF20A0FF);
-                    }
-                    javax.imageio.ImageIO.write(logo, "png", square);
-                    java.io.File capeFile = new java.io.File(mc.mcDataDir, "config/corvid/cape.png");
-                    capeFile.delete();
-                    corvid.feature.Cape cape = (corvid.feature.Cape) Modules.get("cape");
-                    cape.use(square);
-                    java.awt.image.BufferedImage made = capeFile.isFile() ? javax.imageio.ImageIO.read(capeFile) : null;
-                    result("cape-pick", made != null && corvid.feature.Cape.shape(made).getWidth() == 2 * corvid.feature.Cape.shape(made).getHeight(),
-                            "a 40x40 picture chosen as the cape, saved as " + (made == null ? "nothing" : made.getWidth() + "x" + made.getHeight()));
-                    capeFile.delete();
-                    square.delete();
-                } catch (java.io.IOException e) {
-                    result("cape-pick", false, e.toString());
-                }
+            case 3320: {
+                java.awt.image.BufferedImage logo = new java.awt.image.BufferedImage(40, 40, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+                java.awt.image.BufferedImage made = corvid.feature.Cape.shape(logo);
+                result("cape-shape", made.getWidth() == 2 * made.getHeight(), "a 40x40 picture made into a " + made.getWidth() + "x" + made.getHeight() + " cape");
+                corvid.feature.SharedCapes.offer(mc.thePlayer.getUniqueID().toString(), "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+                        corvid.feature.Cape.shape(logo));
+                Modules.get("cape").setEnabled(false);
+                Modules.corvidUsers.setEnabled(true);
+            }
                 Modules.get("pack").setEnabled(true);
                 Modules.get("memory").setEnabled(true);
                 for (corvid.Setting setting : Modules.get("memory").settings) {
@@ -2125,6 +2113,7 @@ final class SelfTest {
                 break;
             case 3322:
                 screenshot("corvid-pack-memory.png");
+                result("shared-cape", corvid.feature.SharedCapes.applied > 0, corvid.feature.SharedCapes.applied + " shared capes put on players (yours, from a test entry)");
                 result("pack-icon", Failures.count == 0, "Pack Display with its icon and the steady memory reading");
                 {
                     double was = Modules.theme.liquidGlass.get();

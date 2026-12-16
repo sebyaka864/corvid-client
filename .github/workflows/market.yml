@@ -25,10 +25,14 @@ jobs:
       - name: Keep the shared profiles
         working-directory: market
         run: python3 ../main/tools/market.py
+      - name: Keep the shared capes
+        continue-on-error: true
+        working-directory: market
+        run: python3 ../main/tools/capes.py
       - name: Commit
         working-directory: market
         run: |
           git config user.name "corvid-market"
           git config user.email "corvid-market@users.noreply.github.com"
           git add -A
-          git diff --cached --quiet || (git commit -m "Marketplace: shared profiles" && git push)
+          git diff --cached --quiet || (git commit -m "Marketplace: shared profiles and capes" && git push)
