@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.11.32
+
+### Performance (works with OptiFine)
+- **Name Tag Distance** (Settings, Graphics): name tags and holograms farther than the chosen distance are not drawn. 150 players 20–38 blocks away: 355 fps with every tag, 985 fps with tags only within 16 blocks (same run, uncapped). Off by default (64).
+- **Particle Distance:** particles spawned farther than the chosen distance are dropped before they are updated or drawn. Off by default (16, Minecraft's own range).
+
+### Self-test
+- `name-distance` measures FPS and CPU per frame with every tag and with near tags only; `particle-distance` checks a far particle is dropped and a near one kept.
+
 ## 0.11.31
 
 ### More options in existing mods

@@ -58,6 +58,8 @@ public final class Visuals extends Module {
     public final Setting hudRate = add(Setting.number("hudrate", "HUD Refresh Rate (per second)", 60, 10, 240, 10));
     private final Setting entityDistance = add(Setting.number("entitydistance", "Entity Render Distance (blocks, 128 = all)", 128, 16, 128, 8));
     private final Setting tileDistance = add(Setting.number("tiledistance", "Tile Entity Render Distance (blocks, 64 = all)", 64, 8, 64, 4));
+    private final Setting nameDistance = add(Setting.number("namedistance", "Name Tag Distance (blocks, 64 = all)", 64, 8, 64, 4));
+    private final Setting particleDistance = add(Setting.number("particledistance", "Particle Distance (blocks, 16 = all)", 16, 4, 16, 1));
     private final Setting particleLimit = add(Setting.number("particles", "Particle Limit (4000 = no limit)", 4000, 100, 4000, 100));
     private java.lang.reflect.Field layers;
     public final Setting fastShadows = add(Setting.bool("fastshadows", "Fast Entity Shadows", true));
@@ -337,12 +339,27 @@ public final class Visuals extends Module {
         return t instanceof TileEntitySkull && v.skulls.on() || t instanceof TileEntityMobSpawner && v.spawnerMob.on();
     }
 
+    /** Name tags and holograms farther than the chosen distance are not drawn (each is text with its own background). */
+    public static boolean nameHidden(Entity e) {
+        if (!ready()) {
+            return false;
+        }
+        double d = m().nameDistance.get();
+        Entity viewer = mc.getRenderViewEntity();
+        return d < 64 && viewer != null && e.getDistanceSqToEntity(viewer) > d * d;
+    }
+
     /** EffectRenderer.addEffect: true drops the particle. */
     public static boolean particle(EntityFX fx) {
         if (!ready()) {
             return false;
         }
         Visuals v = m();
+        Entity viewer = mc.getRenderViewEntity();
+        double pd = v.particleDistance.get();
+        if (pd < 16 && viewer != null && fx.getDistanceSqToEntity(viewer) > pd * pd) {
+            return true;
+        }
         // Every block particle (breaking, hitting, sprinting, landing) is an EntityDiggingFX.
         return fx instanceof EntityLavaFX && v.lava.on() || fx instanceof net.minecraft.client.particle.EntityDiggingFX && v.breaking.on()
                 || v.particleLimit.get() < 4000 && v.particles() >= v.particleLimit.get();

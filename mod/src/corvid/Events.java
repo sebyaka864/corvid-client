@@ -31,6 +31,13 @@ public final class Events {
     public static int hudFrames;
 
     @SubscribeEvent
+    public void onNameTag(net.minecraftforge.client.event.RenderLivingEvent.Specials.Pre<net.minecraft.entity.EntityLivingBase> event) {
+        if (corvid.feature.Visuals.nameHidden(event.entity)) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
     public void onOverlayPre(RenderGameOverlayEvent.Pre event) {
         // Hearts, hunger, the hotbar and the rest set white with GlStateManager, which skips it when it thinks the colour
         // is white already; on some drivers (NVIDIA) OpenGL is still on a text or glint colour then, and they came out

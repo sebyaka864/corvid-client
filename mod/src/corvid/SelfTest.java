@@ -195,7 +195,17 @@ final class SelfTest {
     private final int[] turningScans = new int[4];
     private final double[] searchFps = new double[2], searchCpu = new double[2], regionFps = new double[2], fontFps = new double[2], identityFps = new double[2];
     private double bulkFps;
-    private final double[] npcFps = new double[3], borderFps = new double[2];
+    private final double[] npcFps = new double[3], borderFps = new double[2], namesFps = new double[2], namesCpu = new double[2];
+    private int namesLimit;
+    private boolean namesVsync;
+
+    private static void setting(String module, String id, double value) {
+        for (Setting st : Modules.get(module).settings) {
+            if (st.id.equals(id)) {
+                st.set(value);
+            }
+        }
+    }
     private int skyDistance;
     private long skyWalks;
     private boolean fontBlur, fontHd;
@@ -2268,6 +2278,58 @@ final class SelfTest {
                 result("tab-back", mc.currentScreen instanceof corvid.gui.MenuScreen, "Settings -> Mods: " + mc.currentScreen);
                 mc.displayGuiScreen(null);
                 break;
+            case 3100: {
+                int px = (int) Math.floor(mc.thePlayer.posX), py = (int) Math.floor(mc.thePlayer.posY), pz = (int) Math.floor(mc.thePlayer.posZ);
+                for (int i = 0; i < 150; i++) {
+                    net.minecraft.client.entity.EntityOtherPlayerMP npc = new net.minecraft.client.entity.EntityOtherPlayerMP(mc.theWorld,
+                            new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "FarName" + i));
+                    npc.setPositionAndRotation(px - 15 + (i % 15) * 2, py, pz + 20 + (i / 15) * 2, 180, 0);
+                    mc.theWorld.addEntityToWorld(-8000 - i, npc);
+                }
+                mc.thePlayer.rotationYaw = 0;
+                mc.thePlayer.rotationPitch = 5;
+                setting("graphics", "namedistance", 64);
+                namesLimit = mc.gameSettings.limitFramerate;
+                namesVsync = mc.gameSettings.enableVsync;
+                mc.gameSettings.limitFramerate = 260;
+                mc.gameSettings.enableVsync = false;
+                break;
+            }
+            case 3102:
+                screenshot("corvid-names-all.png");
+                fpsStart();
+                cpuStart();
+                break;
+            case 3142:
+                namesFps[0] = fpsEnd();
+                namesCpu[0] = cpuEnd();
+                setting("graphics", "namedistance", 16);
+                break;
+            case 3144:
+                screenshot("corvid-names-near.png");
+                fpsStart();
+                cpuStart();
+                break;
+            case 3184: {
+                namesFps[1] = fpsEnd();
+                namesCpu[1] = cpuEnd();
+                mc.gameSettings.limitFramerate = namesLimit;
+                mc.gameSettings.enableVsync = namesVsync;
+                net.minecraft.client.particle.EntityFX far = new net.minecraft.client.particle.EntityFX(mc.theWorld, mc.thePlayer.posX + 12, mc.thePlayer.posY, mc.thePlayer.posZ) {
+                }, near = new net.minecraft.client.particle.EntityFX(mc.theWorld, mc.thePlayer.posX + 2, mc.thePlayer.posY, mc.thePlayer.posZ) {
+                };
+                setting("graphics", "particledistance", 8);
+                boolean dropped = corvid.feature.Visuals.particle(far), kept = !corvid.feature.Visuals.particle(near);
+                setting("graphics", "particledistance", 16);
+                setting("graphics", "namedistance", 64);
+                for (int i = 0; i < 150; i++) {
+                    mc.theWorld.removeEntityFromWorld(-8000 - i);
+                }
+                result("name-distance", namesCpu[1] < namesCpu[0], String.format("150 players 20-38 blocks away, 2 s each: all name tags %.0f fps (%.0f us CPU a frame),"
+                        + " tags within 16 blocks %.0f fps (%.0f us)", namesFps[0], namesCpu[0], namesFps[1], namesCpu[1]));
+                result("particle-distance", dropped && kept, "at 8 blocks a particle 12 blocks away is dropped " + dropped + ", one 2 blocks away kept " + kept);
+                break;
+            }
             case 3340:
                 mc.displayGuiScreen(corvid.gui.OptionsScreen.market(null));
                 break;
