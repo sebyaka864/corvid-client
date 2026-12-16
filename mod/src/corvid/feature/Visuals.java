@@ -335,6 +335,35 @@ public final class Visuals extends Module {
         return frameEntity;
     }
 
+    private static int mapQuadList;
+    /** Self-test: map squares drawn from the display list. */
+    public static int mapQuads;
+
+    /**
+     * MapItemRenderer$Instance.render's first Tessellator.draw: the map's square, built vertex by vertex and drawn on its own
+     * for every map every frame. With Cached Item Models it is built once into a display list; the vertices the game added
+     * are dropped. Off with OptiFine shaders.
+     */
+    public static void mapQuad(net.minecraft.client.renderer.Tessellator tessellator) {
+        if (!ready() || !m().itemCache.on() || NameTags.shaders()) {
+            tessellator.draw();
+            return;
+        }
+        if (mapQuadList == 0) {
+            int id = net.minecraft.client.renderer.GLAllocation.generateDisplayLists(1);
+            org.lwjgl.opengl.GL11.glNewList(id, org.lwjgl.opengl.GL11.GL_COMPILE);
+            tessellator.draw();
+            org.lwjgl.opengl.GL11.glEndList();
+            mapQuadList = id;
+        } else {
+            net.minecraft.client.renderer.WorldRenderer buffer = tessellator.getWorldRenderer();
+            buffer.finishDrawing();
+            buffer.reset();
+        }
+        net.minecraft.client.renderer.GlStateManager.callList(mapQuadList);
+        mapQuads++;
+    }
+
     private static final java.util.Map<Object, byte[]> MAP_PIXELS = new java.util.WeakHashMap<Object, byte[]>();
     /** Self-test: map texture updates skipped. */
     public static int mapsSkipped;

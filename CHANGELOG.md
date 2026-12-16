@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.40
+
+### Performance
+- **Map squares from a display list** (part of Cached Item Models): every map in an item frame built its 128x128 square vertex by vertex and drew it on its own, every frame (2.6% of the client thread in a profile of a map wall). The square is the same for every map, so it is built once and replayed; only the map's texture changes. 200 item frames, 100 of them with maps, same run, uncapped: 179 fps (5599 us CPU a frame) without the cache, 764 fps (723 us) with it; screenshots identical. Off with OptiFine shaders.
+
 ## 0.11.39
 
 ### Performance

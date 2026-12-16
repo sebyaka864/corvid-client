@@ -2261,6 +2261,17 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                                     "(Lnet/minecraft/world/World;DDDLnet/minecraft/item/ItemStack;)Lnet/minecraft/entity/item/EntityItem;", false));
                         }
                     }
+                } else if (is(m, "func_148237_a", "render", "(Z)V") && self.endsWith("MapItemRenderer$Instance")) {
+                    // The map's own square, the same 128x128 quad for every map, every frame: the first draw in render.
+                    for (org.objectweb.asm.tree.AbstractInsnNode insn : m.instructions.toArray()) {
+                        if (insn.getOpcode() == INVOKEVIRTUAL && ((MethodInsnNode) insn).owner.endsWith("Tessellator") && ((MethodInsnNode) insn).desc.equals("()V")
+                                && (((MethodInsnNode) insn).name.equals("func_78381_a") || ((MethodInsnNode) insn).name.equals("draw"))) {
+                            m.instructions.set(insn, new MethodInsnNode(INVOKESTATIC, "corvid/feature/Visuals", "mapQuad",
+                                    "(Lnet/minecraft/client/renderer/Tessellator;)V", false));
+                            changes++;
+                            break;
+                        }
+                    }
                 } else if (is(m, "func_148236_a", "updateMapTexture", "()V")) {
                     FieldInsnNode data = null;
                     for (org.objectweb.asm.tree.AbstractInsnNode insn : m.instructions.toArray()) {
