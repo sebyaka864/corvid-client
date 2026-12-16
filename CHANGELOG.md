@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.31
+
+### More options in existing mods
+- **Stopwatch:** *Hundredths of a second* and *Hide when reset*.
+- **Player Count:** *Count* the player list, players near you, or both.
+- **Block Info:** *Block coordinates* after the block's name.
+
 ## 0.11.30
 
 ### Menu

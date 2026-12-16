@@ -2230,7 +2230,7 @@ final class SelfTest {
                 StringBuilder seen = new StringBuilder();
                 boolean ok = true;
                 String[][] checks = {{"speed", "unit", "1", "km/h"}, {"memory", "show", "1", "%"}, {"health", "hearts", "1", "f10"},
-                        {"day", "clock", "1", ":"}, {"reach", "decimals", "3", "blocks"}, {"saturation", "show", "2", "Food"}, {"light", "sky", "0", "Light"}, {"session", "seconds", "0", "Session"}};
+                        {"day", "clock", "1", ":"}, {"reach", "decimals", "3", "blocks"}, {"saturation", "show", "2", "Food"}, {"light", "sky", "0", "Light"}, {"session", "seconds", "0", "Session"}, {"stopwatch", "hundredths", "1", ".00"}, {"players", "count", "2", "near)"}};
                 for (String[] c : checks) {
                     Module m = Modules.get(c[0]);
                     for (Setting st : m.settings) {

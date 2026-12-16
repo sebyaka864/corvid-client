@@ -1,5 +1,6 @@
 package corvid.hud;
 
+import corvid.Setting;
 import corvid.HudModule;
 import net.minecraft.block.Block;
 import net.minecraft.block.state.IBlockState;
@@ -13,6 +14,7 @@ import net.minecraft.util.MovingObjectPosition;
 public final class BlockInfoHud extends HudModule {
     private ItemStack stack;
     private String name;
+    private final Setting coords = add(Setting.bool("coords", "Block coordinates", false));
 
     public BlockInfoHud() {
         super("blockinfo", "Block Info", "The block you look at, with its icon", false, 0.5f, 0.06f);
@@ -31,6 +33,9 @@ public final class BlockInfoHud extends HudModule {
         Item item = Item.getItemFromBlock(block);
         stack = item == null ? null : new ItemStack(item, 1, block.getDamageValue(mc.theWorld, pos));
         name = stack != null && stack.getItem() != null ? stack.getDisplayName() : block.getLocalizedName();
+        if (coords.on()) {
+            name += " §7" + pos.getX() + " " + pos.getY() + " " + pos.getZ();
+        }
     }
 
     @Override
