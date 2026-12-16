@@ -139,9 +139,27 @@ public final class GlCache {
     }
 
     public static void afterDraw() {
-        if (restore) {
+        // While an item model is compiled into a display list, glColor would be compiled too and replayed every time.
+        if (restore && !corvid.feature.ItemModelCache.compiling()) {
             restore = false;
             org.lwjgl.opengl.GL11.glColor4f(red0, green0, blue0, alpha0);
+        }
+        restore = false;
+    }
+
+    /** After a display list with vertex colours: OpenGL gets back the colour GlStateManager remembers, if it knows one. */
+    public static void restoreColor() {
+        Object c = Color.STATE;
+        if (c == null) {
+            return;
+        }
+        try {
+            float r = (float) Color.R.invokeExact(c), g = (float) Color.G.invokeExact(c), b = (float) Color.B.invokeExact(c), a = (float) Color.A.invokeExact(c);
+            if (r >= 0 && g >= 0 && b >= 0 && a >= 0) {
+                org.lwjgl.opengl.GL11.glColor4f(r, g, b, a);
+            }
+        } catch (Throwable e) {
+            return;
         }
     }
 

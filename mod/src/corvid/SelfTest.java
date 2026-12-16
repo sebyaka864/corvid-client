@@ -2155,6 +2155,22 @@ final class SelfTest {
                 break;
             case 3326:
                 screenshot("corvid-glint-size.png");
+                {
+                    net.minecraft.item.ItemStack shiny = new net.minecraft.item.ItemStack(net.minecraft.init.Items.diamond_sword);
+                    shiny.addEnchantment(net.minecraft.enchantment.Enchantment.sharpness, 1);
+                    net.minecraft.client.renderer.GlStateManager.color(1, 1, 1, 1);
+                    net.minecraft.client.renderer.RenderHelper.enableGUIStandardItemLighting();
+                    for (int i = 0; i < 3; i++) {
+                        mc.getRenderItem().renderItemAndEffectIntoGUI(shiny, 0, 0);
+                    }
+                    net.minecraft.client.renderer.RenderHelper.disableStandardItemLighting();
+                    java.nio.FloatBuffer gl = org.lwjgl.BufferUtils.createFloatBuffer(16);
+                    org.lwjgl.opengl.GL11.glGetFloat(org.lwjgl.opengl.GL11.GL_CURRENT_COLOR, gl);
+                    int known = corvid.GlCache.color(), have = Math.round(gl.get(3) * 255) << 24 | Math.round(gl.get(0) * 255) << 16
+                            | Math.round(gl.get(1) * 255) << 8 | Math.round(gl.get(2) * 255);
+                    result("glint-colour-leak", known == have, String.format("after enchanted items OpenGL has %08X, Minecraft remembers %08X; cached models %d",
+                            have, known, corvid.feature.ItemModelCache.size()));
+                }
                 result("glint-size", corvid.feature.OldAnimations.glintColor(-8372020) == Modules.glintColour.colour() && Failures.count == 0,
                         "an enchanted sword held at 150% with a coloured glint");
                 for (corvid.Setting setting : Modules.itemSize.settings) {

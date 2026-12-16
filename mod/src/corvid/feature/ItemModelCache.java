@@ -162,7 +162,13 @@ public final class ItemModelCache {
             lists++;
         }
         GlStateManager.callList(list);
+        // The list ends on its last vertex's colour (a glint's purple) on NVIDIA; GlStateManager does not know that.
+        corvid.GlCache.restoreColor();
         return true;
+    }
+
+    public static boolean compiling() {
+        return compiling;
     }
 
     /** After a resource reload the models are new objects; the old lists are freed. */

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.23
+
+### Fixes
+- **Purple items in the hotbar (NVIDIA):** Cached Item Models replays each item from an OpenGL display list, which ended on its last vertex's colour (an enchantment glint's purple) without Minecraft knowing, so the next items were tinted. OpenGL now gets back the colour Minecraft remembers after each cached item, and no colour is compiled into the lists any more (one taken while compiling was replayed every time).
+
+### Self-test
+- `glint-colour-leak` draws enchanted items and checks OpenGL's colour against Minecraft's.
+
 ## 0.11.22
 
 ### Skins and capes in the launcher
