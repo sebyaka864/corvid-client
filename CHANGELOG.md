@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.51
+
+### Performance
+- **Tile entities ask Forge directly whether they have a fast renderer**: with OptiFine, every sign, skull, chest and banner drawn asked TileEntity.hasFastRenderer through Java reflection, twice a frame each (about 1.5% of the client thread in a profile). OptiFine's call there is now a direct one, like its other Forge calls Corvid already replaced.
+
 ## 0.11.50
 
 ### Performance

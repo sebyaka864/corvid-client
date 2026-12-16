@@ -38,6 +38,7 @@ public final class OptiFineCalls {
             MethodType.methodType(void.class, VertexFormat.class, int.class, int.class, ByteBuffer.class));
     private static final MethodHandle ENTITY_PASS = forge(Entity.class, "shouldRenderInPass", MethodType.methodType(boolean.class, int.class));
     private static final MethodHandle TILE_PASS = forge(TileEntity.class, "shouldRenderInPass", MethodType.methodType(boolean.class, int.class));
+    private static final MethodHandle TILE_FAST = forge(TileEntity.class, "hasFastRenderer", MethodType.methodType(boolean.class));
     private static final MethodHandle TILE_BOX = forge(TileEntity.class, "getRenderBoundingBox",
             MethodType.methodType(net.minecraft.util.AxisAlignedBB.class));
 
@@ -113,6 +114,22 @@ public final class OptiFineCalls {
             }
         }
         return callBoolean(entity, m, a);
+    }
+
+    public static boolean tileFast(Object tile, Object m, Object[] a) {
+        if (!broken && TILE_FAST != null && tile instanceof TileEntity && (a == null || a.length == 0)) {
+            try {
+                return (boolean) TILE_FAST.invokeExact(tile);
+            } catch (LinkageError e) {
+                broken(e);
+            } catch (RuntimeException e) {
+                throw e;
+            } catch (Throwable e) {
+                e.printStackTrace();
+                return false;
+            }
+        }
+        return callBoolean(tile, m, a);
     }
 
     public static boolean tileInPass(Object tile, Object m, Object[] a) {

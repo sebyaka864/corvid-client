@@ -413,6 +413,7 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             {"ForgeVertexFormatElementEnumUseage_preDraw", "preDraw", "callVoid", "(Ljava/lang/Object;Lnet/optifine/reflect/ReflectorMethod;[Ljava/lang/Object;)V"},
             {"ForgeVertexFormatElementEnumUseage_postDraw", "postDraw", "callVoid", "(Ljava/lang/Object;Lnet/optifine/reflect/ReflectorMethod;[Ljava/lang/Object;)V"},
             {"ForgeEntity_shouldRenderInPass", "entityInPass", "callBoolean", "(Ljava/lang/Object;Lnet/optifine/reflect/ReflectorMethod;[Ljava/lang/Object;)Z"},
+            {"ForgeTileEntity_hasFastRenderer", "tileFast", "callBoolean", "(Ljava/lang/Object;Lnet/optifine/reflect/ReflectorMethod;[Ljava/lang/Object;)Z"},
             {"ForgeTileEntity_shouldRenderInPass", "tileInPass", "callBoolean", "(Ljava/lang/Object;Lnet/optifine/reflect/ReflectorMethod;[Ljava/lang/Object;)Z"},
             {"ForgeTileEntity_getRenderBoundingBox", "tileBox", "call", "(Ljava/lang/Object;Lnet/optifine/reflect/ReflectorMethod;[Ljava/lang/Object;)Ljava/lang/Object;"},
             {"EventBus_post", "busPost", "callBoolean", "(Ljava/lang/Object;Lnet/optifine/reflect/ReflectorMethod;[Ljava/lang/Object;)Z"},
