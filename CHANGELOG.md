@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.17
+
+### Liquid Glass per mod
+- Every HUD mod, plus Scoreboard, Tab List, Boss Bar, Rounded Chat and Chat Animations, has its own **Liquid Glass** choice: *As the theme* (as before), *On* or *Off*. Glass on just your FPS counter, or everywhere but the chat.
+
 ## 0.11.16
 
 ### Launcher

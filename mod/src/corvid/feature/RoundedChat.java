@@ -19,6 +19,7 @@ import net.minecraft.client.renderer.GlStateManager;
  */
 public final class RoundedChat extends Module {
     private final Setting background = add(Setting.colorArgb("bgcolor", "Background colour", 0x80000000));
+    private final Setting glass = addGlass();
     private final Setting rounded = add(Setting.bool("rounded", "Rounded corners", true));
     private final Setting padding = add(Setting.number("padding", "Padding", 2, 0, 6, 1));
     private final Setting outline = add(Setting.bool("outline", "Accent outline", false));
@@ -122,7 +123,7 @@ public final class RoundedChat extends Module {
                 float pad = (float) m.padding.get();
                 int bg = m.background.color();
                 int a = Math.min(255, (int) Math.round(alpha * (bg >>> 24) / 128.0));
-                if (Modules.theme.glass() && a > 0) {
+                if (m.glassy() && a > 0) {
                     float was = Render.fade;
                     Render.fade = was * a / Math.max(1f, bg >>> 24);
                     Modules.theme.glassTinted(left - pad, top - pad, right + pad, bottom + pad, bg);
@@ -130,7 +131,7 @@ public final class RoundedChat extends Module {
                 } else {
                     Render.roundRect(left - pad, top - pad, right + pad, bottom + pad, 0, m.radius(), a << 24 | bg & 0xFFFFFF);
                 }
-                if (m.outline.on() && a > 0 && !Modules.theme.glass()) {
+                if (m.outline.on() && a > 0 && !m.glassy()) {
                     int accent = Render.withAlpha(Modules.theme.accent(), Math.min(255, a * 2));
                     Render.gradient((int) (left - pad), (int) (bottom + pad - 1),
                             (int) (right + pad - m.radius()), (int) (bottom + pad), accent, accent);

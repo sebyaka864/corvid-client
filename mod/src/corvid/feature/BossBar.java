@@ -7,6 +7,7 @@ import net.minecraft.client.renderer.GlStateManager;
 
 /** The boss bar at the top of the screen: hide it, make it smaller or move it down. */
 public final class BossBar extends Module {
+    private final Setting glass = addGlass();
     private final Setting hide = add(Setting.bool("hide", "Hide the boss bar", false));
     private final Setting scale = add(Setting.number("scale", "Size (%)", 100, 50, 150, 5));
     private final Setting down = add(Setting.number("down", "Move down (pixels)", 0, 0, 100, 2));
@@ -37,7 +38,7 @@ public final class BossBar extends Module {
     private boolean showing;
 
     public void end() {
-        if (pushed && showing && corvid.Modules.theme.glass()) {
+        if (pushed && showing && glassy()) {
             // Liquid Glass's light over the bar, as a capsule around it.
             corvid.Modules.theme.glassTinted(middle - 93, 10, middle + 93, 19, 0x30000000);
         }

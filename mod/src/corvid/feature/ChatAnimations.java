@@ -20,6 +20,7 @@ import net.minecraft.client.renderer.GlStateManager;
  * bar says "Message". Messages need Rounded Chat, which draws the chat here.
  */
 public final class ChatAnimations extends Module {
+    private final Setting glass = addGlass();
     private final Setting messages = add(Setting.bool("messages", "Smooth chat", true));
     private final Setting typing = add(Setting.bool("typing", "Typing animation", true));
     private final Setting bar = add(Setting.bool("bar", "Chat bar slides up", true));
@@ -144,7 +145,7 @@ public final class ChatAnimations extends Module {
                 corvid.Failures.report(this, e);
             }
         }
-        if (corvid.Modules.theme.glass()) {
+        if (glassy()) {
             // Liquid Glass's light over Minecraft's dark input bar.
             corvid.Modules.theme.glassTinted(2, chat.height - 14, chat.width - 2, chat.height - 2, 0);
         }

@@ -2115,10 +2115,22 @@ final class SelfTest {
                 }
                 Modules.get("pack").setEnabled(true);
                 Modules.get("memory").setEnabled(true);
+                for (corvid.Setting setting : Modules.get("memory").settings) {
+                    if (setting.id.equals("glass")) {
+                        setting.set(Modules.theme.glass() ? 2 : 1);
+                    }
+                }
                 break;
             case 3322:
                 screenshot("corvid-pack-memory.png");
                 result("pack-icon", Failures.count == 0, "Pack Display with its icon and the steady memory reading");
+                result("own-glass", Modules.get("memory").glassy() != Modules.get("pack").glassy(),
+                        "Memory set to " + (Modules.get("memory").glassy() ? "Liquid Glass" : "no glass") + " on its own, Pack Display follows the theme");
+                for (corvid.Setting setting : Modules.get("memory").settings) {
+                    if (setting.id.equals("glass")) {
+                        setting.set(0);
+                    }
+                }
                 break;
             case 3340:
                 mc.displayGuiScreen(corvid.gui.OptionsScreen.market(null));

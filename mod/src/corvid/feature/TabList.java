@@ -36,6 +36,7 @@ import net.minecraft.world.WorldSettings;
 public final class TabList extends Module {
     /** Lists drawn so far; the self test checks it works. */
     public static int drawn;
+    private final Setting glass = addGlass();
     private final Setting noHeader = add(Setting.bool("noheader", "Disable header", false));
     private final Setting noFooter = add(Setting.bool("nofooter", "Disable footer", false));
     private final Setting noHeads = add(Setting.bool("noheads", "Disable player heads", false));
@@ -256,7 +257,7 @@ public final class TabList extends Module {
 
     /** The background and border of one part of the list (header, players, footer). */
     private void panel(int x1, int y1, int x2, int y2) {
-        if (Modules.theme.glass()) {
+        if (glassy()) {
             Modules.theme.glassTinted(x1, y1, x2, y2, background.color());
             return;
         }

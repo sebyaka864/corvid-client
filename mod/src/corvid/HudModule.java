@@ -33,6 +33,7 @@ public abstract class HudModule extends Module {
         rounded = add(Setting.bool("rounded", "Rounded corners", true));
         background = add(Setting.bool("background", "Background", true));
         backgroundColor = add(Setting.colorArgb("bgcolor", "Background colour", 0x66000000).showIf(() -> background.on()));
+        addGlass().showIf(() -> background.on());
         border = add(Setting.bool("border", "Border", false));
         borderColor = add(Setting.colorArgb("bordercolor", "Border colour", 0xFFE8303A).showIf(() -> border.on()));
         borderWidth = add(Setting.number("borderwidth", "Border width", 1, 1, 10, 1).showIf(() -> border.on()));
@@ -89,7 +90,7 @@ public abstract class HudModule extends Module {
 
     /** This module's background and border over 0, 0 to w, h, as far as it has them. */
     public void background(int w, int h) {
-        if (background.on() && Modules.theme.glass()) {
+        if (background.on() && glassy()) {
             Modules.theme.glassTinted(0, 0, w, h, backgroundArgb());
             return;
         }

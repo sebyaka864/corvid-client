@@ -16,6 +16,7 @@ import net.minecraft.client.renderer.GlStateManager;
  * scoreboard drawing (see corvid.core.ScreenTransformer).
  */
 public final class Scoreboard extends Module {
+    private final Setting glass = addGlass();
     private final Setting hide = add(Setting.bool("hide", "Hide the scoreboard", false));
     private final Setting numbers = add(Setting.bool("numbers", "Show the red numbers", false));
     private final Setting scale = add(Setting.number("scale", "Size (%)", 100, 50, 150, 5));
@@ -57,7 +58,7 @@ public final class Scoreboard extends Module {
     }
 
     public static void end() {
-        if (glassBottom > glassTop && Modules.theme.glass()) {
+        if (glassBottom > glassTop && Modules.scoreboard.glassy()) {
             // The lines' own backgrounds stay (text stays readable); Liquid Glass's light lies over them as one pane.
             Modules.theme.glassTinted(glassLeft, glassTop, glassRight, glassBottom, 0);
         }

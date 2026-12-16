@@ -49,6 +49,19 @@ public abstract class Module {
         settings.remove(opacityId);
     }
 
+    private Setting glass;
+
+    /** A Liquid Glass choice of this module's own: as the theme, always or never. */
+    protected Setting addGlass() {
+        glass = add(Setting.choice("glass", "Liquid Glass", 0, "As the theme", "On", "Off"));
+        return glass;
+    }
+
+    /** Whether this module draws its panels in Liquid Glass: its own choice, or the theme's. */
+    public boolean glassy() {
+        return glass == null || glass.index() == 0 ? Modules.theme.glass() : glass.index() == 1;
+    }
+
     protected Setting add(Setting setting) {
         settings.add(setting);
         return setting;
