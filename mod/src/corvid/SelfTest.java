@@ -2358,6 +2358,26 @@ final class SelfTest {
                 Modules.theme.liquidGlass.set(frostWas ? 1 : 0);
                 Modules.cape.setEnabled(false);
                 break;
+            case 3212: {
+                net.minecraft.client.entity.EntityOtherPlayerMP npc = new net.minecraft.client.entity.EntityOtherPlayerMP(mc.theWorld,
+                        new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "TagTest"));
+                npc.setPositionAndRotation(mc.thePlayer.posX, mc.thePlayer.posY, mc.thePlayer.posZ + 4, 180, 0);
+                mc.theWorld.addEntityToWorld(-9001, npc);
+                mc.thePlayer.rotationYaw = 0;
+                mc.thePlayer.rotationPitch = 0;
+                Modules.nametags.setEnabled(true);
+                setting("nametags", "size", 150);
+                setting("nametags", "health", 1);
+                setting("nametags", "shadow", 1);
+                break;
+            }
+            case 3216:
+                screenshot("corvid-nametags.png");
+                result("nametags", corvid.feature.NametagStyle.drawn > 0 && corvid.feature.NametagStyle.last != null && corvid.feature.NametagStyle.last.contains("\u2764"),
+                        corvid.feature.NametagStyle.drawn + " tags drawn, last: " + corvid.feature.NametagStyle.last);
+                mc.theWorld.removeEntityFromWorld(-9001);
+                Modules.nametags.setEnabled(false);
+                break;
             case 3340:
                 mc.displayGuiScreen(corvid.gui.OptionsScreen.market(null));
                 break;

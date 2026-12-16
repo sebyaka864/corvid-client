@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.34
+
+### New mod
+- **Nametags:** the names above players and holograms your way: *Size* (50–200%), *Height*, *Background* colour and opacity (fully clear hides it), *Text shadow*, *Seen through walls*, and *Players' health* after the name (green, yellow, red). While on it draws the tags itself in place of Batched Name Tags.
+
+### Self-test
+- `nametags` draws a player's tag at 150% with shadow and health.
+
 ## 0.11.33
 
 ### Capes

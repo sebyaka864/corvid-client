@@ -141,6 +141,7 @@ public final class Modules {
     public static final corvid.feature.GlintColour glintColour = new corvid.feature.GlintColour();
     public static final corvid.feature.ItemSize itemSize = new corvid.feature.ItemSize();
     public static final Cape cape = new Cape();
+    public static final corvid.feature.NametagStyle nametags = new corvid.feature.NametagStyle();
     public static final corvid.feature.KillEffects killEffects = new corvid.feature.KillEffects();
     public static final corvid.hud.PickupHud pickups = new corvid.hud.PickupHud();
     public static final corvid.feature.FriendInvites friendInvites = new corvid.feature.FriendInvites();
@@ -152,7 +153,7 @@ public final class Modules {
             new MemoryHud(), new ItemCounterHud(), new CompassHud(), new InventoryHud(), new BowHud(), new SaturationHud(),
             new SessionHud(), stopwatch, new DayHud(), new PackHud(), new BlockInfoHud(), new PlayerCountHud(),
             new HealthHud(), new CustomTextHud(), new LightLevelHud(), new EntityCountHud(), frameGraph, cooldowns, autoGG, autoText,
-            chunkBorders, shinyPots, glintColour, itemSize, killEffects, pickups, new corvid.hud.MouseStrokesHud(), friendInvites, hitSounds, fog, ownNametag,
+            chunkBorders, shinyPots, glintColour, itemSize, killEffects, pickups, nametags, new corvid.hud.MouseStrokesHud(), friendInvites, hitSounds, fog, ownNametag,
             soundFilter, friends, reconnect, new DurabilityWarning(), foodTooltip, scoreboard, tabList, corvidUsers, bossBar,
             cape,
             toggleSprint, oldAnimations, hdFont, zoom, staticFov, crosshair, outline, particles, hitColor, hitboxes, itemPhysics, perspective, animations, debugMenu, theme, menuBlur, motionBlur, fullbright,
