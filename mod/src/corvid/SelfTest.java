@@ -2188,6 +2188,27 @@ final class SelfTest {
                 Modules.glintColour.setEnabled(false);
                 Modules.itemSize.setEnabled(false);
                 break;
+            case 3328: {
+                mc.playerController.setGameType(WorldSettings.GameType.SURVIVAL);
+                Modules.pickups.setEnabled(true);
+                Modules.killEffects.setEnabled(true);
+                net.minecraft.client.entity.EntityOtherPlayerMP target = new net.minecraft.client.entity.EntityOtherPlayerMP(mc.theWorld,
+                        new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "KillTarget"));
+                target.setPosition(mc.thePlayer.posX + 3, mc.thePlayer.posY, mc.thePlayer.posZ + 3);
+                Modules.killEffects.attacked(target);
+                target.setHealth(0);
+                break;
+            }
+            case 3329:
+                mc.thePlayer.inventory.addItemStackToInventory(new net.minecraft.item.ItemStack(net.minecraft.init.Items.iron_ingot, 3));
+                break;
+            case 3332:
+                screenshot("corvid-pickups.png");
+                result("pickups", corvid.hud.PickupHud.seen > 0, corvid.hud.PickupHud.seen + " pickups shown (3 iron ingots put in the inventory)");
+                result("kill-effects", corvid.feature.KillEffects.kills > 0, corvid.feature.KillEffects.kills + " kill effects for a hit player at 0 health");
+                mc.playerController.setGameType(WorldSettings.GameType.CREATIVE);
+                Modules.killEffects.setEnabled(false);
+                break;
             case 3340:
                 mc.displayGuiScreen(corvid.gui.OptionsScreen.market(null));
                 break;

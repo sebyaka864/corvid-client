@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.11.25
+
+### Fixes
+- **Purple hearts, hunger and hotbar (NVIDIA):** every HUD element now starts from real white. Minecraft sets white before each one but skips it when it believes the colour is white already, while on some drivers OpenGL is still on a text or glint colour.
+
+### New mods
+- **Item Pickups:** "+3 Iron Ingot" with the item's icon for a few seconds when items come into your inventory; the same item adds up on one line.
+- **Kill Effects:** a sound (level up, orb, anvil, wither, thunder) and lightning when a player you hit in the last 4 seconds dies; *Mobs too* optional. Only you see and hear it.
+
 ## 0.11.24
 
 ### Fixes

@@ -32,6 +32,11 @@ public final class Events {
 
     @SubscribeEvent
     public void onOverlayPre(RenderGameOverlayEvent.Pre event) {
+        // Hearts, hunger, the hotbar and the rest set white with GlStateManager, which skips it when it thinks the colour
+        // is white already; on some drivers (NVIDIA) OpenGL is still on a text or glint colour then, and they came out
+        // purple. Forgetting the colour first makes every element start from real white.
+        GlStateManager.resetColor();
+        GlStateManager.color(1, 1, 1, 1);
         if (event.type == RenderGameOverlayEvent.ElementType.ALL && Modules.damageTint.enabled()) {
             try {
                 Modules.damageTint.draw(event.resolution.getScaledWidth(), event.resolution.getScaledHeight());
@@ -563,6 +568,9 @@ public final class Events {
             return;
         }
         Combat.attack(event.target);
+        if (Modules.killEffects.enabled()) {
+            Modules.killEffects.attacked(event.target);
+        }
         if (Modules.particles.enabled()) {
             try {
                 Modules.particles.hit(event.target);

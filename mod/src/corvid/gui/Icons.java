@@ -36,7 +36,7 @@ final class Icons {
             "pack", "painting", "ping", "repeater", "players", "skull:3", "potions", "potion:8193", "reach",
             "stick", "saturation", "cooked_beef", "server", "nether_star", "session", "experience_bottle",
             "speed", "sugar", "stopwatch", "clock", "hud", "item_frame", "theme", "dye:5", "autogg", "emerald",
-            "autotext", "sign", "chunkborders", "iron_bars", "cooldowns", "ender_pearl", "shinypots", "potion:8193", "glintcolour", "enchanted_book", "itemsize", "iron_sword", "mousestrokes", "lead", "invites", "name_tag",
+            "autotext", "sign", "chunkborders", "iron_bars", "cooldowns", "ender_pearl", "shinypots", "potion:8193", "glintcolour", "enchanted_book", "itemsize", "iron_sword", "killeffects", "skull:1", "pickups", "hopper", "mousestrokes", "lead", "invites", "name_tag",
         };
         for (int i = 0; i < pairs.length; i += 2) {
             ITEMS.put(pairs[i], pairs[i + 1]);
