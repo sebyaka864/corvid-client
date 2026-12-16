@@ -209,15 +209,12 @@ public final class OldAnimations extends Module {
         }
         sized = Modules.itemSize.enabled();
         if (sized) {
-            sizedFrames++;
             GlStateManager.pushMatrix();
             Modules.itemSize.apply();
         }
     }
 
     private static boolean sized;
-    /** Frames whose hand Item Size moved, for the self-test. */
-    public static int sizedFrames;
 
     private static boolean mirrored;
 

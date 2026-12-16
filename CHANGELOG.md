@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.21
+
+### Self-test
+- `glint-size` waits a second before its screenshot, so the held sword (150%, coloured glint) is in it; the frame counter it used is gone.
+
 ## 0.11.20
 
 ### New mods

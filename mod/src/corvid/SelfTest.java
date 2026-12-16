@@ -2157,10 +2157,17 @@ final class SelfTest {
                 mc.gameSettings.thirdPersonView = 0;
                 break;
             }
+            case 3325:
+                if (searchWaits++ < 20) {
+                    this.step--;
+                    break;
+                }
+                searchWaits = 0;
+                break;
             case 3326:
                 screenshot("corvid-glint-size.png");
                 result("glint-size", corvid.feature.OldAnimations.glintColor(-8372020) == Modules.glintColour.colour() && Failures.count == 0,
-                        "an enchanted sword held at 150% with a coloured glint; hand frames sized: " + corvid.feature.OldAnimations.sizedFrames);
+                        "an enchanted sword held at 150% with a coloured glint");
                 for (corvid.Setting setting : Modules.itemSize.settings) {
                     if (setting.id.equals("size")) {
                         setting.set(100);
