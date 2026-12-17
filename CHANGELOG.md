@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.56
+
+### Modules
+- A shorter mod list, closer to Lunar's and Badlion's: Entity Count, Light Level, Frame Graph, Health, Bow Charge, Block Info and Death Position are gone (debug screens or things the vanilla HUD already shows). Their saved settings are ignored; everything else stays as it was.
+
 ## 0.11.55
 
 The last three findings of the code review.

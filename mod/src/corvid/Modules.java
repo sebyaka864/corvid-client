@@ -31,7 +31,6 @@ import corvid.feature.CleanScreen;
 import corvid.feature.CompactChat;
 import corvid.feature.Crosshair;
 import corvid.feature.DamageTint;
-import corvid.feature.DeathPosition;
 import corvid.feature.DurabilityTooltip;
 import corvid.feature.Fullbright;
 import corvid.feature.HitParticles;
@@ -47,13 +46,7 @@ import corvid.feature.ToggleSprint;
 import corvid.feature.Waypoints;
 import corvid.feature.Zoom;
 import corvid.hud.ArmorHud;
-import corvid.hud.BlockInfoHud;
 import corvid.hud.CustomTextHud;
-import corvid.hud.EntityCountHud;
-import corvid.hud.FrameGraphHud;
-import corvid.hud.HealthHud;
-import corvid.hud.LightLevelHud;
-import corvid.hud.BowHud;
 import corvid.hud.ClockHud;
 import corvid.hud.ComboHud;
 import corvid.hud.CompassHud;
@@ -112,7 +105,6 @@ public final class Modules {
     public static final Friends friends = new Friends();
     public static final Reconnect reconnect = new Reconnect();
     public static final OwnNametag ownNametag = new OwnNametag();
-    public static final FrameGraphHud frameGraph = new FrameGraphHud();
     public static final FoodTooltip foodTooltip = new FoodTooltip();
     public static final ChatCopy chatCopy = new ChatCopy();
     public static final Scoreboard scoreboard = new Scoreboard();
@@ -150,15 +142,15 @@ public final class Modules {
             style, new FpsHud(), new CpsHud(), new KeystrokesHud(), armor, armor.pieces[0], armor.pieces[1],
             armor.pieces[2], armor.pieces[3], armor.pieces[4], new PotionHud(), new CoordinatesHud(),
             new PingHud(), new ClockHud(), new ServerHud(), new ComboHud(), new ReachHud(), new SpeedHud(),
-            new MemoryHud(), new ItemCounterHud(), new CompassHud(), new InventoryHud(), new BowHud(), new SaturationHud(),
-            new SessionHud(), stopwatch, new DayHud(), new PackHud(), new BlockInfoHud(), new PlayerCountHud(),
-            new HealthHud(), new CustomTextHud(), new LightLevelHud(), new EntityCountHud(), frameGraph, cooldowns, autoGG, autoText,
+            new MemoryHud(), new ItemCounterHud(), new CompassHud(), new InventoryHud(), new SaturationHud(),
+            new SessionHud(), stopwatch, new DayHud(), new PackHud(), new PlayerCountHud(),
+            new CustomTextHud(), cooldowns, autoGG, autoText,
             chunkBorders, shinyPots, glintColour, itemSize, killEffects, pickups, nametags, new corvid.hud.MouseStrokesHud(), friendInvites, hitSounds, fog, ownNametag,
             soundFilter, friends, reconnect, new DurabilityWarning(), foodTooltip, scoreboard, tabList, corvidUsers, bossBar,
             cape,
             toggleSprint, oldAnimations, hdFont, zoom, staticFov, crosshair, outline, particles, hitColor, hitboxes, itemPhysics, perspective, animations, debugMenu, theme, menuBlur, motionBlur, fullbright,
             cleanScreen, damageTint, tntTimer, time, chat,
-            shareCoordinates, nickHider, waypoints, durability, clipboard, new DeathPosition(), visuals, nineFix)));
+            shareCoordinates, nickHider, waypoints, durability, clipboard, visuals, nineFix)));
 
     static {
         for (HudModule h : hud()) {

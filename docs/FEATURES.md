@@ -40,19 +40,13 @@ in `config/corvid.json`. The keys are under **Corvid** in Controls.
 | Item Counter | Healing splash potions, golden apples, ender pearls, arrows | |
 | Compass | A compass strip with degrees | |
 | Inventory | The 27 inventory slots on the HUD | |
-| Bow Charge | How far the bow is drawn, arrows left | |
 | Hunger | Food level and saturation | |
 | Session Time | Time in this world or on this server | |
 | Stopwatch | Started, stopped and reset with its key (Controls → Corvid) | |
 | Day Counter | Days passed in the world | |
 | Pack Display | The resource pack you use | |
-| Block Info | The block you look at, with its icon | |
 | Player Count | Players on the server | |
 | Custom Text | Any text you write (`&` colour codes work) | |
-| Light Level | Block and sky light where you stand | |
-| Entity Count | Entities drawn and loaded, as on F3 | |
-| Health | Your health and absorption as a number | |
-| Frame Graph | Recent frame times as bars; spikes are stutters | |
 | Toggle Sprint | Press sprint once to keep sprinting; optionally toggle sneak; status text | yes |
 | Zoom | Hold C; scroll to zoom further; smooth camera and animation. Off by default with OptiFine, which has its own | yes |
 | Static FOV | Speed effects and sprinting no longer change the field of view (the bow's zoom stays, if you want) | |
@@ -66,7 +60,6 @@ in `config/corvid.json`. The keys are under **Corvid** in Controls.
 | Weather Changer | Clear, rain or thunder on your screen only | |
 | Hit Particles | Sharpness and critical particles on every hit, up to 5 times | |
 | Nick Hider | Your name in chat shows as You, Player or Me | |
-| Death Position | Where you died, in chat (only you see it) | yes |
 | Background FPS | Lower frame rate while the game window is in the background (15 by default) | yes |
 | Theme | The look of the menus and of Minecraft's buttons; see below | yes |
 | Menu Blur | Blurs the world behind menus and the inventory (not chat) | |

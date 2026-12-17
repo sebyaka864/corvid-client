@@ -83,13 +83,6 @@ public final class ExtraEvents {
     }
 
     @SubscribeEvent
-    public void onRenderTick(TickEvent.RenderTickEvent event) {
-        if (event.phase == TickEvent.Phase.START && Modules.frameGraph.enabled()) {
-            Modules.frameGraph.frame();
-        }
-    }
-
-    @SubscribeEvent
     public void onClientTick(TickEvent.ClientTickEvent event) {
         if (event.phase == TickEvent.Phase.END && Modules.reconnect.enabled()) {
             Modules.reconnect.remember();
