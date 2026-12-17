@@ -103,6 +103,8 @@ struct Status {
     /// The client's newest releases: version and notes.
     news: Option<Result<Vec<(String, String)>, String>>,
     launcher_update: Option<install::Release>,
+    /// A newer launcher already in this one's place, downloaded in the background: it opens next time.
+    launcher_staged: Option<String>,
     /// Close the window: another launcher has started in this one's place.
     exit: bool,
     /// Hide or show the window again (the game started, the game closed).
@@ -454,10 +456,16 @@ impl App {
             repaint.request_repaint();
         });
         let (updates, repaint) = (status.clone(), ctx.clone());
-        // Checked again every ten minutes, so a launcher left open still finds a new release.
+        let auto_update = settings.auto_update_launcher;
+        // Checked again every ten minutes, so a launcher left open still finds a new release. With automatic updates it is
+        // downloaded while this one keeps working, instead of making the player wait for it and a restart.
         std::thread::spawn(move || loop {
             if let Ok(Some(release)) = selfupdate::check(&net::agent()) {
-                updates.lock().unwrap().launcher_update = Some(release);
+                let version = release.version.clone();
+                match auto_update.then(|| selfupdate::stage(&net::agent(), &release)) {
+                    Some(Ok(_)) => updates.lock().unwrap().launcher_staged = Some(version),
+                    _ => updates.lock().unwrap().launcher_update = Some(release),
+                }
                 repaint.request_repaint();
                 break;
             }
@@ -827,13 +835,14 @@ impl App {
     }
 
     fn banners(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, busy: bool) {
-        let update = self.status.lock().unwrap().launcher_update.clone();
+        let staged = self.status.lock().unwrap().launcher_staged.clone();
+        if let Some(version) = &staged {
+            ui.label(egui::RichText::new(format!("Launcher {version}: {}", tr("launcher_ready"))).weak().small());
+            ui.add_space(4.0);
+        }
+        // Once one is in place, the running launcher is the file aside: another update now could not move it again.
+        let update = self.status.lock().unwrap().launcher_update.clone().filter(|_| staged.is_none());
         if let Some(release) = update {
-            if self.settings.auto_update_launcher && !busy {
-                self.status.lock().unwrap().launcher_update = None;
-                self.update_launcher(ctx, release);
-                return;
-            }
             card(ui, |ui| {
                 ui.horizontal(|ui| {
                     ui.colored_label(accent(), format!("Launcher {} ({})", release.version, selfupdate::VERSION))

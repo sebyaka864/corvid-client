@@ -482,13 +482,6 @@ public final class Events {
                 Failures.report(Modules.autoGG, e);
             }
         }
-        if (Modules.clipboard.enabled()) {
-            try {
-                Modules.clipboard.chat(event.message);
-            } catch (RuntimeException e) {
-                Failures.report(Modules.clipboard, e);
-            }
-        }
         try {
             if (Modules.chatFilter.enabled() && Modules.chatFilter.hides(event.message)) {
                 event.setCanceled(true);

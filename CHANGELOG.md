@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.11.70
+
+### Video settings
+- Alternate Blocks no longer shows twice on the main page (vanilla's and OptiFine's options share the name; the page's own one stays).
+- Chunk Updates and Fast Render are out of the video settings. Chunk Updates keeps its value; Fast Render is kept off (it turned post shaders off and broke mods drawing with their own GL state).
+- The shader screen's OpenGL line is short enough to stay under the shader packs instead of running across the options column.
+
+### Modules
+- OptiFine Cape: the cape editor that was the "OptiFine Cape..." button in Skin Customization (listed only with OptiFine).
+- Memory counts the heap in use (as F3), plus code, classes and the buffers outside the heap, instead of only what was left after the last collection.
+- Screenshot to Clipboard is gone.
+
+### Friends
+- The Groups tab's hint fits inside the panel.
+
+### Launcher
+- Updates download in the background while the launcher is open and take its place; the next start is the new launcher, with no wait and no restart.
+
 ## 0.11.69
 
 ### Launcher

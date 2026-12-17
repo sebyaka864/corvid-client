@@ -482,7 +482,7 @@ public final class FriendsScreen extends GuiScreen {
             fontRendererObj.drawStringWithShadow("Requests, invites and blocked players", left, y + 6, grey);
             heading(actions.isEmpty() ? "Nothing waiting" : "Waiting for you");
         } else if (tab == 3) {
-            fontRendererObj.drawStringWithShadow("New group: a name and friends (Steve, Alex); Add puts the friends in a group", left, y, grey);
+            fontRendererObj.drawStringWithShadow("A name, then friends: Steve, Alex", left, y, grey);
             placeholders("Group name", "Friends");
             heading(actions.isEmpty() ? "No groups yet" : "Groups");
         } else {

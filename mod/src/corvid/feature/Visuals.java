@@ -73,7 +73,8 @@ public final class Visuals extends Module {
      * Option (GameSettings.Options name), the field holding it and the value kept: vanilla's VBO, then OptiFine's, skipped
      * without it. Smooth FPS waits for the graphics card to finish every frame; the debug profiler times every section of
      * every frame; GL errors fill the chat. Corvid has its own FPS display; the lagometer only shows with F3; Smooth World
-     * and Lazy Chunk Loading only change singleplayer. Not Fast Render: it turns post shaders off (menu blur, Motion Blur).
+     * and Lazy Chunk Loading only change singleplayer. Fast Render is kept off: it turns post shaders off (menu blur, Motion Blur) and
+     * breaks mods that draw with their own GL state.
      */
     private static final String[][] PRESET = {{"USE_VBO", "field_178881_t", "useVbo", "true"}, {"RENDER_REGIONS", "ofRenderRegions", "ofRenderRegions", "true"},
         {"FAST_MATH", "ofFastMath", "ofFastMath", "true"}, {"SMART_ANIMATIONS", "ofSmartAnimations", "ofSmartAnimations", "true"},
@@ -81,18 +82,23 @@ public final class Visuals extends Module {
         {"SHOW_GL_ERRORS", "ofShowGlErrors", "ofShowGlErrors", "false"}, {"SHOW_FPS", "ofShowFps", "ofShowFps", "false"},
         {"LAGOMETER", "ofLagometer", "ofLagometer", "false"}, {"CHUNK_UPDATES_DYNAMIC", "ofChunkUpdatesDynamic", "ofChunkUpdatesDynamic", "true"},
         {"SMOOTH_WORLD", "ofSmoothWorld", "ofSmoothWorld", "false"}, {"LAZY_CHUNK_LOADING", "ofLazyChunkLoading", "ofLazyChunkLoading", "true"},
-        {"DYNAMIC_FOV", "ofDynamicFov", "ofDynamicFov", "true"}};
+        {"DYNAMIC_FOV", "ofDynamicFov", "ofDynamicFov", "true"}, {"FAST_RENDER", "ofFastRender", "ofFastRender", "false"}};
     /**
      * Taken out of the video settings too: Dynamic Lights is a module, Brightness is Fullbright's level, Weather
      * (singleplayer only) moves to Details, Screenshot Size stays at 1x (larger ones render the world again at that size
      * and often run out of memory). Time and autosave only work in singleplayer (Corvid's Time module sets the time
-     * everywhere); advanced tooltips are F3+H; Fog and Fog Start are the Fog module's.
+     * everywhere); advanced tooltips are F3+H; Fog and Fog Start are the Fog module's; Chunk Updates keeps its value, with
+     * Dynamic Updates on.
      */
     private static final String[] MOVED = {"DYNAMIC_LIGHTS", "WEATHER", "SCREENSHOT_SIZE", "GAMMA", "TIME", "AUTOSAVE_TICKS", "ADVANCED_TOOLTIPS",
-        "FOG_FANCY", "FOG_START"};
-    /** The main video settings page, in this order; what was left of Performance and Other joins it, and those pages go. */
+        "FOG_FANCY", "FOG_START", "CHUNK_UPDATES"};
+    /**
+     * The main video settings page, in this order. Vanilla's Alternate Blocks and OptiFine's share a name: whichever the
+     * page has stays. Fullscreen Resolution comes over from Other, and Performance and Other go.
+     */
     private static final String[] MAIN = {"GRAPHICS", "RENDER_DISTANCE", "AMBIENT_OCCLUSION", "AO_LEVEL", "FRAMERATE_LIMIT", "GUI_SCALE",
-        "CHUNK_UPDATES", "FAST_RENDER", "VIEW_BOBBING", "ALTERNATE_BLOCKS", "FULLSCREEN_MODE"};
+        "VIEW_BOBBING", "BLOCK_ALTERNATIVES", "ALTERNATE_BLOCKS", "FULLSCREEN_MODE"};
+    private static final String[] ADDED = {"FULLSCREEN_MODE"};
     private static final String[] GONE_PAGES = {"of.options.performance", "of.options.other"};
     private int presetTicks;
     /** Options the game would not switch to the kept value: left alone from then on, not switched every second. */
@@ -202,12 +208,28 @@ public final class Visuals extends Module {
     /** InitGuiEvent: the kept options leave the video settings pages; Weather joins Details, beside Rain & Snow. */
     public static void arrange(net.minecraft.client.gui.GuiScreen gui, java.util.List<net.minecraft.client.gui.GuiButton> buttons) {
         hidePreset(buttons);
+        if (gui instanceof net.minecraft.client.gui.GuiCustomizeSkin) {
+            OptiFineCape.skinScreen(buttons);
+        }
         if (gui instanceof net.minecraft.client.gui.GuiVideoSettings && hasOptiFine(buttons)) {
             layoutMain(buttons);
         }
         if (gui.getClass().getName().equals("net.optifine.gui.GuiDetailSettingsOF")) {
             addOption(buttons, "WEATHER");
         }
+    }
+
+    /**
+     * The shader screen's "OpenGL: <version> <driver details>, <vendor>, <renderer>" as "OpenGL <version>, <renderer>": short
+     * enough for OptiFine to centre it under the packs instead of running it across the options column.
+     */
+    public static String glLine(String line) {
+        String[] parts = line.split(", ", 3);
+        if (parts.length < 3 || !parts[0].startsWith("OpenGL: ")) {
+            return line;
+        }
+        String version = parts[0].substring("OpenGL: ".length()).trim().split(" ")[0];
+        return "OpenGL " + version + ", " + parts[2];
     }
 
     private static java.lang.reflect.Field sliderOption;
@@ -265,8 +287,7 @@ public final class Visuals extends Module {
     }
 
     /**
-     * The main page laid out again: its options in MAIN's order (others after them), with Chunk Updates, Fast Render and
-     * Fullscreen Resolution brought over; then the page buttons without Performance and Other, two to a row; then Done.
+     * The main page laid out again: its options in MAIN's order (others after them), with Fullscreen Resolution brought over; then the page buttons without Performance and Other, two to a row; then Done.
      */
     private static void layoutMain(java.util.List<net.minecraft.client.gui.GuiButton> buttons) {
         java.util.List<net.minecraft.client.gui.GuiButton> options = new java.util.ArrayList<net.minecraft.client.gui.GuiButton>();
@@ -294,7 +315,7 @@ public final class Visuals extends Module {
             step = rows.higher(rows.first()) - rows.first();
         }
         java.util.List<String> order = java.util.Arrays.asList(MAIN);
-        for (String name : MAIN) {
+        for (String name : ADDED) {
             net.minecraft.client.settings.GameSettings.Options o = option(name);
             boolean there = false;
             for (net.minecraft.client.gui.GuiButton b : options) {

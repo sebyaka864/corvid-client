@@ -11,19 +11,15 @@ public final class MemoryHud extends TextHud {
     private final Setting show = add(Setting.choice("show", "Show", 0, "Percent and MB", "Percent", "MB"));
 
     @Override
-    protected String text(boolean editing) {
-        // What stays in use after the last collection, plus code and classes: steady like Task Manager, while the heap in use
-        // climbs and drops with each collection.
-        long live = 0;
-        for (java.lang.management.MemoryPoolMXBean pool : java.lang.management.ManagementFactory.getMemoryPoolMXBeans()) {
-            java.lang.management.MemoryUsage after = pool.getCollectionUsage();
-            if (pool.getType() == java.lang.management.MemoryType.HEAP) {
-                live += after != null ? after.getUsed() : pool.getUsage().getUsed();
-            } else {
-                live += pool.getUsage().getUsed();
-            }
+    public String text(boolean editing) {
+        // The heap in use (as F3 shows it) plus code, classes and the buffers chunks are drawn from, which live outside the heap.
+        Runtime rt = Runtime.getRuntime();
+        long bytes = rt.totalMemory() - rt.freeMemory()
+                + java.lang.management.ManagementFactory.getMemoryMXBean().getNonHeapMemoryUsage().getUsed();
+        for (java.lang.management.BufferPoolMXBean pool : java.lang.management.ManagementFactory.getPlatformMXBeans(java.lang.management.BufferPoolMXBean.class)) {
+            bytes += pool.getMemoryUsed();
         }
-        long used = live >> 20;
+        long used = bytes >> 20;
         long max = Runtime.getRuntime().maxMemory() >> 20;
         switch (show.index()) {
             case 1:

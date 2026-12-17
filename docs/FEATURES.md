@@ -56,7 +56,6 @@ in `config/corvid.json`. The keys are under **Corvid** in Controls.
 | Block Outline | Colour, opacity, width, fill of the selected block's outline | |
 | Clean Screen | Hides fire on screen and the pumpkin overlay; optionally the underwater, portal/nausea overlays and the boss bar | |
 | Durability Tooltip | Durability left in item tooltips | yes |
-| Screenshot to Clipboard | F2 also copies the picture, ready to paste, and says so in a toast | |
 | Time Changer | Any time of day on your screen only: a slider from 0:00 to 24:00, in quarter hours | |
 | Weather Changer | Clear, rain or thunder on your screen only | |
 | Hit Particles | Sharpness and critical particles on every hit, up to 5 times | |
@@ -81,6 +80,7 @@ in `config/corvid.json`. The keys are under **Corvid** in Controls.
 | Tab List | The player list 50 to 150% in size, moved down, background opacity 0 to 200%, the server's header and footer hidden | |
 | Boss Bar | Hide the boss bar (servers often use it for adverts), resize it or move it down | |
 | Low Fire | The fire on your screen when you burn sits lower, so it covers less | |
+| OptiFine Cape | Opens OptiFine's cape editor; replaces the button in Skin Customization. Listed only with OptiFine | |
 | Cape | A cape on yourself that only you see: Corvid's, or your own `config/corvid/cape.png` (64x32). Needs Skin Customization → Cape on | |
 | Hide Achievements | No achievement pop-ups in the corner | |
 | Old Animations | 1.7's look, each a switch: item and fishing rod positions, block hitting, swinging while eating, drinking or drawing a bow, always swing (punch while using an item), item switching, the third-person sword blocking pose, thrown potions, pearls and snowballs as flat pictures, hit tint on armour, the enchant glint's colour, smooth sneaking, hitboxes without the eye and look lines, a centered inventory with effects, hearts that blink only when hurt, and hurt shake (none, or 0 to 200%). Holding items in the left hand too. Only what you see; nothing extra is sent | |

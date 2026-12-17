@@ -87,6 +87,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (transformedName.equals("net.optifine.reflect.Reflector")) {
             bytes = unheardEvents(bytes);
         }
+        if (transformedName.equals("net.optifine.shaders.gui.GuiShaders")) {
+            bytes = shaderGlLine(bytes);
+        }
         if (transformedName.equals("net.optifine.CustomItems")) {
             bytes = customItems(bytes);
         }
@@ -1046,6 +1049,39 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             return writer.toByteArray();
         } catch (Throwable t) {
             System.out.println("[corvid] item frames left as they were: " + t);
+            return bytes;
+        }
+    }
+
+    /** The OpenGL line under the shader packs goes through Visuals.glLine before OptiFine measures and draws it. */
+    private static byte[] shaderGlLine(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, 0);
+            int changed = 0;
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                boolean seen = false;
+                for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+                    if (insn instanceof LdcInsnNode && "OpenGL: ".equals(((LdcInsnNode) insn).cst)) {
+                        seen = true;
+                    } else if (seen && insn.getOpcode() == ASTORE) {
+                        m.instructions.insertBefore(insn, new MethodInsnNode(INVOKESTATIC, "corvid/feature/Visuals", "glLine",
+                                "(Ljava/lang/String;)Ljava/lang/String;", false));
+                        changed++;
+                        seen = false;
+                    }
+                }
+            }
+            if (changed != 1) {
+                System.out.println("[corvid] shader screen OpenGL line left as it was (" + changed + ")");
+                return bytes;
+            }
+            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            node.accept(writer);
+            return writer.toByteArray();
+        } catch (Throwable t) {
+            System.out.println("[corvid] shader screen OpenGL line left as it was: " + t);
             return bytes;
         }
     }

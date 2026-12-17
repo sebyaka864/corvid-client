@@ -21,6 +21,13 @@ pub fn check(agent: &ureq::Agent) -> Result<Option<Release>> {
 
 /// Puts the new launcher in this one's place and starts it; this one should close right after.
 pub fn apply(agent: &ureq::Agent, release: &Release) -> Result<()> {
+    let exe = stage(agent, release)?;
+    std::process::Command::new(&exe).spawn().context("starting the new launcher")?;
+    Ok(())
+}
+
+/// Downloads the new launcher and puts it in this one's place while this one keeps running: the next start is the new one.
+pub fn stage(agent: &ureq::Agent, release: &Release) -> Result<std::path::PathBuf> {
     let exe = std::env::current_exe().context("where the launcher is")?;
     let new = exe.with_file_name(NEW);
     let old = exe.with_file_name(OLD);
@@ -32,8 +39,7 @@ pub fn apply(agent: &ureq::Agent, release: &Release) -> Result<()> {
         let _ = fs::rename(&old, &exe);
         return Err(e).context("putting the new launcher in place");
     }
-    std::process::Command::new(&exe).spawn().context("starting the new launcher")?;
-    Ok(())
+    Ok(exe)
 }
 
 /// The launcher a finished update left behind.

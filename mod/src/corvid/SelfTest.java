@@ -1039,23 +1039,29 @@ final class SelfTest {
                     boolean weatherInDetails = false, dragged = false;
                     int gaps = 0, mainPages = 0;
                     boolean mainLaid = false;
+                    String mainNames = "";
                     net.minecraft.client.gui.GuiOptionSlider slider = null;
                     for (net.minecraft.client.gui.GuiScreen page : videoPages(video)) {
                         page.setWorldAndResolution(mc, 427, 240);
                         pageCount++;
                         boolean details = page.getClass().getName().endsWith("GuiDetailSettingsOF");
                         if (page == video) {
-                            java.util.Set<String> names = new java.util.HashSet<String>();
+                            java.util.Set<String> names = new java.util.LinkedHashSet<String>();
+                            java.util.Set<String> labels = new java.util.HashSet<String>();
                             for (net.minecraft.client.gui.GuiButton b : screenButtons(page)) {
                                 net.minecraft.client.settings.GameSettings.Options o = corvid.feature.Visuals.optionOf(b);
                                 if (o != null) {
                                     names.add(o.name());
+                                    if (!labels.add(b.displayString)) {
+                                        mainPages++;
+                                    }
                                 } else if (b.displayString.startsWith(net.minecraft.client.resources.I18n.format("of.options.performance").replace("...", ""))
                                         || b.displayString.startsWith(net.minecraft.client.resources.I18n.format("of.options.other").replace("...", ""))) {
                                     mainPages++;
                                 }
                             }
-                            mainLaid = names.containsAll(java.util.Arrays.asList("CHUNK_UPDATES", "FAST_RENDER", "FULLSCREEN_MODE")) && !names.contains("GAMMA");
+                            mainLaid = names.contains("FULLSCREEN_MODE") && !names.contains("GAMMA") && !names.contains("CHUNK_UPDATES") && !names.contains("FAST_RENDER");
+                            mainNames = names.toString();
                         }
                         int lastOptionY = Integer.MIN_VALUE, firstOtherY = Integer.MAX_VALUE;
                         for (net.minecraft.client.gui.GuiButton b : screenButtons(page)) {
@@ -1153,11 +1159,26 @@ final class SelfTest {
                     mc.gameSettings.gammaSetting = gammaWas;
                     mc.currentScreen = screenWas;
                     result("video-pages", weatherInDetails && dragged && lightsOn == 1 && lightsOff == 3 && fov && gaps == 0 && gammaKept && mainLaid && mainPages == 0 && fogOff == 2 && fogNone == 3,
-                            "main page: Chunk Updates, Fast Render, Fullscreen Resolution in, Brightness out " + mainLaid + ", Performance and Other buttons left: " + mainPages
+                            "main page " + mainNames + ": Fullscreen Resolution in, Brightness, Chunk Updates and Fast Render out " + mainLaid
+                            + "; Performance and Other buttons or twice-shown labels left: " + mainPages + ", Fast Render " + optiFineInt("ofFastRender")
                             + "; Weather in Details: " + weatherInDetails
                             + "; pages with an empty row before their buttons: " + gaps + "; Brightness module: a moved slider value kept past Bright, level 25 is half brightness: " + gammaKept
                             + "; an OptiFine slider (" + (slider == null ? "none" : slider.getClass().getSimpleName()) + ") follows the mouse while held: " + dragged
                             + "; Dynamic Lights module on " + lightsOn + ", off " + lightsOff + " (1 fast, 3 off); Dynamic FOV kept on, screenshots 1x: " + fov + "; OptiFine fog with the Fog module off " + fogOff + ", with No fog at all " + fogNone + " (2 fancy, 3 off)");
+                    net.minecraft.client.gui.GuiScreen skin = new net.minecraft.client.gui.GuiCustomizeSkin(mc.currentScreen);
+                    skin.setWorldAndResolution(mc, video.width, video.height);
+                    int capeButtons = 0;
+                    for (net.minecraft.client.gui.GuiButton b : screenButtons(skin)) {
+                        capeButtons += b.displayString.contains("OptiFine Cape") ? 1 : 0;
+                    }
+                    String gl = corvid.feature.Visuals.glLine("OpenGL: 4.6.0 Compatibility Profile Context 26.10.1.261008, ATI Technologies Inc., AMD Radeon RX 9060 XT");
+                    String memory = new corvid.hud.MemoryHud().text(false);
+                    long memoryMb = Long.parseLong(memory.replaceAll(".*% (\\d+)/.*", "$1"));
+                    Runtime rt = Runtime.getRuntime();
+                    result("menus-cleanup", capeButtons == 0 && Modules.optiFineCape.listed && gl.equals("OpenGL 4.6.0, AMD Radeon RX 9060 XT")
+                            && memoryMb + 64 >= (rt.totalMemory() - rt.freeMemory()) >> 20,
+                            "OptiFine Cape buttons in Skin Customization " + capeButtons + ", module listed " + Modules.optiFineCape.listed
+                            + "; shader screen line \"" + gl + "\"; Memory HUD " + memory + " (heap in use " + ((rt.totalMemory() - rt.freeMemory()) >> 20) + " MB)");
                     result("preset-kept", switchedOff && kept && shown > 0 && overlaps == 0 && left.length() == 0, "VBOs switched off by hand: back on within a second " + kept
                             + "; " + pageCount + " video settings pages with " + shown + " option buttons, the kept ones still there: [" + left.toString().trim() + "], buttons on top of each other: " + overlaps);
                 }

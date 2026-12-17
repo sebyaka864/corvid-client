@@ -6,6 +6,7 @@ import java.util.List;
 
 import corvid.feature.BossBar;
 import corvid.feature.Cape;
+import corvid.feature.OptiFineCape;
 import corvid.feature.HdFont;
 import corvid.feature.OldAnimations;
 import corvid.feature.RoundedChat;
@@ -37,7 +38,6 @@ import corvid.feature.HitParticles;
 import corvid.feature.MenuBlur;
 import corvid.feature.MotionBlur;
 import corvid.feature.NickHider;
-import corvid.feature.ScreenshotClipboard;
 import corvid.feature.ShareCoordinates;
 import corvid.feature.StaticFov;
 import corvid.feature.DynamicLights;
@@ -83,7 +83,6 @@ public final class Modules {
     public static final BlockOutline outline = new BlockOutline();
     public static final ChatTimestamps timestamps = new ChatTimestamps();
     public static final DurabilityTooltip durability = new DurabilityTooltip();
-    public static final ScreenshotClipboard clipboard = new ScreenshotClipboard();
     public static final TimeChanger time = new TimeChanger();
     public static final HitParticles particles = new HitParticles();
     public static final NickHider nickHider = new NickHider();
@@ -135,6 +134,7 @@ public final class Modules {
     public static final corvid.feature.GlintColour glintColour = new corvid.feature.GlintColour();
     public static final corvid.feature.ItemSize itemSize = new corvid.feature.ItemSize();
     public static final Cape cape = new Cape();
+    public static final OptiFineCape optiFineCape = new OptiFineCape();
     public static final corvid.feature.NametagStyle nametags = new corvid.feature.NametagStyle();
     public static final corvid.feature.KillEffects killEffects = new corvid.feature.KillEffects();
     public static final corvid.hud.PickupHud pickups = new corvid.hud.PickupHud();
@@ -149,10 +149,10 @@ public final class Modules {
             new CustomTextHud(), cooldowns, autoGG, autoText,
             chunkBorders, shinyPots, glintColour, itemSize, killEffects, pickups, nametags, new corvid.hud.MouseStrokesHud(), friendInvites, hitSounds, fog, ownNametag,
             soundFilter, friends, reconnect, new DurabilityWarning(), foodTooltip, scoreboard, tabList, corvidUsers, bossBar,
-            cape,
+            cape, optiFineCape,
             toggleSprint, oldAnimations, hdFont, zoom, staticFov, crosshair, outline, particles, hitColor, hitboxes, itemPhysics, perspective, animations, debugMenu, theme, menuBlur, motionBlur, fullbright, dynamicLights,
             cleanScreen, damageTint, tntTimer, time, chat,
-            shareCoordinates, nickHider, waypoints, durability, clipboard, visuals, nineFix)));
+            shareCoordinates, nickHider, waypoints, durability, visuals, nineFix)));
 
     static {
         for (HudModule h : hud()) {

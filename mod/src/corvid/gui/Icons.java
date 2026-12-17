@@ -16,7 +16,7 @@ final class Icons {
 
     static {
         String[] pairs = {
-            "backgroundfps", "redstone_torch", "outline", "glass", "bossbar", "nether_star", "cape", "banner:1",
+            "backgroundfps", "redstone_torch", "outline", "glass", "bossbar", "nether_star", "cape", "banner:1", "optifinecape", "banner:14",
             "chat", "writable_book", "chatanimations", "feather", "chatcopy", "paper", "chatfilter", "hopper",
             "mentions", "name_tag", "timestamps", "clock", "chattoggle", "iron_door", "cleanscreen", "glass_pane",
             "compactchat", "book", "crosshair", "arrow", "damagetint", "fermented_spider_eye", 
@@ -25,7 +25,7 @@ final class Icons {
             "particles", "blaze_powder", "hitsounds", "jukebox", 
             "menublur", "ice", "motionblur", "sugar", "nickhider", "name_tag",
             "oldanimations", "golden_sword", "ownnametag", "armor_stand", "reconnect", "ender_pearl",
-            "roundedchat", "slime_ball", "scoreboard", "item_frame", "clipboard", "painting", "sharecoords", "map",
+            "roundedchat", "slime_ball", "scoreboard", "item_frame", "sharecoords", "map",
             "soundfilter", "record_cat", "staticfov", "fishing_rod", "tablist", "bookshelf", "time",
             "yellow_flower", "tnttimer", "tnt", "togglesprint", "leather_boots", "waypoints", "beacon",
             "zoom", "ender_eye", "armor", "diamond_chestplate", 
