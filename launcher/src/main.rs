@@ -116,6 +116,11 @@ fn on_accent() -> egui::Color32 {
     if luma > 160.0 { egui::Color32::from_gray(20) } else { egui::Color32::WHITE }
 }
 
+/// Windows draws the title bar: light or dark like the launcher.
+fn title_bar() -> egui::SystemTheme {
+    if light() { egui::SystemTheme::Light } else { egui::SystemTheme::Dark }
+}
+
 /// The launcher's look for the current mode and accent.
 fn visuals() -> egui::Visuals {
     let mut visuals = if light() { egui::Visuals::light() } else { egui::Visuals::dark() };
@@ -486,7 +491,7 @@ fn glide(ctx: &egui::Context, id: egui::Id, target: f32, secs: f32, curve: fn(f3
     value
 }
 
-/// Cards come in one after another when a page opens: each fades in and rises a little, 45 ms after the one before.
+/// Cards come in one after another when a page opens: each fades in, 45 ms after the one before, without moving the layout.
 fn card<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
     let ctx = ui.ctx().clone();
     let (age, index) = ctx.data_mut(|d| {
@@ -495,13 +500,12 @@ fn card<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
         *index += 1;
         (age, *index - 1)
     });
-    let t = egui::emath::easing::cubic_out(((age - index as f32 * 0.045) / 0.3).clamp(0.0, 1.0));
+    let t = egui::emath::easing::cubic_out(((age - index as f32 * 0.045) / 0.22).clamp(0.0, 1.0));
     if t < 1.0 {
         ctx.request_repaint();
     }
     ui.scope(|ui| {
         ui.multiply_opacity(t);
-        ui.add_space((1.0 - t) * 12.0);
         egui::Frame::new().fill(card_bg()).corner_radius(10.0).inner_margin(14.0).show(ui, |ui| {
             ui.set_width(ui.available_width());
             add(ui)
@@ -545,6 +549,7 @@ impl App {
         ACCENT_RGB.store(u32::from(r) << 16 | u32::from(g) << 8 | u32::from(b), Ordering::Relaxed);
         LIGHT.store(settings.light, Ordering::Relaxed);
         ctx.set_visuals(visuals());
+        ctx.send_viewport_cmd(egui::ViewportCommand::SetTheme(title_bar()));
         let installed = (install::client_installed(&home), home.installed_version());
         let mut settings = settings;
         let updated = !settings.seen_launcher.is_empty() && settings.seen_launcher != selfupdate::VERSION;
@@ -943,7 +948,7 @@ impl App {
         }
         if let Some(rect) = target {
             let time = if self.settings.animations { 0.32 } else { 0.0 };
-            let y = glide(ui.ctx(), egui::Id::new("sidebar highlight"), rect.top(), time, egui::emath::easing::back_out);
+            let y = glide(ui.ctx(), egui::Id::new("sidebar highlight"), rect.top(), time, egui::emath::easing::cubic_out);
             let rect = rect.translate(egui::vec2(0.0, y - rect.top()));
             ui.painter().set(highlight, egui::Shape::Vec(vec![
                 egui::Shape::rect_filled(rect, 8.0, accent().gamma_multiply(0.22)),
@@ -1937,6 +1942,7 @@ impl App {
             if toggle(ui, &mut self.settings.light, tr("light_mode")).changed() {
                 LIGHT.store(self.settings.light, Ordering::Relaxed);
                 ctx.set_visuals(visuals());
+                ctx.send_viewport_cmd(egui::ViewportCommand::SetTheme(title_bar()));
             }
             ui.add_space(4.0);
             let keys = [tr("hardware"), tr("animations"), tr("auto_launcher"), tr("auto_game"), tr("discord")];

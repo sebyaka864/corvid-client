@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.84
+
+### Launcher
+- Switching pages and tabs no longer jumps: cards only fade in (they used to push the layout down while rising), and the sidebar highlight no longer overshoots.
+- The Windows title bar follows light mode.
+
 ## 0.11.83
 
 ### Launcher
