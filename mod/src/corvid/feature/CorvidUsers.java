@@ -31,13 +31,15 @@ import net.minecraft.util.ResourceLocation;
  * when the colour changes, and reads the topic's last 12 hours. Developers are listed here, not taken from the topic.
  */
 public final class CorvidUsers extends Module {
-    private static final String TOPIC = "https://ntfy.sh/corvid-client-users-v1";
+    static final String TOPIC_NAME = "corvid-client-users-v1";
+    private static final String TOPIC = "https://ntfy.sh/" + TOPIC_NAME;
     private static final ResourceLocation USER = new ResourceLocation("corvid", "textures/gui/badge_user.png");
     private static final ResourceLocation DEV = new ResourceLocation("corvid", "textures/gui/badge_dev.png");
     /** alonee: Mojang's UUID and the offline one (offline servers give the name's, which anyone named so gets). */
     private static final Set<UUID> DEVS = new HashSet<UUID>(java.util.Arrays.asList(UUID.fromString("3f6a0e0c-dba4-4f95-8446-4fd124e13749"),
             offline("alonee")));
-    private static final long POLL_MS = 5 * 60_000L, ANNOUNCE_MS = 6 * 3_600_000L, QUICK_MS = 10_000L, STEP_MS = 2_000L;
+    private static final long POLL_MS = 5 * 60_000L, ANNOUNCE_MS = 6 * 3_600_000L, QUICK_MS = 30_000L, STEP_MS = 2_000L,
+            SETTLE_MS = 5_000L;
     /** The id of the newest message read, so the reads between full ones fetch only what is new. */
     private static String lastId;
     private static final int MAX_USERS = 20000, MAX_BYTES = 4 << 20;
@@ -76,15 +78,21 @@ public final class CorvidUsers extends Module {
     }
 
     private static void run() {
-        long announced = 0, fullRead = 0, quickRead = 0;
-        int announcedColor = -1;
+        long announced = 0, fullRead = 0, quickRead = 0, changedAt = 0;
+        int announcedColor = -1, lastColor = -1;
         boolean logged = false;
         while (true) {
             try {
                 if (m().enabled()) {
                     int color = ownColor();
                     long now = System.currentTimeMillis();
-                    if (m().announce.on() && (now - announced > ANNOUNCE_MS || color != announcedColor)) {
+                    if (color != lastColor) {
+                        lastColor = color;
+                        changedAt = now;
+                    }
+                    // A colour being dragged in the picker is announced once it settles, not at every step.
+                    boolean settled = color != announcedColor && now - changedAt >= SETTLE_MS;
+                    if (m().announce.on() && (now - announced > ANNOUNCE_MS || settled)) {
                         post(TOPIC, own() + String.format(" #%06x", color));
                         announced = now;
                         announcedColor = color;
@@ -92,7 +100,7 @@ public final class CorvidUsers extends Module {
                     if (lastId == null || now - fullRead > POLL_MS) {
                         users = read(TOPIC, "12h");
                         fullRead = quickRead = now;
-                    } else if (now - quickRead > QUICK_MS) {
+                    } else if (now - quickRead > QUICK_MS && !FriendInvites.polling()) {
                         quickRead = now;
                         java.util.Map<UUID, Integer> added = read(TOPIC, lastId);
                         if (!added.isEmpty()) {
@@ -177,23 +185,38 @@ public final class CorvidUsers extends Module {
                 if (topic.equals(TOPIC) && event.has("id")) {
                     lastId = event.get("id").getAsString();
                 }
-                String[] words = event.get("message").getAsString().split(" ", 4);
-                int color = DEFAULT_COLOR;
-                for (String word : words) {
-                    if (word.length() == 7 && word.charAt(0) == '#') {
-                        color = Integer.parseInt(word.substring(1), 16);
-                    }
-                }
-                for (String word : words) {
-                    if (found.size() < MAX_USERS && word.length() == 36) {
-                        found.put(UUID.fromString(word), color);
-                    }
-                }
+                words(event.get("message").getAsString(), found);
             } catch (RuntimeException e) {
                 // Not a message of ours.
             }
         }
         return found;
+    }
+
+    private static void words(String message, java.util.Map<UUID, Integer> found) {
+        String[] words = message.split(" ", 4);
+        int color = DEFAULT_COLOR;
+        for (String word : words) {
+            if (word.length() == 7 && word.charAt(0) == '#') {
+                color = Integer.parseInt(word.substring(1), 16);
+            }
+        }
+        for (String word : words) {
+            if (found.size() < MAX_USERS && word.length() == 36) {
+                found.put(UUID.fromString(word), color);
+            }
+        }
+    }
+
+    /** An announcement read by the friends round (which polls this topic with the others, in one request). */
+    static void heard(String message) {
+        java.util.Map<UUID, Integer> all = new java.util.HashMap<UUID, Integer>(users);
+        try {
+            words(message, all);
+        } catch (RuntimeException e) {
+            return;
+        }
+        users = all;
     }
 
     /** Self-test: posts a made-up UUID to a test topic and looks for it there. */

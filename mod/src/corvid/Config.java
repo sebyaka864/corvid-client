@@ -82,39 +82,46 @@ public final class Config {
     private static void apply(JsonObject root) {
         shareOldLook(root);
         for (Module module : Modules.all) {
-            JsonElement e = root.get(module.id);
-            if (e == null || !e.isJsonObject()) {
-                continue;
+            try {
+                applyModule(module, root.get(module.id));
+            } catch (RuntimeException ex) {
+                System.out.println("[corvid] " + module.id + " settings unreadable, the rest still load: " + ex);
             }
-            JsonObject o = e.getAsJsonObject();
-            if (o.has("enabled")) {
-                module.setEnabled(o.get("enabled").getAsBoolean());
+        }
+    }
+
+    private static void applyModule(Module module, JsonElement e) {
+        if (e == null || !e.isJsonObject()) {
+            return;
+        }
+        JsonObject o = e.getAsJsonObject();
+        if (o.has("enabled")) {
+            module.setEnabled(o.get("enabled").getAsBoolean());
+        }
+        if (module instanceof HudModule) {
+            HudModule hud = (HudModule) module;
+            if (o.has("x")) {
+                hud.x = o.get("x").getAsFloat();
+                hud.y = o.get("y").getAsFloat();
             }
-            if (module instanceof HudModule) {
-                HudModule hud = (HudModule) module;
-                if (o.has("x")) {
-                    hud.x = o.get("x").getAsFloat();
-                    hud.y = o.get("y").getAsFloat();
-                }
-                if (o.has("scale")) {
-                    hud.scale = Math.max(0.1f, Math.min(6f, o.get("scale").getAsFloat()));
-                }
+            if (o.has("scale")) {
+                hud.scale = Math.max(0.1f, Math.min(6f, o.get("scale").getAsFloat()));
             }
-            JsonElement settings = o.get("settings");
-            if (settings != null && settings.isJsonObject()) {
-                module.migrate(settings.getAsJsonObject());
-            }
-            if (settings != null && settings.isJsonObject()) {
-                for (Map.Entry<String, JsonElement> s : settings.getAsJsonObject().entrySet()) {
-                    for (Setting setting : module.settings) {
-                        if (!setting.id.equals(s.getKey()) || setting.kind == Setting.Kind.KEY) {
-                            continue;
-                        }
-                        if (setting.kind == Setting.Kind.TEXT) {
-                            setting.setText(s.getValue().getAsString());
-                        } else {
-                            setting.set(s.getValue().getAsDouble());
-                        }
+        }
+        JsonElement settings = o.get("settings");
+        if (settings != null && settings.isJsonObject()) {
+            module.migrate(settings.getAsJsonObject());
+        }
+        if (settings != null && settings.isJsonObject()) {
+            for (Map.Entry<String, JsonElement> s : settings.getAsJsonObject().entrySet()) {
+                for (Setting setting : module.settings) {
+                    if (!setting.id.equals(s.getKey()) || setting.kind == Setting.Kind.KEY) {
+                        continue;
+                    }
+                    if (setting.kind == Setting.Kind.TEXT) {
+                        setting.setText(s.getValue().getAsString());
+                    } else {
+                        setting.set(s.getValue().getAsDouble());
                     }
                 }
             }

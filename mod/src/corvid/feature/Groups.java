@@ -184,6 +184,9 @@ public final class Groups {
                 || Modules.friendInvites.names("blocked").contains(w[1].toLowerCase())) {
             return;
         }
+        if (java.util.Arrays.stream(g[1].split("\\|")).noneMatch(w[1]::equalsIgnoreCase)) {
+            return;
+        }
         if (w[0].equals("gmsg") && w.length == 3) {
             String msg = w[2].replace("\u00a7", "");
             String body = msg.length() > 256 ? msg.substring(0, 256) : msg;

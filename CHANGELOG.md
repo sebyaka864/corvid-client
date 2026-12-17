@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.11.54
+
+Fixes from a full code review.
+
+### Corvid Users
+- Badge colours are read together with the friends inbox (one request every 8 s) instead of a separate read every 10 s, which went over ntfy's limit after about 40 minutes and stopped friends and badges alike (HTTP 429). Without friends, a separate read runs every 30 s.
+- A colour being dragged in the picker is announced once, after it stays the same for 5 s, not every 2 s.
+
+### Friends
+- A message can no longer change a friend's code: every friend knows your inbox, so one friend could take over another's name. A friend with a new code shows up as a request to add back.
+- Group messages from names that are not in the group are dropped.
+- Joining an invite that was just dismissed or blocked no longer crashes the game.
+
+### Other
+- Perspective (freelook) is off on Hypixel, which does not allow it.
+- One unreadable value in corvid.json no longer resets every module after it (and the next save no longer writes those defaults over your settings).
+
+### Launcher
+- With your own -Xmx in the extra JVM arguments, the launcher no longer adds an -Xms above it (Java refused to start).
+
 ## 0.11.53
 
 ### Launcher

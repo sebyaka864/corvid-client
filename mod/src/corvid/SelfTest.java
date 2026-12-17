@@ -1788,7 +1788,7 @@ final class SelfTest {
                 }
                 Modules.visuals.setEnabled(visualsOn);
                 result("friend-invites", corvid.feature.FriendInvites.check(), "friends kept as name:code, invites from strangers, bad addresses dropped,"
-                        + " a friend's invite taken, a friend's new code taken from their post; a join request and its answer read"
+                        + " a friend's invite taken, a post with another code for a friend dropped; a join request and its answer read"
                         + " (a world not open turns the request into an ask)");
                 break;
             }

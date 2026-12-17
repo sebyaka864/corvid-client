@@ -99,7 +99,8 @@ pub fn jvm_flags(settings: &Settings, memory: crate::system::Memory) -> Vec<Stri
     let heap = settings.memory_mb.max(1024);
     let start = if !options.same_start || memory.constrained(heap) { heap.min(512) } else { heap };
     let mut flags = Vec::new();
-    if !has("-Xms") {
+    // An -Xms above the player's own -Xmx would stop the JVM from starting.
+    if !has("-Xms") && !has("-Xmx") {
         flags.push(format!("-Xms{start}M"));
     }
     if !has("-Xmx") {
@@ -388,7 +389,7 @@ mod tests {
     fn own_arguments_replace_ours() {
         let mut settings = Settings { memory_mb: 4096, extra_jvm_args: "-XX:+UseG1GC -Xmx6G".into(), ..Settings::default() };
         settings.launch.string_dedup = false;
-        assert_eq!(jvm_flags(&settings, PLENTY), ["-Xms4096M", "-XX:+UseCompactObjectHeaders", "-XX:+UnlockDiagnosticVMOptions",
+        assert_eq!(jvm_flags(&settings, PLENTY), ["-XX:+UseCompactObjectHeaders", "-XX:+UnlockDiagnosticVMOptions",
             "-XX:+DebugNonSafepoints", "-XX:+UseG1GC", "-Xmx6G"]);
         assert_eq!(warnings(&settings.extra_jvm_args).len(), 2);
     }

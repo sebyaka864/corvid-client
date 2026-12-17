@@ -76,7 +76,14 @@ public final class Perspective extends Module {
 
     private static boolean on(Entity entity) {
         Perspective m = Modules.perspective;
-        return m.active && m.enabled() && entity == mc.getRenderViewEntity();
+        return m.active && m.enabled() && entity == mc.getRenderViewEntity() && !hypixel();
+    }
+
+    /** Hypixel does not allow freelook. */
+    private static boolean hypixel() {
+        net.minecraft.client.multiplayer.ServerData server = mc.getCurrentServerData();
+        return server != null && !mc.isSingleplayer() && server.serverIP != null
+                && server.serverIP.toLowerCase().replaceAll(":\\d+$", "").endsWith("hypixel.net");
     }
 
     /** Entity.setAngles (the mouse turning the player): true when it turns the camera instead. */

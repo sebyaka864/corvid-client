@@ -51,6 +51,13 @@ public final class FriendInvites extends Module {
     private static long statusAt;
     /** Until then the inbox is read every 1.5 s instead of 8 s: a join is waiting for the host's answer. */
     static volatile long fastUntil;
+    private static volatile long roundAt;
+
+    /** True while the friends round reads (with the Corvid users topic among its topics). */
+    static boolean polling() {
+        return System.currentTimeMillis() - roundAt < 20_000;
+    }
+
     /** Self-test: messages read from the inbox. */
     public static volatile int received;
 
@@ -283,6 +290,10 @@ public final class FriendInvites extends Module {
         for (String id : groups.keySet()) {
             topics.append(',').append(Groups.TOPIC).append(id);
         }
+        boolean users = Modules.corvidUsers.enabled();
+        if (users) {
+            topics.append(',').append(CorvidUsers.TOPIC_NAME);
+        }
         long from = since != 0 ? since : Math.min(nameTopic != null ? nameFloor : start, start - 600);
         HttpURLConnection c = open("https://ntfy.sh/" + topics + "/json?poll=1&since=" + from);
         StringBuilder text = new StringBuilder();
@@ -323,6 +334,8 @@ public final class FriendInvites extends Module {
                     if (name != null && t >= start - 180) {
                         presence(name, message, t * 1000, first);
                     }
+                } else if (topic.equals(CorvidUsers.TOPIC_NAME)) {
+                    CorvidUsers.heard(message);
                 } else if (topic.startsWith(Groups.TOPIC) && t >= start - 600) {
                     Groups.handle(groups, topic.substring(Groups.TOPIC.length()), message);
                 }
@@ -330,6 +343,7 @@ public final class FriendInvites extends Module {
                 // Not a post of ours.
             }
         }
+        roundAt = users ? System.currentTimeMillis() : 0;
         // shortcut: with no posts the server's clock is unknown, so the next round reads 5 minutes back (ids skip repeats).
         since = Math.max(from, newest > 0 ? newest - 30 : System.currentTimeMillis() / 1000 - 300);
     }
@@ -381,12 +395,7 @@ public final class FriendInvites extends Module {
             return;
         }
         Map<String, String> friends = friends();
-        String known = friends.get(w[1]);
-        if (known != null && !known.equals(w[2]) && !w[2].equals(ownCode())) {
-            // Their code changed (a new install or account file); only someone who knows your inbox can post here.
-            friends.put(w[1], w[2]);
-            save(friends);
-        }
+        // Every friend knows your inbox, so a message never changes a friend's code: a new code comes as a request to add back.
         if (w[0].equals("add") && w.length == 3) {
             if (w[2].equals(friends.get(w[1]))) {
                 return;
@@ -830,6 +839,9 @@ public final class FriendInvites extends Module {
     }
 
     public static void join(int i) {
+        if (i < 0 || i >= invites.size() || invites.get(i) == null) {
+            return;
+        }
         String friend = invites.get(i)[0], address = invites.get(i)[1];
         invites.set(i, null);
         if (address.equals("p2p")) {
@@ -875,7 +887,7 @@ public final class FriendInvites extends Module {
     /** Self-test: the group was made (and the bad ones refused), and the message posted to its room was read back. */
     public static boolean groupHeard() {
         String id = Groups.byName("Squad");
-        return id != null && Chats.history("g:" + id).stream().anyMatch(r -> r[0].equals("Tester") && r[2].equals("hello squad"));
+        return id != null && Chats.history("g:" + id).stream().anyMatch(r -> r[0].equals("Steve") && r[2].equals("hello squad"));
     }
 
     public static boolean groupsMade() {
@@ -942,7 +954,7 @@ public final class FriendInvites extends Module {
         Groups.invited("Steve", "BAD", "Evil", "Steve");
         groupsMade &= Groups.all().size() == 1 && Groups.all().values().iterator().next()[1].equals(m.ownName() + "|Steve|Alex");
         String id = Groups.byName("Squad");
-        background(() -> post(Groups.TOPIC, id, "gmsg Tester hello squad"), null);
+        background(() -> post(Groups.TOPIC, id, "gmsg Steve hello squad"), null);
         groupsWorld = !WorldHost.allowed("Stranger") && WorldHost.allowed("steve") && WorldHost.allowed(m.ownName());
         seen.put("Steve", new Object[] {"mc.hypixel.net", System.currentTimeMillis()});
         if (Chats.history("f:steve").isEmpty()) {
@@ -1031,17 +1043,16 @@ public final class FriendInvites extends Module {
         m.message("invite Steve abcdefghij012345 1.2.3.4:25565".split(" "));
         boolean taken = invites.size() == before + 1 && Arrays.equals(invites.get(before), new String[] {"Steve", "1.2.3.4:25565"});
         m.message("invite Steve zzzzzzzzzz012345 5.6.7.8:25565".split(" "));
-        boolean moved = invites.size() == before + 2 && "zzzzzzzzzz012345".equals(m.friends().get("Steve"));
-        invites.remove(invites.size() - 1);
+        boolean moved = invites.size() == before + 1 && "abcdefghij012345".equals(m.friends().get("Steve"));
         invites.remove(invites.size() - 1);
         String session = P2p.newSession();
         java.util.concurrent.BlockingQueue<String> answer = new java.util.concurrent.ArrayBlockingQueue<String>(1);
         P2p.answers.put(session, answer);
-        m.message(("punched Steve zzzzzzzzzz012345 " + session + " 1.2.3.4:5000").split(" "));
+        m.message(("punched Steve abcdefghij012345 " + session + " 1.2.3.4:5000").split(" "));
         boolean answered = "1.2.3.4:5000".equals(answer.poll());
         P2p.answers.remove(session);
         asks.remove("Steve");
-        m.message(("punch Steve zzzzzzzzzz012345 " + session + " 1.2.3.4:5000 o").split(" "));
+        m.message(("punch Steve abcdefghij012345 " + session + " 1.2.3.4:5000 o").split(" "));
         boolean heard = asks.remove("Steve");
         m.store("list", saved);
         return kept && dropped && taken && moved && answered && heard;
