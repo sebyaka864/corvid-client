@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.67
+
+### Video settings
+- The main video settings page is laid out again: Graphics, Render Distance, Smooth Lighting and its level, Max Framerate, GUI Scale, Chunk Updates, Fast Render, View Bobbing, Alternate Blocks, Fullscreen Resolution; then Shaders, Quality, Details, Animations. The Performance and Other pages are gone: what was useful in them is on the main page, the rest is kept by Corvid.
+- Brightness is a module now (on by default): Level 0 is Moody, 50 Bright, 100 full brightness. It replaces both the video settings slider and Fullbright (same key, same settings).
+- Time and Autosave (singleplayer only) and Advanced Tooltips (F3+H) are out of the video settings.
+
 ## 0.11.66
 
 ### Fixes

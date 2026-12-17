@@ -50,7 +50,7 @@ in `config/corvid.json`. The keys are under **Corvid** in Controls.
 | Toggle Sprint | Press sprint once to keep sprinting; optionally toggle sneak; status text | yes |
 | Zoom | Hold C; scroll to zoom further; smooth camera and animation. Off by default with OptiFine, which has its own | yes |
 | Static FOV | Speed effects and sprinting no longer change the field of view (the bow's zoom stays, if you want) | |
-| Fullbright | Full brightness. options.txt keeps your slider value | |
+| Brightness | Replaces the video settings slider: Level 0 Moody, 50 Bright, 100 full brightness (Fullbright). options.txt never keeps a value past Bright | |
 | Dynamic Lights | OptiFine's Dynamic Lights (fast, or fancy): held and dropped light sources light up the blocks around them | |
 | Custom Crosshair | Length, gap, thickness, colour, centre dot, outline | |
 | Block Outline | Colour, opacity, width, fill of the selected block's outline | |

@@ -1037,12 +1037,26 @@ final class SelfTest {
                     StringBuilder left = new StringBuilder();
                     int shown = 0, pageCount = 0, overlaps = 0;
                     boolean weatherInDetails = false, dragged = false;
-                    int gaps = 0;
+                    int gaps = 0, mainPages = 0;
+                    boolean mainLaid = false;
                     net.minecraft.client.gui.GuiOptionSlider slider = null;
                     for (net.minecraft.client.gui.GuiScreen page : videoPages(video)) {
                         page.setWorldAndResolution(mc, 427, 240);
                         pageCount++;
                         boolean details = page.getClass().getName().endsWith("GuiDetailSettingsOF");
+                        if (page == video) {
+                            java.util.Set<String> names = new java.util.HashSet<String>();
+                            for (net.minecraft.client.gui.GuiButton b : screenButtons(page)) {
+                                net.minecraft.client.settings.GameSettings.Options o = corvid.feature.Visuals.optionOf(b);
+                                if (o != null) {
+                                    names.add(o.name());
+                                } else if (b.displayString.startsWith(net.minecraft.client.resources.I18n.format("of.options.performance").replace("...", ""))
+                                        || b.displayString.startsWith(net.minecraft.client.resources.I18n.format("of.options.other").replace("...", ""))) {
+                                    mainPages++;
+                                }
+                            }
+                            mainLaid = names.containsAll(java.util.Arrays.asList("CHUNK_UPDATES", "FAST_RENDER", "FULLSCREEN_MODE")) && !names.contains("GAMMA");
+                        }
                         int lastOptionY = Integer.MIN_VALUE, firstOtherY = Integer.MAX_VALUE;
                         for (net.minecraft.client.gui.GuiButton b : screenButtons(page)) {
                             boolean option = b instanceof net.minecraft.client.gui.GuiOptionSlider
@@ -1099,16 +1113,31 @@ final class SelfTest {
                     float gammaWas = mc.gameSettings.gammaSetting;
                     net.minecraft.client.gui.GuiScreen screenWas = mc.currentScreen;
                     mc.currentScreen = null;
+                    Setting level = null;
+                    for (Setting st : Modules.fullbright.settings) {
+                        if (st.id.equals("level")) {
+                            level = st;
+                        }
+                    }
+                    double levelWas = level.get();
+                    level.set(100);
                     Modules.fullbright.setEnabled(true);
                     mc.gameSettings.gammaSetting = 0.25f;
                     Modules.fullbright.tick();
                     Modules.fullbright.beforeSave();
                     boolean gammaKept = mc.gameSettings.gammaSetting == 0.25f;
+                    level.set(25);
+                    Modules.fullbright.tick();
+                    Modules.fullbright.beforeSave();
+                    gammaKept &= mc.gameSettings.gammaSetting == 0.5f;
+                    level.set(levelWas);
                     Modules.fullbright.setEnabled(false);
                     mc.gameSettings.gammaSetting = gammaWas;
                     mc.currentScreen = screenWas;
-                    result("video-pages", weatherInDetails && dragged && lightsOn == 1 && lightsOff == 3 && fov && gaps == 0 && gammaKept, "Weather in Details: " + weatherInDetails
-                            + "; pages with an empty row before their buttons: " + gaps + "; brightness moved with Fullbright on comes back in menus: " + gammaKept
+                    result("video-pages", weatherInDetails && dragged && lightsOn == 1 && lightsOff == 3 && fov && gaps == 0 && gammaKept && mainLaid && mainPages == 0,
+                            "main page: Chunk Updates, Fast Render, Fullscreen Resolution in, Brightness out " + mainLaid + ", Performance and Other buttons left: " + mainPages
+                            + "; Weather in Details: " + weatherInDetails
+                            + "; pages with an empty row before their buttons: " + gaps + "; Brightness module: a moved slider value kept past Bright, level 25 is half brightness: " + gammaKept
                             + "; an OptiFine slider (" + (slider == null ? "none" : slider.getClass().getSimpleName()) + ") follows the mouse while held: " + dragged
                             + "; Dynamic Lights module on " + lightsOn + ", off " + lightsOff + " (1 fast, 3 off); Dynamic FOV kept on, screenshots 1x: " + fov);
                     result("preset-kept", switchedOff && kept && shown > 0 && overlaps == 0 && left.length() == 0, "VBOs switched off by hand: back on within a second " + kept

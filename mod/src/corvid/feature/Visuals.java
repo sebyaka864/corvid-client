@@ -83,10 +83,16 @@ public final class Visuals extends Module {
         {"SMOOTH_WORLD", "ofSmoothWorld", "ofSmoothWorld", "false"}, {"LAZY_CHUNK_LOADING", "ofLazyChunkLoading", "ofLazyChunkLoading", "true"},
         {"DYNAMIC_FOV", "ofDynamicFov", "ofDynamicFov", "true"}};
     /**
-     * Taken out of the video settings too: Dynamic Lights is a module, Weather (singleplayer only) moves to Details,
-     * Screenshot Size stays at 1x (larger ones render the world again at that size and often run out of memory).
+     * Taken out of the video settings too: Dynamic Lights is a module, Brightness is Fullbright's level, Weather
+     * (singleplayer only) moves to Details, Screenshot Size stays at 1x (larger ones render the world again at that size
+     * and often run out of memory). Time and autosave only work in singleplayer (Corvid's Time module sets the time
+     * everywhere); advanced tooltips are F3+H.
      */
-    private static final String[] MOVED = {"DYNAMIC_LIGHTS", "WEATHER", "SCREENSHOT_SIZE"};
+    private static final String[] MOVED = {"DYNAMIC_LIGHTS", "WEATHER", "SCREENSHOT_SIZE", "GAMMA", "TIME", "AUTOSAVE_TICKS", "ADVANCED_TOOLTIPS"};
+    /** The main video settings page, in this order; what was left of Performance and Other joins it, and those pages go. */
+    private static final String[] MAIN = {"GRAPHICS", "RENDER_DISTANCE", "AMBIENT_OCCLUSION", "AO_LEVEL", "FRAMERATE_LIMIT", "GUI_SCALE",
+        "CHUNK_UPDATES", "FAST_RENDER", "VIEW_BOBBING", "ALTERNATE_BLOCKS", "FULLSCREEN_MODE"};
+    private static final String[] GONE_PAGES = {"of.options.performance", "of.options.other"};
     private int presetTicks;
     /** Options the game would not switch to the kept value: left alone from then on, not switched every second. */
     private final java.util.Set<String> presetRefused = new java.util.HashSet<String>();
@@ -188,8 +194,142 @@ public final class Visuals extends Module {
     /** InitGuiEvent: the kept options leave the video settings pages; Weather joins Details, beside Rain & Snow. */
     public static void arrange(net.minecraft.client.gui.GuiScreen gui, java.util.List<net.minecraft.client.gui.GuiButton> buttons) {
         hidePreset(buttons);
+        if (gui instanceof net.minecraft.client.gui.GuiVideoSettings && hasOptiFine(buttons)) {
+            layoutMain(buttons);
+        }
         if (gui.getClass().getName().equals("net.optifine.gui.GuiDetailSettingsOF")) {
             addOption(buttons, "WEATHER");
+        }
+    }
+
+    private static java.lang.reflect.Field sliderOption;
+
+    /** The option a video settings button or slider stands for, or null (page buttons, Done). */
+    public static net.minecraft.client.settings.GameSettings.Options optionOf(net.minecraft.client.gui.GuiButton b) {
+        if (b instanceof net.minecraft.client.gui.GuiOptionButton) {
+            return ((net.minecraft.client.gui.GuiOptionButton) b).returnEnumOptions();
+        }
+        if (!(b instanceof net.minecraft.client.gui.GuiOptionSlider)) {
+            return null;
+        }
+        try {
+            if (sliderOption == null) {
+                java.lang.reflect.Field f;
+                try {
+                    f = net.minecraft.client.gui.GuiOptionSlider.class.getDeclaredField("field_146133_q");
+                } catch (NoSuchFieldException e) {
+                    f = net.minecraft.client.gui.GuiOptionSlider.class.getDeclaredField("options");
+                }
+                f.setAccessible(true);
+                sliderOption = f;
+            }
+            return (net.minecraft.client.settings.GameSettings.Options) sliderOption.get(b);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return null;
+        }
+    }
+
+    private static boolean hasOptiFine(java.util.List<net.minecraft.client.gui.GuiButton> buttons) {
+        for (net.minecraft.client.gui.GuiButton b : buttons) {
+            if (b.getClass().getName().startsWith("net.optifine.")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** An option's button (or slider, for an option with a range) like the page's own: OptiFine finds the option by id. */
+    private static net.minecraft.client.gui.GuiButton make(net.minecraft.client.settings.GameSettings.Options o, int x, int y) {
+        String text = net.minecraft.client.Minecraft.getMinecraft().gameSettings.getKeyBinding(o);
+        try {
+            if (o.getEnumFloat()) {
+                return (net.minecraft.client.gui.GuiButton) Class.forName("net.optifine.gui.GuiOptionSliderOF")
+                        .getConstructor(int.class, int.class, int.class, net.minecraft.client.settings.GameSettings.Options.class)
+                        .newInstance(o.returnEnumOrdinal(), x, y, o);
+            }
+            return (net.minecraft.client.gui.GuiButton) Class.forName("net.optifine.gui.GuiOptionButtonOF")
+                    .getConstructor(int.class, int.class, int.class, net.minecraft.client.settings.GameSettings.Options.class, String.class)
+                    .newInstance(o.returnEnumOrdinal(), x, y, o, text);
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            return o.getEnumFloat() ? new net.minecraft.client.gui.GuiOptionSlider(o.returnEnumOrdinal(), x, y, o)
+                    : new net.minecraft.client.gui.GuiOptionButton(o.returnEnumOrdinal(), x, y, o, text);
+        }
+    }
+
+    /**
+     * The main page laid out again: its options in MAIN's order (others after them), with Chunk Updates, Fast Render and
+     * Fullscreen Resolution brought over; then the page buttons without Performance and Other, two to a row; then Done.
+     */
+    private static void layoutMain(java.util.List<net.minecraft.client.gui.GuiButton> buttons) {
+        java.util.List<net.minecraft.client.gui.GuiButton> options = new java.util.ArrayList<net.minecraft.client.gui.GuiButton>();
+        java.util.List<net.minecraft.client.gui.GuiButton> pages = new java.util.ArrayList<net.minecraft.client.gui.GuiButton>();
+        net.minecraft.client.gui.GuiButton done = null;
+        int left = Integer.MAX_VALUE, right = Integer.MIN_VALUE, top = Integer.MAX_VALUE, step = 21;
+        java.util.TreeSet<Integer> rows = new java.util.TreeSet<Integer>();
+        for (net.minecraft.client.gui.GuiButton b : buttons) {
+            if (optionOf(b) != null) {
+                options.add(b);
+                left = Math.min(left, b.xPosition);
+                right = Math.max(right, b.xPosition);
+                top = Math.min(top, b.yPosition);
+                rows.add(b.yPosition);
+            } else if (b.id == 200) {
+                done = b;
+            } else {
+                pages.add(b);
+            }
+        }
+        if (options.size() < 2 || left == right) {
+            return;
+        }
+        if (rows.size() > 1) {
+            step = rows.higher(rows.first()) - rows.first();
+        }
+        java.util.List<String> order = java.util.Arrays.asList(MAIN);
+        for (String name : MAIN) {
+            net.minecraft.client.settings.GameSettings.Options o = option(name);
+            boolean there = false;
+            for (net.minecraft.client.gui.GuiButton b : options) {
+                there |= optionOf(b) == o;
+            }
+            if (o != null && !there) {
+                net.minecraft.client.gui.GuiButton made = make(o, left, top);
+                options.add(made);
+                buttons.add(made);
+            }
+        }
+        java.util.Collections.sort(options, (a, b) -> {
+            int ia = order.indexOf(optionOf(a).name()), ib = order.indexOf(optionOf(b).name());
+            return Integer.compare(ia < 0 ? order.size() : ia, ib < 0 ? order.size() : ib);
+        });
+        int slot = 0;
+        for (net.minecraft.client.gui.GuiButton b : options) {
+            b.xPosition = slot % 2 == 0 ? left : right;
+            b.yPosition = top + slot / 2 * step;
+            slot++;
+        }
+        slot += slot % 2;
+        java.util.Iterator<net.minecraft.client.gui.GuiButton> it = pages.iterator();
+        while (it.hasNext()) {
+            net.minecraft.client.gui.GuiButton b = it.next();
+            String label = b.displayString.replace("...", "").trim();
+            for (String key : GONE_PAGES) {
+                if (label.equals(net.minecraft.client.resources.I18n.format(key).replace("...", "").trim())) {
+                    buttons.remove(b);
+                    it.remove();
+                    break;
+                }
+            }
+        }
+        java.util.Collections.sort(pages, (a, b) -> a.yPosition != b.yPosition ? Integer.compare(a.yPosition, b.yPosition) : Integer.compare(a.xPosition, b.xPosition));
+        for (net.minecraft.client.gui.GuiButton b : pages) {
+            b.xPosition = slot % 2 == 0 ? left : right;
+            b.yPosition = top + slot / 2 * step;
+            slot++;
+        }
+        slot += slot % 2;
+        if (done != null) {
+            done.yPosition = top + slot / 2 * step + 4;
         }
     }
 
@@ -229,14 +369,7 @@ public final class Visuals extends Module {
         net.minecraft.client.gui.GuiButton last = options.get(options.size() - 1);
         boolean nextRow = last.xPosition != left;
         int x = nextRow ? left : right, y = nextRow ? last.yPosition + step : last.yPosition;
-        String text = net.minecraft.client.Minecraft.getMinecraft().gameSettings.getKeyBinding(o);
-        net.minecraft.client.gui.GuiButton added;
-        try {
-            added = model.getClass().getConstructor(int.class, int.class, int.class, net.minecraft.client.settings.GameSettings.Options.class, String.class)
-                    .newInstance(o.returnEnumOrdinal(), x, y, o, text);
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            added = new net.minecraft.client.gui.GuiOptionButton(o.returnEnumOrdinal(), x, y, o, text);
-        }
+        net.minecraft.client.gui.GuiButton added = make(o, x, y);
         for (net.minecraft.client.gui.GuiButton b : buttons) {
             if (nextRow && !options.contains(b) && b.yPosition + 20 > y) {
                 b.yPosition += step;
@@ -253,11 +386,10 @@ public final class Visuals extends Module {
         java.util.List<net.minecraft.client.gui.GuiButton> options = new java.util.ArrayList<net.minecraft.client.gui.GuiButton>();
         java.util.List<net.minecraft.client.gui.GuiButton> kept = new java.util.ArrayList<net.minecraft.client.gui.GuiButton>();
         for (net.minecraft.client.gui.GuiButton b : buttons) {
-            if (b instanceof net.minecraft.client.gui.GuiOptionSlider) {
+            net.minecraft.client.settings.GameSettings.Options o = optionOf(b);
+            if (o != null) {
                 options.add(b);
-            } else if (b instanceof net.minecraft.client.gui.GuiOptionButton && ((net.minecraft.client.gui.GuiOptionButton) b).returnEnumOptions() != null) {
-                options.add(b);
-                if (kept(((net.minecraft.client.gui.GuiOptionButton) b).returnEnumOptions().name())) {
+                if (kept(o.name())) {
                     kept.add(b);
                 }
             }
