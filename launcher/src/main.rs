@@ -40,7 +40,11 @@ fn accent() -> egui::Color32 {
     egui::Color32::from_rgb((c >> 16) as u8, (c >> 8) as u8, c as u8)
 }
 
+/// A theme is one of THEMES' names (older settings) or a picked colour, "#rrggbb".
 fn theme_rgb(theme: &str) -> [u8; 3] {
+    if let Some(c) = theme.strip_prefix('#').and_then(|h| u32::from_str_radix(h, 16).ok()).filter(|_| theme.len() == 7) {
+        return [(c >> 16) as u8, (c >> 8) as u8, c as u8];
+    }
     THEMES.iter().find(|t| t.0 == theme).map(|t| t.1).unwrap_or(THEMES[0].1)
 }
 
@@ -60,15 +64,17 @@ fn rgb(h: f32, s: f32, v: f32) -> [u8; 3] {
     [((r + m) * 255.0).round() as u8, ((g + m) * 255.0).round() as u8, ((b + m) * 255.0).round() as u8]
 }
 
-/// A logo picture with its red turned to the theme's hue; brightness and saturation stay, so black and white stay.
+/// A red picture (logo, background) turned to the theme's hue, its colour as saturated as the theme's: a grey or white
+/// theme makes it grey. Brightness stays, so black and white stay.
 fn themed(png: &[u8], theme: &str) -> image::RgbaImage {
     let mut image = image::load_from_memory_with_format(png, image::ImageFormat::Png).map(|i| i.to_rgba8()).unwrap_or_else(|_| image::RgbaImage::new(1, 1));
-    let shift = hsv(theme_rgb(theme)).0 - hsv(THEMES[0].1).0;
-    if shift != 0.0 {
+    let ((hue, sat, _), (red_hue, red_sat, _)) = (hsv(theme_rgb(theme)), hsv(THEMES[0].1));
+    let (shift, scale) = (hue - red_hue, (sat / red_sat).min(1.0));
+    if shift != 0.0 || scale != 1.0 {
         for p in image.pixels_mut() {
             let [r, g, b, a] = p.0;
             let (h, s, v) = hsv([r, g, b]);
-            let [r, g, b] = rgb((h + shift).rem_euclid(360.0), s, v);
+            let [r, g, b] = rgb((h + shift).rem_euclid(360.0), s * scale, v);
             p.0 = [r, g, b, a];
         }
     }
@@ -296,6 +302,9 @@ struct App {
     wordmark: egui::TextureHandle,
     icon: egui::TextureHandle,
     art: egui::TextureHandle,
+    /// When the theme colour last changed, while its pictures are not redone yet: dragging in the picker redoes them
+    /// once it rests, not every frame.
+    theme_changed: Option<std::time::Instant>,
     /// A test of the Discord presence, shown for a few seconds.
     presence_test: Option<String>,
 }
@@ -326,15 +335,6 @@ fn paragraphs(notes: &str) -> Vec<String> {
 
 fn valid_name(name: &str) -> bool {
     (3..=16).contains(&name.len()) && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
-}
-
-fn texture(ctx: &egui::Context, name: &str, png: &[u8]) -> egui::TextureHandle {
-    let image = image::load_from_memory_with_format(png, image::ImageFormat::Png).map(|i| i.to_rgba8()).ok();
-    let color = match image {
-        Some(i) => egui::ColorImage::from_rgba_unmultiplied([i.width() as usize, i.height() as usize], i.as_raw()),
-        None => egui::ColorImage::new([1, 1], vec![egui::Color32::TRANSPARENT]),
-    };
-    ctx.load_texture(name, color, egui::TextureOptions::LINEAR)
 }
 
 fn themed_texture(ctx: &egui::Context, name: &str, png: &[u8], theme: &str) -> egui::TextureHandle {
@@ -486,7 +486,7 @@ impl App {
             query: String::new(), sort: Sort::Popularity, category: None, all_categories: false,
             server_name: String::new(), server_address: String::new(), reset_armed: false,
             wordmark: themed_texture(ctx, "wordmark", WORDMARK, &settings.theme), icon: themed_texture(ctx, "icon", ICON, &settings.theme),
-            art: texture(ctx, "art", ART), presence_test: None, home, settings,
+            art: themed_texture(ctx, "art", ART, &settings.theme), theme_changed: None, presence_test: None, home, settings,
         };
         app.settings.open_settings = false;
         app.ping_all(ctx);
@@ -1563,23 +1563,31 @@ impl App {
             });
             ui.horizontal(|ui| {
                 ui.label(tr("theme"));
-                for (name, [r, g, b]) in THEMES {
-                    let colour = egui::Color32::from_rgb(r, g, b);
-                    let chosen = self.settings.theme == name;
-                    let swatch = egui::Button::new("").fill(colour).min_size(egui::vec2(26.0, 26.0)).corner_radius(13.0)
-                        .stroke(if chosen { egui::Stroke::new(2.0, egui::Color32::WHITE) } else { egui::Stroke::NONE });
-                    if ui.add(swatch).on_hover_text(name).clicked() && !chosen {
-                        self.settings.theme = name.to_string();
-                        ACCENT_RGB.store(u32::from(r) << 16 | u32::from(g) << 8 | u32::from(b), Ordering::Relaxed);
-                        ctx.all_styles_mut(|s| s.visuals.selection.bg_fill = colour);
-                        self.wordmark = themed_texture(ctx, "wordmark", WORDMARK, name);
-                        self.icon = themed_texture(ctx, "icon", ICON, name);
-                        let file = self.home.game().join("config/corvid/theme-choice");
-                        let _ = std::fs::create_dir_all(file.parent().unwrap())
-                            .and_then(|_| std::fs::write(&file, format!("#{r:02x}{g:02x}{b:02x}")));
-                    }
+                let mut colour = theme_rgb(&self.settings.theme);
+                if egui::color_picker::color_edit_button_srgb(ui, &mut colour).changed() {
+                    let [r, g, b] = colour;
+                    self.settings.theme = format!("#{r:02x}{g:02x}{b:02x}");
+                    ACCENT_RGB.store(u32::from(r) << 16 | u32::from(g) << 8 | u32::from(b), Ordering::Relaxed);
+                    ctx.all_styles_mut(|s| s.visuals.selection.bg_fill = egui::Color32::from_rgb(r, g, b));
+                    self.theme_changed = Some(std::time::Instant::now());
                 }
             });
+            if let Some(at) = self.theme_changed {
+                if at.elapsed() < Duration::from_millis(150) {
+                    ctx.request_repaint_after(Duration::from_millis(150));
+                } else {
+                    self.theme_changed = None;
+                    let theme = self.settings.theme.clone();
+                    self.wordmark = themed_texture(ctx, "wordmark", WORDMARK, &theme);
+                    self.icon = themed_texture(ctx, "icon", ICON, &theme);
+                    self.art = themed_texture(ctx, "art", ART, &theme);
+                    let i = themed(ICON, &theme);
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Icon(Some(Arc::new(egui::IconData {
+                        width: i.width(), height: i.height(), rgba: i.into_raw() }))));
+                    let file = self.home.game().join("config/corvid/theme-choice");
+                    let _ = std::fs::create_dir_all(file.parent().unwrap()).and_then(|_| std::fs::write(&file, &theme));
+                }
+            }
             ui.add_space(4.0);
             let keys = [tr("hardware"), tr("animations"), tr("auto_launcher"), tr("auto_game"), tr("discord")];
             toggle(ui, &mut self.settings.hardware_acceleration, keys[0]);
@@ -1923,6 +1931,10 @@ mod theme_tests {
             assert!(c.iter().zip(back).all(|(a, b)| (*a as i32 - b as i32).abs() <= 1), "{c:?} -> {back:?}");
         }
         assert_eq!(super::themed(super::ICON, "Red"), image::load_from_memory(super::ICON).unwrap().to_rgba8());
+        assert_eq!(super::theme_rgb("#1e88e5"), [0x1E, 0x88, 0xE5]);
+        assert_eq!(super::theme_rgb("#zzzzzz"), super::THEMES[0].1);
+        assert_eq!(super::themed(super::ICON, "#e53935"), image::load_from_memory(super::ICON).unwrap().to_rgba8());
+        assert!(super::themed(super::ART, "#ffffff").pixels().all(|p| p.0[0] == p.0[1] && p.0[1] == p.0[2]));
         let dir = std::env::temp_dir();
         for t in ["Blue", "Green", "Purple"] {
             super::themed(super::WORDMARK, t).save(dir.join(format!("corvid-wordmark-{t}.png"))).unwrap();

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.72
+
+### Launcher
+- The theme is a colour picker instead of seven swatches: any colour, applied as you pick. The taskbar icon, the logo and the picture behind Launch take its colour too (a grey or white theme turns them grey). Themes chosen before keep their colour.
+
 ## 0.11.71
 
 ### Nametags
