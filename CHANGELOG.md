@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.61
+
+### FPS
+- Invisible armour stands (the holograms and decorations of server lobbies) are no longer checked on the client every tick for water, lava and being inside a block: nothing of those shows for them, and the server decides when they burn or take damage. Their tick takes half the time (743 to 360 ns). Visible armour stands and every other entity are checked as before.
+
 ## 0.11.60
 
 ### FPS

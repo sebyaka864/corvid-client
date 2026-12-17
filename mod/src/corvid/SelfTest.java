@@ -2564,6 +2564,34 @@ final class SelfTest {
                     net.minecraft.util.BlockPos here = new net.minecraft.util.BlockPos(mc.thePlayer), far = here.add(4096, 0, 4096);
                     boolean hereRight = corvid.feature.TileLight.loaded(mc.theWorld, here, false) == mc.theWorld.isBlockLoaded(here, false);
                     boolean farRight = corvid.feature.TileLight.loaded(mc.theWorld, far, false) == mc.theWorld.isBlockLoaded(far, false);
+                    {
+                        net.minecraft.entity.item.EntityArmorStand[] stands = new net.minecraft.entity.item.EntityArmorStand[300];
+                        for (int i = 0; i < stands.length; i++) {
+                            stands[i] = new net.minecraft.entity.item.EntityArmorStand(mc.theWorld);
+                            stands[i].setInvisible(true);
+                            stands[i].setPosition(mc.thePlayer.posX + (i % 20) - 10, mc.thePlayer.posY, mc.thePlayer.posZ + (i / 20) - 7);
+                        }
+                        net.minecraft.entity.item.EntityArmorStand shown = new net.minecraft.entity.item.EntityArmorStand(mc.theWorld);
+                        shown.setPosition(mc.thePlayer.posX, mc.thePlayer.posY, mc.thePlayer.posZ);
+                        long[] tickTook = new long[2];
+                        for (int round = 0; round < 10; round++) {
+                            corvid.feature.HologramTicks.enabled = (round & 1) == 1;
+                            long t0 = System.nanoTime();
+                            for (int k = 0; k < 20; k++) {
+                                for (net.minecraft.entity.item.EntityArmorStand st : stands) {
+                                    st.onUpdate();
+                                }
+                            }
+                            tickTook[round & 1] += System.nanoTime() - t0;
+                        }
+                        corvid.feature.HologramTicks.enabled = true;
+                        long before = corvid.feature.HologramTicks.skipped;
+                        shown.onUpdate();
+                        boolean shownChecked = corvid.feature.HologramTicks.skipped == before;
+                        result("hologram-ticks", corvid.feature.HologramTicks.skipped > 0 && shownChecked && tickTook[1] < tickTook[0], String.format(
+                                "30000 ticks of invisible armour stands each way: checked %.0f ns each, left out %.0f ns each; a visible one still checked: %s",
+                                tickTook[0] / 30000.0, tickTook[1] / 30000.0, shownChecked));
+                    }
                     result("tile-chunk", corvid.feature.TileLight.sameChunk > 0 && hereRight && farRight && !mc.theWorld.isBlockLoaded(far, false),
                             corvid.feature.TileLight.sameChunk + " tile entity chunk lookups answered from the one before; a chunk 256 away right: " + farRight);
                 }

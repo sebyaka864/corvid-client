@@ -96,6 +96,11 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         }
         if (transformedName.equals("net.minecraft.entity.Entity")) {
             bytes = perspectiveTurn(bytes);
+            bytes = hologramTicks(bytes, "func_70072_I", "handleWaterMovement", "water");
+            bytes = hologramTicks(bytes, "func_180799_ab", "isInLava", "lava");
+        }
+        if (transformedName.equals("net.minecraft.entity.EntityLivingBase")) {
+            bytes = hologramTicks(bytes, "func_70094_T", "isEntityInsideOpaqueBlock", "inWall");
         }
         if (transformedName.equals("net.minecraft.client.renderer.EntityRenderer")) {
             String p = "corvid/feature/Perspective", d = "(Lnet/minecraft/entity/Entity;)F";
@@ -1193,6 +1198,34 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
     }
 
     /** Entity.setAngles starts with `if (Perspective.turn(this, yaw, pitch)) return;`. */
+    /** Entity.onEntityUpdate (and EntityLivingBase's): a ()Z check of the entity goes through HologramTicks. */
+    private static byte[] hologramTicks(byte[] bytes, String srg, String name, String to) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, 0);
+            int changed = 0;
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (m.name.equals("func_70030_z") && m.desc.equals("()V")) {
+                    for (String owner : new String[] {"net/minecraft/entity/Entity", "net/minecraft/entity/EntityLivingBase"}) {
+                        changed += redirect(m, INVOKEVIRTUAL, owner, srg, name, "corvid/feature/HologramTicks", to, "(Lnet/minecraft/entity/Entity;)Z");
+                    }
+                }
+            }
+            if (changed == 0) {
+                System.out.println("[corvid] " + name + " not in " + node.name + ".onEntityUpdate; left as it was");
+                return bytes;
+            }
+            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            node.accept(writer);
+            System.out.println("[corvid] " + name + " left out for invisible armour stands (" + changed + ")");
+            return writer.toByteArray();
+        } catch (Throwable t) {
+            System.out.println("[corvid] " + name + " left as it was: " + t);
+            return bytes;
+        }
+    }
+
     private static byte[] perspectiveTurn(byte[] bytes) {
         try {
             ClassNode node = new ClassNode();
