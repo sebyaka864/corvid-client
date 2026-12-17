@@ -1178,9 +1178,9 @@ final class SelfTest {
                     boolean ink = corvid.feature.NametagStyle.ink(0xFFFFFFFF) == 0xFF000000 && corvid.feature.NametagStyle.ink(0x40000000) == -1
                             && corvid.feature.NametagStyle.ink(0xFF202020) == -1;
                     result("menus-cleanup", ink && capeButtons == 0 && Modules.optiFineCape.listed && gl.equals("OpenGL 4.6.0, AMD Radeon RX 9060 XT")
-                            && memoryMb + 64 >= (rt.totalMemory() - rt.freeMemory()) >> 20,
+                            && memoryMb + 64 >= (rt.totalMemory() - rt.freeMemory()) >> 20 && corvid.hud.MemoryHud.fromWindows,
                             "nametag text black on an opaque white background, white otherwise: " + ink + "; OptiFine Cape buttons in Skin Customization " + capeButtons + ", module listed " + Modules.optiFineCape.listed
-                            + "; shader screen line \"" + gl + "\"; Memory HUD " + memory + " (heap in use " + ((rt.totalMemory() - rt.freeMemory()) >> 20) + " MB)");
+                            + "; shader screen line \"" + gl + "\"; Memory HUD " + memory + (corvid.hud.MemoryHud.fromWindows ? " from Windows" : " NOT from Windows") + " (heap in use " + ((rt.totalMemory() - rt.freeMemory()) >> 20) + " MB)");
                     result("preset-kept", switchedOff && kept && shown > 0 && overlaps == 0 && left.length() == 0, "VBOs switched off by hand: back on within a second " + kept
                             + "; " + pageCount + " video settings pages with " + shown + " option buttons, the kept ones still there: [" + left.toString().trim() + "], buttons on top of each other: " + overlaps);
                 }

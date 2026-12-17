@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.87
+
+### Client
+- Memory HUD shows what Task Manager shows: the game's private working set, read from Windows, out of the PC's RAM (it used to add up Java's own figures, which left out native memory). Other systems keep the old sum.
+
 ## 0.11.86
 
 ### Launcher
