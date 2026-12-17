@@ -82,8 +82,11 @@ public final class Visuals extends Module {
         {"LAGOMETER", "ofLagometer", "ofLagometer", "false"}, {"CHUNK_UPDATES_DYNAMIC", "ofChunkUpdatesDynamic", "ofChunkUpdatesDynamic", "true"},
         {"SMOOTH_WORLD", "ofSmoothWorld", "ofSmoothWorld", "false"}, {"LAZY_CHUNK_LOADING", "ofLazyChunkLoading", "ofLazyChunkLoading", "true"},
         {"DYNAMIC_FOV", "ofDynamicFov", "ofDynamicFov", "true"}};
-    /** Taken out of the video settings too: Dynamic Lights is a module, Weather (singleplayer only) moves to Details. */
-    private static final String[] MOVED = {"DYNAMIC_LIGHTS", "WEATHER"};
+    /**
+     * Taken out of the video settings too: Dynamic Lights is a module, Weather (singleplayer only) moves to Details,
+     * Screenshot Size stays at 1x (larger ones render the world again at that size and often run out of memory).
+     */
+    private static final String[] MOVED = {"DYNAMIC_LIGHTS", "WEATHER", "SCREENSHOT_SIZE"};
     private int presetTicks;
     /** Options the game would not switch to the kept value: left alone from then on, not switched every second. */
     private final java.util.Set<String> presetRefused = new java.util.HashSet<String>();
@@ -129,6 +132,7 @@ public final class Visuals extends Module {
             }
         }
         cycleTo(gs, "DYNAMIC_LIGHTS", "ofDynamicLights", Modules.dynamicLights.optiFineValue(), changed);
+        cycleTo(gs, "SCREENSHOT_SIZE", "ofScreenshotSize", 1, changed);
         if (!changed.isEmpty()) {
             gs.saveOptions();
         }
@@ -270,6 +274,30 @@ public final class Visuals extends Module {
         for (int i = 0; i < options.size(); i++) {
             options.get(i).xPosition = places[i][0];
             options.get(i).yPosition = places[i][1];
+        }
+        // The buttons under the options (pages, Done) move up to the row after the last option: no empty rows between.
+        int last = Integer.MIN_VALUE, first = Integer.MAX_VALUE, step = 21;
+        for (net.minecraft.client.gui.GuiButton b : options) {
+            last = Math.max(last, b.yPosition);
+        }
+        for (int i = 1; i < places.length; i++) {
+            if (places[i][1] != places[0][1]) {
+                step = places[i][1] - places[0][1];
+                break;
+            }
+        }
+        for (net.minecraft.client.gui.GuiButton b : buttons) {
+            if (!options.contains(b) && b.yPosition > last) {
+                first = Math.min(first, b.yPosition);
+            }
+        }
+        if (last != Integer.MIN_VALUE && first != Integer.MAX_VALUE && first > last + step) {
+            int up = first - (last + step);
+            for (net.minecraft.client.gui.GuiButton b : buttons) {
+                if (!options.contains(b) && b.yPosition > last) {
+                    b.yPosition -= up;
+                }
+            }
         }
         return kept.size();
     }

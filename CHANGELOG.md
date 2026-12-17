@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.11.66
+
+### Fixes
+- Brightness no longer jumps back to an old value with Fullbright on: Fullbright gives menus the slider's value (so options.txt never keeps the raised one), but it kept the value from when it was switched on, so every change made with the slider since was undone at the next menu.
+
+### Video settings
+- Screenshot Size is out of the video settings and kept at 1x.
+- The video settings pages have no empty rows: the page buttons and Done move up to the row after the last option.
+
 ## 0.11.65
 
 ### Fixes

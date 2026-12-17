@@ -55,7 +55,8 @@ public final class Fullbright extends Module {
             return;
         }
         if (mc.gameSettings.gammaSetting != gamma()) {
-            if (mc.gameSettings.gammaSetting <= 1f && before < 0) {
+            // A value the slider can give is the player's latest choice, kept for the menus; not only the first one.
+            if (mc.gameSettings.gammaSetting <= 1f) {
                 before = mc.gameSettings.gammaSetting;
             }
             mc.gameSettings.gammaSetting = gamma();

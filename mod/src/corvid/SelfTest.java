@@ -1037,11 +1037,28 @@ final class SelfTest {
                     StringBuilder left = new StringBuilder();
                     int shown = 0, pageCount = 0, overlaps = 0;
                     boolean weatherInDetails = false, dragged = false;
+                    int gaps = 0;
                     net.minecraft.client.gui.GuiOptionSlider slider = null;
                     for (net.minecraft.client.gui.GuiScreen page : videoPages(video)) {
                         page.setWorldAndResolution(mc, 427, 240);
                         pageCount++;
                         boolean details = page.getClass().getName().endsWith("GuiDetailSettingsOF");
+                        int lastOptionY = Integer.MIN_VALUE, firstOtherY = Integer.MAX_VALUE;
+                        for (net.minecraft.client.gui.GuiButton b : screenButtons(page)) {
+                            boolean option = b instanceof net.minecraft.client.gui.GuiOptionSlider
+                                    || b instanceof net.minecraft.client.gui.GuiOptionButton && ((net.minecraft.client.gui.GuiOptionButton) b).returnEnumOptions() != null;
+                            if (option) {
+                                lastOptionY = Math.max(lastOptionY, b.yPosition);
+                            }
+                        }
+                        for (net.minecraft.client.gui.GuiButton b : screenButtons(page)) {
+                            if (b.yPosition > lastOptionY) {
+                                firstOtherY = Math.min(firstOtherY, b.yPosition);
+                            }
+                        }
+                        if (lastOptionY != Integer.MIN_VALUE && firstOtherY != Integer.MAX_VALUE && firstOtherY - lastOptionY > 30) {
+                            gaps++;
+                        }
                         java.util.Set<Long> places = new java.util.HashSet<Long>();
                         for (net.minecraft.client.gui.GuiButton b : screenButtons(page)) {
                             if (b.visible && !places.add(((long) b.xPosition << 32) | (b.yPosition & 0xFFFFFFFFL))) {
@@ -1078,10 +1095,22 @@ final class SelfTest {
                     Modules.dynamicLights.setEnabled(false);
                     Modules.visuals.applyPreset();
                     int lightsOff = optiFineInt("ofDynamicLights");
-                    boolean fov = optiFineInt("ofDynamicFov") == 1;
-                    result("video-pages", weatherInDetails && dragged && lightsOn == 1 && lightsOff == 3 && fov, "Weather in Details: " + weatherInDetails
+                    boolean fov = optiFineInt("ofDynamicFov") == 1 && optiFineInt("ofScreenshotSize") == 1;
+                    float gammaWas = mc.gameSettings.gammaSetting;
+                    net.minecraft.client.gui.GuiScreen screenWas = mc.currentScreen;
+                    mc.currentScreen = null;
+                    Modules.fullbright.setEnabled(true);
+                    mc.gameSettings.gammaSetting = 0.25f;
+                    Modules.fullbright.tick();
+                    Modules.fullbright.beforeSave();
+                    boolean gammaKept = mc.gameSettings.gammaSetting == 0.25f;
+                    Modules.fullbright.setEnabled(false);
+                    mc.gameSettings.gammaSetting = gammaWas;
+                    mc.currentScreen = screenWas;
+                    result("video-pages", weatherInDetails && dragged && lightsOn == 1 && lightsOff == 3 && fov && gaps == 0 && gammaKept, "Weather in Details: " + weatherInDetails
+                            + "; pages with an empty row before their buttons: " + gaps + "; brightness moved with Fullbright on comes back in menus: " + gammaKept
                             + "; an OptiFine slider (" + (slider == null ? "none" : slider.getClass().getSimpleName()) + ") follows the mouse while held: " + dragged
-                            + "; Dynamic Lights module on " + lightsOn + ", off " + lightsOff + " (1 fast, 3 off); Dynamic FOV kept on: " + fov);
+                            + "; Dynamic Lights module on " + lightsOn + ", off " + lightsOff + " (1 fast, 3 off); Dynamic FOV kept on, screenshots 1x: " + fov);
                     result("preset-kept", switchedOff && kept && shown > 0 && overlaps == 0 && left.length() == 0, "VBOs switched off by hand: back on within a second " + kept
                             + "; " + pageCount + " video settings pages with " + shown + " option buttons, the kept ones still there: [" + left.toString().trim() + "], buttons on top of each other: " + overlaps);
                 }
