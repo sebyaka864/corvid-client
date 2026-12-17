@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.75
+
+### Launcher
+- Accounts: each account is a row to click, with a letter avatar and its kind; the chosen one is in the theme colour, and ✕ to remove shows on hover. Microsoft sign-in comes right after the list, and the page scrolls.
+- Servers show a coloured dot for the ping (pulsing while it is measured) instead of coloured text.
+- The status line under the pages fades in, and fades out after eight seconds.
+
 ## 0.11.74
 
 ### Launcher

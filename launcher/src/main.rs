@@ -307,6 +307,8 @@ struct App {
     theme_changed: Option<std::time::Instant>,
     /// The page shown last frame and when it came up: a new page fades and slides in.
     shown: (Page, SettingsTab, std::time::Instant),
+    /// The status line's text and since when it shows: it fades out after a while.
+    said: (String, std::time::Instant),
     /// A test of the Discord presence, shown for a few seconds.
     presence_test: Option<String>,
 }
@@ -491,7 +493,7 @@ impl App {
             query: String::new(), sort: Sort::Popularity, category: None, all_categories: false,
             server_name: String::new(), server_address: String::new(), reset_armed: false,
             wordmark: themed_texture(ctx, "wordmark", WORDMARK, &settings.theme), icon: themed_texture(ctx, "icon", ICON, &settings.theme),
-            art: themed_texture(ctx, "art", ART, &settings.theme), theme_changed: None, shown: (page, SettingsTab::Game, std::time::Instant::now()), presence_test: None, home, settings,
+            art: themed_texture(ctx, "art", ART, &settings.theme), theme_changed: None, shown: (page, SettingsTab::Game, std::time::Instant::now()), said: (String::new(), std::time::Instant::now()), presence_test: None, home, settings,
         };
         app.settings.open_settings = false;
         app.ping_all(ctx);
@@ -1044,7 +1046,15 @@ impl App {
                                 Some(Err(_)) => RED_TEXT,
                                 None => egui::Color32::GRAY,
                             };
-                            ui.label(egui::RichText::new(line).small().color(color));
+                            ui.horizontal(|ui| {
+                                let (dot, _) = ui.allocate_exact_size(egui::vec2(8.0, 8.0), egui::Sense::hover());
+                                let pulse = if pings.contains_key(&server.address) { 1.0 } else {
+                                    ui.ctx().request_repaint_after(Duration::from_millis(30));
+                                    0.5 + 0.5 * (ui.input(|i| i.time) as f32 * 5.0).sin()
+                                };
+                                ui.painter().circle_filled(dot.center(), 4.0, color.gamma_multiply(pulse));
+                                ui.label(egui::RichText::new(line).small().color(egui::Color32::from_gray(170)));
+                            });
                             if editable {
                                 ui.label(egui::RichText::new(&server.address).small().weak());
                             }
@@ -1370,25 +1380,60 @@ impl App {
     }
 
     fn accounts_page(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, busy: bool) {
+        egui::ScrollArea::vertical().show(ui, |ui| self.accounts_cards(ui, ctx, busy));
+    }
+
+    /// Each account a row to click: a letter avatar, the name, its kind; the chosen one in the theme colour.
+    fn account_rows(&mut self, ui: &mut egui::Ui, busy: bool) {
+        let mut remove = None;
+        if self.settings.accounts.is_empty() {
+            ui.label(egui::RichText::new("Add an offline name or a Microsoft account.").weak());
+        }
+        for (i, account) in self.settings.accounts.iter().enumerate() {
+            let chosen = self.settings.selected == i;
+            let (rect, response) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 46.0), egui::Sense::click());
+            let hover = ui.ctx().animate_bool(response.id.with("hover"), response.hovered());
+            let pick = ui.ctx().animate_bool(response.id.with("chosen"), chosen);
+            let fill = BACKGROUND.lerp_to_gamma(CARD.gamma_multiply(1.6), hover * 0.6).lerp_to_gamma(accent().gamma_multiply(0.25), pick);
+            ui.painter().rect_filled(rect, 8.0, fill);
+            if pick > 0.0 {
+                ui.painter().rect_stroke(rect, 8.0, egui::Stroke::new(1.5, accent().gamma_multiply(pick)), egui::StrokeKind::Inside);
+            }
+            let centre = rect.left_center() + egui::vec2(26.0, 0.0);
+            ui.painter().circle_filled(centre, 15.0, accent().gamma_multiply(0.35 + 0.65 * pick));
+            let letter = account.name.chars().next().map(|c| c.to_ascii_uppercase().to_string()).unwrap_or_default();
+            ui.painter().text(centre, egui::Align2::CENTER_CENTER, letter, egui::FontId::proportional(16.0), egui::Color32::WHITE);
+            ui.painter().text(rect.left_center() + egui::vec2(52.0, -7.0), egui::Align2::LEFT_CENTER, &account.name,
+                egui::FontId::proportional(15.0), egui::Color32::WHITE);
+            ui.painter().text(rect.left_center() + egui::vec2(52.0, 10.0), egui::Align2::LEFT_CENTER,
+                if account.microsoft() { "Microsoft" } else { "offline" }, egui::FontId::proportional(12.0), egui::Color32::from_gray(150));
+            let cross = egui::Rect::from_center_size(rect.right_center() - egui::vec2(22.0, 0.0), egui::vec2(26.0, 26.0));
+            let x = ui.interact(cross, response.id.with("remove"), egui::Sense::click());
+            if hover > 0.0 {
+                let colour = if x.hovered() { RED_TEXT } else { egui::Color32::from_gray(150) };
+                ui.painter().text(cross.center(), egui::Align2::CENTER_CENTER, "✕", egui::FontId::proportional(14.0), colour.gamma_multiply(hover));
+            }
+            if x.on_hover_text(tr("remove")).clicked() && !busy {
+                remove = Some(i);
+            } else if response.clicked() {
+                self.settings.selected = i;
+            }
+            ui.add_space(4.0);
+        }
+        if let Some(i) = remove {
+            self.settings.accounts.remove(i);
+            self.settings.selected = self.settings.selected.min(self.settings.accounts.len().saturating_sub(1));
+        }
+    }
+
+    fn accounts_cards(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, busy: bool) {
         card(ui, |ui| {
-            let mut remove = None;
-            if self.settings.accounts.is_empty() {
-                ui.label("Add an offline name or a Microsoft account.");
-            }
-            for (i, account) in self.settings.accounts.iter().enumerate() {
-                ui.horizontal(|ui| {
-                    ui.radio_value(&mut self.settings.selected, i, egui::RichText::new(&account.name).strong());
-                    ui.label(egui::RichText::new(if account.microsoft() { "Microsoft" } else { "offline" }).weak());
-                    if ui.add_enabled(!busy, egui::Button::new(tr("remove")).small()).clicked() {
-                        remove = Some(i);
-                    }
-                });
-            }
-            if let Some(i) = remove {
-                self.settings.accounts.remove(i);
-                self.settings.selected = self.settings.selected.min(self.settings.accounts.len().saturating_sub(1));
-            }
+            heading(ui, tr("accounts"));
+            ui.add_space(6.0);
+            self.account_rows(ui, busy);
         });
+        ui.add_space(10.0);
+        self.microsoft_card(ui, ctx, busy);
         ui.add_space(10.0);
         card(ui, |ui| {
             heading(ui, "Offline");
@@ -1481,7 +1526,9 @@ impl App {
                 }
             });
         });
-        ui.add_space(10.0);
+    }
+
+    fn microsoft_card(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, busy: bool) {
         card(ui, |ui| {
             heading(ui, "Microsoft");
             ui.label(egui::RichText::new("Online servers (Hypixel and others) need it.").weak());
@@ -1914,7 +1961,15 @@ impl eframe::App for App {
                     } else if busy && !running && !s.text.is_empty() {
                         ui.add(egui::ProgressBar::new(s.progress).text(&s.text).fill(accent()).animate(self.settings.animations));
                     } else if !s.text.is_empty() {
-                        ui.label(egui::RichText::new(&s.text).weak());
+                        if self.said.0 != s.text {
+                            self.said = (s.text.clone(), std::time::Instant::now());
+                        }
+                        let age = self.said.1.elapsed().as_secs_f32();
+                        let fade = if self.settings.animations { (age.min(0.25) / 0.25) * (1.0 - (age - 8.0).clamp(0.0, 1.0)) } else { 1.0 };
+                        if fade > 0.0 {
+                            ui.label(egui::RichText::new(&s.text).color(egui::Color32::from_gray(150).gamma_multiply(fade)));
+                            ctx.request_repaint_after(Duration::from_millis(if age < 0.3 || (8.0..9.0).contains(&age) { 16 } else { 500 }));
+                        }
                     }
                 });
             });
