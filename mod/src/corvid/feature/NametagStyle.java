@@ -20,6 +20,12 @@ public final class NametagStyle extends Module {
     private final Setting background = add(Setting.colorArgb("background", "Background", 0x40000000));
     private final Setting shadow = add(Setting.bool("shadow", "Text shadow", false));
     private final Setting walls = add(Setting.bool("walls", "Seen through walls", true));
+    /** White text, or black on a mostly opaque light background, where white would vanish. */
+    public static int ink(int bg) {
+        int luma = (bg >> 16 & 0xFF) * 299 + (bg >> 8 & 0xFF) * 587 + (bg & 0xFF) * 114;
+        return (bg >>> 24) >= 0x80 && luma > 150000 ? 0xFF000000 : -1;
+    }
+
     private final Setting health = add(Setting.bool("health", "Players' health", false));
     /** Self-test: tags drawn. */
     public static int drawn;
@@ -81,15 +87,16 @@ public final class NametagStyle extends Module {
             t.draw();
             GlStateManager.enableTexture2D();
         }
+        int ink = ink(bg);
         if (through) {
-            fr.drawString(text, -half, shift, 553648127);
+            fr.drawString(text, -half, shift, ink & 0xFFFFFF | 0x20000000);
             GlStateManager.enableDepth();
         }
         GlStateManager.depthMask(true);
         if (shadow.on()) {
-            fr.drawStringWithShadow(text, -half, shift, -1);
+            fr.drawStringWithShadow(text, -half, shift, ink);
         } else {
-            fr.drawString(text, -half, shift, -1);
+            fr.drawString(text, -half, shift, ink);
         }
         GlStateManager.enableLighting();
         GlStateManager.disableBlend();

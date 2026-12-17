@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.11.71
+
+### Nametags
+- On a mostly opaque light background the name is drawn black: white on white vanished, leaving only the faint see-through copy.
+
+### Launcher
+- The sidebar has Mods, Resource packs and Shaders as pages of their own, and Browse (CurseForge and Modrinth) as another; Ctrl+1 to Ctrl+8 switch pages.
+- The Screenshots, Mods, Resource packs and Get ggmen neo buttons under Launch are gone; ggmen neo is at the top of Browse.
+- Quick play's copy button says Copy instead of an odd symbol.
+
 ## 0.11.70
 
 ### Video settings

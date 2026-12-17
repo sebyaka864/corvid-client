@@ -246,10 +246,16 @@ fn headless(args: &[String]) -> Result<i32> {
 enum Page {
     Home,
     Servers,
-    Mods,
+    Installed(Kind),
+    Browse,
     Accounts,
     Settings,
 }
+
+const PAGES: [(Page, &str, &str); 8] = [(Page::Home, "home", "🏠"), (Page::Servers, "quick_play", "🖧"),
+    (Page::Installed(Kind::Mod), "mods", "📦"), (Page::Installed(Kind::ResourcePack), "resource_packs", "🎨"),
+    (Page::Installed(Kind::Shader), "shaders", "☀"), (Page::Browse, "discover", "🔍"), (Page::Accounts, "accounts", "👤"),
+    (Page::Settings, "settings", "⚙")];
 
 #[derive(PartialEq, Clone, Copy)]
 enum SettingsTab {
@@ -265,7 +271,6 @@ struct App {
     status: Shared,
     page: Page,
     settings_tab: SettingsTab,
-    browsing: bool,
     new_name: String,
     /// The skin to upload is the slim (Alex) model.
     slim_skin: bool,
@@ -475,7 +480,7 @@ impl App {
         let folder = installer::dir_of(&settings.install_dir).map(|d| d.display().to_string()).unwrap_or_default();
         let optifine = optifine::installed(&home);
         let mut app = App {
-            saved: String::new(), status, page, settings_tab: SettingsTab::Game, browsing: false, new_name: String::new(), slim_skin: false,
+            saved: String::new(), status, page, settings_tab: SettingsTab::Game, new_name: String::new(), slim_skin: false,
             step: 0, folder, optifine, optifine_checked: std::time::Instant::now(), pinged: std::time::Instant::now(), optifine_auto: true,
             catalog: Arc::new(Mutex::new(Catalog::default())), source: Source::Modrinth, kind: Kind::Mod,
             query: String::new(), sort: Sort::Popularity, category: None, all_categories: false,
@@ -808,8 +813,7 @@ impl App {
             ui.label(egui::RichText::new("Corvid").size(20.0).strong().color(egui::Color32::WHITE));
         });
         ui.add_space(22.0);
-        for (page, key, glyph) in [(Page::Home, "home", "🏠"), (Page::Servers, "quick_play", "🖧"), (Page::Mods, "mods", "📦"),
-                                   (Page::Accounts, "accounts", "👤"), (Page::Settings, "settings", "⚙")] {
+        for (page, key, glyph) in PAGES {
             let selected = self.page == page;
             let (rect, response) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 40.0), egui::Sense::click());
             let rect = rect.shrink2(egui::vec2(10.0, 2.0));
@@ -921,28 +925,6 @@ impl App {
                                 self.start_game(ctx, Some(last));
                             }
                         }
-                        let game = self.home.game();
-                        for (label, folder) in [("📷 Screenshots", "screenshots"), ("🧩 Mods", "mods"), ("🎨 Resource packs", "resourcepacks")] {
-                            if ui.button(label).clicked() {
-                                let path = game.join(folder);
-                                let _ = std::fs::create_dir_all(&path);
-                                open(&path.display().to_string());
-                            }
-                        }
-                        let pack = game.join("resourcepacks").join(PACK_FILE);
-                        if ui.add_enabled(!pack.exists(), egui::Button::new("🎨 Get ggmen neo"))
-                            .on_hover_text("seby's 16x PvP pack; pick it in Options → Resource Packs").clicked() {
-                            let (status, ctx2) = (self.status.clone(), ctx.clone());
-                            status.lock().unwrap().text = "Downloading ggmen neo".into();
-                            std::thread::spawn(move || {
-                                let job = net::Job::new(PACK_URL, pack, Some(PACK_SHA1.into()));
-                                status.lock().unwrap().text = match net::download(&net::agent(), &job) {
-                                    Ok(()) => "ggmen neo is in Resource Packs".into(),
-                                    Err(e) => format!("ggmen neo: {e:#}"),
-                                };
-                                ctx2.request_repaint();
-                            });
-                        }
                     });
                     let rect = hero.response.rect;
                     ui.painter().set(behind, paint_art(rect, &self.art, egui::vec2(0.72, 0.36), 10.0, 210, 30));
@@ -1028,7 +1010,7 @@ impl App {
                             if editable && ui.small_button(tr("remove")).clicked() {
                                 remove = Some(i);
                             }
-                            if ui.small_button("⧉").on_hover_text(format!("Copy {}", server.address)).clicked() {
+                            if ui.small_button(tr("copy")).on_hover_text(&server.address).clicked() {
                                 ui.ctx().copy_text(server.address.clone());
                             }
                             let button = egui::Button::new(egui::RichText::new(tr("play")).color(egui::Color32::WHITE)).fill(accent());
@@ -1074,24 +1056,43 @@ impl App {
         });
     }
 
-    fn mods_page(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-        ui.horizontal(|ui| {
-            ui.selectable_value(&mut self.browsing, false, egui::RichText::new(tr("installed")).size(15.0));
-            let before = self.browsing;
-            ui.selectable_value(&mut self.browsing, true, egui::RichText::new(tr("discover")).size(15.0));
-            if self.browsing && !before && self.catalog.lock().unwrap().hits.is_none() {
+    /// Browse: seby's pack first, then CurseForge and Modrinth.
+    fn discover_page(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        {
+            let c = self.catalog.lock().unwrap();
+            let first = c.hits.is_none() && !c.loading;
+            drop(c);
+            if first {
                 self.load_catalog(ctx, true);
             }
+        }
+        let pack = self.home.game().join("resourcepacks").join(PACK_FILE);
+        card(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(egui::RichText::new("🎨 ggmen neo").strong());
+                ui.label(egui::RichText::new("seby's 16x PvP pack; pick it in Options → Resource Packs").weak());
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    let label = if pack.exists() { tr("installed") } else { tr("install") };
+                    if ui.add_enabled(!pack.exists(), egui::Button::new(label)).clicked() {
+                        let (status, ctx2) = (self.status.clone(), ctx.clone());
+                        status.lock().unwrap().text = "Downloading ggmen neo".into();
+                        std::thread::spawn(move || {
+                            let job = net::Job::new(PACK_URL, pack, Some(PACK_SHA1.into()));
+                            status.lock().unwrap().text = match net::download(&net::agent(), &job) {
+                                Ok(()) => "ggmen neo is in Resource Packs".into(),
+                                Err(e) => format!("ggmen neo: {e:#}"),
+                            };
+                            ctx2.request_repaint();
+                        });
+                    }
+                });
+            });
         });
         ui.add_space(8.0);
-        if self.browsing {
-            self.browse_page(ui, ctx);
-        } else {
-            self.installed_page(ui);
-        }
+        self.browse_page(ui, ctx);
     }
 
-    fn installed_page(&mut self, ui: &mut egui::Ui) {
+    fn installed_page(&mut self, ui: &mut egui::Ui, kind: Kind) {
         egui::ScrollArea::vertical().show(ui, |ui| {
             egui::Frame::new().stroke(egui::Stroke::new(1.5, egui::Color32::from_gray(70))).corner_radius(10.0)
                 .inner_margin(18.0).show(ui, |ui| {
@@ -1101,7 +1102,7 @@ impl App {
                     });
                 });
             ui.add_space(10.0);
-            for kind in Kind::ALL {
+            {
                 let title = match kind {
                     Kind::Mod => tr("mods"),
                     Kind::ResourcePack => tr("resource_packs"),
@@ -1823,9 +1824,9 @@ impl eframe::App for App {
             ctx.request_repaint_after(Duration::from_secs(2));
         }
         if self.settings.setup_done {
-            let pages = [Page::Home, Page::Servers, Page::Mods, Page::Accounts, Page::Settings];
-            let keys = [egui::Key::Num1, egui::Key::Num2, egui::Key::Num3, egui::Key::Num4, egui::Key::Num5];
-            for (page, key) in pages.into_iter().zip(keys) {
+            let keys = [egui::Key::Num1, egui::Key::Num2, egui::Key::Num3, egui::Key::Num4, egui::Key::Num5, egui::Key::Num6,
+                egui::Key::Num7, egui::Key::Num8];
+            for ((page, _, _), key) in PAGES.into_iter().zip(keys) {
                 if ctx.input_mut(|i| i.consume_key(egui::Modifiers::CTRL, key)) {
                     self.page = page;
                 }
@@ -1842,7 +1843,8 @@ impl eframe::App for App {
                 ui.allocate_ui(egui::vec2(ui.available_width(), height), |ui| match self.page {
                     Page::Home => self.home_page(ui, ctx, busy, running),
                     Page::Servers => self.servers_page(ui, ctx, busy),
-                    Page::Mods => self.mods_page(ui, ctx),
+                    Page::Installed(kind) => self.installed_page(ui, kind),
+                    Page::Browse => self.discover_page(ui, ctx),
                     Page::Accounts => self.accounts_page(ui, ctx, busy),
                     Page::Settings => self.settings_page(ui, ctx, busy),
                 });
