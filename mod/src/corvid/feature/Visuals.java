@@ -501,7 +501,7 @@ public final class Visuals extends Module {
 
     /** RenderItemFrame.renderItem: true draws the frame without its map. */
     public static boolean frameItem(EntityItemFrame frame) {
-        return ready() && m().maps.on() && frame.getDisplayedItem() != null && frame.getDisplayedItem().getItem() instanceof ItemMap;
+        return ready() && m().maps.on() && FrameItems.item(frame) != null && FrameItems.item(frame).getItem() instanceof ItemMap;
     }
 
     /** LayerArrow.doRenderLayer: true hides arrows stuck in players and mobs. */

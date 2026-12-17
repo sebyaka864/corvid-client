@@ -73,6 +73,13 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         }
         if (transformedName.equals("net.minecraft.client.renderer.tileentity.TileEntityRendererDispatcher")) {
             bytes = lightCache(bytes, "func_180546_a", "(Lnet/minecraft/tileentity/TileEntity;FI)V");
+            bytes = tileLight(bytes);
+        }
+        if (transformedName.equals("net.minecraft.client.renderer.tileentity.RenderItemFrame")) {
+            bytes = frameItems(bytes);
+        }
+        if (transformedName.equals("net.minecraft.client.renderer.RenderHelper")) {
+            bytes = lightingChanges(bytes);
         }
         if (REFLECTED.contains(transformedName)) {
             bytes = directCalls(transformedName, bytes);
@@ -976,6 +983,85 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             return writer.toByteArray();
         } catch (Throwable t) {
             System.out.println("[corvid] " + name + " light left as it was: " + t);
+            return bytes;
+        }
+    }
+
+    /** TileEntityRendererDispatcher.renderTileEntity's RenderHelper.enableStandardItemLighting becomes TileLight.enable. */
+    private static byte[] tileLight(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, 0);
+            int changed = 0;
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (m.name.equals("func_180546_a") && m.desc.equals("(Lnet/minecraft/tileentity/TileEntity;FI)V")) {
+                    changed += redirect(m, INVOKESTATIC, "net/minecraft/client/renderer/RenderHelper", "func_74519_b",
+                            "enableStandardItemLighting", "corvid/feature/TileLight", "enable", "()V");
+                }
+            }
+            if (changed == 0) {
+                System.out.println("[corvid] no item lighting in " + node.name + ".func_180546_a");
+                return bytes;
+            }
+            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            node.accept(writer);
+            System.out.println("[corvid] tile entity lighting kept between tile entities (" + changed + ")");
+            return writer.toByteArray();
+        } catch (Throwable t) {
+            System.out.println("[corvid] tile entity lighting left as it was: " + t);
+            return bytes;
+        }
+    }
+
+    /** RenderItemFrame reads its frame's item once per drawing (FrameItems). */
+    private static byte[] frameItems(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, 0);
+            int changed = 0, starts = 0;
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                changed += redirect(m, INVOKEVIRTUAL, "net/minecraft/entity/item/EntityItemFrame", "func_82335_i", "getDisplayedItem",
+                        "corvid/feature/FrameItems", "item", "(Lnet/minecraft/entity/item/EntityItemFrame;)Lnet/minecraft/item/ItemStack;");
+                if (m.name.equals("func_76986_a") && m.desc.startsWith("(Lnet/minecraft/entity/item/EntityItemFrame;")) {
+                    m.instructions.insert(new MethodInsnNode(INVOKESTATIC, "corvid/feature/FrameItems", "begin", "()V", false));
+                    starts++;
+                }
+            }
+            if (changed == 0 || starts == 0) {
+                System.out.println("[corvid] item frames read as they were (" + changed + ", " + starts + ")");
+                return bytes;
+            }
+            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            node.accept(writer);
+            System.out.println("[corvid] item frame items read once per drawing (" + changed + ")");
+            return writer.toByteArray();
+        } catch (Throwable t) {
+            System.out.println("[corvid] item frames left as they were: " + t);
+            return bytes;
+        }
+    }
+
+    /** Every RenderHelper method that sets lighting up or down first tells TileLight its set-up may be gone. */
+    private static byte[] lightingChanges(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, 0);
+            int changed = 0;
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (!m.name.equals("<clinit>") && m.desc.equals("()V") && (m.access & ACC_STATIC) != 0) {
+                    m.instructions.insert(new MethodInsnNode(INVOKESTATIC, "corvid/feature/TileLight", "changed", "()V", false));
+                    changed++;
+                }
+            }
+            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            node.accept(writer);
+            System.out.println("[corvid] RenderHelper reports lighting changes (" + changed + ")");
+            return writer.toByteArray();
+        } catch (Throwable t) {
+            System.out.println("[corvid] RenderHelper left as it was: " + t);
             return bytes;
         }
     }

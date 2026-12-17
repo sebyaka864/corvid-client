@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.57
+
+### FPS
+- Tile entities (chests, signs, skulls, banners...) no longer set up item lighting again for each one: Forge did it every time with the same eight glLight calls (about 2% of a frame in a lobby). It is set up again only when something changed it.
+- Item frames read their item once per drawing instead of three times (each a locked read; about 1.3% of a frame with many frames).
+
 ## 0.11.56
 
 ### Modules

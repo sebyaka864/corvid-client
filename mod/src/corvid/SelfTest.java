@@ -2479,6 +2479,14 @@ final class SelfTest {
                             : new net.minecraft.item.ItemStack(i % 4 == 1 ? net.minecraft.init.Items.diamond_sword : net.minecraft.init.Items.apple));
                     mc.theWorld.addEntityToWorld(-9100 - i, frame);
                 }
+                net.minecraft.world.WorldServer level = mc.getIntegratedServer().worldServerForDimension(0);
+                mc.getIntegratedServer().addScheduledTask(() -> {
+                    for (int i = 0; i < 10; i++) {
+                        level.setBlockState(new net.minecraft.util.BlockPos(px - 5 + i, py, pz + 6), net.minecraft.init.Blocks.chest.getDefaultState());
+                    }
+                });
+                corvid.feature.TileLight.skipped = 0;
+                corvid.feature.FrameItems.reused = 0;
                 mc.thePlayer.rotationYaw = 0;
                 mc.thePlayer.rotationPitch = -15;
                 namesLimit = mc.gameSettings.limitFramerate;
@@ -2519,6 +2527,19 @@ final class SelfTest {
                 mc.gameSettings.enableVsync = namesVsync;
                 for (int i = 0; i < 200; i++) {
                     mc.theWorld.removeEntityFromWorld(-9100 - i);
+                }
+                result("frame-items", corvid.feature.FrameItems.reused > 0, corvid.feature.FrameItems.reused
+                        + " item frame reads answered from the frame's first read this drawing");
+                result("tile-light", corvid.feature.TileLight.skipped > 0, corvid.feature.TileLight.skipped
+                        + " tile entity lighting set-ups left out (10 chests in view)");
+                {
+                    int cx = (int) Math.floor(mc.thePlayer.posX), cy = (int) Math.floor(mc.thePlayer.posY), cz = (int) Math.floor(mc.thePlayer.posZ);
+                    net.minecraft.world.WorldServer level = mc.getIntegratedServer().worldServerForDimension(0);
+                    mc.getIntegratedServer().addScheduledTask(() -> {
+                        for (int i = 0; i < 10; i++) {
+                            level.setBlockToAir(new net.minecraft.util.BlockPos(cx - 5 + i, cy, cz + 6));
+                        }
+                    });
                 }
                 net.minecraft.world.storage.MapData map = new net.minecraft.world.storage.MapData("map_corvidtest");
                 java.util.Random random = new java.util.Random(1);
