@@ -365,6 +365,8 @@ struct App {
     all_categories: bool,
     server_name: String,
     server_address: String,
+    /// The server row being edited on Quick play.
+    editing: Option<usize>,
     reset_armed: bool,
     wordmark: egui::TextureHandle,
     icon: egui::TextureHandle,
@@ -598,7 +600,7 @@ impl App {
             step: 0, folder, optifine, optifine_checked: std::time::Instant::now(), pinged: std::time::Instant::now(), optifine_auto: true,
             catalog: Arc::new(Mutex::new(Catalog::default())), source: Source::Modrinth, kind: Kind::Mod,
             query: String::new(), sort: Sort::Popularity, category: None, all_categories: false,
-            server_name: String::new(), server_address: String::new(), reset_armed: false,
+            server_name: String::new(), server_address: String::new(), editing: None, reset_armed: false,
             wordmark: themed_texture(ctx, "wordmark", WORDMARK, &settings.theme), icon: themed_texture(ctx, "icon", ICON, &settings.theme),
             art: themed_texture(ctx, "art", ART, &settings.theme), theme_changed: None, shown: (page, SettingsTab::Game, std::time::Instant::now()), said: (String::new(), std::time::Instant::now()), faces: Default::default(), icons: HashMap::new(), presence_test: None, home, settings,
         };
@@ -1162,7 +1164,9 @@ impl App {
             let pings = self.status.lock().unwrap().pings.clone();
             let mut remove = None;
             let mut join = None;
-            for (i, server) in self.settings.servers.iter().enumerate() {
+            let mut edited = false;
+            for (i, server) in self.settings.servers.clone().iter().enumerate() {
+                let editing = editable && self.editing == Some(i);
                 let row = egui::Id::new(("server row", i));
                 let hover = smooth(ui.ctx(), row, ui.ctx().data(|d| d.get_temp::<bool>(row.with("was")).unwrap_or(false)));
                 let frame = egui::Frame::new().fill(bg().lerp_to_gamma(card_bg().gamma_multiply(1.6), hover * 0.6))
@@ -1190,6 +1194,22 @@ impl App {
                                 ui.painter().text(square.center(), egui::Align2::CENTER_CENTER, letter, egui::FontId::proportional(16.0),
                                     gray(170));
                             }
+                        }
+                        if editing {
+                            ui.vertical(|ui| {
+                                let entry = &mut self.settings.servers[i];
+                                ui.add(egui::TextEdit::singleline(&mut entry.name).hint_text(tr("server_name")).desired_width(220.0));
+                                let address = ui.add(egui::TextEdit::singleline(&mut entry.address).hint_text(tr("server_address"))
+                                    .desired_width(220.0));
+                                let ok = !entry.name.trim().is_empty() && !entry.address.trim().is_empty();
+                                let enter = address.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                                if ui.add_enabled(ok, egui::Button::new(tr("done"))).clicked() || ok && enter {
+                                    entry.name = entry.name.trim().to_string();
+                                    entry.address = entry.address.trim().to_string();
+                                    edited = true;
+                                }
+                            });
+                            return;
                         }
                         ui.vertical(|ui| {
                             ui.label(egui::RichText::new(&server.name).strong().color(text_strong()));
@@ -1222,6 +1242,9 @@ impl App {
                             if editable && ui.small_button(tr("remove")).clicked() {
                                 remove = Some(i);
                             }
+                            if editable && ui.small_button(tr("edit")).clicked() {
+                                self.editing = Some(i);
+                            }
                             if editable && ui.small_button(tr("copy")).on_hover_text(&server.address).clicked() {
                                 ui.ctx().copy_text(server.address.clone());
                             }
@@ -1241,6 +1264,13 @@ impl App {
             }
             if let Some(i) = remove {
                 self.settings.servers.remove(i);
+                self.editing = None;
+            }
+            if edited {
+                self.editing = None;
+                self.status.lock().unwrap().pings.clear();
+                self.icons.clear();
+                self.ping_all(ctx);
             }
             if let Some(address) = join {
                 self.start_game(ctx, Some(address));

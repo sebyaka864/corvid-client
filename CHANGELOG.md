@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.85
+
+### Launcher
+- Quick play servers can be edited: Edit turns the row into name and address fields; Done (or Enter) saves it and pings it again.
+
 ## 0.11.84
 
 ### Launcher
