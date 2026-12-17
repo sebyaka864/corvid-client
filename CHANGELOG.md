@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.69
+
+### Launcher
+- The launcher is 12.6 MB instead of 20.3 MB, so it downloads and updates faster: it draws with Direct3D 12 only (the Vulkan and OpenGL renderers it never used are gone) and is built for size. Turning hardware acceleration off still uses Direct3D 12's software renderer.
+
 ## 0.11.68
 
 ### Video settings
