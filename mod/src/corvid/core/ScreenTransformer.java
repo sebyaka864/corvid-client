@@ -998,6 +998,8 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                 if (m.name.equals("func_180546_a") && m.desc.equals("(Lnet/minecraft/tileentity/TileEntity;FI)V")) {
                     changed += redirect(m, INVOKESTATIC, "net/minecraft/client/renderer/RenderHelper", "func_74519_b",
                             "enableStandardItemLighting", "corvid/feature/TileLight", "enable", "()V");
+                    changed += redirect(m, INVOKEVIRTUAL, "net/minecraft/world/World", "func_175668_a", "isBlockLoaded",
+                            "corvid/feature/TileLight", "loaded", "(Lnet/minecraft/world/World;Lnet/minecraft/util/BlockPos;Z)Z");
                 }
             }
             if (changed == 0) {

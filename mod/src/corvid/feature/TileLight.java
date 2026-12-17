@@ -15,14 +15,43 @@ public final class TileLight {
     private static boolean valid, failed;
     private static Object lighting, light0, light1, colorMaterial;
     private static Field on;
-    /** Self-test: lighting set-ups left out. */
-    public static int skipped;
+    /** Self-test: lighting set-ups left out, chunk lookups left out. */
+    public static int skipped, sameChunk;
+    private static int generation, loadedGeneration;
+    private static int chunkX, chunkZ;
+    private static boolean chunkLoaded;
+    private static java.lang.ref.WeakReference<net.minecraft.world.World> loadedWorld = new java.lang.ref.WeakReference<net.minecraft.world.World>(null);
 
     private TileLight() {
     }
 
     public static void changed() {
         valid = false;
+        generation++;
+    }
+
+    /**
+     * World.isBlockLoaded(pos, false) for each tile entity (OptiFine's check): a hash lookup of its chunk. Tile entities
+     * come chunk by chunk, so the last chunk's answer is kept. Chunks load and unload between frames, never during the
+     * loop, and every frame calls RenderHelper (changed()) before it, so the answer never outlives a frame.
+     */
+    public static boolean loaded(net.minecraft.world.World world, net.minecraft.util.BlockPos pos, boolean allowEmpty) {
+        int x = pos.getX() >> 4, z = pos.getZ() >> 4, y = pos.getY();
+        if (allowEmpty || y < 0 || y >= 256) {
+            return world.isBlockLoaded(pos, allowEmpty);
+        }
+        if (loadedGeneration == generation && x == chunkX && z == chunkZ && loadedWorld.get() == world) {
+            sameChunk++;
+            return chunkLoaded;
+        }
+        chunkLoaded = world.isBlockLoaded(pos, false);
+        chunkX = x;
+        chunkZ = z;
+        if (loadedWorld.get() != world) {
+            loadedWorld = new java.lang.ref.WeakReference<net.minecraft.world.World>(world);
+        }
+        loadedGeneration = generation;
+        return chunkLoaded;
     }
 
     public static void enable() {

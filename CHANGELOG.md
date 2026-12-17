@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.59
+
+### FPS
+- Tile entities no longer look up their chunk once each to check it is loaded (OptiFine's check, a hash lookup per tile entity, about 1.2% of a frame in a lobby): tile entities come chunk by chunk, so the answer for the last chunk is kept within the frame.
+
 ## 0.11.58
 
 ### FPS

@@ -2496,6 +2496,7 @@ final class SelfTest {
                     }
                 });
                 corvid.feature.TileLight.skipped = 0;
+                corvid.feature.TileLight.sameChunk = 0;
                 corvid.feature.FrameItems.reused = 0;
                 mc.thePlayer.rotationYaw = 0;
                 mc.thePlayer.rotationPitch = -15;
@@ -2542,6 +2543,13 @@ final class SelfTest {
                         + " item frame reads answered from the frame's first read this drawing");
                 result("tile-light", corvid.feature.TileLight.skipped > 0, corvid.feature.TileLight.skipped
                         + " tile entity lighting set-ups left out (10 chests in view)");
+                {
+                    net.minecraft.util.BlockPos here = new net.minecraft.util.BlockPos(mc.thePlayer), far = here.add(4096, 0, 4096);
+                    boolean hereRight = corvid.feature.TileLight.loaded(mc.theWorld, here, false) == mc.theWorld.isBlockLoaded(here, false);
+                    boolean farRight = corvid.feature.TileLight.loaded(mc.theWorld, far, false) == mc.theWorld.isBlockLoaded(far, false);
+                    result("tile-chunk", corvid.feature.TileLight.sameChunk > 0 && hereRight && farRight && !mc.theWorld.isBlockLoaded(far, false),
+                            corvid.feature.TileLight.sameChunk + " tile entity chunk lookups answered from the one before; a chunk 256 away right: " + farRight);
+                }
                 {
                     int cx = (int) Math.floor(mc.thePlayer.posX), cy = (int) Math.floor(mc.thePlayer.posY), cz = (int) Math.floor(mc.thePlayer.posZ);
                     net.minecraft.world.WorldServer level = mc.getIntegratedServer().worldServerForDimension(0);
