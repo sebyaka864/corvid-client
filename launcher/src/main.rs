@@ -17,7 +17,7 @@ mod system;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -80,9 +80,57 @@ fn themed(png: &[u8], theme: &str) -> image::RgbaImage {
     }
     image
 }
-const SIDEBAR: egui::Color32 = egui::Color32::from_rgb(0x12, 0x12, 0x16);
-const BACKGROUND: egui::Color32 = egui::Color32::from_rgb(0x1A, 0x1A, 0x20);
-const CARD: egui::Color32 = egui::Color32::from_rgb(0x24, 0x24, 0x2C);
+/// Light mode (Settings): light panels and dark text; the accent stays the theme colour.
+static LIGHT: AtomicBool = AtomicBool::new(false);
+
+fn light() -> bool {
+    LIGHT.load(Ordering::Relaxed)
+}
+
+fn sidebar_bg() -> egui::Color32 {
+    if light() { egui::Color32::from_rgb(0xE6, 0xE6, 0xEC) } else { egui::Color32::from_rgb(0x12, 0x12, 0x16) }
+}
+
+fn bg() -> egui::Color32 {
+    if light() { egui::Color32::from_rgb(0xF3, 0xF3, 0xF6) } else { egui::Color32::from_rgb(0x1A, 0x1A, 0x20) }
+}
+
+fn card_bg() -> egui::Color32 {
+    if light() { egui::Color32::WHITE } else { egui::Color32::from_rgb(0x24, 0x24, 0x2C) }
+}
+
+/// A grey given for the dark look; in light mode the same distance from the other end, so text keeps its contrast.
+fn gray(n: u8) -> egui::Color32 {
+    egui::Color32::from_gray(if light() { 255 - n } else { n })
+}
+
+/// Headings and names: white on dark, near black on light.
+fn text_strong() -> egui::Color32 {
+    if light() { egui::Color32::from_gray(20) } else { egui::Color32::WHITE }
+}
+
+/// Text on the accent colour: black on a light accent (yellow, white), white on a dark one.
+fn on_accent() -> egui::Color32 {
+    let c = accent();
+    let luma = 0.299 * c.r() as f32 + 0.587 * c.g() as f32 + 0.114 * c.b() as f32;
+    if luma > 160.0 { egui::Color32::from_gray(20) } else { egui::Color32::WHITE }
+}
+
+/// The launcher's look for the current mode and accent.
+fn visuals() -> egui::Visuals {
+    let mut visuals = if light() { egui::Visuals::light() } else { egui::Visuals::dark() };
+    visuals.selection.bg_fill = accent();
+    visuals.selection.stroke.color = on_accent();
+    visuals.panel_fill = bg();
+    visuals.window_fill = bg();
+    visuals.hyperlink_color = if light() { accent() } else { egui::Color32::from_rgb(0xFF, 0x8A, 0x80) };
+    visuals.widgets.inactive.corner_radius = egui::CornerRadius::same(6);
+    visuals.widgets.hovered.corner_radius = egui::CornerRadius::same(6);
+    visuals.widgets.active.corner_radius = egui::CornerRadius::same(6);
+    visuals.widgets.hovered.expansion = 1.0;
+    visuals.widgets.active.expansion = 0.5;
+    visuals
+}
 /// How long a hover or switch takes to settle: with an ease-out curve, long enough to see and short enough not to wait for.
 const ANIMATION: f32 = 0.18;
 const RED_TEXT: egui::Color32 = egui::Color32::from_rgb(0xF2, 0x6D, 0x6D);
@@ -405,7 +453,7 @@ fn toggle(ui: &mut egui::Ui, on: &mut bool, text: &str) -> egui::Response {
             response.mark_changed();
         }
         let t = smooth(ui.ctx(), response.id, *on);
-        let fill = egui::Color32::from_gray(70).lerp_to_gamma(accent(), t);
+        let fill = gray(70).lerp_to_gamma(accent(), t);
         ui.painter().rect_filled(rect, 10.0, fill);
         let x = egui::lerp((rect.left() + 10.0)..=(rect.right() - 10.0), t);
         ui.painter().circle_filled(egui::pos2(x, rect.center().y), 7.0, egui::Color32::WHITE);
@@ -454,7 +502,7 @@ fn card<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
     ui.scope(|ui| {
         ui.multiply_opacity(t);
         ui.add_space((1.0 - t) * 12.0);
-        egui::Frame::new().fill(CARD).corner_radius(10.0).inner_margin(14.0).show(ui, |ui| {
+        egui::Frame::new().fill(card_bg()).corner_radius(10.0).inner_margin(14.0).show(ui, |ui| {
             ui.set_width(ui.available_width());
             add(ui)
         }).inner
@@ -485,7 +533,7 @@ fn paint_art(rect: egui::Rect, art: &egui::TextureHandle, focus: egui::Vec2, zoo
 }
 
 fn heading(ui: &mut egui::Ui, text: &str) {
-    ui.label(egui::RichText::new(text).size(17.0).strong().color(egui::Color32::WHITE));
+    ui.label(egui::RichText::new(text).size(17.0).strong().color(text_strong()));
 }
 
 impl App {
@@ -495,17 +543,8 @@ impl App {
         let settings = Settings::load(&home);
         let [r, g, b] = theme_rgb(&settings.theme);
         ACCENT_RGB.store(u32::from(r) << 16 | u32::from(g) << 8 | u32::from(b), Ordering::Relaxed);
-        let mut visuals = egui::Visuals::dark();
-        visuals.selection.bg_fill = accent();
-        visuals.panel_fill = BACKGROUND;
-        visuals.window_fill = BACKGROUND;
-        visuals.hyperlink_color = egui::Color32::from_rgb(0xFF, 0x8A, 0x80);
-        visuals.widgets.inactive.corner_radius = egui::CornerRadius::same(6);
-        visuals.widgets.hovered.corner_radius = egui::CornerRadius::same(6);
-        visuals.widgets.active.corner_radius = egui::CornerRadius::same(6);
-        visuals.widgets.hovered.expansion = 1.0;
-        visuals.widgets.active.expansion = 0.5;
-        ctx.set_visuals(visuals);
+        LIGHT.store(settings.light, Ordering::Relaxed);
+        ctx.set_visuals(visuals());
         let installed = (install::client_installed(&home), home.installed_version());
         let mut settings = settings;
         let updated = !settings.seen_launcher.is_empty() && settings.seen_launcher != selfupdate::VERSION;
@@ -771,7 +810,7 @@ impl App {
             0 => {
                 ui.vertical_centered(|ui| {
                     ui.add_space(body.height() * 0.22);
-                    ui.label(egui::RichText::new(i18n::t(lang, "welcome")).size(26.0).color(egui::Color32::from_gray(210)));
+                    ui.label(egui::RichText::new(i18n::t(lang, "welcome")).size(26.0).color(gray(210)));
                     ui.add_space(14.0);
                     let width = (body.width() * 0.7).min(560.0);
                     ui.add(egui::Image::new(&self.wordmark).fit_to_exact_size(egui::vec2(width, width * 176.0 / 1240.0)));
@@ -816,7 +855,7 @@ impl App {
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if self.step < 2 {
-                    let button = egui::Button::new(egui::RichText::new(i18n::t(lang, "next")).color(egui::Color32::WHITE).size(15.0))
+                    let button = egui::Button::new(egui::RichText::new(i18n::t(lang, "next")).color(on_accent()).size(15.0))
                         .fill(accent()).min_size(egui::vec2(120.0, 36.0));
                     next = ui.add(button).clicked();
                 }
@@ -875,7 +914,7 @@ impl App {
         ui.horizontal(|ui| {
             ui.add_space(14.0);
             ui.add(egui::Image::new(&self.icon).fit_to_exact_size(egui::vec2(30.0, 30.0)));
-            ui.label(egui::RichText::new("Corvid").size(20.0).strong().color(egui::Color32::WHITE));
+            ui.label(egui::RichText::new("Corvid").size(20.0).strong().color(text_strong()));
         });
         ui.add_space(22.0);
         // The selected page's highlight slides to the clicked one; hovered pages light up and fade back.
@@ -886,11 +925,11 @@ impl App {
             let (rect, response) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 40.0), egui::Sense::click());
             let rect = rect.shrink2(egui::vec2(10.0, 2.0));
             let hover = smooth(ui.ctx(), response.id.with("hover"), response.hovered() && !selected);
-            ui.painter().rect_filled(rect, 8.0, CARD.gamma_multiply(hover));
+            ui.painter().rect_filled(rect, 8.0, card_bg().gamma_multiply(hover));
             if selected {
                 target = Some(rect);
             }
-            let color = egui::Color32::from_gray(180).lerp_to_gamma(egui::Color32::WHITE, if selected { 1.0 } else { hover });
+            let color = gray(180).lerp_to_gamma(text_strong(), if selected { 1.0 } else { hover });
             ui.painter().text(rect.left_center() + egui::vec2(14.0 + 3.0 * hover, 0.0), egui::Align2::LEFT_CENTER,
                               format!("{glyph}  {}", tr(key)), egui::FontId::proportional(15.0), color);
             if response.clicked() {
@@ -954,6 +993,8 @@ impl App {
                     let installed = self.status.lock().unwrap().installed.clone();
                     let behind = ui.painter().add(egui::Shape::Noop);
                     let hero = egui::Frame::new().corner_radius(10.0).inner_margin(14.0).show(ui, |ui| {
+                        // The picture behind is dark in both modes: the text on it stays light.
+                        ui.style_mut().visuals = egui::Visuals { selection: ui.visuals().selection, ..egui::Visuals::dark() };
                         ui.set_width(ui.available_width());
                         ui.add_space(26.0);
                         ui.add(egui::Image::new(&self.wordmark).fit_to_exact_size(egui::vec2(300.0, 300.0 * 176.0 / 1240.0)));
@@ -963,7 +1004,7 @@ impl App {
                         }).weak()).on_hover_text(format!("modern189 {} · Forge 1.8.9 · Java 25", installed.1.as_deref().unwrap_or("-")));
                         ui.add_space(10.0);
                         let label = if running { tr("playing") } else if busy { tr("wait") } else { tr("launch") };
-                        let play = egui::Button::new(egui::RichText::new(label).size(22.0).strong().color(egui::Color32::WHITE))
+                        let play = egui::Button::new(egui::RichText::new(label).size(22.0).strong().color(on_accent()))
                             .fill(accent()).min_size(egui::vec2(ui.available_width(), 54.0)).corner_radius(10.0);
                         let can = self.settings.account().is_some();
                         let enter = ctx.memory(|m| m.focused().is_none()) && ui.input(|i| i.key_pressed(egui::Key::Enter));
@@ -1064,7 +1105,7 @@ impl App {
                                         egui::CollapsingHeader::new(egui::RichText::new(format!("Corvid {version}")).strong().color(accent()))
                                             .id_salt(("news", i)).default_open(i == 0).show(ui, |ui| {
                                                 for item in paragraphs(&notes) {
-                                                    ui.label(egui::RichText::new(item).color(egui::Color32::from_gray(200)));
+                                                    ui.label(egui::RichText::new(item).color(gray(200)));
                                                 }
                                             });
                                         ui.add_space(4.0);
@@ -1107,7 +1148,7 @@ impl App {
             for (i, server) in self.settings.servers.iter().enumerate() {
                 let row = egui::Id::new(("server row", i));
                 let hover = smooth(ui.ctx(), row, ui.ctx().data(|d| d.get_temp::<bool>(row.with("was")).unwrap_or(false)));
-                let frame = egui::Frame::new().fill(BACKGROUND.lerp_to_gamma(CARD.gamma_multiply(1.6), hover * 0.6))
+                let frame = egui::Frame::new().fill(bg().lerp_to_gamma(card_bg().gamma_multiply(1.6), hover * 0.6))
                     .stroke(egui::Stroke::new(1.0, accent().gamma_multiply(0.5 * hover))).corner_radius(8.0).inner_margin(10.0).show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     ui.horizontal(|ui| {
@@ -1127,14 +1168,14 @@ impl App {
                                     egui::Color32::WHITE);
                             }
                             None => {
-                                ui.painter().rect_filled(square, 6.0, CARD);
+                                ui.painter().rect_filled(square, 6.0, card_bg());
                                 let letter = server.name.chars().next().map(|c| c.to_uppercase().to_string()).unwrap_or_default();
                                 ui.painter().text(square.center(), egui::Align2::CENTER_CENTER, letter, egui::FontId::proportional(16.0),
-                                    egui::Color32::from_gray(170));
+                                    gray(170));
                             }
                         }
                         ui.vertical(|ui| {
-                            ui.label(egui::RichText::new(&server.name).strong().color(egui::Color32::WHITE));
+                            ui.label(egui::RichText::new(&server.name).strong().color(text_strong()));
                             let line = match pings.get(&server.address) {
                                 None => "…".to_string(),
                                 Some(Ok(p)) => format!("{} / {} {} · {} ms", p.online, p.max, tr("players"), p.ping_ms),
@@ -1154,7 +1195,7 @@ impl App {
                                     0.5 + 0.5 * (ui.input(|i| i.time) as f32 * 5.0).sin()
                                 };
                                 ui.painter().circle_filled(dot.center(), 4.0, color.gamma_multiply(pulse));
-                                ui.label(egui::RichText::new(line).small().color(egui::Color32::from_gray(170)));
+                                ui.label(egui::RichText::new(line).small().color(gray(170)));
                             });
                             if editable {
                                 ui.label(egui::RichText::new(&server.address).small().weak());
@@ -1167,7 +1208,7 @@ impl App {
                             if editable && ui.small_button(tr("copy")).on_hover_text(&server.address).clicked() {
                                 ui.ctx().copy_text(server.address.clone());
                             }
-                            let button = egui::Button::new(egui::RichText::new(tr("play")).color(egui::Color32::WHITE)).fill(accent());
+                            let button = egui::Button::new(egui::RichText::new(tr("play")).color(on_accent())).fill(accent());
                             if ui.add_enabled(!busy && self.settings.account().is_some(), button).clicked() {
                                 join = Some(server.address.clone());
                             }
@@ -1262,12 +1303,12 @@ impl App {
                 0.75 + 0.25 * (ui.input(|i| i.time) as f32 * 4.0).sin()
             } else { 1.0 };
             egui::Frame::new().fill(accent().gamma_multiply(0.12 * lit))
-                .stroke(egui::Stroke::new(1.5 + lit, egui::Color32::from_gray(70).lerp_to_gamma(accent(), lit * breath)))
+                .stroke(egui::Stroke::new(1.5 + lit, gray(70).lerp_to_gamma(accent(), lit * breath)))
                 .corner_radius(10.0).inner_margin(18.0 + 6.0 * lit).show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     ui.vertical_centered(|ui| {
                         ui.label(egui::RichText::new(format!("⬇  {}", tr("drop"))).size(15.0)
-                            .color(egui::Color32::from_gray(190).lerp_to_gamma(egui::Color32::WHITE, lit)));
+                            .color(gray(190).lerp_to_gamma(text_strong(), lit)));
                     });
                 });
             ui.add_space(10.0);
@@ -1296,14 +1337,14 @@ impl App {
                     for name in files {
                         let (rect, response) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 32.0), egui::Sense::hover());
                         let hover = smooth(ui.ctx(), response.id.with("hover"), response.hovered());
-                        ui.painter().rect_filled(rect, 6.0, BACKGROUND.lerp_to_gamma(CARD.gamma_multiply(1.6), hover * 0.6));
+                        ui.painter().rect_filled(rect, 6.0, bg().lerp_to_gamma(card_bg().gamma_multiply(1.6), hover * 0.6));
                         let shown = name.trim_end_matches(".jar").trim_end_matches(".zip");
                         ui.painter().text(rect.left_center() + egui::vec2(12.0 + 3.0 * hover, 0.0), egui::Align2::LEFT_CENTER, shown,
-                            egui::FontId::proportional(14.0), egui::Color32::from_gray(200).lerp_to_gamma(egui::Color32::WHITE, hover));
+                            egui::FontId::proportional(14.0), gray(200).lerp_to_gamma(text_strong(), hover));
                         let cross = egui::Rect::from_center_size(rect.right_center() - egui::vec2(18.0, 0.0), egui::vec2(24.0, 24.0));
                         let x = ui.interact(cross, response.id.with("remove"), egui::Sense::click());
                         if hover > 0.0 {
-                            let colour = if x.hovered() { RED_TEXT } else { egui::Color32::from_gray(150) };
+                            let colour = if x.hovered() { RED_TEXT } else { gray(150) };
                             ui.painter().text(cross.center(), egui::Align2::CENTER_CENTER, "✕", egui::FontId::proportional(13.0), colour.gamma_multiply(hover));
                         }
                         if x.on_hover_text(tr("remove")).clicked() {
@@ -1361,7 +1402,7 @@ impl App {
                         for (source, name) in [(Source::CurseForge, "CurseForge"), (Source::Modrinth, "Modrinth")] {
                             let selected = self.source == source;
                             let button = egui::Button::new(egui::RichText::new(name).strong())
-                                .fill(if selected { CARD } else { BACKGROUND }).min_size(egui::vec2(112.0, 34.0));
+                                .fill(if selected { card_bg() } else { bg() }).min_size(egui::vec2(112.0, 34.0));
                             if ui.add(button).clicked() && !selected {
                                 self.source = source;
                                 self.category = None;
@@ -1398,7 +1439,7 @@ impl App {
                                 for (i, c) in list.iter().take(shown).enumerate() {
                                     let selected = self.category.as_deref() == Some(c.id.as_str());
                                     let button = egui::Button::new(egui::RichText::new(&c.name).small())
-                                        .fill(if selected { accent().gamma_multiply(0.5) } else { CARD }).min_size(egui::vec2(110.0, 26.0));
+                                        .fill(if selected { accent().gamma_multiply(0.5) } else { card_bg() }).min_size(egui::vec2(110.0, 26.0));
                                     if ui.add(button).clicked() {
                                         self.category = if selected { None } else { Some(c.id.clone()) };
                                         reload = Some(false);
@@ -1457,12 +1498,12 @@ impl App {
                         ctx.request_repaint();
                         for row in 0..5 {
                             let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 64.0), egui::Sense::hover());
-                            ui.painter().rect_filled(rect, 10.0, CARD);
+                            ui.painter().rect_filled(rect, 10.0, card_bg());
                             for (w, y, h) in [(0.35, 14.0, 12.0), (0.8, 36.0, 9.0)] {
                                 let bar = egui::Rect::from_min_size(rect.min + egui::vec2(14.0, y), egui::vec2((rect.width() - 28.0) * w, h));
                                 let sweep = ((t * 0.8 - row as f32 * 0.12).rem_euclid(1.6) - 0.3) * rect.width();
                                 let near = 1.0 - ((bar.center().x - rect.left() - sweep).abs() / 220.0).min(1.0);
-                                ui.painter().rect_filled(bar, 4.0, egui::Color32::from_gray(52).lerp_to_gamma(egui::Color32::from_gray(78), near));
+                                ui.painter().rect_filled(bar, 4.0, gray(52).lerp_to_gamma(gray(78), near));
                             }
                             ui.add_space(6.0);
                         }
@@ -1482,7 +1523,7 @@ impl App {
                                     ui.horizontal(|ui| {
                                         ui.vertical(|ui| {
                                             ui.horizontal(|ui| {
-                                                ui.label(egui::RichText::new(&hit.title).strong().color(egui::Color32::WHITE));
+                                                ui.label(egui::RichText::new(&hit.title).strong().color(text_strong()));
                                                 ui.label(egui::RichText::new(format!("· {} · ⬇ {}", hit.author, short_count(hit.downloads))).small().weak());
                                             });
                                             ui.label(egui::RichText::new(&hit.description).small());
@@ -1492,7 +1533,7 @@ impl App {
                                                 ui.label(egui::RichText::new(format!("✔ {}", tr("installed"))).color(egui::Color32::from_rgb(0x7C, 0xD9, 0x92)));
                                             } else if installing.contains(&hit.id) {
                                                 ui.spinner();
-                                            } else if ui.add(egui::Button::new(egui::RichText::new(tr("install")).color(egui::Color32::WHITE))
+                                            } else if ui.add(egui::Button::new(egui::RichText::new(tr("install")).color(on_accent()))
                                                 .fill(accent())).clicked() {
                                                 self.install_hit(ctx, hit.clone());
                                             }
@@ -1570,7 +1611,7 @@ impl App {
             let (rect, response) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 46.0), egui::Sense::click());
             let hover = smooth(ui.ctx(), response.id.with("hover"), response.hovered());
             let pick = smooth(ui.ctx(), response.id.with("chosen"), chosen);
-            let fill = BACKGROUND.lerp_to_gamma(CARD.gamma_multiply(1.6), hover * 0.6).lerp_to_gamma(accent().gamma_multiply(0.25), pick);
+            let fill = bg().lerp_to_gamma(card_bg().gamma_multiply(1.6), hover * 0.6).lerp_to_gamma(accent().gamma_multiply(0.25), pick);
             ui.painter().rect_filled(rect, 8.0, fill);
             if pick > 0.0 {
                 ui.painter().rect_stroke(rect, 8.0, egui::Stroke::new(1.5, accent().gamma_multiply(pick)), egui::StrokeKind::Inside);
@@ -1583,16 +1624,17 @@ impl App {
             } else {
                 ui.painter().circle_filled(centre, 15.0, accent().gamma_multiply(0.35 + 0.65 * pick));
                 let letter = account.name.chars().next().map(|c| c.to_ascii_uppercase().to_string()).unwrap_or_default();
-                ui.painter().text(centre, egui::Align2::CENTER_CENTER, letter, egui::FontId::proportional(16.0), egui::Color32::WHITE);
+                ui.painter().text(centre, egui::Align2::CENTER_CENTER, letter, egui::FontId::proportional(16.0),
+                    if pick > 0.5 { on_accent() } else { text_strong() });
             }
             ui.painter().text(rect.left_center() + egui::vec2(52.0, -7.0), egui::Align2::LEFT_CENTER, &account.name,
-                egui::FontId::proportional(15.0), egui::Color32::WHITE);
+                egui::FontId::proportional(15.0), text_strong());
             ui.painter().text(rect.left_center() + egui::vec2(52.0, 10.0), egui::Align2::LEFT_CENTER,
-                if account.microsoft() { "Microsoft" } else { "offline" }, egui::FontId::proportional(12.0), egui::Color32::from_gray(150));
+                if account.microsoft() { "Microsoft" } else { "offline" }, egui::FontId::proportional(12.0), gray(150));
             let cross = egui::Rect::from_center_size(rect.right_center() - egui::vec2(22.0, 0.0), egui::vec2(26.0, 26.0));
             let x = ui.interact(cross, response.id.with("remove"), egui::Sense::click());
             if hover > 0.0 {
-                let colour = if x.hovered() { RED_TEXT } else { egui::Color32::from_gray(150) };
+                let colour = if x.hovered() { RED_TEXT } else { gray(150) };
                 ui.painter().text(cross.center(), egui::Align2::CENTER_CENTER, "✕", egui::FontId::proportional(14.0), colour.gamma_multiply(hover));
             }
             if x.on_hover_text(tr("remove")).clicked() && !busy {
@@ -1744,7 +1786,7 @@ impl App {
                 let was = ctx.data(|d| d.get_temp::<bool>(id).unwrap_or(false));
                 let light = smooth(ctx, id.with("light"), was || chosen);
                 let response = ui.scope(|ui| {
-                    ui.visuals_mut().override_text_color = Some(egui::Color32::from_gray(150).lerp_to_gamma(egui::Color32::WHITE, light));
+                    ui.visuals_mut().override_text_color = Some(gray(150).lerp_to_gamma(text_strong(), light));
                     ui.add(label)
                 }).inner;
                 if response.hovered() != was {
@@ -1802,7 +1844,7 @@ impl App {
             ui.label(egui::RichText::new(tr("resolution_about")).weak());
             ui.add_space(6.0);
             ui.horizontal(|ui| {
-                egui::Frame::new().fill(BACKGROUND).corner_radius(8.0).inner_margin(egui::Margin::symmetric(10, 6)).show(ui, |ui| {
+                egui::Frame::new().fill(bg()).corner_radius(8.0).inner_margin(egui::Margin::symmetric(10, 6)).show(ui, |ui| {
                     ui.horizontal(|ui| {
                         ui.label(egui::RichText::new("W").weak());
                         ui.add(egui::DragValue::new(&mut self.settings.width).range(320..=7680));
@@ -1860,7 +1902,7 @@ impl App {
                     let [r, g, b] = colour;
                     self.settings.theme = format!("#{r:02x}{g:02x}{b:02x}");
                     ACCENT_RGB.store(u32::from(r) << 16 | u32::from(g) << 8 | u32::from(b), Ordering::Relaxed);
-                    ctx.all_styles_mut(|s| s.visuals.selection.bg_fill = egui::Color32::from_rgb(r, g, b));
+                    ctx.set_visuals(visuals());
                     self.theme_changed = Some(std::time::Instant::now());
                 }
             });
@@ -1879,6 +1921,10 @@ impl App {
                     let file = self.home.game().join("config/corvid/theme-choice");
                     let _ = std::fs::create_dir_all(file.parent().unwrap()).and_then(|_| std::fs::write(&file, &theme));
                 }
+            }
+            if toggle(ui, &mut self.settings.light, tr("light_mode")).changed() {
+                LIGHT.store(self.settings.light, Ordering::Relaxed);
+                ctx.set_visuals(visuals());
             }
             ui.add_space(4.0);
             let keys = [tr("hardware"), tr("animations"), tr("auto_launcher"), tr("auto_game"), tr("discord")];
@@ -2139,8 +2185,8 @@ impl eframe::App for App {
             egui::CentralPanel::default().show(ui, |ui| self.wizard(ui, ctx));
         } else {
             egui::Panel::left("sidebar").exact_size(200.0).resizable(false)
-                .frame(egui::Frame::new().fill(SIDEBAR)).show(ui, |ui| self.sidebar(ui));
-            egui::CentralPanel::default().frame(egui::Frame::new().fill(BACKGROUND).inner_margin(20.0)).show(ui, |ui| {
+                .frame(egui::Frame::new().fill(sidebar_bg())).show(ui, |ui| self.sidebar(ui));
+            egui::CentralPanel::default().frame(egui::Frame::new().fill(bg()).inner_margin(20.0)).show(ui, |ui| {
                 self.banners(ui, ctx, busy);
                 if (self.shown.0, self.shown.1) != (self.page, self.settings_tab) {
                     self.shown = (self.page, self.settings_tab, std::time::Instant::now());
@@ -2190,11 +2236,11 @@ impl eframe::App for App {
                             egui::Area::new(egui::Id::new("toast")).order(egui::Order::Foreground).interactable(false)
                                 .anchor(egui::Align2::RIGHT_BOTTOM, egui::vec2(-20.0, -20.0 + (1.0 - shown) * 28.0)).show(ctx, |ui| {
                                     ui.multiply_opacity(shown);
-                                    let frame = egui::Frame::new().fill(CARD).corner_radius(10.0).inner_margin(egui::Margin { left: 18, right: 14, top: 10, bottom: 10 })
+                                    let frame = egui::Frame::new().fill(card_bg()).corner_radius(10.0).inner_margin(egui::Margin { left: 18, right: 14, top: 10, bottom: 10 })
                                         .shadow(egui::epaint::Shadow { offset: [0, 4], blur: 16, spread: 0, color: egui::Color32::from_black_alpha(120) })
                                         .show(ui, |ui| {
                                             ui.set_max_width(360.0);
-                                            ui.label(egui::RichText::new(&s.text).color(egui::Color32::from_gray(225)));
+                                            ui.label(egui::RichText::new(&s.text).color(gray(225)));
                                         });
                                     let r = frame.response.rect;
                                     ui.painter().rect_filled(egui::Rect::from_min_size(r.min + egui::vec2(6.0, 9.0), egui::vec2(3.0, r.height() - 18.0)), 2.0, accent());
@@ -2261,6 +2307,15 @@ mod theme_tests {
             assert!(c.iter().zip(back).all(|(a, b)| (*a as i32 - b as i32).abs() <= 1), "{c:?} -> {back:?}");
         }
         assert_eq!(super::themed(super::ICON, "Red"), image::load_from_memory(super::ICON).unwrap().to_rgba8());
+        use std::sync::atomic::Ordering;
+        super::ACCENT_RGB.store(0xFFD600, Ordering::Relaxed);
+        assert_eq!(super::on_accent(), super::egui::Color32::from_gray(20));
+        super::ACCENT_RGB.store(0xE53935, Ordering::Relaxed);
+        assert_eq!(super::on_accent(), super::egui::Color32::WHITE);
+        super::LIGHT.store(true, Ordering::Relaxed);
+        assert_eq!((super::gray(200), super::text_strong()), (super::egui::Color32::from_gray(55), super::egui::Color32::from_gray(20)));
+        super::LIGHT.store(false, Ordering::Relaxed);
+        assert_eq!(super::gray(200), super::egui::Color32::from_gray(200));
         assert_eq!([super::short_count(999), super::short_count(45_210), super::short_count(1_234_567)], ["999", "45k", "1.2M"]);
         assert_eq!(super::theme_rgb("#1e88e5"), [0x1E, 0x88, 0xE5]);
         assert_eq!(super::theme_rgb("#zzzzzz"), super::THEMES[0].1);

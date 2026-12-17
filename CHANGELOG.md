@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.82
+
+### Launcher
+- Light mode (Settings → General): light panels and dark text; the picture behind Launch keeps its light text.
+- Text on the theme colour (Launch, Play, Install, Next, the chosen account) is black on a light colour and white on a dark one, so any colour picked stays readable. The picked colour is the accent everywhere, links included in light mode.
+
 ## 0.11.81
 
 ### Launcher

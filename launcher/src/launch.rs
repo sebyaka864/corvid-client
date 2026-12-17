@@ -148,6 +148,8 @@ pub struct Settings {
     pub fullscreen: bool,
     /// The launcher version that last ran: a newer one says it was updated.
     pub seen_launcher: String,
+    /// The launcher's light look instead of the dark one.
+    pub light: bool,
     pub maximized: bool,
     /// Hide the launcher while the game runs (else it stays open).
     pub hide_on_launch: bool,
@@ -188,6 +190,7 @@ impl Default for Settings {
             height: 720,
             fullscreen: false,
             seen_launcher: String::new(),
+            light: false,
             maximized: false,
             hide_on_launch: true,
             quit_on_close: false,
