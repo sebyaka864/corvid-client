@@ -21,11 +21,53 @@ pub fn agent() -> ureq::Agent {
 }
 
 pub fn get_json(agent: &ureq::Agent, url: &str) -> Result<Value> {
+    if url.starts_with("https://api.github.com/") {
+        return github_json(agent, url);
+    }
     let mut response = agent.get(url).header("Accept", "application/json").call().with_context(|| url.to_string())?;
     if response.status().as_u16() != 200 {
         bail!("{url}: HTTP {}", response.status().as_u16());
     }
     Ok(response.body_mut().read_json::<Value>()?)
+}
+
+/// GitHub answers 60 API calls an hour for each address, and every start and every Play asks it, so the launcher ran out
+/// and left updates for the next hour. The last answer is kept: for a minute it is used without asking (GitHub's own
+/// answers are cached that long, so nothing newer is missed), then asked again with its ETag. Out of calls, it stands in.
+fn github_json(agent: &ureq::Agent, url: &str) -> Result<Value> {
+    let dir = std::env::temp_dir().join("corvid-launcher-github");
+    let key = hex(&Sha1::digest(url.as_bytes()));
+    let (body_path, tag_path) = (dir.join(format!("{key}.json")), dir.join(format!("{key}.etag")));
+    let kept = fs::read(&body_path).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok());
+    let fresh = fs::metadata(&body_path).and_then(|m| m.modified()).ok()
+        .and_then(|t| t.elapsed().ok()).is_some_and(|age| age < Duration::from_secs(60));
+    if let (true, Some(kept)) = (fresh, &kept) {
+        return Ok(kept.clone());
+    }
+    let mut request = agent.get(url).header("Accept", "application/json");
+    if let (Some(tag), true) = (fs::read_to_string(&tag_path).ok(), kept.is_some()) {
+        request = request.header("If-None-Match", tag.trim());
+    }
+    let mut response = request.call().with_context(|| url.to_string())?;
+    match (response.status().as_u16(), kept) {
+        (200, _) => {
+            let etag = response.headers().get("etag").and_then(|v| v.to_str().ok()).map(str::to_string);
+            let text = response.body_mut().read_to_string()?;
+            let value = serde_json::from_str::<Value>(&text)?;
+            if let Some(etag) = etag {
+                let _ = fs::create_dir_all(&dir);
+                let _ = fs::write(&body_path, &text);
+                let _ = fs::write(&tag_path, etag);
+            }
+            Ok(value)
+        }
+        (304, Some(kept)) => {
+            let _ = fs::write(&body_path, serde_json::to_vec(&kept)?);
+            Ok(kept)
+        }
+        (403 | 429, Some(kept)) => Ok(kept),
+        (status, _) => bail!("{url}: HTTP {status}"),
+    }
 }
 
 pub fn sha1_of(path: &Path) -> Result<String> {
@@ -167,4 +209,22 @@ pub fn unzip(archive: &Path, dest: &Path, keep: impl Fn(&str) -> Option<PathBuf>
         io::copy(&mut entry, &mut File::create(&target)?)?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    /// Needs the network: a second ask within the minute is answered from the kept copy, without a call.
+    #[test]
+    #[ignore]
+    fn github_answer_kept() {
+        let agent = super::agent();
+        let url = "https://api.github.com/repos/sebyaka864/corvid-client/releases?per_page=10";
+        let first = super::github_json(&agent, url).unwrap();
+        let remaining = |agent: &ureq::Agent| agent.get("https://api.github.com/rate_limit").call().unwrap()
+            .body_mut().read_json::<serde_json::Value>().unwrap()["resources"]["core"]["remaining"].as_i64().unwrap();
+        let before = remaining(&agent);
+        let second = super::github_json(&agent, url).unwrap();
+        assert_eq!(first, second);
+        assert_eq!(remaining(&agent), before);
+    }
 }

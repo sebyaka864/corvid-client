@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.64
+
+### Launcher
+- Updates were found late. The launcher asks GitHub's API at every start and every Play (up to four calls), and GitHub answers only 60 calls an hour for each address. Past that, the update check failed quietly until the hour was over. GitHub's answers are now kept: for a minute they are reused without a call (GitHub caches its answers that long anyway), then asked for again with their ETag. When GitHub refuses, the kept answer stands in.
+- A launcher left open checks for a new launcher every ten minutes, not only when it starts.
+
 ## 0.11.63
 
 ### FPS

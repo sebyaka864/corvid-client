@@ -443,9 +443,9 @@ impl App {
         selfupdate::cleanup();
         let (news, repaint) = (status.clone(), ctx.clone());
         std::thread::spawn(move || {
-            let url = format!("https://api.github.com/repos/{}/releases?per_page=6", install::CLIENT_REPO);
+            let url = format!("https://api.github.com/repos/{}/releases?per_page=10", install::CLIENT_REPO);
             let result = net::get_json(&net::agent(), &url).map(|list| {
-                list.as_array().into_iter().flatten().map(|r| (
+                list.as_array().into_iter().flatten().take(6).map(|r| (
                     r["tag_name"].as_str().unwrap_or_default().trim_start_matches('v').to_string(),
                     r["body"].as_str().unwrap_or_default().replace('\r', ""),
                 )).collect()
@@ -454,11 +454,14 @@ impl App {
             repaint.request_repaint();
         });
         let (updates, repaint) = (status.clone(), ctx.clone());
-        std::thread::spawn(move || {
+        // Checked again every ten minutes, so a launcher left open still finds a new release.
+        std::thread::spawn(move || loop {
             if let Ok(Some(release)) = selfupdate::check(&net::agent()) {
                 updates.lock().unwrap().launcher_update = Some(release);
                 repaint.request_repaint();
+                break;
             }
+            std::thread::sleep(std::time::Duration::from_secs(600));
         });
         let page = if settings.open_settings { Page::Settings } else { Page::Home };
         let folder = installer::dir_of(&settings.install_dir).map(|d| d.display().to_string()).unwrap_or_default();
