@@ -199,3 +199,60 @@ mod tests {
         std::fs::write(std::env::temp_dir().join("corvid-cape-test.sig"), STANDARD.encode(&sig)).unwrap();
     }
 }
+
+/// The face of an account's skin (8x8, the hat layer over it), from Mojang's public profile of that player.
+pub fn face(agent: &ureq::Agent, uuid: &str) -> Result<image::RgbaImage> {
+    let url = format!("https://sessionserver.mojang.com/session/minecraft/profile/{}", uuid.replace('-', ""));
+    let mut response = agent.get(&url).call().context("the player's profile")?;
+    check(&mut response, "the player's profile")?;
+    let profile: Value = serde_json::from_str(&response.body_mut().read_to_string()?)?;
+    let encoded = profile["properties"].as_array().into_iter().flatten()
+        .find(|p| p["name"] == "textures").and_then(|p| p["value"].as_str()).context("no textures in the profile")?;
+    let textures: Value = serde_json::from_slice(&STANDARD.decode(encoded)?)?;
+    let skin_url = textures["textures"]["SKIN"]["url"].as_str().context("no skin")?;
+    let mut response = agent.get(skin_url).call().context("the skin")?;
+    check(&mut response, "the skin")?;
+    let skin = image::load_from_memory_with_format(&response.body_mut().read_to_vec()?, image::ImageFormat::Png)?.to_rgba8();
+    Ok(face_of(&skin))
+}
+
+/// The face square of a skin with its hat layer drawn over it where the hat is not see-through.
+pub fn face_of(skin: &image::RgbaImage) -> image::RgbaImage {
+    let mut face = image::RgbaImage::new(8, 8);
+    for y in 0..8 {
+        for x in 0..8 {
+            let mut p = *skin.get_pixel(8 + x, 8 + y);
+            p.0[3] = 255;
+            if skin.width() >= 48 {
+                let hat = skin.get_pixel(40 + x, 8 + y);
+                if hat.0[3] > 0 {
+                    p = *hat;
+                    p.0[3] = 255;
+                }
+            }
+            face.put_pixel(x, y, p);
+        }
+    }
+    face
+}
+
+#[cfg(test)]
+mod face_tests {
+    #[test]
+    fn hat_over_face() {
+        let mut skin = image::RgbaImage::new(64, 64);
+        skin.put_pixel(8, 8, image::Rgba([10, 20, 30, 255]));
+        skin.put_pixel(9, 8, image::Rgba([10, 20, 30, 255]));
+        skin.put_pixel(41, 8, image::Rgba([200, 0, 0, 255]));
+        let face = super::face_of(&skin);
+        assert_eq!(face.get_pixel(0, 0).0, [10, 20, 30, 255]);
+        assert_eq!(face.get_pixel(1, 0).0, [200, 0, 0, 255]);
+    }
+
+    #[test]
+    #[ignore = "network"]
+    fn face_from_mojang() {
+        let face = super::face(&crate::net::agent(), "069a79f4-44e9-4726-a5be-fca90e38aaf5").unwrap();
+        assert_eq!(face.dimensions(), (8, 8));
+    }
+}

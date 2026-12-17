@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.80
+
+### Launcher
+- Microsoft accounts show their skin's face (with the hat layer) on Accounts and next to the name on Home, fetched from Mojang's public profile; offline names keep their letter.
+
 ## 0.11.79
 
 ### Launcher

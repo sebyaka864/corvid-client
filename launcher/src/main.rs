@@ -323,6 +323,8 @@ struct App {
     shown: (Page, SettingsTab, std::time::Instant),
     /// The status line's text and since when it shows: it fades out after a while.
     said: (String, std::time::Instant),
+    /// Skin faces of Microsoft accounts by UUID; None while being fetched or when there is none.
+    faces: Arc<Mutex<std::collections::HashMap<String, Option<egui::TextureHandle>>>>,
     /// A test of the Discord presence, shown for a few seconds.
     presence_test: Option<String>,
 }
@@ -543,7 +545,7 @@ impl App {
             query: String::new(), sort: Sort::Popularity, category: None, all_categories: false,
             server_name: String::new(), server_address: String::new(), reset_armed: false,
             wordmark: themed_texture(ctx, "wordmark", WORDMARK, &settings.theme), icon: themed_texture(ctx, "icon", ICON, &settings.theme),
-            art: themed_texture(ctx, "art", ART, &settings.theme), theme_changed: None, shown: (page, SettingsTab::Game, std::time::Instant::now()), said: (String::new(), std::time::Instant::now()), presence_test: None, home, settings,
+            art: themed_texture(ctx, "art", ART, &settings.theme), theme_changed: None, shown: (page, SettingsTab::Game, std::time::Instant::now()), said: (String::new(), std::time::Instant::now()), faces: Default::default(), presence_test: None, home, settings,
         };
         app.settings.open_settings = false;
         app.ping_all(ctx);
@@ -982,7 +984,15 @@ impl App {
                         ui.horizontal(|ui| {
                             match self.settings.account().cloned() {
                                 Some(account) => {
-                                    ui.label(egui::RichText::new(format!("👤 {}", account.name)).strong());
+                                    match self.face(ctx, &account) {
+                                        Some(face) => {
+                                            ui.add(egui::Image::new(&face).fit_to_exact_size(egui::vec2(18.0, 18.0)).corner_radius(3.0));
+                                            ui.label(egui::RichText::new(&account.name).strong());
+                                        }
+                                        None => {
+                                            ui.label(egui::RichText::new(format!("👤 {}", account.name)).strong());
+                                        }
+                                    }
                                     ui.label(egui::RichText::new(if account.microsoft() { "Microsoft" } else { "offline" }).weak());
                                     let played = self.status.lock().unwrap().played;
                                     if played >= 60 {
@@ -1496,14 +1506,38 @@ impl App {
         egui::ScrollArea::vertical().show(ui, |ui| self.accounts_cards(ui, ctx, busy));
     }
 
+    /// The account's skin face, fetched once in the background; None for offline accounts and until it arrives.
+    fn face(&self, ctx: &egui::Context, account: &Account) -> Option<egui::TextureHandle> {
+        if !account.microsoft() {
+            return None;
+        }
+        let mut faces = self.faces.lock().unwrap();
+        if let Some(face) = faces.get(&account.uuid) {
+            return face.clone();
+        }
+        faces.insert(account.uuid.clone(), None);
+        let (faces, ctx, uuid) = (self.faces.clone(), ctx.clone(), account.uuid.clone());
+        std::thread::spawn(move || {
+            if let Ok(face) = cosmetics::face(&net::agent(), &uuid) {
+                let image = egui::ColorImage::from_rgba_unmultiplied([8, 8], face.as_raw());
+                let texture = ctx.load_texture(format!("face {uuid}"), image, egui::TextureOptions::NEAREST);
+                faces.lock().unwrap().insert(uuid, Some(texture));
+                ctx.request_repaint();
+            }
+        });
+        None
+    }
+
     /// Each account a row to click: a letter avatar, the name, its kind; the chosen one in the theme colour.
     fn account_rows(&mut self, ui: &mut egui::Ui, busy: bool) {
         let mut remove = None;
         if self.settings.accounts.is_empty() {
             ui.label(egui::RichText::new("Add an offline name or a Microsoft account.").weak());
         }
-        for (i, account) in self.settings.accounts.iter().enumerate() {
+        let accounts = self.settings.accounts.clone();
+        for (i, account) in accounts.iter().enumerate() {
             let chosen = self.settings.selected == i;
+            let face = self.face(ui.ctx(), account);
             let (rect, response) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 46.0), egui::Sense::click());
             let hover = smooth(ui.ctx(), response.id.with("hover"), response.hovered());
             let pick = smooth(ui.ctx(), response.id.with("chosen"), chosen);
@@ -1513,9 +1547,15 @@ impl App {
                 ui.painter().rect_stroke(rect, 8.0, egui::Stroke::new(1.5, accent().gamma_multiply(pick)), egui::StrokeKind::Inside);
             }
             let centre = rect.left_center() + egui::vec2(26.0, 0.0);
-            ui.painter().circle_filled(centre, 15.0, accent().gamma_multiply(0.35 + 0.65 * pick));
-            let letter = account.name.chars().next().map(|c| c.to_ascii_uppercase().to_string()).unwrap_or_default();
-            ui.painter().text(centre, egui::Align2::CENTER_CENTER, letter, egui::FontId::proportional(16.0), egui::Color32::WHITE);
+            if let Some(face) = &face {
+                let square = egui::Rect::from_center_size(centre, egui::vec2(28.0, 28.0));
+                ui.painter().rect_filled(square.expand(2.0), 6.0, accent().gamma_multiply(pick));
+                ui.painter().image(face.id(), square, egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), egui::Color32::WHITE);
+            } else {
+                ui.painter().circle_filled(centre, 15.0, accent().gamma_multiply(0.35 + 0.65 * pick));
+                let letter = account.name.chars().next().map(|c| c.to_ascii_uppercase().to_string()).unwrap_or_default();
+                ui.painter().text(centre, egui::Align2::CENTER_CENTER, letter, egui::FontId::proportional(16.0), egui::Color32::WHITE);
+            }
             ui.painter().text(rect.left_center() + egui::vec2(52.0, -7.0), egui::Align2::LEFT_CENTER, &account.name,
                 egui::FontId::proportional(15.0), egui::Color32::WHITE);
             ui.painter().text(rect.left_center() + egui::vec2(52.0, 10.0), egui::Align2::LEFT_CENTER,
