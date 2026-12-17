@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.58
+
+### FPS
+- Text drawn from the kept layout (name tags, tab list, scoreboard, chat, HUD lines that do not change) goes down as whole vertex data instead of vertex by vertex: 2.7x faster to draw, the same pixels. With OptiFine shaders on it stays as before.
+
 ## 0.11.57
 
 ### FPS

@@ -71,11 +71,41 @@ public final class FontBatch {
         }
     }
 
+    /** Self-test: false puts kept strings down vertex by vertex, as before. */
+    public static boolean bulk = true;
+
     private static final class Laid {
         float[] verts;
         int[] colors;
         Object[] textures;
         int quads, finalColor, returned;
+        /** Each run of quads on one texture as POSITION_TEX_COLOR vertex data, ready for addVertexData. */
+        int[][] runs;
+    }
+
+    /** The vertex data of each texture run, made once: positions, texture and colour never change for a kept string. */
+    private static int[][] runs(Laid laid) {
+        java.util.List<int[]> list = new java.util.ArrayList<int[]>();
+        for (int q = 0; q < laid.quads;) {
+            int start = q;
+            while (q < laid.quads && laid.textures[q] == laid.textures[start]) {
+                q++;
+            }
+            int[] data = new int[(q - start) * 24];
+            for (int i = start, d = 0; i < q; i++) {
+                int c = laid.colors[i], abgr = (c >>> 24) << 24 | (c & 0xFF) << 16 | (c >> 8 & 0xFF) << 8 | (c >> 16 & 0xFF);
+                for (int v = 0, o = i * 20; v < 4; v++, o += 5) {
+                    data[d++] = Float.floatToRawIntBits(laid.verts[o]);
+                    data[d++] = Float.floatToRawIntBits(laid.verts[o + 1]);
+                    data[d++] = Float.floatToRawIntBits(laid.verts[o + 2]);
+                    data[d++] = Float.floatToRawIntBits(laid.verts[o + 3]);
+                    data[d++] = Float.floatToRawIntBits(laid.verts[o + 4]);
+                    data[d++] = abgr;
+                }
+            }
+            list.add(data);
+        }
+        return list.toArray(new int[0][]);
     }
 
     /** Resources reloaded: the font's pictures and widths may differ. */
@@ -120,6 +150,30 @@ public final class FontBatch {
         HdFont.flushLetters();
         net.minecraft.client.renderer.texture.TextureManager textures = net.minecraft.client.Minecraft.getMinecraft().getTextureManager();
         WorldRenderer w = BATCH.getWorldRenderer();
+        // Shaders add their own per-vertex data in endVertex, so they keep the vertex-by-vertex path.
+        if (bulk && !NameTags.shaders() && java.nio.ByteOrder.nativeOrder() == java.nio.ByteOrder.LITTLE_ENDIAN) {
+            if (laid.runs == null) {
+                laid.runs = runs(laid);
+            }
+            for (int r = 0, q = 0; r < laid.runs.length; r++) {
+                textures.bindTexture((net.minecraft.util.ResourceLocation) laid.textures[q]);
+                w.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX_COLOR);
+                if (w.getVertexFormat().getNextOffset() != 24) {
+                    w.finishDrawing();
+                    laid.runs = null;
+                    return Integer.MIN_VALUE;
+                }
+                w.addVertexData(laid.runs[r]);
+                q += laid.runs[r].length / 24;
+                BATCH.draw();
+                draws++;
+            }
+            int c = laid.finalColor;
+            GlStateManager.color((c >> 16 & 0xFF) / 255f, (c >> 8 & 0xFF) / 255f, (c & 0xFF) / 255f, (c >>> 24) / 255f);
+            letters += laid.quads;
+            replays++;
+            return laid.returned;
+        }
         for (int q = 0; q < laid.quads;) {
             Object tex = laid.textures[q];
             textures.bindTexture((net.minecraft.util.ResourceLocation) tex);

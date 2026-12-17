@@ -2004,11 +2004,14 @@ final class SelfTest {
                 mc.entityRenderer.setupOverlayRendering();
                 net.minecraft.client.renderer.GlStateManager.enableTexture2D();
                 net.minecraft.client.gui.FontRenderer f = mc.fontRendererObj;
-                long[] took = new long[2];
-                int[][] shot = new int[2][];
+                boolean hdWas = Modules.hdFont.enabled();
+                Modules.hdFont.setEnabled(false);
+                long[] took = new long[3];
+                int[][] shot = new int[3][];
                 int w = Math.min(512, mc.displayWidth), h = 64, top = mc.displayHeight - h;
-                for (int pass = 0; pass < 2; pass++) {
-                    corvid.feature.FontBatch.replay = pass == 1;
+                for (int pass = 0; pass < 3; pass++) {
+                    corvid.feature.FontBatch.replay = pass >= 1;
+                    corvid.feature.FontBatch.bulk = pass == 1;
                     corvid.feature.FontBatch.clear();
                     for (int r = 0; r < 203; r++) {
                         if (r == 3) {
@@ -2039,11 +2042,18 @@ final class SelfTest {
                     buf.get(shot[pass]);
                 }
                 corvid.feature.FontBatch.replay = true;
-                int differ = 0, lit = 0;
+                corvid.feature.FontBatch.bulk = true;
+                int differ = 0, lit = 0, bulkDiffer = 0;
+                for (int i = 0; i < shot[0].length; i++) {
+                    bulkDiffer += shot[1][i] != shot[2][i] ? 1 : 0;
+                }
+                result("text-bulk", bulkDiffer == 0 && took[1] < took[2], String.format("kept strings put down vertex by vertex %.2f ms,"
+                        + " as whole vertex data %.2f ms; %d pixels differ", took[2] / 1e6, took[1] / 1e6, bulkDiffer));
                 for (int i = 0; i < shot[0].length; i++) {
                     differ += shot[0][i] != shot[1][i] ? 1 : 0;
                     lit += (shot[0][i] & 0xFFFFFF) != 0 ? 1 : 0;
                 }
+                Modules.hdFont.setEnabled(hdWas);
                 int strings = 200 * (tags.length * 2 + 1);
                 result("text-kept", differ == 0 && lit > 100 && corvid.feature.FontBatch.replays > 0 && took[1] < took[0], String.format(
                         "%d strings like a lobby's name tags: laid out every time %.2f ms (%.1f us each), from the kept layout %.2f ms"
