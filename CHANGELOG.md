@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.78
+
+### Launcher
+- Browse: while results load, placeholder cards with a light sweeping across them instead of a spinner; Install turns into a spinner while installing and then "✔ Installed"; downloads read 45k or 1.2M instead of every digit.
+
 ## 0.11.77
 
 ### Launcher

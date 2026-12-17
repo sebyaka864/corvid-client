@@ -137,6 +137,18 @@ struct Catalog {
     hits: Option<Result<Vec<browse::Hit>, String>>,
     loading: bool,
     message: Option<String>,
+    /// Results being installed and installed this session, by id: their button says so.
+    installing: std::collections::HashSet<String>,
+    installed: std::collections::HashSet<String>,
+}
+
+/// 1234567 as "1.2M", 45210 as "45k".
+fn short_count(n: u64) -> String {
+    match n {
+        0..=999 => n.to_string(),
+        1_000..=999_999 => format!("{}k", n / 1_000),
+        _ => format!("{:.1}M", n as f64 / 1e6),
+    }
 }
 
 /// Local files instead of the newest release, to test a build before publishing it.
@@ -1390,10 +1402,28 @@ impl App {
                 if let Some(message) = message {
                     ui.label(egui::RichText::new(message).color(accent()));
                 }
-                if loading {
-                    ui.spinner();
-                }
                 egui::ScrollArea::vertical().id_salt("hits").show(ui, |ui| {
+                    // While loading: placeholder cards with a light sweeping across them.
+                    if loading {
+                        let t = ui.input(|i| i.time) as f32;
+                        ctx.request_repaint();
+                        for row in 0..5 {
+                            let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 64.0), egui::Sense::hover());
+                            ui.painter().rect_filled(rect, 10.0, CARD);
+                            for (w, y, h) in [(0.35, 14.0, 12.0), (0.8, 36.0, 9.0)] {
+                                let bar = egui::Rect::from_min_size(rect.min + egui::vec2(14.0, y), egui::vec2((rect.width() - 28.0) * w, h));
+                                let sweep = ((t * 0.8 - row as f32 * 0.12).rem_euclid(1.6) - 0.3) * rect.width();
+                                let near = 1.0 - ((bar.center().x - rect.left() - sweep).abs() / 220.0).min(1.0);
+                                ui.painter().rect_filled(bar, 4.0, egui::Color32::from_gray(52).lerp_to_gamma(egui::Color32::from_gray(78), near));
+                            }
+                            ui.add_space(6.0);
+                        }
+                        return;
+                    }
+                    let (installing, installed) = {
+                        let c = self.catalog.lock().unwrap();
+                        (c.installing.clone(), c.installed.clone())
+                    };
                     match hits {
                         Some(Err(e)) => {
                             ui.label(egui::RichText::new(e).color(RED_TEXT));
@@ -1405,12 +1435,16 @@ impl App {
                                         ui.vertical(|ui| {
                                             ui.horizontal(|ui| {
                                                 ui.label(egui::RichText::new(&hit.title).strong().color(egui::Color32::WHITE));
-                                                ui.label(egui::RichText::new(format!("· {} · ⬇ {}", hit.author, hit.downloads)).small().weak());
+                                                ui.label(egui::RichText::new(format!("· {} · ⬇ {}", hit.author, short_count(hit.downloads))).small().weak());
                                             });
                                             ui.label(egui::RichText::new(&hit.description).small());
                                         });
                                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                            if ui.add(egui::Button::new(egui::RichText::new(tr("install")).color(egui::Color32::WHITE))
+                                            if installed.contains(&hit.id) {
+                                                ui.label(egui::RichText::new(format!("✔ {}", tr("installed"))).color(egui::Color32::from_rgb(0x7C, 0xD9, 0x92)));
+                                            } else if installing.contains(&hit.id) {
+                                                ui.spinner();
+                                            } else if ui.add(egui::Button::new(egui::RichText::new(tr("install")).color(egui::Color32::WHITE))
                                                 .fill(accent())).clicked() {
                                                 self.install_hit(ctx, hit.clone());
                                             }
@@ -1433,13 +1467,18 @@ impl App {
     fn install_hit(&mut self, ctx: &egui::Context, hit: browse::Hit) {
         let (catalog, ctx, home) = (self.catalog.clone(), ctx.clone(), self.home.clone());
         let (source, kind, key) = (self.source, self.kind, launch::CURSEFORGE_KEY.to_string());
-        catalog.lock().unwrap().message = Some(format!("{} …", hit.title));
+        catalog.lock().unwrap().installing.insert(hit.id.clone());
         std::thread::spawn(move || {
-            let text = match browse::install(&home, &net::agent(), source, kind, &hit.id, &key) {
-                Ok(name) => format!("✔ {name} → {}", kind.folder()),
-                Err(e) => format!("{}: {e:#}", hit.title),
+            let result = browse::install(&home, &net::agent(), source, kind, &hit.id, &key);
+            let mut c = catalog.lock().unwrap();
+            c.installing.remove(&hit.id);
+            c.message = match result {
+                Ok(_) => {
+                    c.installed.insert(hit.id.clone());
+                    None
+                }
+                Err(e) => Some(format!("{}: {e:#}", hit.title)),
             };
-            catalog.lock().unwrap().message = Some(text);
             ctx.request_repaint();
         });
     }
@@ -2127,6 +2166,7 @@ mod theme_tests {
             assert!(c.iter().zip(back).all(|(a, b)| (*a as i32 - b as i32).abs() <= 1), "{c:?} -> {back:?}");
         }
         assert_eq!(super::themed(super::ICON, "Red"), image::load_from_memory(super::ICON).unwrap().to_rgba8());
+        assert_eq!([super::short_count(999), super::short_count(45_210), super::short_count(1_234_567)], ["999", "45k", "1.2M"]);
         assert_eq!(super::theme_rgb("#1e88e5"), [0x1E, 0x88, 0xE5]);
         assert_eq!(super::theme_rgb("#zzzzzz"), super::THEMES[0].1);
         assert_eq!(super::themed(super::ICON, "#e53935"), image::load_from_memory(super::ICON).unwrap().to_rgba8());
