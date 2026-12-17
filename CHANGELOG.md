@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.76
+
+### Launcher
+- Smoother animations: hovers, switches and the Launch glow start fast and settle softly (ease-out, 0.18 s instead of a linear 0.08 s); the sidebar's highlight springs to the new page with a slight overshoot; when a page opens its cards come in one after another, fading in and rising a little.
+
 ## 0.11.75
 
 ### Launcher

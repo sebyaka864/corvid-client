@@ -83,6 +83,8 @@ fn themed(png: &[u8], theme: &str) -> image::RgbaImage {
 const SIDEBAR: egui::Color32 = egui::Color32::from_rgb(0x12, 0x12, 0x16);
 const BACKGROUND: egui::Color32 = egui::Color32::from_rgb(0x1A, 0x1A, 0x20);
 const CARD: egui::Color32 = egui::Color32::from_rgb(0x24, 0x24, 0x2C);
+/// How long a hover or switch takes to settle: with an ease-out curve, long enough to see and short enough not to wait for.
+const ANIMATION: f32 = 0.18;
 const RED_TEXT: egui::Color32 = egui::Color32::from_rgb(0xF2, 0x6D, 0x6D);
 const RESOLUTIONS: [(u32, u32); 6] = [(854, 480), (1280, 720), (1366, 768), (1600, 900), (1920, 1080), (2560, 1440)];
 const WORDMARK: &[u8] = include_bytes!("../../mod/resources/pack.png");
@@ -386,7 +388,7 @@ fn toggle(ui: &mut egui::Ui, on: &mut bool, text: &str) -> egui::Response {
             *on = !*on;
             response.mark_changed();
         }
-        let t = ui.ctx().animate_bool(response.id, *on);
+        let t = smooth(ui.ctx(), response.id, *on);
         let fill = egui::Color32::from_gray(70).lerp_to_gamma(accent(), t);
         ui.painter().rect_filled(rect, 10.0, fill);
         let x = egui::lerp((rect.left() + 10.0)..=(rect.right() - 10.0), t);
@@ -400,10 +402,46 @@ fn toggle(ui: &mut egui::Ui, on: &mut bool, text: &str) -> egui::Response {
     }).inner
 }
 
+/// 0 to 1 as `on` changes, starting fast and settling softly.
+fn smooth(ctx: &egui::Context, id: egui::Id, on: bool) -> f32 {
+    ctx.animate_bool_with_easing(id, on, egui::emath::easing::cubic_out)
+}
+
+/// A value moving to `target` over `secs` along `curve` (from where it was when the target changed).
+fn glide(ctx: &egui::Context, id: egui::Id, target: f32, secs: f32, curve: fn(f32) -> f32) -> f32 {
+    let now = ctx.input(|i| i.time);
+    let (from, to, start) = ctx.data_mut(|d| *d.get_temp_mut_or_insert_with(id, || (target, target, now)));
+    let t = if secs <= 0.0 { 1.0 } else { ((now - start) as f32 / secs).clamp(0.0, 1.0) };
+    let value = from + (to - from) * curve(t);
+    if to != target {
+        ctx.data_mut(|d| d.insert_temp(id, (value, target, now)));
+        ctx.request_repaint();
+    } else if t < 1.0 {
+        ctx.request_repaint();
+    }
+    value
+}
+
+/// Cards come in one after another when a page opens: each fades in and rises a little, 45 ms after the one before.
 fn card<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
-    egui::Frame::new().fill(CARD).corner_radius(10.0).inner_margin(14.0).show(ui, |ui| {
-        ui.set_width(ui.available_width());
-        add(ui)
+    let ctx = ui.ctx().clone();
+    let (age, index) = ctx.data_mut(|d| {
+        let age = d.get_temp::<f32>(egui::Id::new("page age")).unwrap_or(f32::MAX);
+        let index = d.get_temp_mut_or_default::<u32>(egui::Id::new("card index"));
+        *index += 1;
+        (age, *index - 1)
+    });
+    let t = egui::emath::easing::cubic_out(((age - index as f32 * 0.045) / 0.3).clamp(0.0, 1.0));
+    if t < 1.0 {
+        ctx.request_repaint();
+    }
+    ui.scope(|ui| {
+        ui.multiply_opacity(t);
+        ui.add_space((1.0 - t) * 12.0);
+        egui::Frame::new().fill(CARD).corner_radius(10.0).inner_margin(14.0).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            add(ui)
+        }).inner
     }).inner
 }
 
@@ -827,7 +865,7 @@ impl App {
             let selected = self.page == page;
             let (rect, response) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 40.0), egui::Sense::click());
             let rect = rect.shrink2(egui::vec2(10.0, 2.0));
-            let hover = ui.ctx().animate_bool(response.id.with("hover"), response.hovered() && !selected);
+            let hover = smooth(ui.ctx(), response.id.with("hover"), response.hovered() && !selected);
             ui.painter().rect_filled(rect, 8.0, CARD.gamma_multiply(hover));
             if selected {
                 target = Some(rect);
@@ -840,8 +878,8 @@ impl App {
             }
         }
         if let Some(rect) = target {
-            let time = ui.style().animation_time * 2.5;
-            let y = ui.ctx().animate_value_with_time(egui::Id::new("sidebar highlight"), rect.top(), time);
+            let time = if self.settings.animations { 0.32 } else { 0.0 };
+            let y = glide(ui.ctx(), egui::Id::new("sidebar highlight"), rect.top(), time, egui::emath::easing::back_out);
             let rect = rect.translate(egui::vec2(0.0, y - rect.top()));
             ui.painter().set(highlight, egui::Shape::Vec(vec![
                 egui::Shape::rect_filled(rect, 8.0, accent().gamma_multiply(0.22)),
@@ -910,7 +948,7 @@ impl App {
                         let can = self.settings.account().is_some();
                         let enter = ctx.memory(|m| m.focused().is_none()) && ui.input(|i| i.key_pressed(egui::Key::Enter));
                         let play = ui.add_enabled(!busy && can, play).on_hover_text("Enter");
-                        let glow = ctx.animate_bool(play.id.with("glow"), play.hovered() && !busy && can);
+                        let glow = smooth(ctx, play.id.with("glow"), play.hovered() && !busy && can);
                         if glow > 0.0 {
                             for (grow, alpha) in [(2.0, 0.55), (5.0, 0.25), (9.0, 0.1)] {
                                 ui.painter().rect_stroke(play.rect.expand(grow * glow), 10.0 + grow,
@@ -1392,8 +1430,8 @@ impl App {
         for (i, account) in self.settings.accounts.iter().enumerate() {
             let chosen = self.settings.selected == i;
             let (rect, response) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 46.0), egui::Sense::click());
-            let hover = ui.ctx().animate_bool(response.id.with("hover"), response.hovered());
-            let pick = ui.ctx().animate_bool(response.id.with("chosen"), chosen);
+            let hover = smooth(ui.ctx(), response.id.with("hover"), response.hovered());
+            let pick = smooth(ui.ctx(), response.id.with("chosen"), chosen);
             let fill = BACKGROUND.lerp_to_gamma(CARD.gamma_multiply(1.6), hover * 0.6).lerp_to_gamma(accent().gamma_multiply(0.25), pick);
             ui.painter().rect_filled(rect, 8.0, fill);
             if pick > 0.0 {
@@ -1673,7 +1711,7 @@ impl App {
             let keys = [tr("hardware"), tr("animations"), tr("auto_launcher"), tr("auto_game"), tr("discord")];
             toggle(ui, &mut self.settings.hardware_acceleration, keys[0]);
             if toggle(ui, &mut self.settings.animations, keys[1]).changed() {
-                let time = if self.settings.animations { 1.0 / 12.0 } else { 0.0 };
+                let time = if self.settings.animations { ANIMATION } else { 0.0 };
                 ctx.all_styles_mut(|s| s.animation_time = time);
             }
             toggle(ui, &mut self.settings.auto_update_launcher, keys[2]);
@@ -1931,15 +1969,18 @@ impl eframe::App for App {
                 if (self.shown.0, self.shown.1) != (self.page, self.settings_tab) {
                     self.shown = (self.page, self.settings_tab, std::time::Instant::now());
                 }
-                let t = if self.settings.animations { (self.shown.2.elapsed().as_secs_f32() / 0.22).min(1.0) } else { 1.0 };
-                let t = 1.0 - (1.0 - t).powi(3);
+                let age = if self.settings.animations { self.shown.2.elapsed().as_secs_f32() } else { f32::MAX };
+                ctx.data_mut(|d| {
+                    d.insert_temp(egui::Id::new("page age"), age);
+                    d.insert_temp(egui::Id::new("card index"), 0u32);
+                });
+                let t = egui::emath::easing::cubic_out((age / 0.2).min(1.0));
                 if t < 1.0 {
                     ctx.request_repaint();
                 }
                 let height = ui.available_height() - 28.0;
                 ui.allocate_ui(egui::vec2(ui.available_width(), height), |ui| {
                     ui.multiply_opacity(t);
-                    ui.add_space((1.0 - t) * 14.0);
                     match self.page {
                     Page::Home => self.home_page(ui, ctx, busy, running),
                     Page::Servers => self.servers_page(ui, ctx, busy),
@@ -2013,9 +2054,7 @@ fn main() -> Result<()> {
     }
     let animations = settings.animations;
     eframe::run_native(TITLE, options, Box::new(move |cc| {
-        if !animations {
-            cc.egui_ctx.all_styles_mut(|s| s.animation_time = 0.0);
-        }
+        cc.egui_ctx.all_styles_mut(|s| s.animation_time = if animations { ANIMATION } else { 0.0 });
         Ok(Box::new(App::new(cc)))
     }))
         .map_err(|e| anyhow::anyhow!("{e}"))
