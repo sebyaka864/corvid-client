@@ -86,9 +86,10 @@ public final class Visuals extends Module {
      * Taken out of the video settings too: Dynamic Lights is a module, Brightness is Fullbright's level, Weather
      * (singleplayer only) moves to Details, Screenshot Size stays at 1x (larger ones render the world again at that size
      * and often run out of memory). Time and autosave only work in singleplayer (Corvid's Time module sets the time
-     * everywhere); advanced tooltips are F3+H.
+     * everywhere); advanced tooltips are F3+H; Fog and Fog Start are the Fog module's.
      */
-    private static final String[] MOVED = {"DYNAMIC_LIGHTS", "WEATHER", "SCREENSHOT_SIZE", "GAMMA", "TIME", "AUTOSAVE_TICKS", "ADVANCED_TOOLTIPS"};
+    private static final String[] MOVED = {"DYNAMIC_LIGHTS", "WEATHER", "SCREENSHOT_SIZE", "GAMMA", "TIME", "AUTOSAVE_TICKS", "ADVANCED_TOOLTIPS",
+        "FOG_FANCY", "FOG_START"};
     /** The main video settings page, in this order; what was left of Performance and Other joins it, and those pages go. */
     private static final String[] MAIN = {"GRAPHICS", "RENDER_DISTANCE", "AMBIENT_OCCLUSION", "AO_LEVEL", "FRAMERATE_LIMIT", "GUI_SCALE",
         "CHUNK_UPDATES", "FAST_RENDER", "VIEW_BOBBING", "ALTERNATE_BLOCKS", "FULLSCREEN_MODE"};
@@ -139,6 +140,13 @@ public final class Visuals extends Module {
         }
         cycleTo(gs, "DYNAMIC_LIGHTS", "ofDynamicLights", Modules.dynamicLights.optiFineValue(), changed);
         cycleTo(gs, "SCREENSHOT_SIZE", "ofScreenshotSize", 1, changed);
+        try {
+            java.lang.reflect.Field fog = gs.getClass().getDeclaredField("ofFogType");
+            fog.setAccessible(true);
+            cycleTo(gs, "FOG_FANCY", "ofFogType", Modules.fog.optiFineFog(fog.getInt(gs)), changed);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            presetRefused.add("FOG_FANCY");
+        }
         if (!changed.isEmpty()) {
             gs.saveOptions();
         }

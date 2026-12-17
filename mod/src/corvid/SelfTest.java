@@ -1110,6 +1110,24 @@ final class SelfTest {
                     Modules.visuals.applyPreset();
                     int lightsOff = optiFineInt("ofDynamicLights");
                     boolean fov = optiFineInt("ofDynamicFov") == 1 && optiFineInt("ofScreenshotSize") == 1;
+                    boolean fogWas = Modules.fog.enabled();
+                    Modules.fog.setEnabled(false);
+                    Modules.visuals.applyPreset();
+                    int fogOff = optiFineInt("ofFogType");
+                    Setting noFog = null;
+                    for (Setting st : Modules.fog.settings) {
+                        if (st.id.equals("none")) {
+                            noFog = st;
+                        }
+                    }
+                    double noFogWas = noFog.get();
+                    noFog.set(1);
+                    Modules.fog.setEnabled(true);
+                    Modules.visuals.applyPreset();
+                    int fogNone = optiFineInt("ofFogType");
+                    noFog.set(noFogWas);
+                    Modules.fog.setEnabled(fogWas);
+                    Modules.visuals.applyPreset();
                     float gammaWas = mc.gameSettings.gammaSetting;
                     net.minecraft.client.gui.GuiScreen screenWas = mc.currentScreen;
                     mc.currentScreen = null;
@@ -1134,12 +1152,12 @@ final class SelfTest {
                     Modules.fullbright.setEnabled(false);
                     mc.gameSettings.gammaSetting = gammaWas;
                     mc.currentScreen = screenWas;
-                    result("video-pages", weatherInDetails && dragged && lightsOn == 1 && lightsOff == 3 && fov && gaps == 0 && gammaKept && mainLaid && mainPages == 0,
+                    result("video-pages", weatherInDetails && dragged && lightsOn == 1 && lightsOff == 3 && fov && gaps == 0 && gammaKept && mainLaid && mainPages == 0 && fogOff == 2 && fogNone == 3,
                             "main page: Chunk Updates, Fast Render, Fullscreen Resolution in, Brightness out " + mainLaid + ", Performance and Other buttons left: " + mainPages
                             + "; Weather in Details: " + weatherInDetails
                             + "; pages with an empty row before their buttons: " + gaps + "; Brightness module: a moved slider value kept past Bright, level 25 is half brightness: " + gammaKept
                             + "; an OptiFine slider (" + (slider == null ? "none" : slider.getClass().getSimpleName()) + ") follows the mouse while held: " + dragged
-                            + "; Dynamic Lights module on " + lightsOn + ", off " + lightsOff + " (1 fast, 3 off); Dynamic FOV kept on, screenshots 1x: " + fov);
+                            + "; Dynamic Lights module on " + lightsOn + ", off " + lightsOff + " (1 fast, 3 off); Dynamic FOV kept on, screenshots 1x: " + fov + "; OptiFine fog with the Fog module off " + fogOff + ", with No fog at all " + fogNone + " (2 fancy, 3 off)");
                     result("preset-kept", switchedOff && kept && shown > 0 && overlaps == 0 && left.length() == 0, "VBOs switched off by hand: back on within a second " + kept
                             + "; " + pageCount + " video settings pages with " + shown + " option buttons, the kept ones still there: [" + left.toString().trim() + "], buttons on top of each other: " + overlaps);
                 }

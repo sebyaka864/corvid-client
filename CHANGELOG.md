@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.68
+
+### Video settings
+- OptiFine's Fog and Fog Start are out of Details: the Fog module stands for them (No fog at all turns OptiFine's fog off, otherwise its fancy fog is the one the module moves). If OptiFine's fog was off, the Fog module is switched on with No fog at all, once, so nothing changes on screen.
+
 ## 0.11.67
 
 ### Video settings

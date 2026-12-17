@@ -12,10 +12,26 @@ public final class Fog extends Module {
     private final Setting none = add(Setting.bool("none", "No fog at all", false));
     private final Setting tint = add(Setting.bool("tint", "Custom fog colour", false));
     private final Setting color = add(Setting.color("color", "Fog colour", 6));
+    private final Setting fromOptiFine = add(Setting.bool("ofmoved", "OptiFine's fog setting taken over", false).showIf(() -> false));
 
     public Fog() {
         super("fog", "Fog", "Less or no distance fog, optionally in your colour", false);
         category = "Visual";
+    }
+
+    /**
+     * OptiFine's fog type, which this module now stands for (its Fog and Fog Start are out of the video settings): 3 (off)
+     * with No fog at all, else 2 (fancy, the fog this module moves). Once, OptiFine's own Off becomes No fog at all here.
+     */
+    public int optiFineFog(int current) {
+        if (!fromOptiFine.on()) {
+            fromOptiFine.set(1);
+            if (current == 3) {
+                none.set(1);
+                setEnabled(true);
+            }
+        }
+        return enabled() && none.on() ? 3 : 2;
     }
 
     private boolean plain() {
