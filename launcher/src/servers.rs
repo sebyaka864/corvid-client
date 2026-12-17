@@ -25,6 +25,16 @@ pub struct Status {
     pub online: i64,
     pub max: i64,
     pub ping_ms: u128,
+    /// The server's 64x64 icon, a PNG, when it has one.
+    pub icon: Option<std::sync::Arc<Vec<u8>>>,
+}
+
+/// The PNG in a status answer's "data:image/png;base64,..." favicon.
+fn favicon(status: &Value) -> Option<std::sync::Arc<Vec<u8>>> {
+    use base64::Engine;
+    let data = status["favicon"].as_str()?.strip_prefix("data:image/png;base64,")?;
+    let clean: String = data.chars().filter(|c| !c.is_whitespace()).collect();
+    base64::engine::general_purpose::STANDARD.decode(clean).ok().map(std::sync::Arc::new)
 }
 
 /// Host and port of an address; 25565 when it has none.
@@ -99,5 +109,16 @@ pub fn ping(address: &str) -> Result<Status> {
         online: status["players"]["online"].as_i64().unwrap_or(0),
         max: status["players"]["max"].as_i64().unwrap_or(0),
         ping_ms,
+        icon: favicon(&status),
     })
+}
+
+#[cfg(test)]
+mod favicon_tests {
+    #[test]
+    fn png_out_of_a_favicon() {
+        let status = serde_json::json!({ "favicon": "data:image/png;base64,iVBO\nRw==" });
+        assert_eq!(super::favicon(&status).unwrap().as_slice(), &[0x89, 0x50, 0x4E, 0x47][..]);
+        assert!(super::favicon(&serde_json::json!({})).is_none());
+    }
 }

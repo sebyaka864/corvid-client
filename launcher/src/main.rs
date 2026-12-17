@@ -325,6 +325,8 @@ struct App {
     said: (String, std::time::Instant),
     /// Skin faces of Microsoft accounts by UUID; None while being fetched or when there is none.
     faces: Arc<Mutex<std::collections::HashMap<String, Option<egui::TextureHandle>>>>,
+    /// Server icons by address, made from the ping's PNG once.
+    icons: HashMap<String, Option<egui::TextureHandle>>,
     /// A test of the Discord presence, shown for a few seconds.
     presence_test: Option<String>,
 }
@@ -505,7 +507,11 @@ impl App {
         visuals.widgets.active.expansion = 0.5;
         ctx.set_visuals(visuals);
         let installed = (install::client_installed(&home), home.installed_version());
-        let status = Arc::new(Mutex::new(Status { installed, played: launch::played(&home), ..Default::default() }));
+        let mut settings = settings;
+        let updated = !settings.seen_launcher.is_empty() && settings.seen_launcher != selfupdate::VERSION;
+        settings.seen_launcher = selfupdate::VERSION.to_string();
+        let text = if updated { format!("✔ Launcher {}", selfupdate::VERSION) } else { String::new() };
+        let status = Arc::new(Mutex::new(Status { installed, played: launch::played(&home), text, ..Default::default() }));
         selfupdate::cleanup();
         let (news, repaint) = (status.clone(), ctx.clone());
         std::thread::spawn(move || {
@@ -545,7 +551,7 @@ impl App {
             query: String::new(), sort: Sort::Popularity, category: None, all_categories: false,
             server_name: String::new(), server_address: String::new(), reset_armed: false,
             wordmark: themed_texture(ctx, "wordmark", WORDMARK, &settings.theme), icon: themed_texture(ctx, "icon", ICON, &settings.theme),
-            art: themed_texture(ctx, "art", ART, &settings.theme), theme_changed: None, shown: (page, SettingsTab::Game, std::time::Instant::now()), said: (String::new(), std::time::Instant::now()), faces: Default::default(), presence_test: None, home, settings,
+            art: themed_texture(ctx, "art", ART, &settings.theme), theme_changed: None, shown: (page, SettingsTab::Game, std::time::Instant::now()), said: (String::new(), std::time::Instant::now()), faces: Default::default(), icons: HashMap::new(), presence_test: None, home, settings,
         };
         app.settings.open_settings = false;
         app.ping_all(ctx);
@@ -1083,6 +1089,7 @@ impl App {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui.small_button("⟳").on_hover_text(tr("refresh")).clicked() {
                         self.status.lock().unwrap().pings.clear();
+                        self.icons.clear();
                         self.pinged = std::time::Instant::now();
                         self.ping_all(ctx);
                     }
@@ -1104,6 +1111,28 @@ impl App {
                     .stroke(egui::Stroke::new(1.0, accent().gamma_multiply(0.5 * hover))).corner_radius(8.0).inner_margin(10.0).show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     ui.horizontal(|ui| {
+                        let icon = match pings.get(&server.address) {
+                            Some(Ok(p)) => self.icons.entry(server.address.clone()).or_insert_with(|| p.icon.as_ref().and_then(|png| {
+                                let i = image::load_from_memory_with_format(png, image::ImageFormat::Png).ok()?.to_rgba8();
+                                Some(ui.ctx().load_texture(format!("server {}", server.address),
+                                    egui::ColorImage::from_rgba_unmultiplied([i.width() as usize, i.height() as usize], i.as_raw()),
+                                    egui::TextureOptions::LINEAR))
+                            })).clone(),
+                            _ => None,
+                        };
+                        let (square, _) = ui.allocate_exact_size(egui::vec2(34.0, 34.0), egui::Sense::hover());
+                        match icon {
+                            Some(icon) => {
+                                ui.painter().image(icon.id(), square, egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
+                                    egui::Color32::WHITE);
+                            }
+                            None => {
+                                ui.painter().rect_filled(square, 6.0, CARD);
+                                let letter = server.name.chars().next().map(|c| c.to_uppercase().to_string()).unwrap_or_default();
+                                ui.painter().text(square.center(), egui::Align2::CENTER_CENTER, letter, egui::FontId::proportional(16.0),
+                                    egui::Color32::from_gray(170));
+                            }
+                        }
                         ui.vertical(|ui| {
                             ui.label(egui::RichText::new(&server.name).strong().color(egui::Color32::WHITE));
                             let line = match pings.get(&server.address) {
@@ -2097,6 +2126,9 @@ impl eframe::App for App {
         if self.settings.setup_done {
             let keys = [egui::Key::Num1, egui::Key::Num2, egui::Key::Num3, egui::Key::Num4, egui::Key::Num5, egui::Key::Num6,
                 egui::Key::Num7, egui::Key::Num8];
+            if ctx.memory(|m| m.focused().is_none()) && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
+                self.page = Page::Home;
+            }
             for ((page, _, _), key) in PAGES.into_iter().zip(keys) {
                 if ctx.input_mut(|i| i.consume_key(egui::Modifiers::CTRL, key)) {
                     self.page = page;

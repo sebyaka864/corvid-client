@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.81
+
+### Launcher
+- Servers show their own icon, from the ping (a letter for servers without one).
+- After an update the launcher says so in a toast ("✔ Launcher 0.11.81").
+- Esc goes back to Home.
+
 ## 0.11.80
 
 ### Launcher
