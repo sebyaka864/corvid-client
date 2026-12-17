@@ -573,7 +573,12 @@ impl App {
                 let version = release.version.clone();
                 match auto_update.then(|| selfupdate::stage(&net::agent(), &release)) {
                     Some(Ok(_)) => updates.lock().unwrap().launcher_staged = Some(version),
-                    _ => updates.lock().unwrap().launcher_update = Some(release),
+                    Some(Err(e)) => {
+                        let mut s = updates.lock().unwrap();
+                        s.text = format!("Launcher {version}: {e:#}");
+                        s.launcher_update = Some(release);
+                    }
+                    None => updates.lock().unwrap().launcher_update = Some(release),
                 }
                 repaint.request_repaint();
                 break;
@@ -970,12 +975,19 @@ impl App {
         }
         // Once one is in place, the running launcher is the file aside: another update now could not move it again.
         let update = self.status.lock().unwrap().launcher_update.clone().filter(|_| staged.is_none());
-        if let Some(release) = update {
+        if staged.is_none() && selfupdate::updating() {
+            card(ui, |ui| {
+                ui.add(egui::ProgressBar::new(selfupdate::progress()).fill(accent())
+                    .text(egui::RichText::new(format!("{} {:.0}%", tr("launcher_downloading"), selfupdate::progress() * 100.0)).color(on_accent())));
+            });
+            ui.add_space(8.0);
+            ctx.request_repaint_after(Duration::from_millis(100));
+        } else if let Some(release) = update {
             card(ui, |ui| {
                 ui.horizontal(|ui| {
                     ui.colored_label(accent(), format!("Launcher {} ({})", release.version, selfupdate::VERSION))
                         .on_hover_text(&release.notes);
-                    if ui.add_enabled(!busy && !selfupdate::updating(), egui::Button::new(tr("update_now"))).clicked() {
+                    if ui.add_enabled(!busy, egui::Button::new(tr("update_now"))).clicked() {
                         self.update_launcher(ctx, release);
                     }
                 });

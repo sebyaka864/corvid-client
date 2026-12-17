@@ -2,7 +2,7 @@
 //! itself, swaps the two (Windows lets a running program be renamed, not overwritten) and starts the new one.
 
 use std::fs;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::OnceLock;
 
 use anyhow::{Context, Result};
@@ -18,6 +18,10 @@ const OLD: &str = "corvid-launcher.old.exe";
 static UPDATING: AtomicBool = AtomicBool::new(false);
 /// The new launcher once it is in place; the running one is then the file aside and must not be moved again.
 static STAGED: OnceLock<std::path::PathBuf> = OnceLock::new();
+static DONE: AtomicU64 = AtomicU64::new(0);
+static TOTAL: AtomicU64 = AtomicU64::new(0);
+/// GitHub gives one connection about 150 KB/s: the file comes in this many pieces at once.
+const PIECES: u64 = 8;
 
 /// The newest launcher, if it is newer than this one.
 pub fn check(agent: &ureq::Agent) -> Result<Option<Release>> {
@@ -53,6 +57,70 @@ pub fn updating() -> bool {
     UPDATING.load(Ordering::SeqCst)
 }
 
+/// How much of the update is downloaded, 0 to 1.
+pub fn progress() -> f32 {
+    let total = TOTAL.load(Ordering::Relaxed);
+    if total == 0 { 0.0 } else { DONE.load(Ordering::Relaxed) as f32 / total as f32 }
+}
+
+/// The release's file in pieces downloaded side by side; one plain download when the size is unknown or a piece fails.
+fn fetch(agent: &ureq::Agent, release: &Release, dest: &std::path::Path) -> Result<()> {
+    DONE.store(0, Ordering::Relaxed);
+    let Some(size) = release.size.filter(|s| *s > PIECES) else {
+        return net::download(agent, &Job::new(release.url.clone(), dest.to_path_buf(), None));
+    };
+    TOTAL.store(size, Ordering::Relaxed);
+    let step = size.div_ceil(PIECES);
+    let pieces: Vec<Result<Vec<u8>>> = std::thread::scope(|scope| {
+        let handles: Vec<_> = (0..PIECES).map(|i| {
+            let (from, to) = (i * step, ((i + 1) * step).min(size) - 1);
+            scope.spawn(move || -> Result<Vec<u8>> {
+                let response = agent.get(&release.url).header("Range", format!("bytes={from}-{to}")).call()?;
+                anyhow::ensure!(response.status().as_u16() == 206, "HTTP {} for a piece", response.status().as_u16());
+                let mut reader = response.into_body().into_reader();
+                let mut piece = Vec::with_capacity((to - from + 1) as usize);
+                let mut buffer = [0u8; 1 << 15];
+                loop {
+                    let n = std::io::Read::read(&mut reader, &mut buffer)?;
+                    if n == 0 {
+                        break;
+                    }
+                    piece.extend_from_slice(&buffer[..n]);
+                    DONE.fetch_add(n as u64, Ordering::Relaxed);
+                }
+                anyhow::ensure!(piece.len() as u64 == to - from + 1, "a piece is {} bytes short", to - from + 1 - piece.len() as u64);
+                Ok(piece)
+            })
+        }).collect();
+        handles.into_iter().map(|h| h.join().unwrap_or_else(|_| Err(anyhow::anyhow!("a piece failed")))).collect()
+    });
+    match pieces.into_iter().collect::<Result<Vec<_>>>() {
+        Ok(pieces) => fs::write(dest, pieces.concat()).context("writing the new launcher"),
+        Err(_) => {
+            TOTAL.store(0, Ordering::Relaxed);
+            net::download(agent, &Job::new(release.url.clone(), dest.to_path_buf(), None))
+        }
+    }
+}
+
+/// Only one launcher updates the file at a time, also across launchers open together; Windows frees the lock when the
+/// holder ends, even by a crash.
+fn lock(exe: &std::path::Path) -> Result<fs::File> {
+    use std::os::windows::fs::OpenOptionsExt;
+    fs::OpenOptions::new().write(true).create(true).truncate(false).share_mode(0)
+        .open(exe.with_file_name("corvid-launcher.update.lock")).context("another Corvid launcher is updating")
+}
+
+/// The name for the running launcher moved aside: the usual one, or a free one when a launcher still open runs from it.
+fn aside(exe: &std::path::Path) -> std::path::PathBuf {
+    let old = exe.with_file_name(OLD);
+    if fs::remove_file(&old).is_ok() || !old.exists() {
+        return old;
+    }
+    (1..).map(|i| exe.with_file_name(format!("corvid-launcher.old{i}.exe")))
+        .find(|p| fs::remove_file(p).is_ok() || !p.exists()).unwrap()
+}
+
 /// Starts the launcher put in place by an update; this one should close right after.
 pub fn restart() -> Result<()> {
     let exe = STAGED.get().context("no new launcher in place")?;
@@ -62,15 +130,15 @@ pub fn restart() -> Result<()> {
 
 fn swap_in(agent: &ureq::Agent, release: &Release) -> Result<std::path::PathBuf> {
     let exe = std::env::current_exe().context("where the launcher is")?;
+    let _lock = lock(&exe)?;
     let new = exe.with_file_name(NEW);
-    let old = exe.with_file_name(OLD);
     let _ = fs::remove_file(&new);
-    net::download(agent, &Job::new(release.url.clone(), new.clone(), None))?;
+    fetch(agent, release, &new)?;
     if let Err(e) = verify(&new, release) {
         let _ = fs::remove_file(&new);
         return Err(e);
     }
-    let _ = fs::remove_file(&old);
+    let old = aside(&exe);
     fs::rename(&exe, &old).context("moving the running launcher aside")?;
     if let Err(e) = fs::rename(&new, &exe) {
         let _ = fs::rename(&old, &exe);
@@ -84,6 +152,9 @@ pub fn cleanup() {
     if let Ok(exe) = std::env::current_exe() {
         let _ = fs::remove_file(exe.with_file_name(OLD));
         let _ = fs::remove_file(exe.with_file_name(NEW));
+        for i in 1..10 {
+            let _ = fs::remove_file(exe.with_file_name(format!("corvid-launcher.old{i}.exe")));
+        }
     }
 }
 
@@ -119,5 +190,19 @@ mod tests {
         release.sha256 = Some(real);
         assert!(super::verify(&file, &release).is_ok());
         let _ = std::fs::remove_file(&file);
+    }
+
+    #[test]
+    #[ignore = "network"]
+    fn pieces_make_the_release_file() {
+        let agent = crate::net::agent();
+        let release = crate::install::latest(&agent, crate::install::CLIENT_REPO, |n| n == super::EXE).unwrap();
+        let dest = std::env::temp_dir().join("corvid-pieces-test.exe");
+        let started = std::time::Instant::now();
+        super::fetch(&agent, &release, &dest).unwrap();
+        assert!(super::TOTAL.load(std::sync::atomic::Ordering::Relaxed) > 0, "fell back to one download");
+        super::verify(&dest, &release).unwrap();
+        eprintln!("{} bytes in {:?}", release.size.unwrap(), started.elapsed());
+        let _ = std::fs::remove_file(dest);
     }
 }

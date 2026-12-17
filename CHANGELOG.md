@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.83
+
+### Launcher
+- Fixed: the launcher did not update while another launcher window was still open from the previous update (it held the old file), and said nothing.
+- Updates download in 8 pieces at once (about 14 s instead of 85 s) with a progress bar on Home; the Update button is no longer greyed out after Refresh.
+- Two launchers open together no longer download the update over each other; update errors are shown.
+
 ## 0.11.82
 
 ### Launcher
