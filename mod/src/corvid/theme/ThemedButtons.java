@@ -28,6 +28,7 @@ public final class ThemedButtons {
     /** Buttons drawn in the theme so far; the self test checks the hook works. */
     public static int drawn;
     private static final String FORGE_SLIDER = "net.minecraftforge.fml.client.config.GuiSlider";
+    private static final String SHADER_SLIDER = "net.optifine.shaders.gui.GuiSliderShaderOption";
 
     private ThemedButtons() {
     }
@@ -39,8 +40,9 @@ public final class ThemedButtons {
         }
         Class<?> type = button.getClass();
         boolean language = type == GuiButtonLanguage.class;
-        boolean slider = type == GuiOptionSlider.class || type == GuiSlider.class || type.getName().equals(SOUND_SLIDER)
-                || type.getName().equals(FORGE_SLIDER);
+        // OptiFine's video settings sliders are GuiOptionSlider's subclass: drawn as plain buttons, they never got dragged.
+        boolean slider = GuiOptionSlider.class.isAssignableFrom(type) || type == GuiSlider.class || type.getName().equals(SOUND_SLIDER)
+                || type.getName().equals(FORGE_SLIDER) || type.getName().equals(SHADER_SLIDER);
         try {
             if (!Modules.theme.styleButtons()) {
                 return 0;
@@ -163,7 +165,7 @@ public final class ThemedButtons {
         Field value = VALUES.get(button.getClass());
         if (value == null) {
             Class<?> type = button.getClass();
-            String[] names = type == GuiOptionSlider.class || type.getName().equals(FORGE_SLIDER)
+            String[] names = GuiOptionSlider.class.isAssignableFrom(type) || type.getName().equals(FORGE_SLIDER) || type.getName().equals(SHADER_SLIDER)
                     ? new String[] {"field_146134_p", "sliderValue"}
                     : type == GuiSlider.class ? new String[] {"field_175227_p", "sliderPosition"}
                     : new String[] {"field_146156_o", "volume"};
@@ -187,13 +189,15 @@ public final class ThemedButtons {
     }
 
     private static Field field(Class<?> type, String[] names) throws NoSuchFieldException {
-        for (String name : names) {
-            try {
-                Field f = type.getDeclaredField(name);
-                f.setAccessible(true);
-                return f;
-            } catch (NoSuchFieldException e) {
-                continue;
+        for (Class<?> c = type; c != null; c = c.getSuperclass()) {
+            for (String name : names) {
+                try {
+                    Field f = c.getDeclaredField(name);
+                    f.setAccessible(true);
+                    return f;
+                } catch (NoSuchFieldException e) {
+                    continue;
+                }
             }
         }
         throw new NoSuchFieldException(type.getName() + "." + names[1]);

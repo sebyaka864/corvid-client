@@ -51,6 +51,7 @@ in `config/corvid.json`. The keys are under **Corvid** in Controls.
 | Zoom | Hold C; scroll to zoom further; smooth camera and animation. Off by default with OptiFine, which has its own | yes |
 | Static FOV | Speed effects and sprinting no longer change the field of view (the bow's zoom stays, if you want) | |
 | Fullbright | Full brightness. options.txt keeps your slider value | |
+| Dynamic Lights | OptiFine's Dynamic Lights (fast, or fancy): held and dropped light sources light up the blocks around them | |
 | Custom Crosshair | Length, gap, thickness, colour, centre dot, outline | |
 | Block Outline | Colour, opacity, width, fill of the selected block's outline | |
 | Clean Screen | Hides fire on screen and the pumpkin overlay; optionally the underwater, portal/nausea overlays and the boss bar | |

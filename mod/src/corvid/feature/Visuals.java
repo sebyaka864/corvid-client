@@ -80,7 +80,10 @@ public final class Visuals extends Module {
         {"SMOOTH_FPS", "ofSmoothFps", "ofSmoothFps", "false"}, {"PROFILER", "ofProfiler", "ofProfiler", "false"},
         {"SHOW_GL_ERRORS", "ofShowGlErrors", "ofShowGlErrors", "false"}, {"SHOW_FPS", "ofShowFps", "ofShowFps", "false"},
         {"LAGOMETER", "ofLagometer", "ofLagometer", "false"}, {"CHUNK_UPDATES_DYNAMIC", "ofChunkUpdatesDynamic", "ofChunkUpdatesDynamic", "true"},
-        {"SMOOTH_WORLD", "ofSmoothWorld", "ofSmoothWorld", "false"}, {"LAZY_CHUNK_LOADING", "ofLazyChunkLoading", "ofLazyChunkLoading", "true"}};
+        {"SMOOTH_WORLD", "ofSmoothWorld", "ofSmoothWorld", "false"}, {"LAZY_CHUNK_LOADING", "ofLazyChunkLoading", "ofLazyChunkLoading", "true"},
+        {"DYNAMIC_FOV", "ofDynamicFov", "ofDynamicFov", "true"}};
+    /** Taken out of the video settings too: Dynamic Lights is a module, Weather (singleplayer only) moves to Details. */
+    private static final String[] MOVED = {"DYNAMIC_LIGHTS", "WEATHER"};
     private int presetTicks;
     /** Options the game would not switch to the kept value: left alone from then on, not switched every second. */
     private final java.util.Set<String> presetRefused = new java.util.HashSet<String>();
@@ -125,20 +128,117 @@ public final class Visuals extends Module {
                 continue;
             }
         }
+        cycleTo(gs, "DYNAMIC_LIGHTS", "ofDynamicLights", Modules.dynamicLights.optiFineValue(), changed);
         if (!changed.isEmpty()) {
             gs.saveOptions();
         }
         return changed;
     }
 
-    /** Whether this option (GameSettings.Options name) is one Corvid keeps. */
+    /** An option with several values: switched on until it shows the one wanted (OptiFine has no setter for it). */
+    private void cycleTo(net.minecraft.client.settings.GameSettings gs, String option, String fieldName, int want, java.util.List<String> changed) {
+        if (presetRefused.contains(option)) {
+            return;
+        }
+        try {
+            java.lang.reflect.Field field = gs.getClass().getDeclaredField(fieldName);
+            field.setAccessible(true);
+            if (field.getInt(gs) == want) {
+                return;
+            }
+            net.minecraft.client.settings.GameSettings.Options o = option(option);
+            if (o == null) {
+                return;
+            }
+            for (int i = 0; i < 4 && field.getInt(gs) != want; i++) {
+                gs.setOptionValue(o, 1);
+            }
+            if (field.getInt(gs) != want) {
+                presetRefused.add(option);
+            }
+            changed.add(option + " " + field.getInt(gs));
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            presetRefused.add(option);
+        }
+    }
+
+    private static net.minecraft.client.settings.GameSettings.Options option(String name) {
+        for (net.minecraft.client.settings.GameSettings.Options o : net.minecraft.client.settings.GameSettings.Options.values()) {
+            if (o.name().equals(name)) {
+                return o;
+            }
+        }
+        return null;
+    }
+
+    /** Whether this option (GameSettings.Options name) is one Corvid keeps or shows elsewhere. */
     public static boolean kept(String name) {
         for (String[] option : PRESET) {
             if (option[0].equals(name)) {
                 return true;
             }
         }
-        return false;
+        return java.util.Arrays.asList(MOVED).contains(name);
+    }
+
+    /** InitGuiEvent: the kept options leave the video settings pages; Weather joins Details, beside Rain & Snow. */
+    public static void arrange(net.minecraft.client.gui.GuiScreen gui, java.util.List<net.minecraft.client.gui.GuiButton> buttons) {
+        hidePreset(buttons);
+        if (gui.getClass().getName().equals("net.optifine.gui.GuiDetailSettingsOF")) {
+            addOption(buttons, "WEATHER");
+        }
+    }
+
+    /**
+     * Puts the option's button after the page's last option, made like the page's own option buttons (OptiFine finds the
+     * option from the button's id); buttons below that place (Done) move down a row.
+     */
+    private static void addOption(java.util.List<net.minecraft.client.gui.GuiButton> buttons, String name) {
+        net.minecraft.client.settings.GameSettings.Options o = option(name);
+        java.util.List<net.minecraft.client.gui.GuiButton> options = new java.util.ArrayList<net.minecraft.client.gui.GuiButton>();
+        net.minecraft.client.gui.GuiOptionButton model = null;
+        for (net.minecraft.client.gui.GuiButton b : buttons) {
+            if (b instanceof net.minecraft.client.gui.GuiOptionSlider
+                    || b instanceof net.minecraft.client.gui.GuiOptionButton && ((net.minecraft.client.gui.GuiOptionButton) b).returnEnumOptions() != null) {
+                options.add(b);
+                if (model == null && b instanceof net.minecraft.client.gui.GuiOptionButton) {
+                    model = (net.minecraft.client.gui.GuiOptionButton) b;
+                }
+            }
+        }
+        if (o == null || model == null || options.size() < 2) {
+            return;
+        }
+        int left = options.get(0).xPosition, right = left, step = 21;
+        for (net.minecraft.client.gui.GuiButton b : options) {
+            if (b.xPosition != left) {
+                right = b.xPosition;
+                break;
+            }
+        }
+        for (net.minecraft.client.gui.GuiButton b : options) {
+            if (b.yPosition != options.get(0).yPosition) {
+                step = b.yPosition - options.get(0).yPosition;
+                break;
+            }
+        }
+        net.minecraft.client.gui.GuiButton last = options.get(options.size() - 1);
+        boolean nextRow = last.xPosition != left;
+        int x = nextRow ? left : right, y = nextRow ? last.yPosition + step : last.yPosition;
+        String text = net.minecraft.client.Minecraft.getMinecraft().gameSettings.getKeyBinding(o);
+        net.minecraft.client.gui.GuiButton added;
+        try {
+            added = model.getClass().getConstructor(int.class, int.class, int.class, net.minecraft.client.settings.GameSettings.Options.class, String.class)
+                    .newInstance(o.returnEnumOrdinal(), x, y, o, text);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            added = new net.minecraft.client.gui.GuiOptionButton(o.returnEnumOrdinal(), x, y, o, text);
+        }
+        for (net.minecraft.client.gui.GuiButton b : buttons) {
+            if (nextRow && !options.contains(b) && b.yPosition + 20 > y) {
+                b.yPosition += step;
+            }
+        }
+        buttons.add(added);
     }
 
     /**

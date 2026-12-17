@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.11.65
+
+### Fixes
+- OptiFine's video settings sliders (render distance, max framerate, brightness...) can be dragged again: the themed buttons only knew Minecraft's own slider class, so OptiFine's (and the shader options' sliders) were drawn as plain buttons that never followed the mouse.
+
+### Video settings
+- Dynamic FOV is always on and out of the video settings: Static FOV is the module that keeps the field of view still.
+- Dynamic Lights is a module now (Visual; off by default, Fast or Fancy) instead of a video setting.
+- Weather (singleplayer only) moved from Other to Details, beside Rain & Snow.
+
 ## 0.11.64
 
 ### Launcher

@@ -279,6 +279,18 @@ final class SelfTest {
     }
     private Object profile;
 
+    /** An OptiFine int or boolean option field (booleans as 0 or 1), -1 without it. */
+    private static int optiFineInt(String name) {
+        try {
+            java.lang.reflect.Field f = net.minecraft.client.settings.GameSettings.class.getDeclaredField(name);
+            f.setAccessible(true);
+            Object v = f.get(Minecraft.getMinecraft().gameSettings);
+            return v instanceof Boolean ? ((Boolean) v ? 1 : 0) : ((Number) v).intValue();
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return -1;
+        }
+    }
+
     /** The video settings screen and, with OptiFine, its pages. */
     private static java.util.List<net.minecraft.client.gui.GuiScreen> videoPages(net.minecraft.client.gui.GuiScreen video) {
         java.util.List<net.minecraft.client.gui.GuiScreen> pages = new java.util.ArrayList<net.minecraft.client.gui.GuiScreen>();
@@ -1024,9 +1036,12 @@ final class SelfTest {
                     video.setWorldAndResolution(mc, 427, 240);
                     StringBuilder left = new StringBuilder();
                     int shown = 0, pageCount = 0, overlaps = 0;
+                    boolean weatherInDetails = false, dragged = false;
+                    net.minecraft.client.gui.GuiOptionSlider slider = null;
                     for (net.minecraft.client.gui.GuiScreen page : videoPages(video)) {
                         page.setWorldAndResolution(mc, 427, 240);
                         pageCount++;
+                        boolean details = page.getClass().getName().endsWith("GuiDetailSettingsOF");
                         java.util.Set<Long> places = new java.util.HashSet<Long>();
                         for (net.minecraft.client.gui.GuiButton b : screenButtons(page)) {
                             if (b.visible && !places.add(((long) b.xPosition << 32) | (b.yPosition & 0xFFFFFFFFL))) {
@@ -1035,12 +1050,38 @@ final class SelfTest {
                             if (b instanceof net.minecraft.client.gui.GuiOptionButton && ((net.minecraft.client.gui.GuiOptionButton) b).returnEnumOptions() != null) {
                                 shown++;
                                 String n = ((net.minecraft.client.gui.GuiOptionButton) b).returnEnumOptions().name();
-                                if (corvid.feature.Visuals.kept(n)) {
+                                if (details && n.equals("WEATHER")) {
+                                    weatherInDetails = true;
+                                } else if (corvid.feature.Visuals.kept(n)) {
                                     left.append(n).append(' ');
                                 }
                             }
+                            if (slider == null && b instanceof net.minecraft.client.gui.GuiOptionSlider && b.getClass() != net.minecraft.client.gui.GuiOptionSlider.class
+                                    && b.displayString.startsWith(net.minecraft.client.resources.I18n.format("options.renderDistance"))) {
+                                slider = (net.minecraft.client.gui.GuiOptionSlider) b;
+                            }
                         }
                     }
+                    // An OptiFine slider pressed near its left end, then drawn with the mouse near its right end: it follows.
+                    if (slider != null) {
+                        float distance = mc.gameSettings.renderDistanceChunks;
+                        slider.mousePressed(mc, slider.xPosition + 10, slider.yPosition + 5);
+                        float pressed = mc.gameSettings.renderDistanceChunks;
+                        slider.drawButton(mc, slider.xPosition + 140, slider.yPosition + 5);
+                        dragged = mc.gameSettings.renderDistanceChunks != pressed;
+                        slider.mouseReleased(slider.xPosition + 140, slider.yPosition + 5);
+                        mc.gameSettings.renderDistanceChunks = (int) distance;
+                    }
+                    Modules.dynamicLights.setEnabled(true);
+                    Modules.visuals.applyPreset();
+                    int lightsOn = optiFineInt("ofDynamicLights");
+                    Modules.dynamicLights.setEnabled(false);
+                    Modules.visuals.applyPreset();
+                    int lightsOff = optiFineInt("ofDynamicLights");
+                    boolean fov = optiFineInt("ofDynamicFov") == 1;
+                    result("video-pages", weatherInDetails && dragged && lightsOn == 1 && lightsOff == 3 && fov, "Weather in Details: " + weatherInDetails
+                            + "; an OptiFine slider (" + (slider == null ? "none" : slider.getClass().getSimpleName()) + ") follows the mouse while held: " + dragged
+                            + "; Dynamic Lights module on " + lightsOn + ", off " + lightsOff + " (1 fast, 3 off); Dynamic FOV kept on: " + fov);
                     result("preset-kept", switchedOff && kept && shown > 0 && overlaps == 0 && left.length() == 0, "VBOs switched off by hand: back on within a second " + kept
                             + "; " + pageCount + " video settings pages with " + shown + " option buttons, the kept ones still there: [" + left.toString().trim() + "], buttons on top of each other: " + overlaps);
                 }

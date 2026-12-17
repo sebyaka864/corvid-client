@@ -21,7 +21,7 @@ final class Icons {
             "mentions", "name_tag", "timestamps", "clock", "chattoggle", "iron_door", "cleanscreen", "glass_pane",
             "compactchat", "book", "crosshair", "arrow", "damagetint", "fermented_spider_eye", 
             "discord", "noteblock", "durability", "anvil", "durabilitywarn", "iron_pickaxe", "fog", "web",
-            "foodtooltip", "bread", "friends", "cake", "fullbright", "glowstone", "hdfont", "sign",
+            "foodtooltip", "bread", "friends", "cake", "fullbright", "glowstone", "dynamiclights", "torch", "hdfont", "sign",
             "particles", "blaze_powder", "hitsounds", "jukebox", 
             "menublur", "ice", "motionblur", "sugar", "nickhider", "name_tag",
             "oldanimations", "golden_sword", "ownnametag", "armor_stand", "reconnect", "ender_pearl",

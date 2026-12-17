@@ -823,7 +823,7 @@ dependencies = [
 
 [[package]]
 name = "corvid-launcher"
-version = "0.11.64"
+version = "0.11.65"
 dependencies = [
  "anyhow",
  "aws-lc-rs",

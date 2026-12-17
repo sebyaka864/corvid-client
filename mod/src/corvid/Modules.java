@@ -40,6 +40,7 @@ import corvid.feature.NickHider;
 import corvid.feature.ScreenshotClipboard;
 import corvid.feature.ShareCoordinates;
 import corvid.feature.StaticFov;
+import corvid.feature.DynamicLights;
 import corvid.feature.TimeChanger;
 import corvid.feature.TntTimer;
 import corvid.feature.ToggleSprint;
@@ -89,6 +90,7 @@ public final class Modules {
     public static final CompactChat compactChat = new CompactChat();
     public static final StopwatchHud stopwatch = new StopwatchHud();
     public static final StaticFov staticFov = new StaticFov();
+    public static final DynamicLights dynamicLights = new DynamicLights();
     public static final CleanScreen cleanScreen = new CleanScreen();
     public static final ChatMentions mentions = new ChatMentions();
     public static final MenuBlur menuBlur = new MenuBlur();
@@ -148,7 +150,7 @@ public final class Modules {
             chunkBorders, shinyPots, glintColour, itemSize, killEffects, pickups, nametags, new corvid.hud.MouseStrokesHud(), friendInvites, hitSounds, fog, ownNametag,
             soundFilter, friends, reconnect, new DurabilityWarning(), foodTooltip, scoreboard, tabList, corvidUsers, bossBar,
             cape,
-            toggleSprint, oldAnimations, hdFont, zoom, staticFov, crosshair, outline, particles, hitColor, hitboxes, itemPhysics, perspective, animations, debugMenu, theme, menuBlur, motionBlur, fullbright,
+            toggleSprint, oldAnimations, hdFont, zoom, staticFov, crosshair, outline, particles, hitColor, hitboxes, itemPhysics, perspective, animations, debugMenu, theme, menuBlur, motionBlur, fullbright, dynamicLights,
             cleanScreen, damageTint, tntTimer, time, chat,
             shareCoordinates, nickHider, waypoints, durability, clipboard, visuals, nineFix)));
 
@@ -162,7 +164,7 @@ public final class Modules {
         for (Module m : new Module[] {toggleSprint, zoom, staticFov, crosshair, outline, particles, hitColor, hitboxes, perspective}) {
             m.category = "PvP";
         }
-        for (Module m : new Module[] {theme, fullbright, cleanScreen, time}) {
+        for (Module m : new Module[] {theme, fullbright, dynamicLights, cleanScreen, time}) {
             m.category = "Visual";
         }
         for (Module m : new Module[] {nickHider}) {
