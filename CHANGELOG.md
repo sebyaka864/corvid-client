@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.73
+
+### Launcher
+- Animations: the sidebar's highlight slides to the page you pick and hovered pages light up; pages and settings tabs fade and slide in; the Launch button glows on hover. Settings → Animations off turns them all off.
+- Cleaner Home: the line under the logo is "Minecraft 1.8.9 · Corvid <version>" (the rest is on hover), only the newest release's notes are open in News (the others fold), and Copy is only on the Quick play page.
+- Lock aspect ratio is gone from the resolution settings.
+
 ## 0.11.72
 
 ### Launcher

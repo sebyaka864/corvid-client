@@ -147,7 +147,6 @@ pub struct Settings {
     pub height: u32,
     pub fullscreen: bool,
     pub maximized: bool,
-    pub lock_aspect: bool,
     /// Hide the launcher while the game runs (else it stays open).
     pub hide_on_launch: bool,
     pub quit_on_close: bool,
@@ -187,7 +186,6 @@ impl Default for Settings {
             height: 720,
             fullscreen: false,
             maximized: false,
-            lock_aspect: false,
             hide_on_launch: true,
             quit_on_close: false,
             show_on_close: true,
