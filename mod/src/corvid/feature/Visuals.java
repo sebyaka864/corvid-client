@@ -69,40 +69,28 @@ public final class Visuals extends Module {
     public final Setting culling = add(Setting.bool("culling", "Entity Culling", true));
     public final Setting fastTags = add(Setting.bool("fasttags", "Batched Name Tags", true));
     public final Setting biomeBlend = add(Setting.number("biomeblend", "Biome Blend (radius in blocks; 1 is Minecraft's own)", 2, 0, 7, 1));
-    public final Setting fpsPreset = add(Setting.bool("fpspreset", "Optimized Video Settings", true));
-    private Boolean presetWas;
-    private final java.util.Map<String, Boolean> beforePreset = new java.util.HashMap<String, Boolean>();
     /**
-     * Option (GameSettings.Options name), the field holding it and the value wanted: vanilla's VBO, then OptiFine's,
-     * skipped without it. Smooth FPS waits for the graphics card to finish every frame.
+     * Option (GameSettings.Options name), the field holding it and the value kept: vanilla's VBO, then OptiFine's, skipped
+     * without it. Smooth FPS waits for the graphics card to finish every frame. Not Fast Render: it turns post shaders off
+     * (menu blur, Motion Blur).
      */
     private static final String[][] PRESET = {{"USE_VBO", "field_178881_t", "useVbo", "true"}, {"RENDER_REGIONS", "ofRenderRegions", "ofRenderRegions", "true"},
         {"FAST_MATH", "ofFastMath", "ofFastMath", "true"}, {"SMART_ANIMATIONS", "ofSmartAnimations", "ofSmartAnimations", "true"},
         {"SMOOTH_FPS", "ofSmoothFps", "ofSmoothFps", "false"}};
     private int presetTicks;
 
-    /**
-     * Every tick: Optimized Video Settings switched off puts the earlier values back. While on, the preset is kept: once a
-     * second whatever was switched away from it (the video settings screen, another mod) is switched back.
-     */
+    /** Once a second: whatever was switched away from the kept video settings (an old options file, another mod) is switched back. */
     public void tickPreset() {
-        boolean on = fpsPreset.on();
-        if (presetWas != null && presetWas && !on) {
-            presetWas = false;
-            applyPreset(false);
-            return;
-        }
-        presetWas = on;
-        if (on && presetTicks++ % 20 == 0) {
-            applyPreset(true);
+        if (presetTicks++ % 20 == 0) {
+            applyPreset();
         }
     }
 
     /**
      * Switches each option through GameSettings.setOptionValue, as the video settings screen does, so the game reloads
-     * what each needs. Not Fast Render: it turns post shaders off (menu blur, Motion Blur). Returns what changed.
+     * what each needs. Returns what changed.
      */
-    public java.util.List<String> applyPreset(boolean on) {
+    public java.util.List<String> applyPreset() {
         java.util.List<String> changed = new java.util.ArrayList<String>();
         net.minecraft.client.settings.GameSettings gs = mc.gameSettings;
         for (String[] option : PRESET) {
@@ -114,12 +102,7 @@ public final class Visuals extends Module {
                     field = gs.getClass().getDeclaredField(option[2]);
                 }
                 field.setAccessible(true);
-                boolean now = field.getBoolean(gs);
-                if (on && !beforePreset.containsKey(option[0])) {
-                    beforePreset.put(option[0], now);
-                }
-                boolean want = on ? Boolean.parseBoolean(option[3]) : beforePreset.containsKey(option[0]) ? beforePreset.get(option[0]) : now;
-                if (want == now) {
+                if (field.getBoolean(gs) == Boolean.parseBoolean(option[3])) {
                     continue;
                 }
                 for (net.minecraft.client.settings.GameSettings.Options o : net.minecraft.client.settings.GameSettings.Options.values()) {
@@ -132,13 +115,46 @@ public final class Visuals extends Module {
                 continue;
             }
         }
-        if (!on) {
-            beforePreset.clear();
-        }
         if (!changed.isEmpty()) {
             gs.saveOptions();
         }
         return changed;
+    }
+
+    /**
+     * The video settings screens (vanilla's and OptiFine's pages): the kept options' buttons are taken out and the options
+     * after them move up into the free places, so the page has no holes. Returns how many were taken out.
+     */
+    public static int hidePreset(java.util.List<net.minecraft.client.gui.GuiButton> buttons) {
+        java.util.List<net.minecraft.client.gui.GuiButton> options = new java.util.ArrayList<net.minecraft.client.gui.GuiButton>();
+        java.util.List<net.minecraft.client.gui.GuiButton> kept = new java.util.ArrayList<net.minecraft.client.gui.GuiButton>();
+        for (net.minecraft.client.gui.GuiButton b : buttons) {
+            if (b instanceof net.minecraft.client.gui.GuiOptionSlider) {
+                options.add(b);
+            } else if (b instanceof net.minecraft.client.gui.GuiOptionButton && ((net.minecraft.client.gui.GuiOptionButton) b).returnEnumOptions() != null) {
+                options.add(b);
+                String name = ((net.minecraft.client.gui.GuiOptionButton) b).returnEnumOptions().name();
+                for (String[] option : PRESET) {
+                    if (option[0].equals(name)) {
+                        kept.add(b);
+                    }
+                }
+            }
+        }
+        if (kept.isEmpty()) {
+            return 0;
+        }
+        int[][] places = new int[options.size()][];
+        for (int i = 0; i < places.length; i++) {
+            places[i] = new int[] {options.get(i).xPosition, options.get(i).yPosition};
+        }
+        options.removeAll(kept);
+        buttons.removeAll(kept);
+        for (int i = 0; i < options.size(); i++) {
+            options.get(i).xPosition = places[i][0];
+            options.get(i).yPosition = places[i][1];
+        }
+        return kept.size();
     }
     private Boolean rawApplied;
     private java.lang.invoke.MethodHandle bobbing;

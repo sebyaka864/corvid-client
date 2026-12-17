@@ -279,6 +279,38 @@ final class SelfTest {
     }
     private Object profile;
 
+    /** The video settings screen and, with OptiFine, its pages. */
+    private static java.util.List<net.minecraft.client.gui.GuiScreen> videoPages(net.minecraft.client.gui.GuiScreen video) {
+        java.util.List<net.minecraft.client.gui.GuiScreen> pages = new java.util.ArrayList<net.minecraft.client.gui.GuiScreen>();
+        pages.add(video);
+        for (String name : new String[] {"GuiQualitySettingsOF", "GuiDetailSettingsOF", "GuiAnimationSettingsOF", "GuiPerformanceSettingsOF", "GuiOtherSettingsOF"}) {
+            try {
+                pages.add((net.minecraft.client.gui.GuiScreen) Class.forName("net.optifine.gui." + name)
+                        .getConstructor(net.minecraft.client.gui.GuiScreen.class, net.minecraft.client.settings.GameSettings.class)
+                        .newInstance(video, Minecraft.getMinecraft().gameSettings));
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                continue;
+            }
+        }
+        return pages;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static java.util.List<net.minecraft.client.gui.GuiButton> screenButtons(net.minecraft.client.gui.GuiScreen screen) {
+        try {
+            java.lang.reflect.Field f;
+            try {
+                f = net.minecraft.client.gui.GuiScreen.class.getDeclaredField("field_146292_n");
+            } catch (NoSuchFieldException e) {
+                f = net.minecraft.client.gui.GuiScreen.class.getDeclaredField("buttonList");
+            }
+            f.setAccessible(true);
+            return (java.util.List<net.minecraft.client.gui.GuiButton>) f.get(screen);
+        } catch (ReflectiveOperationException e) {
+            return java.util.Collections.emptyList();
+        }
+    }
+
     /** Each thrown egg and snowball on the client: where it is and whether Entity Culling leaves it out. */
     private void projectiles(String when) {
         StringBuilder sb = new StringBuilder();
@@ -966,7 +998,7 @@ final class SelfTest {
                     module.setEnabled(true);
                 }
                 Modules.motionBlur.setEnabled(false);
-                System.out.println("[corvid] preset: " + Modules.visuals.applyPreset(true));
+                System.out.println("[corvid] preset: " + Modules.visuals.applyPreset());
                 break;
             }
             case 380:
@@ -980,23 +1012,37 @@ final class SelfTest {
                 screenshot("corvid-preset.png");
                 break;
             case 460:
-                System.out.println("[corvid] preset off: " + Modules.visuals.applyPreset(false));
                 {
-                    boolean vbo = mc.gameSettings.useVbo;
-                    Modules.visuals.fpsPreset.set(1);
-                    Modules.visuals.applyPreset(true);
+                    Modules.visuals.applyPreset();
                     mc.gameSettings.setOptionValue(net.minecraft.client.settings.GameSettings.Options.USE_VBO, 1);
                     boolean switchedOff = !mc.gameSettings.useVbo;
                     for (int t = 0; t < 21; t++) {
                         Modules.visuals.tickPreset();
                     }
                     boolean kept = mc.gameSettings.useVbo;
-                    Modules.visuals.fpsPreset.set(0);
-                    Modules.visuals.tickPreset();
-                    boolean back = mc.gameSettings.useVbo == vbo;
-                    Modules.visuals.fpsPreset.set(1);
-                    result("preset-kept", switchedOff && kept && back, "VBOs switched off by hand: back on within a second " + kept
-                            + "; Optimized Video Settings off puts the earlier value back: " + back);
+                    net.minecraft.client.gui.GuiScreen video = new net.minecraft.client.gui.GuiVideoSettings(null, mc.gameSettings);
+                    video.setWorldAndResolution(mc, 427, 240);
+                    StringBuilder left = new StringBuilder();
+                    int shown = 0, pageCount = 0, overlaps = 0;
+                    for (net.minecraft.client.gui.GuiScreen page : videoPages(video)) {
+                        page.setWorldAndResolution(mc, 427, 240);
+                        pageCount++;
+                        java.util.Set<Long> places = new java.util.HashSet<Long>();
+                        for (net.minecraft.client.gui.GuiButton b : screenButtons(page)) {
+                            if (b.visible && !places.add(((long) b.xPosition << 32) | (b.yPosition & 0xFFFFFFFFL))) {
+                                overlaps++;
+                            }
+                            if (b instanceof net.minecraft.client.gui.GuiOptionButton && ((net.minecraft.client.gui.GuiOptionButton) b).returnEnumOptions() != null) {
+                                shown++;
+                                String n = ((net.minecraft.client.gui.GuiOptionButton) b).returnEnumOptions().name();
+                                if (n.equals("USE_VBO") || n.equals("RENDER_REGIONS") || n.equals("FAST_MATH") || n.equals("SMART_ANIMATIONS") || n.equals("SMOOTH_FPS")) {
+                                    left.append(n).append(' ');
+                                }
+                            }
+                        }
+                    }
+                    result("preset-kept", switchedOff && kept && shown > 0 && overlaps == 0 && left.length() == 0, "VBOs switched off by hand: back on within a second " + kept
+                            + "; " + pageCount + " video settings pages with " + shown + " option buttons, the kept ones still there: [" + left.toString().trim() + "], buttons on top of each other: " + overlaps);
                 }
                 result("fps", fps[2] > 0 && Failures.count == 0, String.format("HUD drawn directly %.0f fps, letters batched %.0f,"
                         + " with GUI Pre Render %.0f, no HUD %.0f, every module on %.0f, every module off %.0f, optimized video"

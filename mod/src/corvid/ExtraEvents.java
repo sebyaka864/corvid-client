@@ -186,6 +186,7 @@ public final class ExtraEvents {
             }
         }
         corvid.theme.Menus.labels(event.buttonList);
+        corvid.feature.Visuals.hidePreset(event.buttonList);
         if (event.gui instanceof net.minecraft.client.gui.GuiMultiplayer) {
             corvid.theme.ServerSearch.init((net.minecraft.client.gui.GuiMultiplayer) event.gui);
         }

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.62
+
+### FPS
+- VBOs, and with OptiFine Render Regions, Fast Math and Smart Animations, are always on and Smooth FPS always off. The Optimized Video Settings option is gone, and these buttons are taken out of the video settings pages (the other options move up into their places). Whatever switches one of them back (an old options file, another mod) is undone within a second.
+
 ## 0.11.61
 
 ### FPS
