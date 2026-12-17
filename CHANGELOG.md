@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.77
+
+### Launcher
+- Settings tabs are words with a line under the chosen one that slides and stretches to the tab clicked.
+- Mods, Resource packs and Shaders list their files as rows that light up on hover, with ✕ to remove; names without .jar or .zip.
+- The drop area lights up in the theme colour and breathes while a file is dragged over the window.
+- The Launch button fills up with the progress while the game gets ready.
+
 ## 0.11.76
 
 ### Launcher

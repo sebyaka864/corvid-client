@@ -948,6 +948,15 @@ impl App {
                         let can = self.settings.account().is_some();
                         let enter = ctx.memory(|m| m.focused().is_none()) && ui.input(|i| i.key_pressed(egui::Key::Enter));
                         let play = ui.add_enabled(!busy && can, play).on_hover_text("Enter");
+                        // While getting ready the button fills with the progress, smoothed so it does not jump.
+                        let progress = if busy && !running { self.status.lock().unwrap().progress } else { 0.0 };
+                        let shown = glide(ctx, egui::Id::new("launch progress"), progress, if self.settings.animations { 0.4 } else { 0.0 },
+                            egui::emath::easing::cubic_out);
+                        if shown > 0.001 {
+                            let mut fill = play.rect;
+                            fill.set_right(fill.left() + fill.width() * shown.clamp(0.0, 1.0));
+                            ui.painter().rect_filled(fill, 10.0, egui::Color32::from_white_alpha(38));
+                        }
                         let glow = smooth(ctx, play.id.with("glow"), play.hovered() && !busy && can);
                         if glow > 0.0 {
                             for (grow, alpha) in [(2.0, 0.55), (5.0, 0.25), (9.0, 0.1)] {
@@ -1185,11 +1194,20 @@ impl App {
 
     fn installed_page(&mut self, ui: &mut egui::Ui, kind: Kind) {
         egui::ScrollArea::vertical().show(ui, |ui| {
-            egui::Frame::new().stroke(egui::Stroke::new(1.5, egui::Color32::from_gray(70))).corner_radius(10.0)
-                .inner_margin(18.0).show(ui, |ui| {
+            // Lights up in the theme colour, and breathes, while a file is dragged over the window.
+            let dragging = ui.input(|i| !i.raw.hovered_files.is_empty());
+            let lit = smooth(ui.ctx(), egui::Id::new("drop zone"), dragging);
+            let breath = if dragging {
+                ui.ctx().request_repaint();
+                0.75 + 0.25 * (ui.input(|i| i.time) as f32 * 4.0).sin()
+            } else { 1.0 };
+            egui::Frame::new().fill(accent().gamma_multiply(0.12 * lit))
+                .stroke(egui::Stroke::new(1.5 + lit, egui::Color32::from_gray(70).lerp_to_gamma(accent(), lit * breath)))
+                .corner_radius(10.0).inner_margin(18.0 + 6.0 * lit).show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     ui.vertical_centered(|ui| {
-                        ui.label(egui::RichText::new(format!("⬇  {}", tr("drop"))).size(15.0).color(egui::Color32::from_gray(190)));
+                        ui.label(egui::RichText::new(format!("⬇  {}", tr("drop"))).size(15.0)
+                            .color(egui::Color32::from_gray(190).lerp_to_gamma(egui::Color32::WHITE, lit)));
                     });
                 });
             ui.add_space(10.0);
@@ -1214,19 +1232,28 @@ impl App {
                     if files.is_empty() {
                         ui.label(egui::RichText::new("—").weak());
                     }
+                    ui.add_space(6.0);
                     for name in files {
-                        ui.horizontal(|ui| {
-                            ui.label(&name);
-                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                if ui.small_button(tr("remove")).clicked() {
-                                    let _ = browse::remove(&self.home, kind, &name);
-                                    if name.to_ascii_lowercase().contains("optifine") {
-                                        self.optifine_auto = false;
-                                        self.optifine = None;
-                                    }
-                                }
-                            });
-                        });
+                        let (rect, response) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 32.0), egui::Sense::hover());
+                        let hover = smooth(ui.ctx(), response.id.with("hover"), response.hovered());
+                        ui.painter().rect_filled(rect, 6.0, BACKGROUND.lerp_to_gamma(CARD.gamma_multiply(1.6), hover * 0.6));
+                        let shown = name.trim_end_matches(".jar").trim_end_matches(".zip");
+                        ui.painter().text(rect.left_center() + egui::vec2(12.0 + 3.0 * hover, 0.0), egui::Align2::LEFT_CENTER, shown,
+                            egui::FontId::proportional(14.0), egui::Color32::from_gray(200).lerp_to_gamma(egui::Color32::WHITE, hover));
+                        let cross = egui::Rect::from_center_size(rect.right_center() - egui::vec2(18.0, 0.0), egui::vec2(24.0, 24.0));
+                        let x = ui.interact(cross, response.id.with("remove"), egui::Sense::click());
+                        if hover > 0.0 {
+                            let colour = if x.hovered() { RED_TEXT } else { egui::Color32::from_gray(150) };
+                            ui.painter().text(cross.center(), egui::Align2::CENTER_CENTER, "✕", egui::FontId::proportional(13.0), colour.gamma_multiply(hover));
+                        }
+                        if x.on_hover_text(tr("remove")).clicked() {
+                            let _ = browse::remove(&self.home, kind, &name);
+                            if name.to_ascii_lowercase().contains("optifine") {
+                                self.optifine_auto = false;
+                                self.optifine = None;
+                            }
+                        }
+                        ui.add_space(3.0);
                     }
                     if kind == Kind::Shader {
                         ui.label(egui::RichText::new("Shaders need OptiFine.").weak().small());
@@ -1587,13 +1614,42 @@ impl App {
     }
 
     fn settings_page(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, busy: bool) {
+        // Tabs as words with a line under the chosen one; the line slides (and stretches) to the one clicked.
+        let mut under = None;
         ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 22.0;
             for (tab, key) in [(SettingsTab::Game, "game_settings"), (SettingsTab::General, "general_settings"),
                                (SettingsTab::Advanced, "advanced")] {
-                ui.selectable_value(&mut self.settings_tab, tab, egui::RichText::new(tr(key)).size(15.0));
+                let chosen = self.settings_tab == tab;
+                let label = egui::Label::new(egui::RichText::new(tr(key)).size(15.0)).sense(egui::Sense::click()).selectable(false);
+                // The colour is drawn before this frame's hover is known: last frame's decides it.
+                let id = egui::Id::new(("settings tab", key));
+                let was = ctx.data(|d| d.get_temp::<bool>(id).unwrap_or(false));
+                let light = smooth(ctx, id.with("light"), was || chosen);
+                let response = ui.scope(|ui| {
+                    ui.visuals_mut().override_text_color = Some(egui::Color32::from_gray(150).lerp_to_gamma(egui::Color32::WHITE, light));
+                    ui.add(label)
+                }).inner;
+                if response.hovered() != was {
+                    ctx.data_mut(|d| d.insert_temp(id, response.hovered()));
+                    ctx.request_repaint();
+                }
+                if response.clicked() {
+                    self.settings_tab = tab;
+                }
+                if chosen {
+                    under = Some(response.rect);
+                }
             }
         });
-        ui.add_space(8.0);
+        if let Some(rect) = under {
+            let time = if self.settings.animations { 0.3 } else { 0.0 };
+            let left = glide(ctx, egui::Id::new("tab line left"), rect.left(), time, egui::emath::easing::cubic_out);
+            let right = glide(ctx, egui::Id::new("tab line right"), rect.right(), time * 0.8, egui::emath::easing::cubic_out);
+            let y = rect.bottom() + 4.0;
+            ui.painter().rect_filled(egui::Rect::from_min_max(egui::pos2(left, y), egui::pos2(right, y + 3.0)), 2.0, accent());
+        }
+        ui.add_space(12.0);
         egui::ScrollArea::vertical().show(ui, |ui| {
             ui.add_enabled_ui(!busy, |ui| match self.settings_tab {
                 SettingsTab::Game => self.game_settings(ui, ctx),
