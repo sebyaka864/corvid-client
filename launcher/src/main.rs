@@ -405,13 +405,14 @@ fn card<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
     }).inner
 }
 
-/// Paints `art` over `rect` like a cover image (cropped, never stretched), `focus` the part kept in view (0 to 1),
-/// then a shade from `left` to `right` alpha so text stays readable on it.
-fn paint_art(rect: egui::Rect, art: &egui::TextureHandle, focus: egui::Vec2, radius: f32, left: u8, right: u8)
+/// Paints `art` over `rect` like a cover image (cropped, never stretched, `zoom` times closer), `focus` the part kept in
+/// view (0 to 1), then a shade from `left` to `right` alpha so text stays readable on it.
+fn paint_art(rect: egui::Rect, art: &egui::TextureHandle, focus: egui::Vec2, zoom: f32, radius: f32, left: u8, right: u8)
         -> egui::Shape {
     let [w, h] = art.size();
     let (image, area) = (w as f32 / h as f32, rect.width() / rect.height());
     let (uw, vh) = if area > image { (1.0, image / area) } else { (area / image, 1.0) };
+    let (uw, vh) = (uw / zoom, vh / zoom);
     let u0 = ((focus.x - uw / 2.0).max(0.0)).min(1.0 - uw);
     let v0 = ((focus.y - vh / 2.0).max(0.0)).min(1.0 - vh);
     let uv = egui::Rect::from_min_size(egui::pos2(u0, v0), egui::vec2(uw, vh));
@@ -446,6 +447,8 @@ impl App {
         visuals.widgets.inactive.corner_radius = egui::CornerRadius::same(6);
         visuals.widgets.hovered.corner_radius = egui::CornerRadius::same(6);
         visuals.widgets.active.corner_radius = egui::CornerRadius::same(6);
+        visuals.widgets.hovered.expansion = 1.0;
+        visuals.widgets.active.expansion = 0.5;
         ctx.set_visuals(visuals);
         let installed = (install::client_installed(&home), home.installed_version());
         let status = Arc::new(Mutex::new(Status { installed, played: launch::played(&home), ..Default::default() }));
@@ -697,7 +700,7 @@ impl App {
     fn wizard(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         let full = ui.max_rect();
         let alpha = if self.step == 0 { 70 } else { 170 };
-        ui.painter().add(paint_art(ui.ctx().content_rect(), &self.art, egui::vec2(0.5, 0.4), 0.0, alpha, alpha));
+        ui.painter().add(paint_art(ui.ctx().content_rect(), &self.art, egui::vec2(0.5, 0.4), 1.0, 0.0, alpha, alpha));
         let bottom = egui::Rect::from_min_max(egui::pos2(full.left() + 24.0, full.bottom() - 60.0),
                                               egui::pos2(full.right() - 24.0, full.bottom() - 20.0));
         let body = egui::Rect::from_min_max(full.min + egui::vec2(60.0, 40.0), egui::pos2(full.right() - 60.0, bottom.top()));
@@ -855,7 +858,15 @@ impl App {
     fn banners(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, busy: bool) {
         let staged = self.status.lock().unwrap().launcher_staged.clone();
         if let Some(version) = &staged {
-            ui.label(egui::RichText::new(format!("Launcher {version}: {}", tr("launcher_ready"))).weak().small());
+            ui.horizontal(|ui| {
+                ui.label(egui::RichText::new(format!("Launcher {version}: {}", tr("launcher_ready"))).weak().small());
+                if ui.add_enabled(!busy, egui::Button::new(tr("restart_now")).small()).clicked() {
+                    match selfupdate::restart() {
+                        Ok(()) => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+                        Err(e) => self.status.lock().unwrap().text = format!("{e:#}"),
+                    }
+                }
+            });
             ui.add_space(4.0);
         }
         // Once one is in place, the running launcher is the file aside: another update now could not move it again.
@@ -865,7 +876,7 @@ impl App {
                 ui.horizontal(|ui| {
                     ui.colored_label(accent(), format!("Launcher {} ({})", release.version, selfupdate::VERSION))
                         .on_hover_text(&release.notes);
-                    if ui.add_enabled(!busy, egui::Button::new(tr("update_now"))).clicked() {
+                    if ui.add_enabled(!busy && !selfupdate::updating(), egui::Button::new(tr("update_now"))).clicked() {
                         self.update_launcher(ctx, release);
                     }
                 });
@@ -949,7 +960,15 @@ impl App {
                         }
                     });
                     let rect = hero.response.rect;
-                    ui.painter().set(behind, paint_art(rect, &self.art, egui::vec2(0.72, 0.36), 10.0, 210, 30));
+                    // The picture drifts slowly, as if the camera moved over the hills; still with Animations off or while playing.
+                    let focus = if self.settings.animations && !running {
+                        let t = ctx.input(|i| i.time) as f32;
+                        ctx.request_repaint_after(Duration::from_millis(40));
+                        egui::vec2(0.72 + 0.05 * (t * 0.07).sin(), 0.36 + 0.04 * (t * 0.05).cos())
+                    } else {
+                        egui::vec2(0.72, 0.36)
+                    };
+                    ui.painter().set(behind, paint_art(rect, &self.art, focus, 1.12, 10.0, 210, 30));
                     ui.add_space(12.0);
                     card(ui, |ui| {
                         heading(ui, tr("news"));
@@ -1893,7 +1912,7 @@ impl eframe::App for App {
                             ui.colored_label(RED_TEXT, error);
                         });
                     } else if busy && !running && !s.text.is_empty() {
-                        ui.add(egui::ProgressBar::new(s.progress).text(&s.text).fill(accent()));
+                        ui.add(egui::ProgressBar::new(s.progress).text(&s.text).fill(accent()).animate(self.settings.animations));
                     } else if !s.text.is_empty() {
                         ui.label(egui::RichText::new(&s.text).weak());
                     }

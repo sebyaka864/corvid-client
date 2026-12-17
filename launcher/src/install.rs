@@ -53,6 +53,9 @@ pub struct Release {
     pub file: String,
     pub url: String,
     pub notes: String,
+    /// The asset's size and SHA-256 as GitHub gives them, to check the download against.
+    pub size: Option<u64>,
+    pub sha256: Option<String>,
 }
 
 /// The newest release of `repo` (prereleases included: every release so far is an alpha) with an asset `wanted`.
@@ -70,6 +73,8 @@ pub fn latest(agent: &ureq::Agent, repo: &str, wanted: impl Fn(&str) -> bool) ->
                 file: asset["name"].as_str().unwrap_or_default().to_string(),
                 url: asset["browser_download_url"].as_str().unwrap_or_default().to_string(),
                 notes: release["body"].as_str().unwrap_or_default().to_string(),
+                size: asset["size"].as_u64(),
+                sha256: asset["digest"].as_str().and_then(|d| d.strip_prefix("sha256:")).map(str::to_ascii_lowercase),
             });
         }
     }

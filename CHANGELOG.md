@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.74
+
+### Launcher
+- Fixed: an update could leave a broken launcher. When Update now was pressed while the background update was downloading, both wrote the same file. Now one update runs at a time, and the download must match the release's size and SHA-256 before it takes the launcher's place.
+- Restart now next to "ready, opens next time", to switch to the new launcher straight away.
+- More animations: the picture behind Launch drifts slowly, buttons grow a little on hover, and the progress bar moves while working.
+
 ## 0.11.73
 
 ### Launcher
