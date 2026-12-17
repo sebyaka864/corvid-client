@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.11.55
+
+The last three findings of the code review.
+
+### Your world and friends
+- A cracked friend joining over P2P no longer leaves your world open to any name: the world goes offline only for that friend's join, lets in just that name coming through the P2P tunnel, and Mojang checks everyone again once they are in (or after two minutes). Nobody else may join under the host's name.
+- P2P joins hold data back when the game reads slower than it arrives, instead of keeping all of it in memory.
+
+### Profile marketplace
+- Profiles shared through the live feed show "(not verified)" next to the author, since anyone can type any name there; they can no longer replace a checked profile of the same author and name.
+
 ## 0.11.54
 
 Fixes from a full code review.

@@ -1846,6 +1846,9 @@ final class SelfTest {
                 result("p2p", clean && lossy && stun.startsWith("parsed public"), "2 MB through a punched UDP tunnel came back"
                         + " unchanged with no loss: " + clean + ", with 10% of packets lost: " + lossy + " (" + (System.currentTimeMillis() - p2pStart)
                         + " ms both); STUN: " + stun);
+                long holdStart = System.currentTimeMillis();
+                result("p2p-hold", corvid.feature.FriendInvites.p2pHoldCheck(), "2 MB through the tunnel to a game that starts reading"
+                        + " 3 s late: all of it came back, packets held back meanwhile (" + (System.currentTimeMillis() - holdStart) + " ms)");
                 result("chat-compact", corvid.feature.Chats.compactCheck(), "700 saved lines of one conversation shrink to the 200 kept");
                 result("ask-and-add", corvid.feature.FriendInvites.askCheck(), "a friend's ask to join is listed and an invite clears it;"
                         + " a stranger's is dropped; a friend added to a group joins its members; a group muted and unmuted; last seen kept"

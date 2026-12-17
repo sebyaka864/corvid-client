@@ -39,6 +39,8 @@ public final class P2p {
     static final Map<String, BlockingQueue<String>> answers = new ConcurrentHashMap<String, BlockingQueue<String>>();
     /** Self-test: the share of packets dropped on send, to check the resending. */
     static volatile double loss;
+    /** Self-test: packets held back because the game was not reading. */
+    static volatile int held;
 
     private P2p() {
     }
@@ -279,6 +281,12 @@ public final class P2p {
         }
 
         private void data(int seq, byte[] payload) {
+            // The game reads slower than data comes: leave it unacknowledged, so the sender's window waits and resends.
+            if (seq == expected && toTcp.size() >= 2 * WINDOW) {
+                held++;
+                ack();
+                return;
+            }
             if (seq == expected) {
                 toTcp.add(payload);
                 expected++;
@@ -484,6 +492,11 @@ public final class P2p {
      * packets lost; true when 2 MB come back unchanged.
      */
     static boolean selfTest(double drop) {
+        return selfTest(drop, 0);
+    }
+
+    /** As above; with `readAfter` ms the client starts reading late, so the tunnel has to hold the data back. */
+    static boolean selfTest(double drop, long readAfter) {
         loss = drop;
         try (ServerSocket echo = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
             Thread e = new Thread(() -> {
@@ -532,6 +545,7 @@ public final class P2p {
             });
             w.start();
             byte[] got = new byte[sent.length];
+            Thread.sleep(readAfter);
             client.setSoTimeout(30_000);
             InputStream in = client.getInputStream();
             for (int off = 0, n; off < got.length; off += n) {

@@ -790,8 +790,7 @@ public final class FriendInvites extends Module {
             return;
         }
         if (!premium) {
-            // Cracked friends cannot be checked by Mojang; the world takes them, and only friends get a path in.
-            server.setOnlineMode(false);
+            WorldHost.offlineFor(server, friend);
         }
         String own = ownName(), ownCode = ownCode();
         say(friend + " is joining your world");
@@ -928,6 +927,12 @@ public final class FriendInvites extends Module {
 
     public static boolean p2pCheck(double loss) {
         return P2p.selfTest(loss);
+    }
+
+    /** Self-test: a game that reads 3 s late gets every byte, and the tunnel held packets back meanwhile. */
+    public static boolean p2pHoldCheck() {
+        P2p.held = 0;
+        return P2p.selfTest(0, 3000) && P2p.held > 0;
     }
 
     public static String stunCheck() {

@@ -40,6 +40,8 @@ public final class ProfileMarket {
     public static final class Entry {
         public final String id, name, author;
         public final long time;
+        /** From the market branch, whose posts are checked against the author's account; ntfy posts can name anyone. */
+        public boolean verified;
         public JsonObject profile;
 
         Entry(String id, String name, String author, long time, JsonObject profile) {
@@ -72,6 +74,7 @@ public final class ProfileMarket {
                     for (JsonElement e : new JsonParser().parse(get(MARKET + "index.json")).getAsJsonArray()) {
                         Entry entry = entry(e.getAsJsonObject(), null);
                         if (entry != null) {
+                            entry.verified = true;
                             all.put(entry.author.toLowerCase() + "/" + entry.name.toLowerCase(), entry);
                         }
                     }
@@ -80,7 +83,8 @@ public final class ProfileMarket {
                 }
                 for (String line : get(TOPIC + "/json?poll=1&since=12h").split("\n")) {
                     Entry entry = fromMessage(line);
-                    if (entry != null) {
+                    Entry known = entry == null ? null : all.get(entry.author.toLowerCase() + "/" + entry.name.toLowerCase());
+                    if (entry != null && (known == null || !known.verified)) {
                         all.put(entry.author.toLowerCase() + "/" + entry.name.toLowerCase(), entry);
                     }
                 }
