@@ -156,8 +156,8 @@ public class OptionsScreen extends GuiScreen {
                         setting("Centered Potion Inventory", "with Old Animations on", "oldanimations", "inventory"),
                         setting("Hide Block Particles", "breaking, hitting, sprinting, landing", "graphics", "breaking"), setting("Hide Lava Particles", "graphics", "lava"),
                         setting("Unfocused FPS Limit", "with Background FPS on", "backgroundfps", "limit"));
-                add(list, heading("FPS Boost"), setting("Optimized Video Settings", "VBOs, and with OptiFine Render Regions, Fast Math,"
-                        + " Smart Animations; off puts yours back", "graphics", "fpspreset"),
+                add(list, heading("FPS Boost"), setting("Optimized Video Settings", "kept on: VBOs, and with OptiFine Render Regions, Fast Math,"
+                        + " Smart Animations, Smooth FPS off; off puts yours back", "graphics", "fpspreset"),
                         setting("Fast Entity Shadows", "the same shadows, all drawn at once", "graphics", "fastshadows"),
                         setting("Cached Item Models", "each item model is built once, then replayed (dropped items, hotbar, inventory)",
                                 "graphics", "itemcache"),

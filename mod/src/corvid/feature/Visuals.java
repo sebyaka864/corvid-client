@@ -69,22 +69,33 @@ public final class Visuals extends Module {
     public final Setting culling = add(Setting.bool("culling", "Entity Culling", true));
     public final Setting fastTags = add(Setting.bool("fasttags", "Batched Name Tags", true));
     public final Setting biomeBlend = add(Setting.number("biomeblend", "Biome Blend (radius in blocks; 1 is Minecraft's own)", 2, 0, 7, 1));
-    public final Setting fpsPreset = add(Setting.bool("fpspreset", "Optimized Video Settings", false));
+    public final Setting fpsPreset = add(Setting.bool("fpspreset", "Optimized Video Settings", true));
     private Boolean presetWas;
     private final java.util.Map<String, Boolean> beforePreset = new java.util.HashMap<String, Boolean>();
-    /** Option (GameSettings.Options name) and the field holding it: vanilla's VBO, then OptiFine's, skipped without it. */
-    private static final String[][] PRESET = {{"USE_VBO", "field_178881_t", "useVbo"}, {"RENDER_REGIONS", "ofRenderRegions", "ofRenderRegions"}, {"FAST_MATH", "ofFastMath", "ofFastMath"},
-        {"SMART_ANIMATIONS", "ofSmartAnimations", "ofSmartAnimations"}};
+    /**
+     * Option (GameSettings.Options name), the field holding it and the value wanted: vanilla's VBO, then OptiFine's,
+     * skipped without it. Smooth FPS waits for the graphics card to finish every frame.
+     */
+    private static final String[][] PRESET = {{"USE_VBO", "field_178881_t", "useVbo", "true"}, {"RENDER_REGIONS", "ofRenderRegions", "ofRenderRegions", "true"},
+        {"FAST_MATH", "ofFastMath", "ofFastMath", "true"}, {"SMART_ANIMATIONS", "ofSmartAnimations", "ofSmartAnimations", "true"},
+        {"SMOOTH_FPS", "ofSmoothFps", "ofSmoothFps", "false"}};
+    private int presetTicks;
 
-    /** Every tick: Optimized Video Settings switched on applies the preset, switched off puts the earlier values back. */
+    /**
+     * Every tick: Optimized Video Settings switched off puts the earlier values back. While on, the preset is kept: once a
+     * second whatever was switched away from it (the video settings screen, another mod) is switched back.
+     */
     public void tickPreset() {
         boolean on = fpsPreset.on();
-        if (presetWas == null || presetWas == on) {
-            presetWas = on;
+        if (presetWas != null && presetWas && !on) {
+            presetWas = false;
+            applyPreset(false);
             return;
         }
         presetWas = on;
-        applyPreset(on);
+        if (on && presetTicks++ % 20 == 0) {
+            applyPreset(true);
+        }
     }
 
     /**
@@ -104,10 +115,10 @@ public final class Visuals extends Module {
                 }
                 field.setAccessible(true);
                 boolean now = field.getBoolean(gs);
-                if (on) {
+                if (on && !beforePreset.containsKey(option[0])) {
                     beforePreset.put(option[0], now);
                 }
-                boolean want = on || (beforePreset.containsKey(option[0]) ? beforePreset.get(option[0]) : now);
+                boolean want = on ? Boolean.parseBoolean(option[3]) : beforePreset.containsKey(option[0]) ? beforePreset.get(option[0]) : now;
                 if (want == now) {
                     continue;
                 }
@@ -120,6 +131,9 @@ public final class Visuals extends Module {
             } catch (ReflectiveOperationException | RuntimeException e) {
                 continue;
             }
+        }
+        if (!on) {
+            beforePreset.clear();
         }
         if (!changed.isEmpty()) {
             gs.saveOptions();

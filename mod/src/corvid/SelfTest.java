@@ -981,6 +981,23 @@ final class SelfTest {
                 break;
             case 460:
                 System.out.println("[corvid] preset off: " + Modules.visuals.applyPreset(false));
+                {
+                    boolean vbo = mc.gameSettings.useVbo;
+                    Modules.visuals.fpsPreset.set(1);
+                    Modules.visuals.applyPreset(true);
+                    mc.gameSettings.setOptionValue(net.minecraft.client.settings.GameSettings.Options.USE_VBO, 1);
+                    boolean switchedOff = !mc.gameSettings.useVbo;
+                    for (int t = 0; t < 21; t++) {
+                        Modules.visuals.tickPreset();
+                    }
+                    boolean kept = mc.gameSettings.useVbo;
+                    Modules.visuals.fpsPreset.set(0);
+                    Modules.visuals.tickPreset();
+                    boolean back = mc.gameSettings.useVbo == vbo;
+                    Modules.visuals.fpsPreset.set(1);
+                    result("preset-kept", switchedOff && kept && back, "VBOs switched off by hand: back on within a second " + kept
+                            + "; Optimized Video Settings off puts the earlier value back: " + back);
+                }
                 result("fps", fps[2] > 0 && Failures.count == 0, String.format("HUD drawn directly %.0f fps, letters batched %.0f,"
                         + " with GUI Pre Render %.0f, no HUD %.0f, every module on %.0f, every module off %.0f, optimized video"
                         + " settings %.0f", fps[0], fps[1], fps[2], fps[3], fps[4], fps[5], fps[6]));

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.60
+
+### FPS
+- Optimized Video Settings is on by default and now keeps its settings: VBOs, and with OptiFine Render Regions, Fast Math and Smart Animations on, plus Smooth FPS off (it waits for the graphics card at the end of every frame). Whatever is switched away from them (the video settings screen, another mod) is switched back within a second. Turning Optimized Video Settings off still puts your earlier values back.
+
 ## 0.11.59
 
 ### FPS
