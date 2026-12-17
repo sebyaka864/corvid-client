@@ -1088,7 +1088,10 @@ impl App {
             let mut remove = None;
             let mut join = None;
             for (i, server) in self.settings.servers.iter().enumerate() {
-                egui::Frame::new().fill(BACKGROUND).corner_radius(8.0).inner_margin(10.0).show(ui, |ui| {
+                let row = egui::Id::new(("server row", i));
+                let hover = smooth(ui.ctx(), row, ui.ctx().data(|d| d.get_temp::<bool>(row.with("was")).unwrap_or(false)));
+                let frame = egui::Frame::new().fill(BACKGROUND.lerp_to_gamma(CARD.gamma_multiply(1.6), hover * 0.6))
+                    .stroke(egui::Stroke::new(1.0, accent().gamma_multiply(0.5 * hover))).corner_radius(8.0).inner_margin(10.0).show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     ui.horizontal(|ui| {
                         ui.vertical(|ui| {
@@ -1132,6 +1135,11 @@ impl App {
                         });
                     });
                 });
+                let inside = ui.rect_contains_pointer(frame.response.rect);
+                if inside != ui.ctx().data(|d| d.get_temp::<bool>(row.with("was")).unwrap_or(false)) {
+                    ui.ctx().data_mut(|d| d.insert_temp(row.with("was"), inside));
+                    ui.ctx().request_repaint();
+                }
                 ui.add_space(4.0);
             }
             if let Some(i) = remove {
@@ -1152,9 +1160,10 @@ impl App {
                 heading(ui, tr("add_server"));
                 ui.horizontal(|ui| {
                     ui.add(egui::TextEdit::singleline(&mut self.server_name).hint_text(tr("server_name")).desired_width(160.0));
-                    ui.add(egui::TextEdit::singleline(&mut self.server_address).hint_text(tr("server_address")).desired_width(220.0));
+                    let address = ui.add(egui::TextEdit::singleline(&mut self.server_address).hint_text(tr("server_address")).desired_width(220.0));
+                    let enter = address.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
                     let ok = !self.server_name.trim().is_empty() && !self.server_address.trim().is_empty();
-                    if ui.add_enabled(ok, egui::Button::new("+")).clicked() {
+                    if ui.add_enabled(ok, egui::Button::new("+")).clicked() || ok && enter {
                         self.settings.servers.push(servers::Server {
                             name: self.server_name.trim().into(), address: self.server_address.trim().into() });
                         self.server_name.clear();
@@ -2100,11 +2109,25 @@ impl eframe::App for App {
                         if self.said.0 != s.text {
                             self.said = (s.text.clone(), std::time::Instant::now());
                         }
+                        // A toast in the corner: it slides up and fades in, stays six seconds, then sinks away.
                         let age = self.said.1.elapsed().as_secs_f32();
-                        let fade = if self.settings.animations { (age.min(0.25) / 0.25) * (1.0 - (age - 8.0).clamp(0.0, 1.0)) } else { 1.0 };
-                        if fade > 0.0 {
-                            ui.label(egui::RichText::new(&s.text).color(egui::Color32::from_gray(150).gamma_multiply(fade)));
-                            ctx.request_repaint_after(Duration::from_millis(if age < 0.3 || (8.0..9.0).contains(&age) { 16 } else { 500 }));
+                        let shown = if self.settings.animations {
+                            egui::emath::easing::cubic_out((age / 0.3).min(1.0)) * (1.0 - egui::emath::easing::cubic_in(((age - 6.0) / 0.4).clamp(0.0, 1.0)))
+                        } else if age < 6.0 { 1.0 } else { 0.0 };
+                        if shown > 0.0 {
+                            egui::Area::new(egui::Id::new("toast")).order(egui::Order::Foreground).interactable(false)
+                                .anchor(egui::Align2::RIGHT_BOTTOM, egui::vec2(-20.0, -20.0 + (1.0 - shown) * 28.0)).show(ctx, |ui| {
+                                    ui.multiply_opacity(shown);
+                                    let frame = egui::Frame::new().fill(CARD).corner_radius(10.0).inner_margin(egui::Margin { left: 18, right: 14, top: 10, bottom: 10 })
+                                        .shadow(egui::epaint::Shadow { offset: [0, 4], blur: 16, spread: 0, color: egui::Color32::from_black_alpha(120) })
+                                        .show(ui, |ui| {
+                                            ui.set_max_width(360.0);
+                                            ui.label(egui::RichText::new(&s.text).color(egui::Color32::from_gray(225)));
+                                        });
+                                    let r = frame.response.rect;
+                                    ui.painter().rect_filled(egui::Rect::from_min_size(r.min + egui::vec2(6.0, 9.0), egui::vec2(3.0, r.height() - 18.0)), 2.0, accent());
+                                });
+                            ctx.request_repaint_after(Duration::from_millis(if age < 0.35 || (6.0..6.5).contains(&age) { 16 } else { 500 }));
                         }
                     }
                 });

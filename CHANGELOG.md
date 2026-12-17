@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.79
+
+### Launcher
+- Messages are toasts in the bottom-right corner: they slide up, stay six seconds and sink away. Errors and progress stay at the bottom as before.
+- Server rows light up with a thin theme-coloured border on hover.
+- Quick play: Enter in the address field adds the server.
+
 ## 0.11.78
 
 ### Launcher
