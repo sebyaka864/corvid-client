@@ -848,7 +848,7 @@ impl App {
                 ui.label(egui::RichText::new(i18n::t(lang, "installing_about")).weak());
                 ui.add_space(12.0);
                 let s = self.status.lock().unwrap();
-                ui.add(egui::ProgressBar::new(s.progress).text(&s.text).fill(accent()));
+                ui.add(egui::ProgressBar::new(s.progress).text(egui::RichText::new(&s.text).color(text_strong())).fill(accent()));
                 if let Some(error) = &s.error {
                     ui.colored_label(RED_TEXT, error);
                 }
@@ -985,7 +985,7 @@ impl App {
         if staged.is_none() && selfupdate::updating() {
             card(ui, |ui| {
                 ui.add(egui::ProgressBar::new(selfupdate::progress()).fill(accent())
-                    .text(egui::RichText::new(format!("{} {:.0}%", tr("launcher_downloading"), selfupdate::progress() * 100.0)).color(on_accent())));
+                    .text(egui::RichText::new(format!("{} {:.0}%", tr("launcher_downloading"), selfupdate::progress() * 100.0)).color(text_strong())));
             });
             ui.add_space(8.0);
             ctx.request_repaint_after(Duration::from_millis(100));
@@ -2270,7 +2270,9 @@ impl eframe::App for App {
                             ui.colored_label(RED_TEXT, error);
                         });
                     } else if busy && !running && !s.text.is_empty() {
-                        ui.add(egui::ProgressBar::new(s.progress).text(&s.text).fill(accent()).animate(self.settings.animations));
+                        // The text runs over the bar and the empty track: the track's text colour, not the accent's.
+                        ui.add(egui::ProgressBar::new(s.progress).text(egui::RichText::new(&s.text).color(text_strong())).fill(accent())
+                            .animate(self.settings.animations));
                     } else if !s.text.is_empty() {
                         if self.said.0 != s.text {
                             self.said = (s.text.clone(), std::time::Instant::now());

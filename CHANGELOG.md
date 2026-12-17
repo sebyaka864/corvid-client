@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.86
+
+### Launcher
+- Fixed: progress bar text (downloads, launcher update) was black on the dark track with a light theme colour; it now uses the page's text colour.
+
 ## 0.11.85
 
 ### Launcher
