@@ -1035,7 +1035,7 @@ final class SelfTest {
                             if (b instanceof net.minecraft.client.gui.GuiOptionButton && ((net.minecraft.client.gui.GuiOptionButton) b).returnEnumOptions() != null) {
                                 shown++;
                                 String n = ((net.minecraft.client.gui.GuiOptionButton) b).returnEnumOptions().name();
-                                if (n.equals("USE_VBO") || n.equals("RENDER_REGIONS") || n.equals("FAST_MATH") || n.equals("SMART_ANIMATIONS") || n.equals("SMOOTH_FPS")) {
+                                if (corvid.feature.Visuals.kept(n)) {
                                     left.append(n).append(' ');
                                 }
                             }

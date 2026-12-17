@@ -71,13 +71,19 @@ public final class Visuals extends Module {
     public final Setting biomeBlend = add(Setting.number("biomeblend", "Biome Blend (radius in blocks; 1 is Minecraft's own)", 2, 0, 7, 1));
     /**
      * Option (GameSettings.Options name), the field holding it and the value kept: vanilla's VBO, then OptiFine's, skipped
-     * without it. Smooth FPS waits for the graphics card to finish every frame. Not Fast Render: it turns post shaders off
-     * (menu blur, Motion Blur).
+     * without it. Smooth FPS waits for the graphics card to finish every frame; the debug profiler times every section of
+     * every frame; GL errors fill the chat. Corvid has its own FPS display; the lagometer only shows with F3; Smooth World
+     * and Lazy Chunk Loading only change singleplayer. Not Fast Render: it turns post shaders off (menu blur, Motion Blur).
      */
     private static final String[][] PRESET = {{"USE_VBO", "field_178881_t", "useVbo", "true"}, {"RENDER_REGIONS", "ofRenderRegions", "ofRenderRegions", "true"},
         {"FAST_MATH", "ofFastMath", "ofFastMath", "true"}, {"SMART_ANIMATIONS", "ofSmartAnimations", "ofSmartAnimations", "true"},
-        {"SMOOTH_FPS", "ofSmoothFps", "ofSmoothFps", "false"}};
+        {"SMOOTH_FPS", "ofSmoothFps", "ofSmoothFps", "false"}, {"PROFILER", "ofProfiler", "ofProfiler", "false"},
+        {"SHOW_GL_ERRORS", "ofShowGlErrors", "ofShowGlErrors", "false"}, {"SHOW_FPS", "ofShowFps", "ofShowFps", "false"},
+        {"LAGOMETER", "ofLagometer", "ofLagometer", "false"}, {"CHUNK_UPDATES_DYNAMIC", "ofChunkUpdatesDynamic", "ofChunkUpdatesDynamic", "true"},
+        {"SMOOTH_WORLD", "ofSmoothWorld", "ofSmoothWorld", "false"}, {"LAZY_CHUNK_LOADING", "ofLazyChunkLoading", "ofLazyChunkLoading", "true"}};
     private int presetTicks;
+    /** Options the game would not switch to the kept value: left alone from then on, not switched every second. */
+    private final java.util.Set<String> presetRefused = new java.util.HashSet<String>();
 
     /** Once a second: whatever was switched away from the kept video settings (an old options file, another mod) is switched back. */
     public void tickPreset() {
@@ -102,12 +108,16 @@ public final class Visuals extends Module {
                     field = gs.getClass().getDeclaredField(option[2]);
                 }
                 field.setAccessible(true);
-                if (field.getBoolean(gs) == Boolean.parseBoolean(option[3])) {
+                boolean want = Boolean.parseBoolean(option[3]);
+                if (field.getBoolean(gs) == want || presetRefused.contains(option[0])) {
                     continue;
                 }
                 for (net.minecraft.client.settings.GameSettings.Options o : net.minecraft.client.settings.GameSettings.Options.values()) {
                     if (o.name().equals(option[0])) {
                         gs.setOptionValue(o, 1);
+                        if (field.getBoolean(gs) != want) {
+                            presetRefused.add(option[0]);
+                        }
                         changed.add(option[0] + (field.getBoolean(gs) ? " on" : " off"));
                     }
                 }
@@ -119,6 +129,16 @@ public final class Visuals extends Module {
             gs.saveOptions();
         }
         return changed;
+    }
+
+    /** Whether this option (GameSettings.Options name) is one Corvid keeps. */
+    public static boolean kept(String name) {
+        for (String[] option : PRESET) {
+            if (option[0].equals(name)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -133,11 +153,8 @@ public final class Visuals extends Module {
                 options.add(b);
             } else if (b instanceof net.minecraft.client.gui.GuiOptionButton && ((net.minecraft.client.gui.GuiOptionButton) b).returnEnumOptions() != null) {
                 options.add(b);
-                String name = ((net.minecraft.client.gui.GuiOptionButton) b).returnEnumOptions().name();
-                for (String[] option : PRESET) {
-                    if (option[0].equals(name)) {
-                        kept.add(b);
-                    }
+                if (kept(((net.minecraft.client.gui.GuiOptionButton) b).returnEnumOptions().name())) {
+                    kept.add(b);
                 }
             }
         }

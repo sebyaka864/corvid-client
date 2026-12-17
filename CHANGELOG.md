@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.63
+
+### FPS
+- Seven more OptiFine options are kept and taken out of the video settings pages: Debug Profiler, Show GL Errors, Show FPS (Corvid has its own FPS display) and Lagometer off; Dynamic Updates on; Smooth World off and Lazy Chunk Loading on (both only change singleplayer). An option the game will not switch to the kept value is left alone instead of being switched every second.
+
 ## 0.11.62
 
 ### FPS
