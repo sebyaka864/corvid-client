@@ -159,14 +159,14 @@ pub fn cleanup() {
 }
 
 /// The download is the release's file: its size and, when GitHub gives one, its SHA-256.
-fn verify(file: &std::path::Path, release: &Release) -> Result<()> {
-    let bytes = fs::read(file).context("reading the new launcher")?;
+pub fn verify(file: &std::path::Path, release: &Release) -> Result<()> {
+    let bytes = fs::read(file).with_context(|| format!("reading {}", release.file))?;
     if let Some(size) = release.size {
-        anyhow::ensure!(bytes.len() as u64 == size, "the new launcher is {} bytes, not {size}", bytes.len());
+        anyhow::ensure!(bytes.len() as u64 == size, "the download of {} is {} bytes, not {size}", release.file, bytes.len());
     }
     if let Some(want) = &release.sha256 {
         let got = crate::net::hex(aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA256, &bytes).as_ref());
-        anyhow::ensure!(&got == want, "the new launcher's SHA-256 is {got}, not {want}");
+        anyhow::ensure!(&got == want, "the download of {} has SHA-256 {got}, not {want}", release.file);
     }
     Ok(())
 }

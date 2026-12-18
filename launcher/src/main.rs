@@ -227,6 +227,10 @@ fn update(home: &Home, agent: &ureq::Agent, local: &Local, report: Report) -> Re
                     let file = home.path(&format!("cache/{}", base.file));
                     report(&format!("Downloading modern189 {}", base.version), 0.0);
                     net::download(agent, &net::Job::new(base.url.clone(), file.clone(), None))?;
+                    if let Err(e) = selfupdate::verify(&file, &base) {
+                        let _ = std::fs::remove_file(&file);
+                        return Err(e);
+                    }
                     install::install_zip(home, &file, &base.version)?;
                     let _ = std::fs::remove_file(&file);
                 }
@@ -239,10 +243,17 @@ fn update(home: &Home, agent: &ureq::Agent, local: &Local, report: Report) -> Re
         Some(jar) => install::install_client(home, jar)?,
         None => match install::latest_client(agent) {
             Ok(client) => {
-                if install::client_installed(home).as_deref() != Some(client.version.as_str()) {
+                let installed_size = std::fs::metadata(home.game().join("mods").join(&client.file)).ok().map(|m| m.len());
+                // A jar of the right version but the wrong size is a download cut short: fetched again.
+                if install::client_installed(home).as_deref() != Some(client.version.as_str())
+                        || client.size.is_some() && installed_size != client.size {
                     let file = home.path(&format!("cache/{}", client.file));
                     report(&format!("Downloading {TITLE} {}", client.version), 0.0);
                     net::download(agent, &net::Job::new(client.url.clone(), file.clone(), None))?;
+                    if let Err(e) = selfupdate::verify(&file, &client) {
+                        let _ = std::fs::remove_file(&file);
+                        return Err(e);
+                    }
                     install::install_client(home, &file)?;
                     let _ = std::fs::remove_file(&file);
                 }

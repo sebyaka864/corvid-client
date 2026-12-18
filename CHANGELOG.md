@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.103
+
+- Launcher: the Corvid jar and the modern189 package are checked against the release's size and SHA-256 before they are installed, as the launcher itself already was. A download cut short is thrown away instead of being installed (a broken jar used to stop the game from starting, and was never fetched again).
+- Launcher: an installed Corvid jar of the right version but the wrong size is downloaded again.
+
 ## 0.11.102
 
 - Settings could be lost: on Windows every save deleted corvid.json before moving the new file in, so a game closed or a PC switched off in between started with default settings. The new file now replaces the old one in one step (profiles, waypoints and NineFix options too); a save left half done is picked up on the next start.
