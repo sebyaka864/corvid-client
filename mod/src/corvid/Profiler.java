@@ -8,7 +8,9 @@ import net.minecraft.client.Minecraft;
 
 /**
  * Record FPS Profile: 20 seconds of Java Flight Recorder sampling (every millisecond, where the frame time goes) saved
- * to corvid/profiles in the game folder, to find what costs frames in a real game. Nothing leaves the computer.
+ * to corvid/profiles in the game folder, to find what costs frames in a real game. Also sampled: where objects are
+ * made (throttled, so the recording stays light) and the garbage collector's pauses and stalls, which are the stutters
+ * an average FPS hides. Nothing leaves the computer.
  */
 public final class Profiler {
     private static long until, startFrames, startNanos;
@@ -34,6 +36,13 @@ public final class Profiler {
             for (String event : new String[] {"jdk.ExecutionSample", "jdk.NativeMethodSample"}) {
                 Object s = recording.getMethod("enable", String.class).invoke(r, event);
                 settings.getMethod("withPeriod", java.time.Duration.class).invoke(s, java.time.Duration.ofMillis(1));
+            }
+            Object allocations = recording.getMethod("enable", String.class).invoke(r, "jdk.ObjectAllocationSample");
+            settings.getMethod("with", String.class, String.class).invoke(allocations, "throttle", "300/s");
+            settings.getMethod("withStackTrace").invoke(allocations);
+            for (String event : new String[] {"jdk.GarbageCollection", "jdk.GCPhasePause", "jdk.ZAllocationStall", "jdk.ZPageAllocation",
+                    "jdk.SafepointBegin"}) {
+                recording.getMethod("enable", String.class).invoke(r, event);
             }
             recording.getMethod("setDestination", java.nio.file.Path.class).invoke(r, file.toPath());
             recording.getMethod("setDuration", java.time.Duration.class).invoke(r, java.time.Duration.ofSeconds(20));

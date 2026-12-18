@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.92
+
+### Client
+- FPS Profile also records where objects are made (sampled, at most 300 a second, so it stays light) and the garbage collector's pauses and stalls, to find what causes stutters in fights.
+
 ## 0.11.91
 
 ### Performance
