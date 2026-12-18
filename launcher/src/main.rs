@@ -129,9 +129,11 @@ fn visuals() -> egui::Visuals {
     visuals.panel_fill = bg();
     visuals.window_fill = bg();
     visuals.hyperlink_color = if light() { accent() } else { egui::Color32::from_rgb(0xFF, 0x8A, 0x80) };
-    visuals.widgets.inactive.corner_radius = egui::CornerRadius::same(6);
-    visuals.widgets.hovered.corner_radius = egui::CornerRadius::same(6);
-    visuals.widgets.active.corner_radius = egui::CornerRadius::same(6);
+    for widget in [&mut visuals.widgets.noninteractive, &mut visuals.widgets.inactive, &mut visuals.widgets.hovered,
+            &mut visuals.widgets.active, &mut visuals.widgets.open] {
+        widget.corner_radius = egui::CornerRadius::same(8);
+    }
+    visuals.text_edit_bg_color = Some(bg());
     visuals.widgets.hovered.expansion = 1.0;
     visuals.widgets.active.expansion = 0.5;
     visuals
@@ -176,8 +178,8 @@ struct Status {
     pings: HashMap<String, Result<servers::Status, String>>,
     /// Seconds played in all.
     played: u64,
-    /// The Minecraft capes of the account, once loaded.
-    mojang_capes: Option<Vec<cosmetics::MojangCape>>,
+    /// The account's capes and skin, once loaded, and whose (UUID).
+    wardrobe: Option<(String, cosmetics::Wardrobe)>,
 }
 
 type Shared = Arc<Mutex<Status>>;
@@ -395,6 +397,10 @@ struct App {
     icons: HashMap<String, Option<egui::TextureHandle>>,
     /// A test of the Discord presence, shown for a few seconds.
     presence_test: Option<String>,
+    /// Cape and skin pictures by what they show; None when there is nothing to show.
+    previews: HashMap<String, Option<egui::TextureHandle>>,
+    /// The account whose capes and skin were asked for.
+    wardrobe_asked: String,
 }
 
 static LANGUAGE: AtomicUsize = AtomicUsize::new(0);
@@ -550,6 +556,33 @@ fn paint_art(rect: egui::Rect, art: &egui::TextureHandle, focus: egui::Vec2, zoo
     egui::Shape::Vec(vec![image.into(), shade.into()])
 }
 
+/// A cape or skin to choose: its picture over its name, outlined in the theme colour when chosen.
+fn tile(ui: &mut egui::Ui, texture: Option<&egui::TextureHandle>, label: &str, selected: bool) -> egui::Response {
+    let size = egui::vec2(88.0, 122.0);
+    let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
+    let hover = ui.ctx().animate_bool_responsive(response.id, response.hovered());
+    let painter = ui.painter();
+    painter.rect_filled(rect, 10.0, bg().lerp_to_gamma(card_bg(), 0.5 + 0.5 * hover));
+    if selected {
+        painter.rect_stroke(rect, 10.0, egui::Stroke::new(2.0, accent()), egui::StrokeKind::Inside);
+    }
+    let picture = egui::Rect::from_center_size(egui::pos2(rect.center().x, rect.top() + 48.0), egui::vec2(40.0, 72.0));
+    match texture {
+        Some(texture) => {
+            let [w, h] = texture.size().map(|n| n as f32);
+            let fit = egui::Rect::from_center_size(picture.center(), egui::vec2(w, h) * (picture.width() / w).min(picture.height() / h));
+            painter.image(texture.id(), fit, egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), egui::Color32::WHITE);
+        }
+        None => {
+            painter.text(picture.center(), egui::Align2::CENTER_CENTER, "—", egui::FontId::proportional(20.0), gray(130));
+        }
+    }
+    let text = if label.chars().count() > 13 { format!("{}…", label.chars().take(12).collect::<String>()) } else { label.to_string() };
+    painter.text(egui::pos2(rect.center().x, rect.bottom() - 16.0), egui::Align2::CENTER_CENTER, text, egui::FontId::proportional(13.0),
+        if selected { text_strong() } else { gray(190) });
+    response.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(label)
+}
+
 fn heading(ui: &mut egui::Ui, text: &str) {
     ui.label(egui::RichText::new(text).size(17.0).strong().color(text_strong()));
 }
@@ -614,7 +647,7 @@ impl App {
             query: String::new(), sort: Sort::Popularity, category: None, all_categories: false,
             server_name: String::new(), server_address: String::new(), editing: None, reset_armed: false,
             wordmark: themed_texture(ctx, "wordmark", WORDMARK, &settings.theme), icon: themed_texture(ctx, "icon", ICON, &settings.theme),
-            art: themed_texture(ctx, "art", ART, &settings.theme), theme_changed: None, shown: (page, SettingsTab::Game, std::time::Instant::now()), said: (String::new(), std::time::Instant::now()), faces: Default::default(), icons: HashMap::new(), presence_test: None, home, settings,
+            art: themed_texture(ctx, "art", ART, &settings.theme), theme_changed: None, shown: (page, SettingsTab::Game, std::time::Instant::now()), said: (String::new(), std::time::Instant::now()), faces: Default::default(), icons: HashMap::new(), presence_test: None, previews: HashMap::new(), wardrobe_asked: String::new(), home, settings,
         };
         app.settings.open_settings = false;
         app.ping_all(ctx);
@@ -748,6 +781,8 @@ impl App {
             if let Some((png, slim)) = skin {
                 report("Uploading the skin", 0.6);
                 cosmetics::upload_skin(&agent, &account, &png, slim)?;
+                let wardrobe = cosmetics::wardrobe(&agent, &account)?;
+                status.lock().unwrap().wardrobe = Some((account.uuid.clone(), wardrobe));
                 report("Skin changed: everyone sees it from your next join", 1.0);
             }
             if let Some(png) = cape {
@@ -769,7 +804,7 @@ impl App {
         });
     }
 
-    /// Loads the account's Minecraft capes, or wears one of them (Some(None): none) and has the game show it.
+    /// Loads the account's capes and skin, or first wears one of its Minecraft capes (Some(None): none) and has the game show it.
     fn mojang_cape(&self, ctx: &egui::Context, account: Account, wear: Option<Option<String>>) {
         self.spawn(ctx, move |home, status, report| {
             let agent = net::agent();
@@ -781,10 +816,11 @@ impl App {
                 cosmetics::wear_mojang_cape(&agent, &account, id.as_deref())?;
                 cosmetics::choose_in_game(&home.game(), "minecraft")?;
             }
-            let capes = cosmetics::mojang_capes(&agent, &account)?;
+            report("Loading your capes and skin", 0.8);
+            let wardrobe = cosmetics::wardrobe(&agent, &account)?;
             let text = if wear.is_some() { "Minecraft cape changed: everyone sees it from your next join".to_string() }
-                else { format!("{} Minecraft capes", capes.len()) };
-            status.lock().unwrap().mojang_capes = Some(capes);
+                else { format!("{} Minecraft capes", wardrobe.capes.len()) };
+            status.lock().unwrap().wardrobe = Some((account.uuid.clone(), wardrobe));
             report(&text, 1.0);
             Ok(())
         });
@@ -983,7 +1019,7 @@ impl App {
         if let Some(version) = &staged {
             ui.horizontal(|ui| {
                 ui.label(egui::RichText::new(format!("Launcher {version}: {}", tr("launcher_ready"))).weak().small());
-                if ui.add_enabled(!busy, egui::Button::new(tr("restart_now")).small()).clicked() {
+                if ui.add_enabled(!busy, egui::Button::new(tr("restart_now"))).clicked() {
                     match selfupdate::restart() {
                         Ok(()) => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
                         Err(e) => self.status.lock().unwrap().text = format!("{e:#}"),
@@ -1085,11 +1121,9 @@ impl App {
                             }
                             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                                 match &self.optifine {
-                                    Some(name) => {
-                                        ui.label(egui::RichText::new(format!("OptiFine: {name}")).weak().small());
-                                    }
+                                    Some(_) => {}
                                     None => {
-                                        if ui.add_enabled(!busy, egui::Button::new("Get OptiFine").small()).clicked() {
+                                        if ui.add_enabled(!busy, egui::Button::new("Get OptiFine")).clicked() {
                                             self.optifine_auto = true;
                                             open(optifine::PAGE);
                                         }
@@ -1159,7 +1193,7 @@ impl App {
             ui.horizontal(|ui| {
                 heading(ui, tr("servers"));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.small_button("⟳").on_hover_text(tr("refresh")).clicked() {
+                    if ui.button("⟳").on_hover_text(tr("refresh")).clicked() {
                         self.status.lock().unwrap().pings.clear();
                         self.icons.clear();
                         self.pinged = std::time::Instant::now();
@@ -1251,13 +1285,13 @@ impl App {
                             }
                         });
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if editable && ui.small_button(tr("remove")).clicked() {
+                            if editable && ui.button(tr("remove")).clicked() {
                                 remove = Some(i);
                             }
-                            if editable && ui.small_button(tr("edit")).clicked() {
+                            if editable && ui.button(tr("edit")).clicked() {
                                 self.editing = Some(i);
                             }
-                            if editable && ui.small_button(tr("copy")).on_hover_text(&server.address).clicked() {
+                            if editable && ui.button(tr("copy")).on_hover_text(&server.address).clicked() {
                                 ui.ctx().copy_text(server.address.clone());
                             }
                             let button = egui::Button::new(egui::RichText::new(tr("play")).color(on_accent())).fill(accent());
@@ -1330,7 +1364,7 @@ impl App {
         card(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.label(egui::RichText::new("🎨 ggmen neo").strong());
-                ui.label(egui::RichText::new("seby's 16x PvP pack; pick it in Options → Resource Packs").weak());
+                ui.label(egui::RichText::new("Custom made 16x pack for this client").weak());
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     let label = if pack.exists() { tr("installed") } else { tr("install") };
                     if ui.add_enabled(!pack.exists(), egui::Button::new(label)).clicked() {
@@ -1381,7 +1415,7 @@ impl App {
                     ui.horizontal(|ui| {
                         heading(ui, title);
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui.small_button("📂").clicked() {
+                            if ui.button("📂").clicked() {
                                 let folder = self.home.game().join(kind.folder());
                                 let _ = std::fs::create_dir_all(&folder);
                                 open(&folder.display().to_string());
@@ -1414,9 +1448,6 @@ impl App {
                             }
                         }
                         ui.add_space(3.0);
-                    }
-                    if kind == Kind::Shader {
-                        ui.label(egui::RichText::new("Shaders need OptiFine.").weak().small());
                     }
                 });
                 ui.add_space(8.0);
@@ -1497,7 +1528,7 @@ impl App {
                             egui::Grid::new("categories").num_columns(2).spacing([6.0, 6.0]).show(ui, |ui| {
                                 for (i, c) in list.iter().take(shown).enumerate() {
                                     let selected = self.category.as_deref() == Some(c.id.as_str());
-                                    let button = egui::Button::new(egui::RichText::new(&c.name).small())
+                                    let button = egui::Button::new(egui::RichText::new(&c.name))
                                         .fill(if selected { accent().gamma_multiply(0.5) } else { card_bg() }).min_size(egui::vec2(110.0, 26.0));
                                     if ui.add(button).clicked() {
                                         self.category = if selected { None } else { Some(c.id.clone()) };
@@ -1585,7 +1616,7 @@ impl App {
                                                 ui.label(egui::RichText::new(&hit.title).strong().color(text_strong()));
                                                 ui.label(egui::RichText::new(format!("· {} · ⬇ {}", hit.author, short_count(hit.downloads))).small().weak());
                                             });
-                                            ui.label(egui::RichText::new(&hit.description).small());
+                                            ui.label(egui::RichText::new(&hit.description).color(gray(180)));
                                         });
                                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                                             if installed.contains(&hit.id) {
@@ -1744,71 +1775,194 @@ impl App {
                 ui.label(egui::RichText::new("Choose a Microsoft account above to change its skin and share a cape.").weak());
                 return;
             };
-            ui.label(egui::RichText::new(format!("For {}. The skin changes everywhere; the cape shows for Corvid players.", account.name)).weak());
-            ui.add_space(4.0);
-            ui.add_enabled_ui(!busy, |ui| {
-                ui.horizontal(|ui| {
-                    ui.radio_value(&mut self.slim_skin, false, "Classic arms");
-                    ui.radio_value(&mut self.slim_skin, true, "Slim arms");
-                    if ui.button("Upload skin...").clicked() {
-                        if let Some(path) = rfd::FileDialog::new().add_filter("PNG", &["png"]).pick_file() {
-                            match cosmetics::read_skin(&path) {
-                                Ok(png) => self.cosmetic(ctx, account.clone(), Some((png, self.slim_skin)), None),
-                                Err(e) => self.status.lock().unwrap().error = Some(e.to_string()),
-                            }
-                        }
-                    }
-                });
-                ui.horizontal(|ui| {
-                    if ui.button("Upload cape...").clicked() {
-                        if let Some(path) = rfd::FileDialog::new().add_filter("PNG", &["png"]).pick_file() {
-                            match cosmetics::read_cape(&path) {
-                                Ok(png) => self.cosmetic(ctx, account.clone(), None, Some(Some(png))),
-                                Err(e) => self.status.lock().unwrap().error = Some(e.to_string()),
-                            }
-                        }
-                    }
-                    if ui.button("Remove cape").clicked() {
-                        self.cosmetic(ctx, account.clone(), None, Some(None));
-                    }
-                });
-            });
-            ui.label(egui::RichText::new("A cape is any PNG: a cape texture, or a picture put on both sides.").weak());
+            ui.label(egui::RichText::new(format!("For {}. Click one to use it. The skin changes everywhere.", account.name)).weak());
+            if self.wardrobe_asked != account.uuid && !busy {
+                self.wardrobe_asked = account.uuid.clone();
+                self.mojang_cape(ctx, account.clone(), None);
+            }
+            let wardrobe = self.status.lock().unwrap().wardrobe.clone().filter(|(uuid, _)| *uuid == account.uuid).map(|(_, w)| w);
             ui.add_space(8.0);
-            ui.label(egui::RichText::new("Cape in game").strong());
-            ui.add_enabled_ui(!busy, |ui| {
-                ui.horizontal_wrapped(|ui| {
-                    for (label, choice) in [("Corvid", "corvid"), ("Yours (uploaded)", "yours"), ("OptiFine", "optifine")] {
-                        if ui.button(label).clicked() {
-                            let text = match cosmetics::choose_in_game(&self.home.game(), choice) {
-                                Ok(()) => format!("The game shows the {label} cape"),
-                                Err(e) => format!("{e:#}"),
-                            };
-                            self.status.lock().unwrap().text = text;
-                        }
-                    }
-                    if ui.button("Minecraft capes...").clicked() {
-                        self.mojang_cape(ctx, account.clone(), None);
-                    }
+            self.cape_menu(ui, ctx, &account, wardrobe.as_ref(), busy);
+            ui.add_space(12.0);
+            self.skin_menu(ui, ctx, &account, wardrobe.as_ref(), busy);
+        });
+    }
+
+    /// A picture made once for its key (which changes with what it shows).
+    fn preview(&mut self, ctx: &egui::Context, key: String, make: impl FnOnce() -> Option<image::RgbaImage>) -> Option<egui::TextureHandle> {
+        if let Some(texture) = self.previews.get(&key) {
+            return texture.clone();
+        }
+        let texture = make().map(|i| ctx.load_texture(&key, egui::ColorImage::from_rgba_unmultiplied([i.width() as usize, i.height() as usize],
+            i.as_raw()), egui::TextureOptions::NEAREST));
+        self.previews.insert(key, texture.clone());
+        texture
+    }
+
+    fn cape_menu(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, account: &Account, wardrobe: Option<&cosmetics::Wardrobe>, busy: bool) {
+        ui.label(egui::RichText::new("Cape").size(16.0).strong());
+        let rgb = u32::from_str_radix(&self.settings.cape_color, 16).ok().filter(|_| self.settings.cape_color.len() == 6)
+            .map(|c| [(c >> 16) as u8, (c >> 8) as u8, c as u8]).unwrap_or([0xE0, 0x30, 0x3C]);
+        let yours_file = self.home.game().join("config/corvid/cape.png");
+        let yours = std::fs::read(&yours_file).ok();
+        let yours_key = format!("yours {}", yours.as_ref().map(|p| net::hex(&p[p.len().saturating_sub(16)..])).unwrap_or_default());
+        let mut chosen: Option<&str> = None;
+        let mut wear: Option<Option<String>> = None;
+        let mut color_changed = false;
+        ui.add_enabled_ui(!busy, |ui| {
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = egui::vec2(10.0, 10.0);
+                let corvid = self.preview(ctx, format!("corvid {rgb:?}"), || {
+                    let image = cosmetics::corvid_cape(rgb);
+                    Some(image::imageops::crop_imm(&image, 1, 1, 10, 16).to_image())
                 });
-                let capes = self.status.lock().unwrap().mojang_capes.clone();
-                if let Some(capes) = capes {
-                    ui.horizontal_wrapped(|ui| {
-                        if capes.is_empty() {
-                            ui.label(egui::RichText::new("This account has no Minecraft capes.").weak());
-                        }
-                        for cape in &capes {
-                            if ui.selectable_label(cape.active, &cape.alias).on_hover_text("Wear it: everyone sees it").clicked() && !cape.active {
-                                self.mojang_cape(ctx, account.clone(), Some(Some(cape.id.clone())));
-                            }
-                        }
-                        if !capes.is_empty() && ui.selectable_label(!capes.iter().any(|c| c.active), "None").clicked() {
-                            self.mojang_cape(ctx, account.clone(), Some(None));
+                ui.vertical(|ui| {
+                    if tile(ui, corvid.as_ref(), "Corvid", self.settings.cape == "corvid").clicked() {
+                        chosen = Some("corvid");
+                    }
+                    let mut picked = rgb;
+                    ui.horizontal(|ui| {
+                        ui.label(egui::RichText::new("Colour").small());
+                        if ui.color_edit_button_srgb(&mut picked).changed() {
+                            color_changed = true;
                         }
                     });
+                    if color_changed {
+                        self.settings.cape_color = format!("{:02X}{:02X}{:02X}", picked[0], picked[1], picked[2]);
+                    }
+                });
+                let yours_texture = match &yours {
+                    Some(png) => self.preview(ctx, yours_key.clone(), || cosmetics::cape_front(png)),
+                    None => None,
+                };
+                if tile(ui, yours_texture.as_ref(), if yours.is_some() { "Uploaded" } else { "Upload..." }, self.settings.cape == "yours").clicked() {
+                    if yours.is_some() {
+                        chosen = Some("yours");
+                    } else if let Some(path) = rfd::FileDialog::new().add_filter("PNG", &["png"]).pick_file() {
+                        match cosmetics::read_cape(&path) {
+                            Ok(png) => {
+                                self.cosmetic(ctx, account.clone(), None, Some(Some(png)));
+                                chosen = Some("yours");
+                            }
+                            Err(e) => self.status.lock().unwrap().error = Some(e.to_string()),
+                        }
+                    }
+                }
+                if let Some(png) = wardrobe.and_then(|w| w.optifine.as_ref()) {
+                    let texture = self.preview(ctx, format!("optifine {}", account.uuid), || cosmetics::cape_front(png));
+                    if tile(ui, texture.as_ref(), "OptiFine", self.settings.cape == "optifine").clicked() {
+                        chosen = Some("optifine");
+                    }
+                }
+                for cape in wardrobe.map(|w| w.capes.as_slice()).unwrap_or_default() {
+                    let texture = match &cape.png {
+                        Some(png) => self.preview(ctx, format!("mojang {}", cape.id), || cosmetics::cape_front(png)),
+                        None => None,
+                    };
+                    if tile(ui, texture.as_ref(), &cape.alias, self.settings.cape == "minecraft" && cape.active).clicked() {
+                        wear = Some(Some(cape.id.clone()));
+                    }
+                }
+                if wardrobe.is_some_and(|w| !w.capes.is_empty())
+                        && tile(ui, None, "No Minecraft cape", self.settings.cape == "minecraft" && !wardrobe.unwrap().capes.iter().any(|c| c.active)).clicked() {
+                    wear = Some(None);
+                }
+            });
+            ui.horizontal(|ui| {
+                if ui.button("Upload another cape...").clicked() {
+                    if let Some(path) = rfd::FileDialog::new().add_filter("PNG", &["png"]).pick_file() {
+                        match cosmetics::read_cape(&path) {
+                            Ok(png) => {
+                                self.cosmetic(ctx, account.clone(), None, Some(Some(png)));
+                                chosen = Some("yours");
+                            }
+                            Err(e) => self.status.lock().unwrap().error = Some(e.to_string()),
+                        }
+                    }
+                }
+                if yours.is_some() && ui.button("Remove uploaded cape").clicked() {
+                    self.cosmetic(ctx, account.clone(), None, Some(None));
+                    if self.settings.cape == "yours" {
+                        chosen = Some("corvid");
+                    }
                 }
             });
         });
+        ui.label(egui::RichText::new("Uploaded capes show for Corvid players; a cape is any PNG, a cape texture or a picture.").weak().small());
+        if color_changed {
+            let picked = u32::from_str_radix(&self.settings.cape_color, 16).unwrap_or(0);
+            let _ = cosmetics::color_in_game(&self.home.game(), [(picked >> 16) as u8, (picked >> 8) as u8, picked as u8]);
+            chosen = chosen.or(Some("corvid"));
+        }
+        if let Some(id) = wear {
+            self.settings.cape = "minecraft".into();
+            self.mojang_cape(ctx, account.clone(), Some(id));
+        }
+        if let Some(choice) = chosen {
+            self.settings.cape = choice.into();
+            if let Err(e) = cosmetics::choose_in_game(&self.home.game(), choice) {
+                self.status.lock().unwrap().error = Some(format!("{e:#}"));
+            }
+        }
+    }
+
+    fn skin_menu(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, account: &Account, wardrobe: Option<&cosmetics::Wardrobe>, busy: bool) {
+        ui.label(egui::RichText::new("Skin").size(16.0).strong());
+        let library = self.home.game().join("config/corvid/skins");
+        let mut saved: Vec<std::path::PathBuf> = std::fs::read_dir(&library).into_iter().flatten().flatten().map(|e| e.path())
+            .filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("png"))).collect();
+        saved.sort();
+        let mut upload: Option<(Vec<u8>, bool)> = None;
+        let mut forget = None;
+        ui.add_enabled_ui(!busy, |ui| {
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = egui::vec2(10.0, 10.0);
+                if let Some(w) = wardrobe {
+                    if let Some(png) = &w.skin {
+                        let texture = self.preview(ctx, format!("skin {} {}", account.uuid, png.len()), || cosmetics::skin_front(png, w.slim));
+                        tile(ui, texture.as_ref(), "Current", true);
+                    }
+                }
+                for path in &saved {
+                    let name = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+                    let slim = name.ends_with("-slim");
+                    let Ok(png) = std::fs::read(path) else { continue };
+                    let texture = self.preview(ctx, format!("saved {} {}", path.display(), png.len()), || cosmetics::skin_front(&png, slim));
+                    let response = tile(ui, texture.as_ref(), name.trim_end_matches("-slim"), false)
+                        .on_hover_text("Click to wear it; right click to forget it");
+                    if response.clicked() {
+                        upload = Some((png, slim));
+                    } else if response.secondary_clicked() {
+                        forget = Some(path.clone());
+                    }
+                }
+            });
+            ui.horizontal(|ui| {
+                ui.radio_value(&mut self.slim_skin, false, "Classic arms");
+                ui.radio_value(&mut self.slim_skin, true, "Slim arms");
+                if ui.button("Add skin...").clicked() {
+                    if let Some(path) = rfd::FileDialog::new().add_filter("PNG", &["png"]).pick_file() {
+                        match cosmetics::read_skin(&path) {
+                            Ok(png) => {
+                                let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "skin".into());
+                                let file = library.join(format!("{}{}.png", stem.trim_end_matches("-slim"), if self.slim_skin { "-slim" } else { "" }));
+                                if let Err(e) = std::fs::create_dir_all(&library).and_then(|_| std::fs::write(&file, &png)) {
+                                    self.status.lock().unwrap().error = Some(format!("cannot keep the skin: {e}"));
+                                }
+                                upload = Some((png, self.slim_skin));
+                            }
+                            Err(e) => self.status.lock().unwrap().error = Some(e.to_string()),
+                        }
+                    }
+                }
+            });
+        });
+        if let Some(path) = forget {
+            let _ = std::fs::remove_file(path);
+        }
+        if let Some(skin) = upload {
+            self.cosmetic(ctx, account.clone(), Some(skin), None);
+        }
     }
 
     fn microsoft_card(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, busy: bool) {
@@ -1823,7 +1977,7 @@ impl App {
                 ui.horizontal(|ui| {
                     ui.label(format!("Open {uri} and enter"));
                     ui.label(egui::RichText::new(&code).monospace().strong().size(18.0));
-                    if ui.small_button("Copy").clicked() {
+                    if ui.button("Copy").clicked() {
                         ctx.copy_text(code.clone());
                     }
                 });
@@ -1895,7 +2049,7 @@ impl App {
         card(ui, |ui| {
             ui.horizontal(|ui| {
                 heading(ui, &format!("🖵 {}", tr("resolution")));
-                if ui.small_button("⟲").clicked() {
+                if ui.button("⟲").clicked() {
                     self.settings.width = 1280;
                     self.settings.height = 720;
                 }
@@ -2005,7 +2159,7 @@ impl App {
         card(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.label(format!("Launcher {}", selfupdate::VERSION));
-                if ui.small_button(tr("refresh")).clicked() {
+                if ui.button(tr("refresh")).clicked() {
                     let (status, ctx) = (self.status.clone(), ctx.clone());
                     std::thread::spawn(move || {
                         let text = match selfupdate::check(&net::agent()) {
@@ -2062,7 +2216,7 @@ impl App {
         toggle(ui, &mut p.show_server, "Show the server");
         toggle(ui, &mut p.show_time, "Show the time played");
         toggle(ui, &mut p.show_logo, "Show the logo");
-        if ui.small_button("Defaults").clicked() {
+        if ui.button("Defaults").clicked() {
             *p = discord::Activity::default();
         }
         ui.add_space(8.0);
@@ -2160,7 +2314,7 @@ impl App {
             heading(ui, "Launch options");
             let recommended = launch::LaunchOptions::default();
             if (self.settings.launch != recommended || !self.settings.extra_jvm_args.trim().is_empty())
-                && ui.small_button("Back to recommended").clicked() {
+                && ui.button("Back to recommended").clicked() {
                 self.settings.launch = recommended;
                 self.settings.extra_jvm_args.clear();
             }
@@ -2354,14 +2508,15 @@ fn main() -> Result<()> {
     eframe::run_native(TITLE, options, Box::new(move |cc| {
         cc.egui_ctx.all_styles_mut(|s| {
             s.animation_time = if animations { ANIMATION } else { 0.0 };
-            for (style, size) in [(egui::TextStyle::Small, 11.0), (egui::TextStyle::Body, 14.0), (egui::TextStyle::Button, 14.0),
+            for (style, size) in [(egui::TextStyle::Small, 12.0), (egui::TextStyle::Body, 14.0), (egui::TextStyle::Button, 14.0),
                     (egui::TextStyle::Monospace, 13.0), (egui::TextStyle::Heading, 20.0)] {
                 if let Some(font) = s.text_styles.get_mut(&style) {
                     font.size = size;
                 }
             }
             s.spacing.item_spacing = egui::vec2(10.0, 7.0);
-            s.spacing.button_padding = egui::vec2(9.0, 4.0);
+            s.spacing.button_padding = egui::vec2(12.0, 5.0);
+            s.spacing.interact_size.y = 26.0;
         });
         Ok(Box::new(App::new(cc)))
     }))

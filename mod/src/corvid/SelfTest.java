@@ -822,6 +822,10 @@ final class SelfTest {
                         result("hud-style-rows", glassRow && shadowRow, "the FPS display lists Liquid Glass: " + glassRow
                                 + ", Text shadow: " + shadowRow);
                     }
+                    java.awt.image.BufferedImage green = corvid.feature.Cape.corvid(0xFF00FF00);
+                    boolean capeColour = (green.getRGB(1, 1) & 0xFFFFFF) == 0x009F00 && (green.getRGB(2, 5) & 0xFFFFFF) == 0x00FF00;
+                    result("cape-colour", capeColour, "the Corvid cape drawn in a chosen colour (green): edge "
+                            + Integer.toHexString(green.getRGB(1, 1) & 0xFFFFFF) + ", V " + Integer.toHexString(green.getRGB(2, 5) & 0xFFFFFF));
                     result("nick-hider", click && renamed, "your name hidden as a whole word: " + renamed + ", [ACCEPT] still clickable: " + click);
                 }
                 result("chat-filter", hides && keeps, "a listed phrase hidden: " + hides + ", other messages kept: " + keeps);

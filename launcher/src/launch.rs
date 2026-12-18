@@ -166,6 +166,9 @@ pub struct Settings {
     pub last_server: String,
     /// The launcher's colour (one of main.rs THEMES), which also tints the logo.
     pub theme: String,
+    /// The cape the game shows (corvid, yours, optifine or minecraft) and the Corvid cape's colour (RRGGBB).
+    pub cape: String,
+    pub cape_color: String,
     /// Before accounts: a single offline name, moved into `accounts` on load.
     #[serde(skip_serializing)]
     name: Option<String>,
@@ -176,6 +179,8 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Settings {
         Settings {
+            cape: "corvid".into(),
+            cape_color: "E0303C".into(),
             accounts: Vec::new(),
             selected: 0,
             memory_mb: 4096,

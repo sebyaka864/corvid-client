@@ -21,6 +21,8 @@ import net.minecraft.util.ResourceLocation;
 public final class Cape extends Module {
     public static final String[] CHOICES = {"corvid", "yours", "optifine", "minecraft"};
     private final Setting own = add(Setting.choice("style", "Cape", 0, "Corvid", "Yours (from the launcher)", "OptiFine", "Minecraft"));
+    private final Setting color = add(Setting.colorArgb("color", "Corvid cape colour", 0xFFE0303C).showIf(() -> own.index() == 0));
+    private int loadedColor;
     private volatile BufferedImage downloaded;
     private volatile boolean downloading;
     private long checked;
@@ -42,6 +44,19 @@ public final class Cape extends Module {
             return;
         }
         checked = time;
+        File colorFile = new File(mc.mcDataDir, "config/corvid/cape-color");
+        if (colorFile.isFile()) {
+            try {
+                String hex = new String(java.nio.file.Files.readAllBytes(colorFile.toPath()), "UTF-8").trim();
+                colorFile.delete();
+                if (hex.matches("[0-9a-fA-F]{6}")) {
+                    color.set(0xFF000000L | Long.parseLong(hex, 16));
+                    corvid.Config.save();
+                }
+            } catch (java.io.IOException e) {
+                System.out.println("[corvid] cape-color: " + e);
+            }
+        }
         File file = new File(mc.mcDataDir, "config/corvid/cape-choice");
         if (!file.isFile()) {
             return;
@@ -86,9 +101,10 @@ public final class Cape extends Module {
             if (field == null) {
                 field = field();
             }
-            if (loaded != own.index()) {
+            if (loaded != own.index() || own.index() == 0 && loadedColor != color.argb()) {
                 texture = load();
                 loaded = own.index();
+                loadedColor = color.argb();
             }
             ResourceLocation current = (ResourceLocation) field.get(now);
             if (now != info) {
@@ -189,7 +205,7 @@ public final class Cape extends Module {
             }
         }
         if (image == null && own.index() != 2) {
-            image = corvid();
+            image = corvid(color.argb());
         }
         if (image == null) {
             return original;
@@ -197,13 +213,19 @@ public final class Cape extends Module {
         return mc.getTextureManager().getDynamicTextureLocation("corvid_cape", new DynamicTexture(image));
     }
 
-    /** Dark with a red edge and a red V, in the cape layout: front at 1,1 and back at 12,1, each 10x16. */
-    private static BufferedImage corvid() {
+    /**
+     * Dark in its colour, with an edge and a V in it, in the cape layout: front at 1,1 and back at 12,1, each 10x16.
+     * The launcher draws the same picture for its preview (cosmetics::corvid_cape): keep the two alike.
+     */
+    public static BufferedImage corvid(int argb) {
+        int cr = argb >> 16 & 0xFF, cg = argb >> 8 & 0xFF, cb = argb & 0xFF, max = Math.max(1, Math.max(cr, Math.max(cg, cb)));
+        int edgeColor = 0xFF000000 | (cr * 5 / 8) << 16 | (cg * 5 / 8) << 8 | cb * 5 / 8;
         BufferedImage image = new BufferedImage(64, 32, BufferedImage.TYPE_INT_ARGB);
         for (int y = 0; y < 32; y++) {
             for (int x = 0; x < 64; x++) {
                 int shade = 18 + (y * 2);
-                image.setRGB(x, y, 0xFF000000 | shade << 16 | (shade / 3) << 8 | (shade / 3));
+                int r = shade * (64 + 192 * cr / max) / 256, g = shade * (64 + 192 * cg / max) / 256, b = shade * (64 + 192 * cb / max) / 256;
+                image.setRGB(x, y, 0xFF000000 | r << 16 | g << 8 | b);
             }
         }
         for (int face = 0; face < 2; face++) {
@@ -214,7 +236,7 @@ public final class Cape extends Module {
                     int d = Math.abs(2 * x - 9);
                     boolean v = y >= 3 && y <= 11 && Math.abs(d - (12 - y)) <= 1 && d <= 9;
                     if (edge || v) {
-                        image.setRGB(left + x, 1 + y, edge ? 0xFF8E1A24 : 0xFFE0303C);
+                        image.setRGB(left + x, 1 + y, edge ? edgeColor : 0xFF000000 | argb);
                     }
                 }
             }

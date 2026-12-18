@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.112
+
+- Launcher, Accounts: capes and skins are picked from pictures. The cape menu shows the Corvid cape, your uploaded cape, your OptiFine cape and every Minecraft cape the account owns, each as it looks; click one to wear it. The Corvid cape takes any colour.
+- Launcher, Accounts: the skin menu shows your current skin and the skins you added, from the front; click one to wear it, right click to forget it.
+- Cape: the Corvid cape has a colour setting, also set from the launcher.
+- Launcher: rounder text fields, bigger buttons (no more small ones), bigger small text, more room.
+- Launcher: removed the OptiFine file name on Home and the "Shaders need OptiFine" note; the ggmen neo pack is now described as a custom made 16x pack for this client.
+
 ## 0.11.111
 
 - Launcher: larger text (small notes such as player counts and "Can't reach" most of all), more space between items and inside buttons, and a slightly bigger window to fit it.

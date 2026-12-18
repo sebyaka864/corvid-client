@@ -64,13 +64,9 @@ pub struct MojangCape {
     pub id: String,
     pub alias: String,
     pub active: bool,
-}
-
-pub fn mojang_capes(agent: &ureq::Agent, account: &Account) -> Result<Vec<MojangCape>> {
-    let mut response = agent.get(PROFILE).header("Authorization", &bearer(account)).call()?;
-    check(&mut response, "Mojang gave no profile")?;
-    let profile: Value = response.body_mut().read_json()?;
-    Ok(parse_capes(&profile))
+    pub url: Option<String>,
+    /// The texture, once downloaded.
+    pub png: Option<Vec<u8>>,
 }
 
 fn parse_capes(profile: &Value) -> Vec<MojangCape> {
@@ -78,6 +74,8 @@ fn parse_capes(profile: &Value) -> Vec<MojangCape> {
         id: c["id"].as_str()?.to_string(),
         alias: c["alias"].as_str().unwrap_or("Cape").to_string(),
         active: c["state"].as_str() == Some("ACTIVE"),
+        url: c["url"].as_str().map(String::from),
+        png: None,
     })).collect()).unwrap_or_default()
 }
 
@@ -89,6 +87,129 @@ pub fn wear_mojang_cape(agent: &ureq::Agent, account: &Account, id: Option<&str>
         None => agent.delete(ACTIVE_CAPE).header("Authorization", &bearer(account)).call()?,
     };
     check(&mut response, "Mojang refused the cape")
+}
+
+/// What the Accounts page shows of an account: its Minecraft capes, its skin and its OptiFine cape, as PNGs.
+#[derive(Clone, Default)]
+pub struct Wardrobe {
+    pub capes: Vec<MojangCape>,
+    pub skin: Option<Vec<u8>>,
+    pub slim: bool,
+    pub optifine: Option<Vec<u8>>,
+}
+
+/// A PNG from the web, or None (missing, too big, not a PNG).
+fn fetch_png(agent: &ureq::Agent, url: &str) -> Option<Vec<u8>> {
+    let mut response = agent.get(url).call().ok()?;
+    if !(200..300).contains(&response.status().as_u16()) {
+        return None;
+    }
+    let bytes = response.body_mut().with_config().limit(4 << 20).read_to_vec().ok()?;
+    image::load_from_memory_with_format(&bytes, image::ImageFormat::Png).ok()?;
+    Some(bytes)
+}
+
+pub fn wardrobe(agent: &ureq::Agent, account: &Account) -> Result<Wardrobe> {
+    let mut response = agent.get(PROFILE).header("Authorization", &bearer(account)).call()?;
+    check(&mut response, "Mojang gave no profile")?;
+    let profile: Value = response.body_mut().read_json()?;
+    let mut capes = parse_capes(&profile);
+    for cape in &mut capes {
+        cape.png = cape.url.as_deref().and_then(|url| fetch_png(agent, url));
+    }
+    let skin = profile["skins"].as_array().into_iter().flatten().find(|s| s["state"] == "ACTIVE");
+    Ok(Wardrobe {
+        capes,
+        skin: skin.and_then(|s| s["url"].as_str()).and_then(|url| fetch_png(agent, url)),
+        slim: skin.is_some_and(|s| s["variant"] == "SLIM"),
+        optifine: fetch_png(agent, &format!("http://s.optifine.net/capes/{}.png", account.name)),
+    })
+}
+
+/// The side of a cape seen behind the player: 10x16 at 1,1 of a 64x32 texture, scaled with it (OptiFine's 46x22 alike).
+pub fn cape_front(png: &[u8]) -> Option<image::RgbaImage> {
+    let image = image::load_from_memory_with_format(png, image::ImageFormat::Png).ok()?.to_rgba8();
+    let k = if image.width() == image.height() * 2 { image.width() / 64 } else { image.height() / 22 }.max(1);
+    if 11 * k > image.width() || 17 * k > image.height() {
+        return None;
+    }
+    Some(image::imageops::crop_imm(&image, k, k, 10 * k, 16 * k).to_image())
+}
+
+/// Corvid's cape in a colour, as the mod draws it (corvid.feature.Cape.corvid): keep the two alike.
+pub fn corvid_cape(rgb: [u8; 3]) -> image::RgbaImage {
+    let [cr, cg, cb] = rgb.map(u32::from);
+    let max = cr.max(cg).max(cb).max(1);
+    let mut image = image::RgbaImage::new(64, 32);
+    for y in 0..32 {
+        let shade = 18 + y * 2;
+        let tint = |c: u32| (shade * (64 + 192 * c / max) / 256) as u8;
+        for x in 0..64 {
+            image.put_pixel(x, y, image::Rgba([tint(cr), tint(cg), tint(cb), 255]));
+        }
+    }
+    let edge = image::Rgba([(cr * 5 / 8) as u8, (cg * 5 / 8) as u8, (cb * 5 / 8) as u8, 255]);
+    for left in [1, 12] {
+        for y in 0..16i32 {
+            for x in 0..10i32 {
+                let d = (2 * x - 9).abs();
+                let v = (3..=11).contains(&y) && (d - (12 - y)).abs() <= 1 && d <= 9;
+                if x == 0 || x == 9 || y == 15 {
+                    image.put_pixel(left + x as u32, 1 + y as u32, edge);
+                } else if v {
+                    image.put_pixel(left + x as u32, 1 + y as u32, image::Rgba([rgb[0], rgb[1], rgb[2], 255]));
+                }
+            }
+        }
+    }
+    image
+}
+
+/// A skin seen from the front, 16x32: head, body, arms and legs with their outer layers (old 64x32 skins mirror the right side).
+pub fn skin_front(png: &[u8], slim: bool) -> Option<image::RgbaImage> {
+    let skin = image::load_from_memory_with_format(png, image::ImageFormat::Png).ok()?.to_rgba8();
+    if skin.width() != 64 || skin.height() != 64 && skin.height() != 32 {
+        return None;
+    }
+    let modern = skin.height() == 64;
+    let arm = if slim { 3 } else { 4 };
+    let mut out = image::RgbaImage::new(16, 32);
+    let mut part = |sx: u32, sy: u32, w: u32, h: u32, dx: u32, dy: u32, mirror: bool, over: bool| {
+        for y in 0..h {
+            for x in 0..w {
+                let p = *skin.get_pixel(sx + if mirror { w - 1 - x } else { x }, sy + y);
+                if !over || p.0[3] > 0 {
+                    out.put_pixel(dx + x, dy + y, image::Rgba([p.0[0], p.0[1], p.0[2], if over { p.0[3] } else { 255 }]));
+                }
+            }
+        }
+    };
+    part(8, 8, 8, 8, 4, 0, false, false);
+    part(20, 20, 8, 12, 4, 8, false, false);
+    part(44, 20, arm, 12, 4 - arm, 8, false, false);
+    part(4, 20, 4, 12, 4, 20, false, false);
+    if modern {
+        part(36, 52, arm, 12, 12, 8, false, false);
+        part(20, 52, 4, 12, 8, 20, false, false);
+        part(20, 36, 8, 12, 4, 8, false, true);
+        part(44, 36, arm, 12, 4 - arm, 8, false, true);
+        part(52, 52, arm, 12, 12, 8, false, true);
+        part(4, 36, 4, 12, 4, 20, false, true);
+        part(4, 52, 4, 12, 8, 20, false, true);
+    } else {
+        part(44, 20, arm, 12, 12, 8, true, false);
+        part(4, 20, 4, 12, 8, 20, true, false);
+    }
+    part(40, 8, 8, 8, 4, 0, false, true);
+    Some(out)
+}
+
+/// Gives the game the Corvid cape's colour (its Cape module reads and removes the file).
+pub fn color_in_game(game: &std::path::Path, rgb: [u8; 3]) -> Result<()> {
+    let file = game.join("config/corvid/cape-color");
+    std::fs::create_dir_all(file.parent().unwrap())?;
+    std::fs::write(file, format!("{:02X}{:02X}{:02X}", rgb[0], rgb[1], rgb[2]))?;
+    Ok(())
 }
 
 /// Tells the game which cape to show (Corvid's Cape module reads and removes the file): corvid, yours, optifine or minecraft.
@@ -176,6 +297,18 @@ mod mojang_tests {
         assert_eq!((capes[0].alias.as_str(), capes[0].active), ("Migrator", false));
         assert_eq!((capes[1].id.as_str(), capes[1].active), ("b2", true));
         assert!(super::parse_capes(&serde_json::json!({"id": "x"})).is_empty());
+        let corvid = super::corvid_cape([0xE0, 0x30, 0x3C]);
+        let mut png = Vec::new();
+        image::DynamicImage::ImageRgba8(corvid.clone()).write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).unwrap();
+        let front = super::cape_front(&png).unwrap();
+        assert_eq!((front.width(), front.height()), (10, 16));
+        assert_eq!(front.get_pixel(0, 0), corvid.get_pixel(1, 1));
+        let mut skin = image::RgbaImage::from_pixel(64, 64, image::Rgba([10, 20, 30, 255]));
+        skin.put_pixel(40, 8, image::Rgba([200, 0, 0, 255]));
+        let mut png = Vec::new();
+        image::DynamicImage::ImageRgba8(skin).write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).unwrap();
+        let body = super::skin_front(&png, true).unwrap();
+        assert_eq!((body.get_pixel(4, 0).0, body.get_pixel(0, 8).0[3], body.get_pixel(1, 8).0[3]), ([200, 0, 0, 255], 0, 255));
         let dir = std::env::temp_dir().join("corvid-cape-choice-test");
         super::choose_in_game(&dir, "optifine").unwrap();
         assert_eq!(std::fs::read_to_string(dir.join("config/corvid/cape-choice")).unwrap(), "optifine");
