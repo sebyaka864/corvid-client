@@ -1689,7 +1689,7 @@ impl App {
             ui.painter().text(rect.left_center() + egui::vec2(52.0, -7.0), egui::Align2::LEFT_CENTER, &account.name,
                 egui::FontId::proportional(15.0), text_strong());
             ui.painter().text(rect.left_center() + egui::vec2(52.0, 10.0), egui::Align2::LEFT_CENTER,
-                if account.microsoft() { "Microsoft" } else { "offline" }, egui::FontId::proportional(12.0), gray(150));
+                if account.microsoft() { "Microsoft" } else { "offline" }, egui::FontId::proportional(13.0), gray(150));
             let cross = egui::Rect::from_center_size(rect.right_center() - egui::vec2(22.0, 0.0), egui::vec2(26.0, 26.0));
             let x = ui.interact(cross, response.id.with("remove"), egui::Sense::click());
             if hover > 0.0 {
@@ -2336,8 +2336,8 @@ fn main() -> Result<()> {
     }
     let settings = Settings::load(&Home::locate());
     let icon = Some(themed(ICON, &settings.theme)).map(|i| egui::IconData { width: i.width(), height: i.height(), rgba: i.into_raw() });
-    let mut viewport = egui::ViewportBuilder::default().with_title(TITLE).with_inner_size([980.0, 580.0])
-        .with_min_inner_size([820.0, 500.0]).with_drag_and_drop(true);
+    let mut viewport = egui::ViewportBuilder::default().with_title(TITLE).with_inner_size([1040.0, 640.0])
+        .with_min_inner_size([860.0, 540.0]).with_drag_and_drop(true);
     if let Some(icon) = icon {
         viewport = viewport.with_icon(icon);
     }
@@ -2352,7 +2352,17 @@ fn main() -> Result<()> {
     }
     let animations = settings.animations;
     eframe::run_native(TITLE, options, Box::new(move |cc| {
-        cc.egui_ctx.all_styles_mut(|s| s.animation_time = if animations { ANIMATION } else { 0.0 });
+        cc.egui_ctx.all_styles_mut(|s| {
+            s.animation_time = if animations { ANIMATION } else { 0.0 };
+            for (style, size) in [(egui::TextStyle::Small, 11.0), (egui::TextStyle::Body, 14.0), (egui::TextStyle::Button, 14.0),
+                    (egui::TextStyle::Monospace, 13.0), (egui::TextStyle::Heading, 20.0)] {
+                if let Some(font) = s.text_styles.get_mut(&style) {
+                    font.size = size;
+                }
+            }
+            s.spacing.item_spacing = egui::vec2(10.0, 7.0);
+            s.spacing.button_padding = egui::vec2(9.0, 4.0);
+        });
         Ok(Box::new(App::new(cc)))
     }))
         .map_err(|e| anyhow::anyhow!("{e}"))

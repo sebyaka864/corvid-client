@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.111
+
+- Launcher: larger text (small notes such as player counts and "Can't reach" most of all), more space between items and inside buttons, and a slightly bigger window to fit it.
+
 ## 0.11.110
 
 - FPS, CPS, Ping, Armor and Toggle Sprint displays: their menus were missing Liquid Glass and Text shadow, so with a Liquid Glass theme their background was always glass and could not be made plain. Both options are back.
