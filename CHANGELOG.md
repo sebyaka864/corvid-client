@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.90
+
+### Performance
+- Lobbies and fights: checking whether each player is a spectator no longer searches the tab list on every call (servers fill it with UUIDs that share hash codes, making each search slow); a player's entry is kept until the tab list changes, so the answer is the same.
+- Chests, signs and other tile entities: the lighting check reads its flags through method handles instead of reflection.
+
 ## 0.11.89
 
 ### Performance

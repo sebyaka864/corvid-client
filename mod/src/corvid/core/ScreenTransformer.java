@@ -60,6 +60,10 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             bytes = activeChunks(bytes);
             bytes = flowCache(bytes);
         }
+        if (transformedName.equals("net.minecraft.client.entity.AbstractClientPlayer")
+                || transformedName.equals("net.minecraft.client.network.NetHandlerPlayClient")) {
+            bytes = playerInfos(transformedName, bytes);
+        }
         if (transformedName.equals("net.minecraft.client.renderer.chunk.ChunkRenderDispatcher")) {
             bytes = lazyUploads(bytes);
         }
@@ -992,6 +996,43 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             return writer.toByteArray();
         } catch (Throwable t) {
             System.out.println("[corvid] " + name + " light left as it was: " + t);
+            return bytes;
+        }
+    }
+
+    /** AbstractClientPlayer.isSpectator's tab list lookup goes through PlayerInfos; handlePlayerListItem tells it first. */
+    private static byte[] playerInfos(String name, byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, 0);
+            int changed = 0;
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (name.endsWith("AbstractClientPlayer") && m.name.equals("func_175149_v") && m.desc.equals("()Z")) {
+                    for (AbstractInsnNode insn : m.instructions.toArray()) {
+                        if (insn.getOpcode() == INVOKEVIRTUAL && ((MethodInsnNode) insn).name.equals("func_175102_a")
+                                && ((MethodInsnNode) insn).owner.equals("net/minecraft/client/network/NetHandlerPlayClient")) {
+                            m.instructions.set(insn, new MethodInsnNode(INVOKESTATIC, "corvid/feature/PlayerInfos", "get",
+                                    "(Lnet/minecraft/client/network/NetHandlerPlayClient;Ljava/util/UUID;)Lnet/minecraft/client/network/NetworkPlayerInfo;", false));
+                            changed++;
+                        }
+                    }
+                }
+                if (name.endsWith("NetHandlerPlayClient") && m.name.equals("func_147256_a")) {
+                    m.instructions.insert(new MethodInsnNode(INVOKESTATIC, "corvid/feature/PlayerInfos", "changed", "()V", false));
+                    changed++;
+                }
+            }
+            if (changed == 0) {
+                System.out.println("[corvid] no tab list lookup in " + name);
+                return bytes;
+            }
+            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            node.accept(writer);
+            System.out.println("[corvid] tab list lookups kept in " + name + " (" + changed + ")");
+            return writer.toByteArray();
+        } catch (Throwable t) {
+            System.out.println("[corvid] " + name + " tab list left as it was: " + t);
             return bytes;
         }
     }

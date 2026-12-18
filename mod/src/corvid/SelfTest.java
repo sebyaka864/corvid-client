@@ -1208,6 +1208,22 @@ final class SelfTest {
                         result("flow-cache", same == placed.size() * 2 && hits >= placed.size(), "water's push on mobs: "
                                 + same + "/" + placed.size() * 2 + " flows the same as the block's own, " + hits + " served from the cache");
                     }
+                    {
+                        long hitsBefore = corvid.feature.PlayerInfos.hits;
+                        net.minecraft.client.network.NetworkPlayerInfo direct = mc.getNetHandler().getPlayerInfo(mc.thePlayer.getUniqueID());
+                        boolean spectator = direct != null && direct.getGameType() == net.minecraft.world.WorldSettings.GameType.SPECTATOR;
+                        boolean same = true;
+                        for (int i = 0; i < 100; i++) {
+                            same &= mc.thePlayer.isSpectator() == spectator;
+                        }
+                        long hits = corvid.feature.PlayerInfos.hits - hitsBefore;
+                        long missesBefore = corvid.feature.PlayerInfos.misses;
+                        corvid.feature.PlayerInfos.changed();
+                        same &= mc.thePlayer.isSpectator() == spectator;
+                        boolean refreshed = corvid.feature.PlayerInfos.misses > missesBefore;
+                        result("tab-lookups", same && direct != null && hits >= 99 && refreshed, "isSpectator 101 times the same as the tab list ("
+                                + spectator + "), " + hits + " kept, looked up again after the list changed: " + refreshed);
+                    }
                     String memory = new corvid.hud.MemoryHud().text(false);
                     long memoryMb = Long.parseLong(memory.replaceAll(".*% (\\d+)/.*", "$1"));
                     Runtime rt = Runtime.getRuntime();

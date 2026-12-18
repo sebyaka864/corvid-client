@@ -14,7 +14,8 @@ import net.minecraft.client.renderer.RenderHelper;
 public final class TileLight {
     private static boolean valid, failed;
     private static Object lighting, light0, light1, colorMaterial;
-    private static Field on;
+    /** The flag's getter: a method handle the JIT calls directly (Field.getBoolean was a hundredth of a lobby frame). */
+    private static java.lang.invoke.MethodHandle on;
     /** Self-test: lighting set-ups left out, chunk lookups left out. */
     public static int skipped, sameChunk;
     private static int generation, loadedGeneration;
@@ -65,8 +66,9 @@ public final class TileLight {
 
     private static boolean still() {
         try {
-            return on.getBoolean(lighting) && on.getBoolean(light0) && on.getBoolean(light1) && on.getBoolean(colorMaterial);
-        } catch (IllegalAccessException | RuntimeException e) {
+            return (boolean) on.invokeExact(lighting) && (boolean) on.invokeExact(light0) && (boolean) on.invokeExact(light1)
+                    && (boolean) on.invokeExact(colorMaterial);
+        } catch (Throwable e) {
             failed = true;
             return false;
         }
@@ -90,7 +92,8 @@ public final class TileLight {
                 f = lighting.getClass().getDeclaredField("currentState");
             }
             f.setAccessible(true);
-            on = f;
+            on = java.lang.invoke.MethodHandles.lookup().unreflectGetter(f)
+                    .asType(java.lang.invoke.MethodType.methodType(boolean.class, Object.class));
             return true;
         } catch (ReflectiveOperationException | RuntimeException e) {
             System.out.println("[corvid] tile lighting left as it was: " + e);
