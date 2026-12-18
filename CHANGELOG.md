@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.101
+
+- Fixed players and mobs that could stay invisible while the camera stood still: the entity pass only kept the sections that held an entity when the view was last searched, so one jumping or falling into another section was not drawn until the camera moved. Every section of a chunk with entities is walked again, as in OptiFine.
+- Fixed the "Error executing task" NullPointerExceptions Hypixel causes by removing a scoreboard team or objective the client does not have (dozens of stack traces a session, each a small stutter): those removals are ignored.
+- Self-test: Brightness and glass checks updated for the current modules.
+
 ## 0.11.100
 
 - Faster mob and player rendering: the brightness Minecraft reads for every layer of every mob (armour, held item, head, cape) each frame is now looked up once per block per tick, like the light entities are drawn with. The picture is the same.

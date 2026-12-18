@@ -67,11 +67,6 @@ public final class ChunkSearch {
      */
     public static boolean markFrames;
     public static final long[] markNanos = new long[2], markFills = new long[2];
-    /** Off only to measure: every section of a chunk that ever had an entity goes in the entity list, as before. */
-    public static volatile boolean sectionEntities = true;
-    /** Sections handed to the entity pass in the last frame searched here. */
-    public static int entitySections;
-    private static int entitySectionsNow;
     private static int stamp;
     /**
      * The sections by column (colKs, from colStart[col] to colStart[col + 1], in their own order): fill tests a column
@@ -736,8 +731,6 @@ public final class ChunkSearch {
         if (layered) {
             layerVersion++;
         }
-        entitySections = entitySectionsNow;
-        entitySectionsNow = 0;
         return layered;
     }
 
@@ -804,11 +797,10 @@ public final class ChunkSearch {
             }
             chunkEntities[col] = (boolean) H.HAS_ENTITIES.invokeExact(chunk);
         }
-        // The chunk's flag stays set once any entity was ever in it; the entity pass then walks every section of it. Each
-        // entity is listed in its own section, so a section whose list is empty has nothing for that pass.
-        if (chunkEntities[col] && (!sectionEntities || !chunkOf[col].getEntityLists()[posY[k] >> 4 & 15].isEmpty())) {
+        // Every section of a chunk that has had entities, as OptiFine does: the lists are only built again when the camera
+        // moves, so a section empty now may get an entity (one jumping or falling into it) while the camera stays still.
+        if (chunkEntities[col]) {
             entities.add(info);
-            entitySectionsNow++;
         }
         if ((bits & 2) != 0) {
             tiles.add(info);

@@ -53,8 +53,6 @@ final class SelfTest {
     private long itemFrames;
     private boolean lobbyHd, glassWas;
     private String marketStatus;
-    private final String[] entityDebug = new String[2];
-    private final int[] entityCount = new int[2];
 
     private int[] pixels() {
         net.minecraft.client.shader.Framebuffer fb = mc.getFramebuffer();
@@ -1027,6 +1025,15 @@ final class SelfTest {
                 break;
             case 460:
                 {
+                    String scores;
+                    try {
+                        mc.theWorld.getScoreboard().removeTeam(null);
+                        mc.theWorld.getScoreboard().removeObjective(null);
+                        scores = null;
+                    } catch (RuntimeException e) {
+                        scores = e.toString();
+                    }
+                    result("missing-scores", scores == null, "removing a team and an objective the scoreboard does not have: " + (scores == null ? "ignored" : scores));
                     int lightSame = 0, lightTried = 0;
                     net.minecraft.util.BlockPos at = new net.minecraft.util.BlockPos(mc.thePlayer);
                     for (int dx = -8; dx <= 8; dx++) {
@@ -2293,6 +2300,8 @@ final class SelfTest {
                     result("smooth-colors", corvid.feature.SmoothColors.hits > 0, corvid.feature.SmoothColors.hits + " sky and fog colours reused, "
                             + corvid.feature.SmoothColors.misses + " worked out");
                 }
+                Modules.fullbright.setEnabled(true);
+                setting("fullbright", "level", 100);
                 Modules.fullbright.tick();
                 float bright = mc.gameSettings.gammaSetting;
                 for (Module module : Modules.all) {
@@ -2457,44 +2466,6 @@ final class SelfTest {
                 mc.gameSettings.hideGUI = false;
                 break;
             }
-            case 3300: {
-                // The entity pass: 40 more mobs spread around, camera still, entities drawn counted both ways.
-                mc.displayGuiScreen(null);
-                Events.spin = 0;
-                mc.thePlayer.rotationPitch = 10;
-                for (int i = 0; i < 40; i++) {
-                    double a = i * 0.7, d = 12 + i * 1.3;
-                    double x = mc.thePlayer.posX + Math.sin(a) * d, z = mc.thePlayer.posZ + Math.cos(a) * d;
-                    net.minecraft.entity.passive.EntityPig pig = new net.minecraft.entity.passive.EntityPig(mc.theWorld);
-                    pig.setPosition(x, mc.theWorld.getHeight(new net.minecraft.util.BlockPos(x, 0, z)).getY(), z);
-                    mc.theWorld.addEntityToWorld(-9000 - i, pig);
-                    // A tall build beside it, as in a lobby: its column has many sections, most without entities.
-                    for (int y = 5; y < 110; y++) {
-                        mc.theWorld.setBlockState(new net.minecraft.util.BlockPos(x + 3, y, z), net.minecraft.init.Blocks.stone.getDefaultState());
-                    }
-                }
-                corvid.feature.ChunkSearch.sectionEntities = false;
-                break;
-            }
-            case 3310:
-                entityDebug[0] = mc.renderGlobal.getDebugInfoEntities();
-                entityCount[0] = corvid.feature.ChunkSearch.entitySections;
-                corvid.feature.ChunkSearch.sectionEntities = true;
-                break;
-            case 3312:
-                entityDebug[1] = mc.renderGlobal.getDebugInfoEntities();
-                entityCount[1] = corvid.feature.ChunkSearch.entitySections;
-                break;
-            case 3314: {
-                for (int i = 0; i < 40; i++) {
-                    mc.theWorld.removeEntityFromWorld(-9000 - i);
-                }
-                String drawn0 = entityDebug[0].split("/")[0], drawn1 = entityDebug[1].split("/")[0];
-                result("entity-sections", drawn0.equals(drawn1) && entityCount[1] < entityCount[0], String.format("40 mobs beside tall"
-                        + " builds, camera still: every section of chunks that had entities %d sections handed to the entity pass (%s), only"
-                        + " sections holding entities %d (%s)", entityCount[0], drawn0, entityCount[1], drawn1));
-                break;
-            }
             case 3320: {
                 java.awt.image.BufferedImage logo = new java.awt.image.BufferedImage(40, 40, java.awt.image.BufferedImage.TYPE_INT_ARGB);
                 java.awt.image.BufferedImage made = corvid.feature.Cape.shape(logo);
@@ -2518,11 +2489,14 @@ final class SelfTest {
                 result("pack-icon", Failures.count == 0, "Pack Display with its icon and the steady memory reading");
                 {
                     double was = Modules.theme.liquidGlass.get();
+                    boolean themeOn = Modules.theme.enabled();
+                    Modules.theme.setEnabled(true);
                     Modules.theme.liquidGlass.set(1);
                     Modules.theme.menusGlass.set(0);
                     boolean split = !Modules.theme.glass() && Modules.theme.glassInventories() && Modules.theme.glassHotbar();
                     Modules.theme.menusGlass.set(1);
                     Modules.theme.liquidGlass.set(was);
+                    Modules.theme.setEnabled(themeOn);
                     result("glass-parts", split, "menus without glass while inventories and the hotbar keep it");
                 }
                 result("own-glass", Modules.get("memory").glassy() != Modules.get("pack").glassy(),

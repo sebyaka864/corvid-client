@@ -56,6 +56,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (transformedName.equals("net.minecraft.client.renderer.chunk.RenderChunk")) {
             bytes = compiledHook(bytes);
         }
+        if (transformedName.equals("net.minecraft.scoreboard.Scoreboard")) {
+            bytes = missingScores(bytes);
+        }
         if (transformedName.equals("net.minecraft.client.renderer.RegionRenderCache")) {
             bytes = regionEdge(bytes);
         }
@@ -1056,6 +1059,46 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             return writer.toByteArray();
         } catch (Throwable t) {
             System.out.println("[corvid] head skins left as they were: " + t);
+            return bytes;
+        }
+    }
+
+    /**
+     * Scoreboard.removeTeam and removeObjective with a team or objective the client never had (Hypixel removes them twice):
+     * a NullPointerException and a stack trace in the log for each packet. Nothing to remove, so they return.
+     */
+    private static byte[] missingScores(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, ClassReader.EXPAND_FRAMES);
+            int changed = 0;
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                String arg = m.name.equals("func_96511_d") && m.desc.equals("(Lnet/minecraft/scoreboard/ScorePlayerTeam;)V") ? "net/minecraft/scoreboard/ScorePlayerTeam"
+                        : m.name.equals("func_96519_k") && m.desc.equals("(Lnet/minecraft/scoreboard/ScoreObjective;)V") ? "net/minecraft/scoreboard/ScoreObjective" : null;
+                if (arg == null) {
+                    continue;
+                }
+                InsnList list = new InsnList();
+                LabelNode go = new LabelNode();
+                list.add(new VarInsnNode(ALOAD, 1));
+                list.add(new JumpInsnNode(IFNONNULL, go));
+                list.add(new InsnNode(RETURN));
+                list.add(go);
+                list.add(new FrameNode(F_NEW, 2, new Object[] {node.name, arg}, 0, new Object[0]));
+                m.instructions.insert(list);
+                changed++;
+            }
+            if (changed != 2) {
+                System.out.println("[corvid] Scoreboard removals left as they were (" + changed + " of 2 found)");
+                return bytes;
+            }
+            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            node.accept(writer);
+            System.out.println("[corvid] Scoreboard ignores removing a team or objective it does not have");
+            return writer.toByteArray();
+        } catch (Throwable t) {
+            System.out.println("[corvid] Scoreboard removals left as they were: " + t);
             return bytes;
         }
     }
