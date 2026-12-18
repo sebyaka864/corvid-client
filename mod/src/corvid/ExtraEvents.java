@@ -253,15 +253,20 @@ public final class ExtraEvents {
         }
     }
 
+    /** Where Corvid's menus go back to: the title screen, or the game itself rather than the pause menu. */
+    private static net.minecraft.client.gui.GuiScreen backTo(net.minecraft.client.gui.GuiScreen from) {
+        return from instanceof GuiIngameMenu ? null : from;
+    }
+
     @SubscribeEvent
     public void onGuiAction(GuiScreenEvent.ActionPerformedEvent.Pre event) {
         if (event.button.id == corvid.theme.TitleScreen.OPTIONS && (event.gui instanceof GuiMainMenu || event.gui instanceof GuiIngameMenu)) {
-            mc.displayGuiScreen(new corvid.gui.OptionsScreen(event.gui, false));
+            mc.displayGuiScreen(new corvid.gui.OptionsScreen(backTo(event.gui), false));
             event.setCanceled(true);
             return;
         }
         if (event.button.id == corvid.theme.TitleScreen.MODS && event.gui instanceof GuiIngameMenu) {
-            mc.displayGuiScreen(new MenuScreen(event.gui));
+            mc.displayGuiScreen(new MenuScreen(null));
             event.setCanceled(true);
             return;
         }
@@ -276,7 +281,7 @@ public final class ExtraEvents {
             return;
         }
         if (event.button.id == CORVID_BUTTON && (event.gui instanceof GuiMainMenu || event.gui instanceof GuiIngameMenu)) {
-            mc.displayGuiScreen(new MenuScreen(event.gui));
+            mc.displayGuiScreen(new MenuScreen(backTo(event.gui)));
             event.setCanceled(true);
             return;
         }

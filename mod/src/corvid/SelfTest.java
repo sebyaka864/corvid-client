@@ -91,6 +91,24 @@ final class SelfTest {
     }
 
     private int pauseTitlesBefore;
+    private Module starred;
+    private boolean menuFromPause;
+
+    /** Calls a screen's mouseClicked (3 arguments) or keyTyped (2), declared in `in`, under either name. */
+    private static void call(Object screen, Class<?> in, int arity, Object... args) {
+        try {
+            for (java.lang.reflect.Method m : in.getDeclaredMethods()) {
+                String n = m.getName();
+                boolean click = n.equals("mouseClicked") || n.equals("func_73864_a"), key = n.equals("keyTyped") || n.equals("func_73869_a");
+                if (m.getParameterCount() == arity && (arity == 3 ? click : key)) {
+                    m.setAccessible(true);
+                    m.invoke(screen, args);
+                }
+            }
+        } catch (ReflectiveOperationException e) {
+            System.out.println("[corvid] call " + e);
+        }
+    }
 
     private void screenshot(String name) {
         ScreenShotHelper.saveScreenshot(mc.mcDataDir, name, mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
@@ -1473,6 +1491,47 @@ final class SelfTest {
             }
             case 488: case 490: case 492: case 494: case 496: case 498:
                 corvid.theme.Tint.of(TINT_ART);
+                break;
+            case 400: {
+                java.util.List<Module> listed = new java.util.ArrayList<>();
+                for (Module m : Modules.all) {
+                    if (m.listed) {
+                        listed.add(m);
+                    }
+                }
+                starred = listed.get(listed.size() - 1);
+                starred.favourite = true;
+                mc.displayGuiScreen(new net.minecraft.client.gui.GuiIngameMenu());
+                break;
+            }
+            case 403:
+                for (net.minecraft.client.gui.GuiButton b : screenButtons(mc.currentScreen)) {
+                    if (b.id == corvid.theme.TitleScreen.MODS) {
+                        call(mc.currentScreen, net.minecraft.client.gui.GuiScreen.class, 3, b.xPosition + 5, b.yPosition + 5, 0);
+                    }
+                }
+                break;
+            case 406: {
+                Object first = null;
+                try {
+                    java.lang.reflect.Field f = MenuScreen.class.getDeclaredField("shown");
+                    f.setAccessible(true);
+                    first = ((java.util.List<?>) f.get(mc.currentScreen)).get(0);
+                } catch (ReflectiveOperationException | RuntimeException e) {
+                    System.out.println("[corvid] favourite check " + e);
+                }
+                screenshot("corvid-favourite.png");
+                result("favourite-first", first == starred, "starred " + starred.name + ", first in the list: "
+                        + (first == null ? "-" : ((Module) first).name));
+                starred.favourite = false;
+                menuFromPause = mc.currentScreen instanceof MenuScreen;
+                call(mc.currentScreen, MenuScreen.class, 2, (char) 27, org.lwjgl.input.Keyboard.KEY_ESCAPE);
+                break;
+            }
+            case 430:
+                result("menu-esc-to-game", menuFromPause && mc.currentScreen == null, "Mods from the pause menu "
+                        + (menuFromPause ? "opened" : "did not open") + "; after Esc: "
+                        + (mc.currentScreen == null ? "the game" : mc.currentScreen.getClass().getSimpleName()));
                 break;
             case 440:
                 pauseTitlesBefore = corvid.theme.TitleScreen.pauseTitles;

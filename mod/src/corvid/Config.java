@@ -105,6 +105,7 @@ public final class Config {
         if (o.has("enabled")) {
             module.setEnabled(o.get("enabled").getAsBoolean());
         }
+        module.favourite = o.has("favourite") && o.get("favourite").getAsBoolean();
         if (module instanceof HudModule) {
             HudModule hud = (HudModule) module;
             if (o.has("x")) {
@@ -146,6 +147,9 @@ public final class Config {
         for (Module module : Modules.all) {
             JsonObject o = new JsonObject();
             o.addProperty("enabled", module.enabled());
+            if (module.favourite) {
+                o.addProperty("favourite", true);
+            }
             if (module instanceof HudModule) {
                 HudModule hud = (HudModule) module;
                 o.addProperty("x", hud.x);

@@ -17,6 +17,8 @@ public abstract class Module {
     public String category = "Utility";
     /** False for a module that only holds settings shown elsewhere (Corvid Options): kept out of the mod menu. */
     public boolean listed = true;
+    /** Starred in the mod menu: listed before the others. */
+    public boolean favourite;
     private boolean enabled;
     final boolean enabledByDefault;
     /** Set when this module is a part of another (the Chat module): it is on when that one is on and its switch is. */

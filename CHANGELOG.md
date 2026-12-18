@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.128
+
+- Item Physics: only a falling item spins (Rotate speed, 0 to 5 in steps of 0.1); lying on the ground or floating it stays still.
+- Mods, Corvid Options and the Corvid corner button in the pause menu: Esc goes back to the game, not to the pause menu.
+- Pause menu title: the emblem and a big CORVID, without "CLIENT".
+- Mod menu: a star in each card's top right corner (shown on hover, always when starred) makes a module a favourite;
+  favourites are listed first in every tab and are kept in the config and profiles.
+
 ## 0.11.127
 
 - Pause menu rows: Back to Game; Mods (the Right Shift menu); Server List and Open to LAN; MC Options and Corvid Options;

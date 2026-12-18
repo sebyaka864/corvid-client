@@ -39,8 +39,8 @@ public final class ItemPhysics extends Module {
         GlStateManager.translate((float) x, (float) y + (block ? 0.125f : 0.04f), (float) z);
         float age = item.getAge() + partialTicks, speed = (float) m.speed.get();
         boolean falling = falling(item);
-        // Lying or floating, it turns about the vertical as fast as a vanilla item spins (times the speed).
-        GlStateManager.rotate((item.hoverStart + (falling ? 0 : age / 20f * speed)) * (180f / (float) Math.PI), 0, 1, 0);
+        // Only a falling item spins; lying or floating it keeps the turn it dropped with.
+        GlStateManager.rotate(item.hoverStart * (180f / (float) Math.PI), 0, 1, 0);
         if (falling) {
             GlStateManager.rotate(age * 10 * speed, 1, 0, 0);
         }

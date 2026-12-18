@@ -86,9 +86,9 @@ public class MenuScreen extends GuiScreen {
                 shown.add(m);
             }
         }
-        if (Modules.theme.sorting.on()) {
-            java.util.Collections.sort(shown, (a, b) -> Boolean.compare(b.enabled(), a.enabled()));
-        }
+        boolean byState = Modules.theme.sorting.on();
+        java.util.Collections.sort(shown, (a, b) -> a.favourite != b.favourite ? Boolean.compare(b.favourite, a.favourite)
+                : byState ? Boolean.compare(b.enabled(), a.enabled()) : 0);
         scroll = MathHelper.clamp_int(scroll, 0, maxScroll());
     }
 
@@ -123,6 +123,35 @@ public class MenuScreen extends GuiScreen {
         int x = cardX(i), y = cardY(i);
         int sx = x + cardW / 2 - 10, sy = y + cardH() - 17;
         return mouseX >= sx - 3 && mouseX < sx + 23 && mouseY >= sy - 3 && mouseY < sy + 14;
+    }
+
+    /** A five-pointed star around (cx, cy), filled or as an outline. */
+    private static void star(float cx, float cy, boolean filled, int color) {
+        GlStateManager.disableTexture2D();
+        GlStateManager.enableBlend();
+        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+        GlStateManager.color((color >> 16 & 0xFF) / 255f, (color >> 8 & 0xFF) / 255f, (color & 0xFF) / 255f,
+                (color >>> 24) / 255f * Render.fade);
+        GL11.glEnable(GL11.GL_LINE_SMOOTH);
+        GL11.glLineWidth(1.5f);
+        GL11.glBegin(filled ? GL11.GL_TRIANGLE_FAN : GL11.GL_LINE_LOOP);
+        if (filled) {
+            GL11.glVertex2f(cx, cy);
+        }
+        for (int k = 0; k <= (filled ? 10 : 9); k++) {
+            double a = -Math.PI / 2 + k * Math.PI / 5, r = k % 2 == 0 ? 5 : 2.1;
+            GL11.glVertex2f(cx + (float) (Math.cos(a) * r), cy + (float) (Math.sin(a) * r));
+        }
+        GL11.glEnd();
+        GL11.glDisable(GL11.GL_LINE_SMOOTH);
+        GlStateManager.color(1, 1, 1, 1);
+        GlStateManager.enableTexture2D();
+    }
+
+    /** The favourite star of a square, in its top right corner. */
+    private boolean onStar(int i, int mouseX, int mouseY) {
+        int x = cardX(i) + cardW - 13, y = cardY(i) + 2;
+        return mouseX >= x && mouseX < x + 12 && mouseY >= y && mouseY < y + 12;
     }
 
     private int tabAt(int mouseX, int mouseY) {
@@ -218,7 +247,11 @@ public class MenuScreen extends GuiScreen {
                 Render.outline(x, y, x + cardW, y + h, Render.mix(m.enabled() ? Render.alpha(accent, 0.35f) : 0x20FFFFFF,
                         Render.alpha(accent, 0.9f), hover), true);
             }
-            Draw.centered(Draw.fit(m.name, cardW - 6), x + cardW / 2, y + 5, Draw.TEXT);
+            Draw.centered(Draw.fit(m.name, cardW - 26), x + cardW / 2, y + 5, Draw.TEXT);
+            if (m.favourite || i == hovered) {
+                boolean onIt = i == hovered && onStar(i, mouseX, mouseY);
+                star(x + cardW - 7, y + 8, m.favourite, m.favourite ? accent : onIt ? Draw.TEXT : Draw.WEAK);
+            }
             int size = Math.max(16, Math.min(32, h - 44)), cy = y + 16 + (h - 36) / 2;
             Icons.draw(m.id, x + cardW / 2, cy, size);
             Draw.toggle(m, x + cardW / 2 - 10, y + h - 17, m.enabled());
@@ -313,6 +346,12 @@ public class MenuScreen extends GuiScreen {
                 return;
             }
             Module m = shown.get(i);
+            if (button == 0 && onStar(i, mouseX, mouseY)) {
+                m.favourite = !m.favourite;
+                filter();
+                click();
+                return;
+            }
             boolean options = !m.settings.isEmpty() || m instanceof HudModule;
             if (options && (button == 1 || !onSwitch(i, mouseX, mouseY))) {
                 mc.displayGuiScreen(new SettingsScreen(this, m));
