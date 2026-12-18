@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.108
+
+- Auto Text: a key bound to another mod's client-side command now runs it, as typing it in chat does; it used to go to the server ("Unknown command").
+
 ## 0.11.107
 
 - Scoreboard: with the red numbers hidden, sidebar lines that start in red (such as team lines in Bed Wars) were hidden too; now only the scores are.

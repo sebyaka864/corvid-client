@@ -44,6 +44,7 @@ final class SelfTest {
 
     private net.minecraft.client.gui.GuiScreen multiplayer;
 
+    private int autoTextWait;
     private int searchWaits;
 
     private int mobCount;
@@ -2196,9 +2197,40 @@ final class SelfTest {
                         + " its low end, its high end and default, a frame drawn each time; failed: "
                         + (moduleFailed.isEmpty() ? "none" : String.join(", ", moduleFailed)));
                 break;
-            case 3284:
+            case 3284: {
+                if (autoTextWait++ < 12) {
+                    this.step--;
+                    break;
+                }
+                final boolean[] ran = {false};
+                net.minecraftforge.client.ClientCommandHandler.instance.registerCommand(new net.minecraft.command.CommandBase() {
+                    @Override
+                    public String getCommandName() {
+                        return "corvidtestcmd";
+                    }
+
+                    @Override
+                    public String getCommandUsage(net.minecraft.command.ICommandSender sender) {
+                        return "/corvidtestcmd";
+                    }
+
+                    @Override
+                    public int getRequiredPermissionLevel() {
+                        return 0;
+                    }
+
+                    @Override
+                    public void processCommand(net.minecraft.command.ICommandSender sender, String[] args) {
+                        ran[0] = true;
+                    }
+                });
+                Modules.autoText.setText(0, "/corvidtestcmd");
+                Modules.autoText.send(0);
+                Modules.autoText.setText(0, "");
+                result("auto-text-command", ran[0], "a client-side command from another mod run by an Auto Text key: " + ran[0]);
                 corvid.feature.FriendInvites.testPost();
                 break;
+            }
             case 3287:
                 if ((corvid.feature.FriendInvites.received == 0 || !corvid.feature.FriendInvites.nameRequestArrived()) && searchWaits++ < 500) {
                     this.step--;

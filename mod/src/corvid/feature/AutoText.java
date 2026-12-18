@@ -36,7 +36,10 @@ public final class AutoText extends Module {
         }
         last = now;
         mc.ingameGUI.getChatGUI().addToSentMessages(text);
-        mc.thePlayer.sendChatMessage(text);
+        // As the chat box does: another mod's client-side command runs here instead of going to the server.
+        if (net.minecraftforge.client.ClientCommandHandler.instance.executeCommand(mc.thePlayer, text) == 0) {
+            mc.thePlayer.sendChatMessage(text);
+        }
         return true;
     }
 
