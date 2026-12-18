@@ -47,12 +47,11 @@ public final class ChunkSearch {
     private static int[] posX = new int[0], posY = new int[0], posZ = new int[0], colOf = new int[0];
     private static int count;
     /** Per column of sections, for the frame stamped: wholly out of view, and whether its chunk has entities. */
-    private static int[] colSeen = new int[0], chunkSeen = new int[0];
-    private static boolean[] colOut = new boolean[0], chunkEntities = new boolean[0];
+    private static int[] colSeen = new int[0];
+    private static boolean[] colOut = new boolean[0];
     private static net.minecraft.world.chunk.Chunk[] chunkOf = new net.minecraft.world.chunk.Chunk[0];
-    /** Per column: the world tick its chunk and entity flag were last read (entities join chunks as the world ticks). */
-    private static long[] chunkTick = new long[0], chunkKey = new long[0];
-    private static long tickNow;
+    /** Per column: which chunk (x, z) chunkOf holds. */
+    private static long[] chunkKey = new long[0];
     /**
      * Per found section: its render info and compiled chunk, read again only after a rebuild or a new walk. Reading them
      * from each section's own object on every frame was a cache miss per section, a twentieth of the frame.
@@ -62,6 +61,19 @@ public final class ChunkSearch {
     private static volatile boolean snapshotStale = true;
     /** Self-test: off reads each section's object on every frame, as before. */
     public static boolean snapshot = true;
+    /**
+     * The sections in view from the last fill, for OptiFine's entity list. That list gets only the sections that hold
+     * entities now, worked out again every tick: OptiFine walks it every frame, and it had every section of a chunk with
+     * entities (16 to a column, nearly all empty), an eighth of the frame. A section an entity moves into, or a chunk it
+     * walks into, is in the list by the next tick though the camera stays still.
+     */
+    private static int[] kept = new int[0];
+    private static Object[] keptInfo = new Object[0];
+    private static int keptCount;
+    private static List entityList;
+    private static int entityListSize = -1;
+    /** Self-test: sections given to OptiFine's entity list by the last pass. */
+    public static int entitySections;
     public static final long[] snapNanos = new long[2], snapFills = new long[2];
     /**
      * What keep reads from a section's compiled chunk (empty, tile entities, the layers it has), by the compiled chunk it
@@ -260,6 +272,7 @@ public final class ChunkSearch {
             BlockPos camera, ICamera view, int frame, boolean occlusion, boolean fog, int maxY) {
         try {
             layerOwner = null;
+            entityList = null;
             if (!enabled || queue.size() != 1 || !ready()) {
                 stable = 0;
                 REBUILT.clear();
@@ -346,11 +359,8 @@ public final class ChunkSearch {
             index.clear();
             indexedFrustum = viewFrustum;
             colSeen = new int[countX * countZ];
-            chunkSeen = new int[countX * countZ];
             colOut = new boolean[countX * countZ];
-            chunkEntities = new boolean[countX * countZ];
             chunkOf = new net.minecraft.world.chunk.Chunk[countX * countZ];
-            chunkTick = new long[countX * countZ];
             chunkKey = new long[countX * countZ];
         }
         if (seen.length != all.length) {
@@ -626,8 +636,7 @@ public final class ChunkSearch {
             vz = H.Z.getDouble(view);
         }
         int bx = camera.getX(), bz = camera.getZ(), now = ++stamp;
-        net.minecraft.client.multiplayer.WorldClient world = net.minecraft.client.Minecraft.getMinecraft().theWorld;
-        tickNow = world == null ? -1 : world.getTotalWorldTime();
+        keptCount = 0;
         if (snapshot && (snapshotStale || infoOf.length < count)) {
             snapshotStale = false;
             if (infoOf.length < chunks.length) {
@@ -751,6 +760,8 @@ public final class ChunkSearch {
             }
             keep(k, infos, entities, tiles, frame, layered, now);
         }
+        entityList = entities;
+        entities(true);
         if (layered && regions) {
             // Solid and cutout: OptiFine draws once each time the next section is in another region, so sections of one
             // region go together (depth decides what is seen there, not order). Translucent keeps the far-to-near order.
@@ -764,6 +775,44 @@ public final class ChunkSearch {
             layerVersion++;
         }
         return layered;
+    }
+
+    /**
+     * OptiFine's entity list made again: the kept sections that hold entities. Each tick (ExtraEvents), and after a fill;
+     * left alone once OptiFine has filled the list itself (its size is no longer the one left here).
+     */
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public static void entities(boolean filled) {
+        List list = entityList;
+        if (list == null || !filled && list.size() != entityListSize) {
+            entityList = null;
+            return;
+        }
+        try {
+            list.clear();
+            for (int i = 0; i < keptCount; i++) {
+                int k = kept[i], col = colOf[k];
+                long key = (long) (posX[k] >> 4) << 32 | (posZ[k] >> 4) & 0xFFFFFFFFL;
+                net.minecraft.world.chunk.Chunk chunk = chunkOf[col];
+                if (chunk == null || chunkKey[col] != key || !chunk.isLoaded()) {
+                    chunk = (net.minecraft.world.chunk.Chunk) H.CHUNK.invokeExact(chunks[k]);
+                    chunkOf[col] = chunk;
+                    chunkKey[col] = key;
+                    chunkLookups++;
+                }
+                net.minecraft.util.ClassInheritanceMultiMap[] lists = chunk.getEntityLists();
+                int y = posY[k] >> 4;
+                if (y >= 0 && y < lists.length && !lists[y].isEmpty()) {
+                    list.add(keptInfo[i]);
+                }
+            }
+            entityListSize = list.size();
+            entitySections = entityListSize;
+        } catch (Throwable t) {
+            entityList = null;
+            failed = true;
+            System.out.println("[corvid] entity sections left to OptiFine: " + t);
+        }
     }
 
     /** A section in view: put in OptiFine's lists, and in the layer lists when they are built. */
@@ -817,26 +866,12 @@ public final class ChunkSearch {
                 }
             }
         }
-        // A column's sections share one chunk: kept from frame to frame while it is loaded and still this column's (the
-        // world's lookup was a twelfth of an OptiFine frame), its entity flag read again each frame.
-        long key = (long) (posX[k] >> 4) << 32 | (posZ[k] >> 4) & 0xFFFFFFFFL;
-        if (chunkSeen[col] != now && (!snapshot || chunkTick[col] != tickNow || tickNow < 0 || chunkKey[col] != key)) {
-            chunkSeen[col] = now;
-            chunkTick[col] = tickNow;
-            chunkKey[col] = key;
-            net.minecraft.world.chunk.Chunk chunk = chunkOf[col];
-            if (chunk == null || !chunk.isLoaded() || chunk.xPosition != posX[k] >> 4 || chunk.zPosition != posZ[k] >> 4) {
-                chunk = (net.minecraft.world.chunk.Chunk) H.CHUNK.invokeExact(c);
-                chunkOf[col] = chunk;
-                chunkLookups++;
-            }
-            chunkEntities[col] = (boolean) H.HAS_ENTITIES.invokeExact(chunk);
+        if (keptCount == kept.length) {
+            kept = java.util.Arrays.copyOf(kept, Math.max(1024, keptCount * 2));
+            keptInfo = java.util.Arrays.copyOf(keptInfo, kept.length);
         }
-        // Every section of a chunk that has had entities, as OptiFine does: the lists are only built again when the camera
-        // moves, so a section empty now may get an entity (one jumping or falling into it) while the camera stays still.
-        if (chunkEntities[col]) {
-            entities.add(info);
-        }
+        kept[keptCount] = k;
+        keptInfo[keptCount++] = info;
         if ((bits & 2) != 0) {
             tiles.add(info);
         }

@@ -84,6 +84,9 @@ public final class ExtraEvents {
 
     @SubscribeEvent
     public void onClientTick(TickEvent.ClientTickEvent event) {
+        if (event.phase == TickEvent.Phase.END) {
+            corvid.feature.ChunkSearch.entities(false);
+        }
         if (event.phase == TickEvent.Phase.END && Modules.reconnect.enabled()) {
             Modules.reconnect.remember();
         }

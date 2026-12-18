@@ -45,6 +45,8 @@ final class SelfTest {
     private net.minecraft.client.gui.GuiScreen multiplayer;
 
     private int autoTextWait;
+    private int entityBefore;
+    private boolean entityEmpty;
     private int searchWaits;
 
     private int mobCount;
@@ -1417,6 +1419,28 @@ final class SelfTest {
                         + " with GUI Pre Render %.0f, no HUD %.0f, every module on %.0f, every module off %.0f, optimized video"
                         + " settings %.0f", fps[0], fps[1], fps[2], fps[3], fps[4], fps[5], fps[6]));
                 break;
+            case 470:
+                mc.thePlayer.rotationYaw = 0;
+                mc.thePlayer.rotationPitch = 0;
+                break;
+            case 473: {
+                net.minecraft.util.BlockPos at = new net.minecraft.util.BlockPos(mc.thePlayer.posX, mc.thePlayer.posY + 1, mc.thePlayer.posZ + 40);
+                net.minecraft.util.ClassInheritanceMultiMap[] lists = mc.theWorld.getChunkFromBlockCoords(at).getEntityLists();
+                entityEmpty = lists[at.getY() >> 4].isEmpty();
+                entityBefore = corvid.feature.ChunkSearch.entitySections;
+                net.minecraft.entity.item.EntityArmorStand stand = new net.minecraft.entity.item.EntityArmorStand(mc.theWorld);
+                stand.setPosition(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+                mc.theWorld.addEntityToWorld(-8300, stand);
+                break;
+            }
+            case 476: {
+                int after = corvid.feature.ChunkSearch.entitySections;
+                mc.theWorld.removeEntityFromWorld(-8300);
+                result("entity-sections", entityEmpty && after == entityBefore + 1, "camera still, an entity put in an empty section 40 blocks"
+                        + " ahead: sections in OptiFine's entity list " + entityBefore + " -> " + after + " (only sections holding entities;"
+                        + " the section was empty before: " + entityEmpty + ")");
+                break;
+            }
             case 462: {
                 final int px = (int) Math.floor(mc.thePlayer.posX), py = (int) Math.floor(mc.thePlayer.posY),
                         pz = (int) Math.floor(mc.thePlayer.posZ);

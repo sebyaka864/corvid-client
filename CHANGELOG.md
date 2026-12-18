@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.116
+
+- More FPS: OptiFine's entity loop gets only the sections that hold entities, worked out again each tick, instead of every section of each chunk with entities (16 to a column, nearly all empty), which it went through on every frame. An entity that walks into a chunk or section shows by the next tick even with the camera still.
+
 ## 0.11.115
 
 - Less RAM: the game no longer takes all of its memory at start (it took the whole memory setting, 8 GB for some, as soon as it opened). The heap starts at 512 MB and grows as needed; with ZGC it is kept near 3 GB unless the game needs more, and memory no longer used goes back to Windows after 30 s. "Start with all of the memory" in Settings → Advanced brings back the old way.
