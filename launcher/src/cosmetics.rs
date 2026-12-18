@@ -204,6 +204,19 @@ pub fn skin_front(png: &[u8], slim: bool) -> Option<image::RgbaImage> {
     Some(out)
 }
 
+/// OptiFine's cape editor for the account, signed in as the game's OptiFine does it: Mojang is told the account joins a
+/// server with a random id, and OptiFine's page checks that join.
+pub fn optifine_editor(agent: &ureq::Agent, account: &Account) -> Result<String> {
+    let mut random = [0u8; 16];
+    aws_lc_rs::rand::fill(&mut random).map_err(|_| anyhow::anyhow!("no random numbers"))?;
+    let server = crate::net::hex(&random);
+    let uuid = account.uuid.replace('-', "");
+    let mut response = agent.post("https://sessionserver.mojang.com/session/minecraft/join").header("Content-Type", "application/json")
+        .send(json!({ "accessToken": account.access_token, "selectedProfile": uuid, "serverId": server }).to_string().as_bytes())?;
+    check(&mut response, "Mojang refused the sign-in for OptiFine")?;
+    Ok(format!("https://optifine.net/capeChange?u={uuid}&n={}&s={server}", account.name))
+}
+
 /// Gives the game the Corvid cape's colour (its Cape module reads and removes the file).
 pub fn color_in_game(game: &std::path::Path, rgb: [u8; 3]) -> Result<()> {
     let file = game.join("config/corvid/cape-color");

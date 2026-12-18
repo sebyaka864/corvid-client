@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.114
+
+- More FPS while moving the camera: the section search keeps each section's render info and compiled chunk until it is rebuilt, and reads each column's chunk once per tick, instead of reading every section's object on every frame (about 16% less time in that search).
+- Launcher, Accounts: the remove cross on an account row stays while you point at it (it vanished) and no longer shows a "Remove" box.
+- Launcher: the Home picture's shade has rounded corners too, a little more room under the logo, bigger buttons.
+- Launcher, Browse: the chosen source (CurseForge or Modrinth) is filled in the theme colour; categories are rounded chips that fit their names; "View more" no longer shows a box for a missing arrow.
+- Launcher, Accounts: an "OptiFine cape editor" button opens OptiFine's cape page signed in as your account, as the game's OptiFine does.
+
 ## 0.11.113
 
 - Mod menu: a mod's settings open and close at once, as switching between Mods, Settings and Profiles does; the zoom-and-fade sheet animation is gone.

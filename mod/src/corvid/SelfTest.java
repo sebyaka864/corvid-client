@@ -597,11 +597,14 @@ final class SelfTest {
             java.util.Arrays.fill(corvid.feature.ChunkSearch.markFills, 0);
             java.util.Arrays.fill(corvid.feature.ChunkSearch.hoistNanos, 0);
             java.util.Arrays.fill(corvid.feature.ChunkSearch.hoistFills, 0);
+            java.util.Arrays.fill(corvid.feature.ChunkSearch.snapNanos, 0);
+            java.util.Arrays.fill(corvid.feature.ChunkSearch.snapFills, 0);
         }
         if (step >= 3222 && step < 3240) {
             corvid.feature.ChunkSearch.keepBits = (step & 1) == 0;
             corvid.feature.ChunkSearch.markFrames = (step >> 1 & 1) == 0;
             corvid.feature.ChunkSearch.hoist = (step >> 2 & 1) == 0;
+            corvid.feature.ChunkSearch.snapshot = (step >> 3 & 1) == 0;
         }
         if (step >= 3240 && step < 3280) {
             // Each tick the other way, so both see the same turning camera.
@@ -2158,6 +2161,11 @@ final class SelfTest {
                 corvid.feature.ChunkSearch.keepBits = true;
                 corvid.feature.ChunkSearch.markFrames = false;
                 corvid.feature.ChunkSearch.hoist = true;
+                corvid.feature.ChunkSearch.snapshot = true;
+                long[] sn = corvid.feature.ChunkSearch.snapNanos.clone(), sf = corvid.feature.ChunkSearch.snapFills.clone();
+                result("section-snapshot", sf[0] > 0 && sf[1] > 0, String.format("ticks taking turns: each section's object read every"
+                        + " frame %.1f us a frame (%d), its info and compiled chunk kept until a rebuild %.1f us (%d)",
+                        sn[0] / 1e3 / Math.max(1, sf[0]), sf[0], sn[1] / 1e3 / Math.max(1, sf[1]), sf[1]));
                 int hoistWrong = corvid.feature.ChunkSearch.hoistMismatches(1000000);
                 long[] hn = corvid.feature.ChunkSearch.hoistNanos.clone(), hf = corvid.feature.ChunkSearch.hoistFills.clone();
                 result("column-planes", hf[0] > 0 && hf[1] > 0 && hoistWrong == 0, String.format("ticks taking turns: each section's"

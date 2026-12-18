@@ -545,14 +545,25 @@ fn paint_art(rect: egui::Rect, art: &egui::TextureHandle, focus: egui::Vec2, zoo
     let v0 = ((focus.y - vh / 2.0).max(0.0)).min(1.0 - vh);
     let uv = egui::Rect::from_min_size(egui::pos2(u0, v0), egui::vec2(uw, vh));
     let image = egui::epaint::RectShape::filled(rect, radius, egui::Color32::WHITE).with_texture(art.id(), uv);
+    // The shade has the picture's rounded corners (a square one showed dark corners past them), a fan from the middle.
     let mut shade = egui::Mesh::default();
-    let (l, r) = (egui::Color32::from_black_alpha(left), egui::Color32::from_black_alpha(right));
-    shade.colored_vertex(rect.left_top(), l);
-    shade.colored_vertex(rect.right_top(), r);
-    shade.colored_vertex(rect.right_bottom(), r);
-    shade.colored_vertex(rect.left_bottom(), l);
-    shade.add_triangle(0, 1, 2);
-    shade.add_triangle(0, 2, 3);
+    let colour = |x: f32| egui::Color32::from_black_alpha(
+        (left as f32 + (right as f32 - left as f32) * ((x - rect.left()) / rect.width().max(1.0))).round() as u8);
+    shade.colored_vertex(rect.center(), colour(rect.center().x));
+    let r = radius.min(rect.width() / 2.0).min(rect.height() / 2.0);
+    let corners = [(rect.right_bottom() - egui::vec2(r, r), 0.0), (rect.left_bottom() + egui::vec2(r, -r), 90.0),
+        (rect.left_top() + egui::vec2(r, r), 180.0), (rect.right_top() + egui::vec2(-r, r), 270.0)];
+    for (centre, start) in corners {
+        for i in 0..=6 {
+            let a = (start + 15.0 * i as f32).to_radians();
+            let p = centre + egui::vec2(a.cos(), a.sin()) * r;
+            shade.colored_vertex(p, colour(p.x));
+        }
+    }
+    let n = shade.vertices.len() as u32;
+    for i in 1..n {
+        shade.add_triangle(0, i, if i + 1 < n { i + 1 } else { 1 });
+    }
     egui::Shape::Vec(vec![image.into(), shade.into()])
 }
 
@@ -826,6 +837,22 @@ impl App {
         });
     }
 
+    /// Opens OptiFine's cape editor in the browser, signed in as this account.
+    fn optifine_editor(&self, ctx: &egui::Context, account: Account) {
+        let browser = ctx.clone();
+        self.spawn(ctx, move |_, status, report| {
+            let agent = net::agent();
+            report("Signing in", 0.3);
+            let account = auth::refresh(&agent, auth::CLIENT_ID, &account)?;
+            status.lock().unwrap().account = Some(account.clone());
+            report("Opening OptiFine's cape editor", 0.7);
+            let url = cosmetics::optifine_editor(&agent, &account)?;
+            browser.open_url(egui::OpenUrl::new_tab(url));
+            report("OptiFine's cape editor opened in your browser; the game shows the new cape after a restart", 1.0);
+            Ok(())
+        });
+    }
+
     fn update_launcher(&self, ctx: &egui::Context, release: install::Release) {
         self.spawn(ctx, move |_, status, report| {
             report(&format!("Downloading launcher {}", release.version), 0.3);
@@ -1065,6 +1092,7 @@ impl App {
                         ui.set_width(ui.available_width());
                         ui.add_space(26.0);
                         ui.add(egui::Image::new(&self.wordmark).fit_to_exact_size(egui::vec2(300.0, 300.0 * 176.0 / 1240.0)));
+                        ui.add_space(6.0);
                         ui.label(egui::RichText::new(match &installed.0 {
                             Some(client) => format!("Minecraft 1.8.9 · Corvid {client}"),
                             None => "Minecraft 1.8.9".into(),
@@ -1491,8 +1519,9 @@ impl App {
                     ui.horizontal(|ui| {
                         for (source, name) in [(Source::CurseForge, "CurseForge"), (Source::Modrinth, "Modrinth")] {
                             let selected = self.source == source;
-                            let button = egui::Button::new(egui::RichText::new(name).strong())
-                                .fill(if selected { card_bg() } else { bg() }).min_size(egui::vec2(112.0, 34.0));
+                            let button = egui::Button::new(egui::RichText::new(name).strong().color(if selected { on_accent() } else { gray(200) }))
+                                .fill(if selected { accent() } else { card_bg() }).stroke(egui::Stroke::NONE).corner_radius(8.0)
+                                .min_size(egui::vec2(112.0, 34.0));
                             if ui.add(button).clicked() && !selected {
                                 self.source = source;
                                 self.category = None;
@@ -1525,23 +1554,22 @@ impl App {
                         }
                         Some(Ok(list)) => {
                             let shown = if self.all_categories { list.len() } else { list.len().min(8) };
-                            egui::Grid::new("categories").num_columns(2).spacing([6.0, 6.0]).show(ui, |ui| {
-                                for (i, c) in list.iter().take(shown).enumerate() {
+                            ui.horizontal_wrapped(|ui| {
+                                ui.spacing_mut().item_spacing = egui::vec2(6.0, 6.0);
+                                for c in list.iter().take(shown) {
                                     let selected = self.category.as_deref() == Some(c.id.as_str());
-                                    let button = egui::Button::new(egui::RichText::new(&c.name))
-                                        .fill(if selected { accent().gamma_multiply(0.5) } else { card_bg() }).min_size(egui::vec2(110.0, 26.0));
+                                    let button = egui::Button::new(egui::RichText::new(&c.name).color(if selected { on_accent() } else { gray(200) }))
+                                        .fill(if selected { accent() } else { card_bg() }).stroke(egui::Stroke::NONE).corner_radius(13.0)
+                                        .min_size(egui::vec2(0.0, 28.0));
                                     if ui.add(button).clicked() {
                                         self.category = if selected { None } else { Some(c.id.clone()) };
                                         reload = Some(false);
-                                    }
-                                    if i % 2 == 1 {
-                                        ui.end_row();
                                     }
                                 }
                             });
                             if list.len() > 8 {
                                 let text = if self.all_categories { tr("view_less").to_string() }
-                                           else { format!("▾ {} ({})", tr("view_more"), list.len() - 8) };
+                                           else { format!("{} ({})", tr("view_more"), list.len() - 8) };
                                 if ui.link(text).clicked() {
                                     self.all_categories = !self.all_categories;
                                 }
@@ -1699,7 +1727,10 @@ impl App {
             let chosen = self.settings.selected == i;
             let face = self.face(ui.ctx(), account);
             let (rect, response) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 46.0), egui::Sense::click());
-            let hover = smooth(ui.ctx(), response.id.with("hover"), response.hovered());
+            let cross = egui::Rect::from_center_size(rect.right_center() - egui::vec2(22.0, 0.0), egui::vec2(28.0, 28.0));
+            let x = ui.interact(cross, response.id.with("remove"), egui::Sense::click());
+            // The cross takes the pointer from the row: the row stays lit (and its cross shown) while either is hovered.
+            let hover = smooth(ui.ctx(), response.id.with("hover"), response.hovered() || x.hovered());
             let pick = smooth(ui.ctx(), response.id.with("chosen"), chosen);
             let fill = bg().lerp_to_gamma(card_bg().gamma_multiply(1.6), hover * 0.6).lerp_to_gamma(accent().gamma_multiply(0.25), pick);
             ui.painter().rect_filled(rect, 8.0, fill);
@@ -1721,13 +1752,14 @@ impl App {
                 egui::FontId::proportional(15.0), text_strong());
             ui.painter().text(rect.left_center() + egui::vec2(52.0, 10.0), egui::Align2::LEFT_CENTER,
                 if account.microsoft() { "Microsoft" } else { "offline" }, egui::FontId::proportional(13.0), gray(150));
-            let cross = egui::Rect::from_center_size(rect.right_center() - egui::vec2(22.0, 0.0), egui::vec2(26.0, 26.0));
-            let x = ui.interact(cross, response.id.with("remove"), egui::Sense::click());
             if hover > 0.0 {
                 let colour = if x.hovered() { RED_TEXT } else { gray(150) };
-                ui.painter().text(cross.center(), egui::Align2::CENTER_CENTER, "✕", egui::FontId::proportional(14.0), colour.gamma_multiply(hover));
+                if x.hovered() {
+                    ui.painter().circle_filled(cross.center(), 13.0, RED_TEXT.gamma_multiply(0.15));
+                }
+                ui.painter().text(cross.center(), egui::Align2::CENTER_CENTER, "✕", egui::FontId::proportional(16.0), colour.gamma_multiply(hover));
             }
-            if x.on_hover_text(tr("remove")).clicked() && !busy {
+            if x.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() && !busy {
                 remove = Some(i);
             } else if response.clicked() {
                 self.settings.selected = i;
@@ -1879,6 +1911,9 @@ impl App {
                             Err(e) => self.status.lock().unwrap().error = Some(e.to_string()),
                         }
                     }
+                }
+                if ui.button("OptiFine cape editor").on_hover_text("Change your OptiFine cape on optifine.net (needs a donor account there)").clicked() {
+                    self.optifine_editor(ctx, account.clone());
                 }
                 if yours.is_some() && ui.button("Remove uploaded cape").clicked() {
                     self.cosmetic(ctx, account.clone(), None, Some(None));
@@ -2515,8 +2550,8 @@ fn main() -> Result<()> {
                 }
             }
             s.spacing.item_spacing = egui::vec2(10.0, 7.0);
-            s.spacing.button_padding = egui::vec2(12.0, 5.0);
-            s.spacing.interact_size.y = 26.0;
+            s.spacing.button_padding = egui::vec2(14.0, 7.0);
+            s.spacing.interact_size.y = 30.0;
         });
         Ok(Box::new(App::new(cc)))
     }))

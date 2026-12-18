@@ -50,6 +50,19 @@ public final class ChunkSearch {
     private static int[] colSeen = new int[0], chunkSeen = new int[0];
     private static boolean[] colOut = new boolean[0], chunkEntities = new boolean[0];
     private static net.minecraft.world.chunk.Chunk[] chunkOf = new net.minecraft.world.chunk.Chunk[0];
+    /** Per column: the world tick its chunk and entity flag were last read (entities join chunks as the world ticks). */
+    private static long[] chunkTick = new long[0], chunkKey = new long[0];
+    private static long tickNow;
+    /**
+     * Per found section: its render info and compiled chunk, read again only after a rebuild or a new walk. Reading them
+     * from each section's own object on every frame was a cache miss per section, a twentieth of the frame.
+     */
+    private static Object[] infoOf = new Object[0];
+    private static CompiledChunk[] compiledNow = new CompiledChunk[0];
+    private static volatile boolean snapshotStale = true;
+    /** Self-test: off reads each section's object on every frame, as before. */
+    public static boolean snapshot = true;
+    public static final long[] snapNanos = new long[2], snapFills = new long[2];
     /**
      * What keep reads from a section's compiled chunk (empty, tile entities, the layers it has), by the compiled chunk it
      * came from: a compiled chunk does not change once set, so while the section holds the same one the answer is the
@@ -148,6 +161,7 @@ public final class ChunkSearch {
             return;
         }
         layersStale = true;
+        snapshotStale = true;
         if (old == null || next == null) {
             REBUILT.add(c);
             return;
@@ -301,6 +315,8 @@ public final class ChunkSearch {
             markFills[markFrames ? 1 : 0]++;
             hoistNanos[hoist ? 1 : 0] += took;
             hoistFills[hoist ? 1 : 0]++;
+            snapNanos[snapshot ? 1 : 0] += took;
+            snapFills[snapshot ? 1 : 0]++;
             fills[way]++;
             filtered++;
             if (layeredFill) {
@@ -334,6 +350,8 @@ public final class ChunkSearch {
             colOut = new boolean[countX * countZ];
             chunkEntities = new boolean[countX * countZ];
             chunkOf = new net.minecraft.world.chunk.Chunk[countX * countZ];
+            chunkTick = new long[countX * countZ];
+            chunkKey = new long[countX * countZ];
         }
         if (seen.length != all.length) {
             seen = new byte[all.length];
@@ -552,6 +570,7 @@ public final class ChunkSearch {
         colOf[count] = Math.floorMod(p.getX() >> 4, countX) + Math.floorMod(p.getZ() >> 4, countZ) * countX;
         count++;
         sorted = false;
+        snapshotStale = true;
     }
 
     private static void sortByColumn() {
@@ -607,6 +626,19 @@ public final class ChunkSearch {
             vz = H.Z.getDouble(view);
         }
         int bx = camera.getX(), bz = camera.getZ(), now = ++stamp;
+        net.minecraft.client.multiplayer.WorldClient world = net.minecraft.client.Minecraft.getMinecraft().theWorld;
+        tickNow = world == null ? -1 : world.getTotalWorldTime();
+        if (snapshot && (snapshotStale || infoOf.length < count)) {
+            snapshotStale = false;
+            if (infoOf.length < chunks.length) {
+                infoOf = new Object[chunks.length];
+                compiledNow = new CompiledChunk[chunks.length];
+            }
+            for (int k = 0; k < count; k++) {
+                infoOf[k] = H.RENDER_INFO.invokeExact(chunks[k]);
+                compiledNow[k] = chunks[k].compiledChunk;
+            }
+        }
         long time = System.nanoTime();
         if (time - seenSince > 1_000_000_000L) {
             seenSince = time;
@@ -742,8 +774,8 @@ public final class ChunkSearch {
         if (markFrames) {
             c.setFrameIndex(frame);
         }
-        Object info = H.RENDER_INFO.invokeExact(c);
-        CompiledChunk compiled = c.compiledChunk;
+        Object info = snapshot ? infoOf[k] : H.RENDER_INFO.invokeExact(c);
+        CompiledChunk compiled = snapshot ? compiledNow[k] : c.compiledChunk;
         int bits;
         if (keepBits && k < compiledOf.length && compiledOf[k] == compiled) {
             bits = compiledBits[k];
@@ -787,8 +819,11 @@ public final class ChunkSearch {
         }
         // A column's sections share one chunk: kept from frame to frame while it is loaded and still this column's (the
         // world's lookup was a twelfth of an OptiFine frame), its entity flag read again each frame.
-        if (chunkSeen[col] != now) {
+        long key = (long) (posX[k] >> 4) << 32 | (posZ[k] >> 4) & 0xFFFFFFFFL;
+        if (chunkSeen[col] != now && (!snapshot || chunkTick[col] != tickNow || tickNow < 0 || chunkKey[col] != key)) {
             chunkSeen[col] = now;
+            chunkTick[col] = tickNow;
+            chunkKey[col] = key;
             net.minecraft.world.chunk.Chunk chunk = chunkOf[col];
             if (chunk == null || !chunk.isLoaded() || chunk.xPosition != posX[k] >> 4 || chunk.zPosition != posZ[k] >> 4) {
                 chunk = (net.minecraft.world.chunk.Chunk) H.CHUNK.invokeExact(c);
