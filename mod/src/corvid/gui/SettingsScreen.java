@@ -31,13 +31,12 @@ public class SettingsScreen extends GuiScreen {
     /** The settings shown now: some only appear while another one has a certain value. */
     private final List<Setting> rows = new ArrayList<Setting>();
     private final Map<Setting, GuiTextField> fields = new HashMap<Setting, GuiTextField>();
-    private final long opened = System.currentTimeMillis();
     private long closing;
 
-    /** As Escape or Done: the panel shrinks back and fades, then the screen goes back. */
+    /** As Escape or Done: back on the next frame, with no animation, as switching between Mods, Settings and Profiles. */
     public void close() {
         if (closing == 0) {
-            closing = System.currentTimeMillis();
+            closing = System.currentTimeMillis() - 1000;
         }
     }
     /** HUD modules get a size row: a slider that is not one of the module's own settings. */
@@ -130,33 +129,15 @@ public class SettingsScreen extends GuiScreen {
             return;
         }
         view = Math.round(Draw.glide(this, scroll, 0.5f));
-        float in = Draw.ease(opened, 160);
-        if (closing != 0) {
-            in = Math.min(in, 1 - Draw.ease(closing, 170));
-        }
-        top = baseTop + Math.round((1 - in) * 10);
+        top = baseTop;
         for (Object b : buttonList) {
             ((GuiButton) b).yPosition = top + panelH - 28;
         }
-        Render.gradient(0, 0, width, height, Render.alpha(0x90000000, in), Render.alpha(0xB0000000, in));
+        Render.gradient(0, 0, width, height, 0x90000000, 0xB0000000);
         if (dragging != null) {
             slide(dragging, mouseX);
         }
-        // The panel opens and closes as an iOS sheet: from 96% about its middle, its glass rims growing in.
-        float size = 0.96f + 0.04f * in, mx = left + panelW / 2f, my = top + panelH / 2f;
-        GlStateManager.pushMatrix();
-        GlStateManager.translate(mx, my, 0);
-        GlStateManager.scale(size, size, 1);
-        GlStateManager.translate(-mx, -my, 0);
-        corvid.theme.Theme.materialize = in;
-        Render.fade = 0.4f + 0.6f * in;
-        try {
-            drawPanel(mouseX, mouseY, partialTicks);
-        } finally {
-            Render.fade = 1;
-            corvid.theme.Theme.materialize = 1;
-            GlStateManager.popMatrix();
-        }
+        drawPanel(mouseX, mouseY, partialTicks);
         if (picker != null) {
             picker.draw(mouseX, mouseY);
         }

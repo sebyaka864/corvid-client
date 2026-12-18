@@ -651,8 +651,16 @@ final class SelfTest {
                 result("menu-blur", shader.contains("blur"), "shader behind the menu: " + shader);
                 mc.displayGuiScreen(new SettingsScreen(null, Modules.get("keystrokes")));
                 break;
-            case 46:
+            case 46: {
                 screenshot("corvid-settings.png");
+                SettingsScreen sheet = new SettingsScreen(new MenuScreen(null), Modules.get("keystrokes"));
+                mc.displayGuiScreen(sheet);
+                sheet.close();
+                break;
+            }
+            case 47:
+                result("settings-close", mc.currentScreen instanceof MenuScreen, "a mod's settings closed straight back to Mods, no animation: "
+                        + (mc.currentScreen == null ? "none" : mc.currentScreen.getClass().getSimpleName()));
                 mc.displayGuiScreen(new corvid.gui.OptionsScreen(null, false));
                 break;
             case 48:

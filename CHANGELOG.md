@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.113
+
+- Mod menu: a mod's settings open and close at once, as switching between Mods, Settings and Profiles does; the zoom-and-fade sheet animation is gone.
+
 ## 0.11.112
 
 - Launcher, Accounts: capes and skins are picked from pictures. The cape menu shows the Corvid cape, your uploaded cape, your OptiFine cape and every Minecraft cape the account owns, each as it looks; click one to wear it. The Corvid cape takes any colour.
