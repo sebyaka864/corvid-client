@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.122
+
+- Launcher, Home: pointing at the picture behind Launch game moves the camera in a little, smoothly, and back out when you leave it.
+- Launcher, Home: the account line shows only the name (no "Microsoft" or "offline").
+- Launcher: player counts have a dot every three digits (29.346).
+- Launcher, Settings: Allocated memory moved to Advanced, above Launch options; the line about removing Corvid Client from Windows Settings is gone; "Start with all of the memory" has a shorter label (it is in Advanced → Launch options, off by default since 0.11.115).
+
 ## 0.11.121
 
 - Launcher, Home: a new Launch game button: bigger, LAUNCH GAME in capitals with a lighter top half and a fine edge, and under it the crow and the version ("Corvid 0.11.121 · Minecraft 1.8.9"), which was a separate line above it.

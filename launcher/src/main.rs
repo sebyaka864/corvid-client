@@ -583,6 +583,19 @@ fn paint_art(rect: egui::Rect, art: &egui::TextureHandle, focus: egui::Vec2, zoo
     egui::Shape::Vec(vec![image.into(), shade.into()])
 }
 
+/// 29000 as "29.000".
+fn thousands(n: i64) -> String {
+    let digits = n.unsigned_abs().to_string();
+    let mut out = String::new();
+    for (i, c) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i) % 3 == 0 {
+            out.push('.');
+        }
+        out.push(c);
+    }
+    if n < 0 { format!("-{out}") } else { out }
+}
+
 /// A cape or skin to choose: its picture over its name, outlined in the theme colour when chosen.
 fn tile(ui: &mut egui::Ui, texture: Option<&egui::TextureHandle>, label: &str, selected: bool) -> egui::Response {
     let size = egui::vec2(88.0, 122.0);
@@ -1178,7 +1191,6 @@ impl App {
                                             ui.label(egui::RichText::new(format!("👤 {}", account.name)).strong());
                                         }
                                     }
-                                    ui.label(egui::RichText::new(if account.microsoft() { "Microsoft" } else { "offline" }).weak());
                                     let played = self.status.lock().unwrap().played;
                                     if played >= 60 {
                                         ui.label(egui::RichText::new(format!("· played {}h {:02}m", played / 3600, played / 60 % 60)).weak());
@@ -1222,7 +1234,10 @@ impl App {
                     } else {
                         egui::vec2(0.72, 0.36)
                     };
-                    ui.painter().set(behind, paint_art(rect, &self.art, focus, 1.12, 10.0, 210, 30));
+                    // Pointing at the picture (or the button on it) moves the camera in a little.
+                    let closer = glide(ctx, egui::Id::new("hero zoom"), if ui.rect_contains_pointer(rect) { 1.0 } else { 0.0 },
+                        if self.settings.animations { 0.7 } else { 0.0 }, egui::emath::easing::cubic_out);
+                    ui.painter().set(behind, paint_art(rect, &self.art, focus, 1.12 + 0.07 * closer, 10.0, 210, 30));
                     ui.add_space(12.0);
                     card(ui, |ui| {
                         heading(ui, tr("news"));
@@ -1336,7 +1351,7 @@ impl App {
                             ui.add(egui::Label::new(egui::RichText::new(&server.name).strong().color(text_strong())).truncate());
                             let line = match pings.get(&server.address) {
                                 None => "…".to_string(),
-                                Some(Ok(p)) => format!("{} · {} ms", p.online, p.ping_ms),
+                                Some(Ok(p)) => format!("{} · {} ms", thousands(p.online), p.ping_ms),
                                 Some(Err(_)) => tr("offline").to_string(),
                             };
                             let color = match pings.get(&server.address) {
@@ -2106,28 +2121,14 @@ impl App {
         ui.add_space(12.0);
         egui::ScrollArea::vertical().show(ui, |ui| {
             ui.add_enabled_ui(!busy, |ui| match self.settings_tab {
-                SettingsTab::Game => self.game_settings(ui, ctx),
+                SettingsTab::Game => self.game_settings(ui),
                 SettingsTab::General => self.general_settings(ui, ctx),
-                SettingsTab::Advanced => self.advanced_settings(ui),
+                SettingsTab::Advanced => self.advanced_settings(ui, ctx),
             });
         });
     }
 
-    fn game_settings(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-        card(ui, |ui| {
-            heading(ui, tr("memory"));
-            let memory = system::memory();
-            let top = if memory.total_mb == 0 { 8192 } else { memory.total_mb.saturating_sub(1024).clamp(1024, 16384) };
-            ui.spacing_mut().slider_width = (ui.available_width() - 120.0).clamp(200.0, 520.0);
-            ui.add(egui::Slider::new(&mut self.settings.memory_mb, 1024..=top).step_by(256.0).suffix(" MB"));
-            if memory.total_mb != 0 {
-                ui.label(egui::RichText::new(format!("{:.1} GB used of {:.1} GB · recommended {:.1} GB",
-                    memory.used_mb() as f32 / 1024.0, memory.total_mb as f32 / 1024.0,
-                    memory.recommended_mb() as f32 / 1024.0)).weak().small());
-            }
-            ctx.request_repaint_after(Duration::from_secs(2));
-        });
-        ui.add_space(10.0);
+    fn game_settings(&mut self, ui: &mut egui::Ui) {
         card(ui, |ui| {
             ui.horizontal(|ui| {
                 heading(ui, &format!("🖵 {}", tr("resolution")));
@@ -2258,8 +2259,6 @@ impl App {
                     });
                 }
             });
-            ui.label(egui::RichText::new("Remove Corvid Client from Windows Settings → Apps (your worlds and settings stay).")
-                .weak().small());
             ui.add_space(6.0);
             let text = if self.reset_armed { tr("reset_sure") } else { tr("reset") };
             if ui.add(egui::Button::new(egui::RichText::new(text).color(RED_TEXT))).clicked() {
@@ -2363,7 +2362,21 @@ impl App {
         }
     }
 
-    fn advanced_settings(&mut self, ui: &mut egui::Ui) {
+    fn advanced_settings(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        card(ui, |ui| {
+            heading(ui, tr("memory"));
+            let memory = system::memory();
+            let top = if memory.total_mb == 0 { 8192 } else { memory.total_mb.saturating_sub(1024).clamp(1024, 16384) };
+            ui.spacing_mut().slider_width = (ui.available_width() - 120.0).clamp(200.0, 520.0);
+            ui.add(egui::Slider::new(&mut self.settings.memory_mb, 1024..=top).step_by(256.0).suffix(" MB"));
+            if memory.total_mb != 0 {
+                ui.label(egui::RichText::new(format!("{:.1} GB used of {:.1} GB · recommended {:.1} GB",
+                    memory.used_mb() as f32 / 1024.0, memory.total_mb as f32 / 1024.0,
+                    memory.recommended_mb() as f32 / 1024.0)).weak().small());
+            }
+            ctx.request_repaint_after(Duration::from_secs(2));
+        });
+        ui.add_space(10.0);
         card(ui, |ui| {
             egui::Grid::new("advanced").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
                 ui.label("Java");
@@ -2415,9 +2428,9 @@ impl App {
             .on_hover_text("Java 25: objects take less memory, and the game runs a little faster");
         ui.checkbox(&mut options.string_dedup, "String deduplication")
             .on_hover_text("Equal text in memory is kept once: less memory for a little CPU time");
-        ui.checkbox(&mut options.full_start, "Start with all of the memory (-Xms = -Xmx; Task Manager then shows all of it in use)")
-            .on_hover_text("The heap never has to grow, so no stutter from resizing. With little free memory \
-                            the game starts small anyway.");
+        ui.checkbox(&mut options.full_start, "Start with all of the memory (-Xms = -Xmx)")
+            .on_hover_text("The heap never has to grow, so no stutter from resizing, but Task Manager shows all of it in use. \
+                            With little free memory the game starts small anyway.");
         ui.horizontal(|ui| {
             ui.label("Extra arguments");
             ui.add(egui::TextEdit::singleline(&mut self.settings.extra_jvm_args).hint_text("none needed").desired_width(250.0));
@@ -2637,5 +2650,13 @@ mod theme_tests {
             super::themed(super::WORDMARK, t).save(dir.join(format!("corvid-wordmark-{t}.png"))).unwrap();
             super::themed(super::ICON, t).save(dir.join(format!("corvid-icon-{t}.png"))).unwrap();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn thousands_get_dots() {
+        assert_eq!([super::thousands(7), super::thousands(29000), super::thousands(1234567)], ["7", "29.000", "1.234.567"]);
     }
 }
