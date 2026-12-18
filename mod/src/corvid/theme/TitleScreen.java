@@ -22,6 +22,7 @@ public final class TitleScreen {
     public static final int OPTIONS = 0x6d1894;
     private static final ResourceLocation EMBLEM = new ResourceLocation("corvid", "textures/gui/emblem.png");
     private static final ResourceLocation LOGO = new ResourceLocation("corvid", "textures/gui/logo.png");
+    public static int pauseTitles;
     private static ResourceLocation skin;
     private static String skinName;
 
@@ -77,6 +78,53 @@ public final class TitleScreen {
             }
         }
         buttons.add(new GuiButton(OPTIONS, cx - 100, y + 48, 98, 20, "Corvid Options"));
+    }
+
+    /** The pause menu without Statistics: Achievements takes the whole row. */
+    public static void pauseLayout(List<GuiButton> buttons) {
+        GuiButton achievements = null, statistics = null;
+        for (GuiButton b : buttons) {
+            if (b.id == 5) {
+                achievements = b;
+            } else if (b.id == 6) {
+                statistics = b;
+            }
+        }
+        if (achievements != null && statistics != null && statistics.yPosition == achievements.yPosition) {
+            buttons.remove(statistics);
+            place(achievements, achievements.xPosition, achievements.yPosition, 200);
+        }
+    }
+
+    /** GuiIngameMenu.drawScreen's "Game menu": the emblem and CORVID CLIENT above Back to Game instead. */
+    public static void pauseTitle(net.minecraft.client.gui.GuiIngameMenu menu, net.minecraft.client.gui.FontRenderer font,
+            String text, int x, int y, int color) {
+        if (!on()) {
+            menu.drawCenteredString(font, text, x, y, color);
+            return;
+        }
+        pauseTitles++;
+        Minecraft mc = Minecraft.getMinecraft();
+        int e = 28, h = 18, w = h * 274 / 44, client = font.getStringWidth("CLIENT") * 2;
+        int total = e + 6 + w + client, left = menu.width / 2 - total / 2;
+        int top = Math.max(4, menu.height / 4 + 8 - 8 - e);
+        GlStateManager.enableBlend();
+        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+        GlStateManager.color(1, 1, 1, 1);
+        mc.getTextureManager().bindTexture(Tint.of(EMBLEM));
+        smooth();
+        Gui.drawModalRectWithCustomSizedTexture(left, top, 0, 0, e, e, e, e);
+        int wx = left + e + 6, wy = top + (e - h) / 2;
+        mc.getTextureManager().bindTexture(Tint.of(LOGO));
+        smooth();
+        int half = w * 155 / 274;
+        Gui.drawScaledCustomSizeModalRect(wx, wy, 0, 0, 155, 44, half, h, 256, 256);
+        Gui.drawScaledCustomSizeModalRect(wx + half, wy, 0, 45, 119, 44, w - half, h, 256, 256);
+        GlStateManager.pushMatrix();
+        GlStateManager.translate(wx + w, top + (e - 14) / 2f, 0);
+        GlStateManager.scale(2, 2, 1);
+        font.drawStringWithShadow("CLIENT", 0, 0, 0xFFFFFFFF);
+        GlStateManager.popMatrix();
     }
 
     private static void place(GuiButton b, int x, int y, int w) {

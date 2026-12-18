@@ -37,7 +37,7 @@ final class ColorPicker {
         hue = hsb[0];
         saturation = hsb[1];
         brightness = hsb[2];
-        alpha = (c >>> 24) / 255f;
+        alpha = setting.opaque ? 1 : (c >>> 24) / 255f;
         effect = setting.effect();
         speed = setting.speed();
         hex = new GuiTextField(0, Minecraft.getMinecraft().fontRendererObj, x + 34, y + H - 18, 60, 12);
@@ -93,14 +93,16 @@ final class ColorPicker {
         Draw.rect(hx - 1, hy - 1, hx + 11, hy + 1, 0xFFFFFFFF);
 
         int ax = x + 124, rgb = argb() & 0xFFFFFF;
-        for (int i = 0; i < sh / 5; i++) {
+        for (int i = 0; i < sh / 5 && !setting.opaque; i++) {
             for (int k = 0; k < 2; k++) {
                 Draw.rect(ax + k * 5, sy + i * 5, ax + k * 5 + 5, sy + i * 5 + 5, (i + k) % 2 == 0 ? 0xFF808080 : 0xFFC0C0C0);
             }
         }
-        Render.gradient(ax, sy, ax + 10, sy + sh, 0xFF000000 | rgb, rgb);
-        int ay = sy + Math.round((1 - alpha) * sh);
-        Draw.rect(ax - 1, ay - 1, ax + 11, ay + 1, 0xFFFFFFFF);
+        if (!setting.opaque) {
+            Render.gradient(ax, sy, ax + 10, sy + sh, 0xFF000000 | rgb, rgb);
+            int ay = sy + Math.round((1 - alpha) * sh);
+            Draw.rect(ax - 1, ay - 1, ax + 11, ay + 1, 0xFFFFFFFF);
+        }
 
         for (int i = 0; i < PRESETS.length; i++) {
             int px = x + 142 + i / 5 * 20, py = sy + i % 5 * 17;
@@ -132,7 +134,9 @@ final class ColorPicker {
         Draw.text("R: " + (c >> 16 & 0xFF), x + 124, ly + 2, Draw.TEXT);
         Draw.text("G: " + (c >> 8 & 0xFF), x + 124, ly + 12, Draw.TEXT);
         Draw.text("B: " + (c & 0xFF), x + 124, ly + 22, Draw.TEXT);
-        Draw.text("A: " + Math.round(alpha * 100) + "%", x + 124, ly + 32, Draw.TEXT);
+        if (!setting.opaque) {
+            Draw.text("A: " + Math.round(alpha * 100) + "%", x + 124, ly + 32, Draw.TEXT);
+        }
         Draw.rect(x + 160, ly + 2, x + 180, ly + 22, setting.color());
 
         if (effects) {
@@ -182,7 +186,7 @@ final class ColorPicker {
                 dragging = 0;
             } else if (mx >= x + 106 && mx < x + 120) {
                 dragging = 1;
-            } else if (mx >= x + 122 && mx < x + 136) {
+            } else if (mx >= x + 122 && mx < x + 136 && !setting.opaque) {
                 dragging = 2;
             }
             drag(mx, my);

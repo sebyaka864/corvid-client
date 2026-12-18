@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.125
+
+- Fog is now Fog Customizer: "Override vanilla density" with a Density slider (0 = no fog, 100 = thick), shown only while
+  there is fog; "Override vanilla fog values" keeps night vision from lifting the fog colour; the fog colour has no
+  transparency (the picker hides it), and shows only with "Custom fog colour" on.
+- Pause menu: the Corvid emblem and CORVID CLIENT instead of "Game menu"; Statistics is gone and Achievements takes the row.
+- Colour settings can hide the transparency bar in the colour picker.
+
 ## 0.11.124
 
 - Launcher: every text is translated into all 15 languages: progress and status lines, the Accounts page (skin, cape, Microsoft sign-in),

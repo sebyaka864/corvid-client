@@ -90,6 +90,8 @@ final class SelfTest {
         }
     }
 
+    private int pauseTitlesBefore;
+
     private void screenshot(String name) {
         ScreenShotHelper.saveScreenshot(mc.mcDataDir, name, mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
     }
@@ -1472,6 +1474,60 @@ final class SelfTest {
             case 488: case 490: case 492: case 494: case 496: case 498:
                 corvid.theme.Tint.of(TINT_ART);
                 break;
+            case 440:
+                pauseTitlesBefore = corvid.theme.TitleScreen.pauseTitles;
+                mc.displayGuiScreen(new net.minecraft.client.gui.GuiIngameMenu());
+                break;
+            case 443: {
+                boolean stats = false;
+                int achievements = 0;
+                for (net.minecraft.client.gui.GuiButton b : screenButtons(mc.currentScreen)) {
+                    stats |= b.id == 6;
+                    if (b.id == 5) {
+                        achievements = b.getButtonWidth();
+                    }
+                }
+                int titles = corvid.theme.TitleScreen.pauseTitles - pauseTitlesBefore;
+                screenshot("corvid-pause-menu.png");
+                result("pause-menu", !stats && achievements == 200 && titles > 0, "Statistics " + (stats ? "still there" : "gone")
+                        + ", Achievements " + achievements + " wide, Corvid title drawn " + titles + " times");
+                mc.displayGuiScreen(null);
+                break;
+            }
+            case 446: {
+                java.util.Map<String, Setting> fog = new java.util.HashMap<>();
+                for (Setting st : Modules.fog.settings) {
+                    fog.put(st.id, st);
+                }
+                boolean fogWas = Modules.fog.enabled();
+                double[] was = {fog.get("none").get(), fog.get("override").get(), fog.get("density").get(), fog.get("values").get(), fog.get("tint").get()};
+                Modules.fog.setEnabled(true);
+                fog.get("none").set(0);
+                fog.get("tint").set(0);
+                fog.get("override").set(1);
+                fog.get("density").set(100);
+                Modules.fog.render(0, 100);
+                float thick = org.lwjgl.opengl.GL11.glGetFloat(org.lwjgl.opengl.GL11.GL_FOG_END);
+                fog.get("density").set(0);
+                Modules.fog.render(0, 100);
+                float thin = org.lwjgl.opengl.GL11.glGetFloat(org.lwjgl.opengl.GL11.GL_FOG_END);
+                fog.get("values").set(1);
+                float[] none = Modules.fog.colour(0.4f, 0.5f, 0.6f, 0);
+                mc.thePlayer.addPotionEffect(new net.minecraft.potion.PotionEffect(net.minecraft.potion.Potion.nightVision.id, 400));
+                float[] undone = Modules.fog.colour(0.4f / 0.6f, 0.5f / 0.6f, 1f, 0);
+                mc.thePlayer.removePotionEffectClient(net.minecraft.potion.Potion.nightVision.id);
+                fog.get("none").set(was[0]);
+                fog.get("override").set(was[1]);
+                fog.get("density").set(was[2]);
+                fog.get("values").set(was[3]);
+                fog.get("tint").set(was[4]);
+                Modules.fog.setEnabled(fogWas);
+                boolean back = none == null && undone != null && Math.abs(undone[0] - 0.4f) < 0.01f && Math.abs(undone[2] - 0.6f) < 0.01f;
+                result("fog-customizer", thick < 15 && thin > 150 && back && fog.get("color").opaque,
+                        "fog ends at " + thick + " (density 100) and " + thin + " (density 0) of 100; night vision undone: "
+                        + (undone == null ? "no" : undone[0] + ", " + undone[1] + ", " + undone[2]) + " (was 0.4, 0.5, 0.6)");
+                break;
+            }
             case 499: {
                 int decoded = corvid.theme.Tint.decoded - tintDecoded, recoloured = corvid.theme.Tint.recoloured - tintRecoloured;
                 Modules.theme.accentColor.set(0xFFFFFFFFL & tintAccent);

@@ -217,13 +217,14 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                     || transformedName.equals("net.minecraft.client.gui.GuiLockIconButton");
             boolean screen = transformedName.equals("net.minecraft.client.gui.GuiScreen");
             boolean menu = transformedName.equals("net.minecraft.client.gui.GuiMainMenu");
+            boolean pause = transformedName.equals("net.minecraft.client.gui.GuiIngameMenu");
             boolean ingame = transformedName.equals("net.minecraft.client.gui.GuiIngame");
             boolean chat = transformedName.equals("net.minecraft.client.gui.GuiNewChat");
             boolean font = transformedName.equals("net.minecraft.client.gui.FontRenderer");
             boolean tab = transformedName.equals("net.minecraft.client.gui.GuiPlayerTabOverlay");
             boolean lan = transformedName.equals("net.minecraft.client.gui.ServerListEntryLanScan");
             boolean tiled = contains(bytes, "field_110325_k") || contains(bytes, "optionsBackground");
-            if (!button && !screen && !menu && !tiled && !ingame && !chat && !font && !tab && !lan) {
+            if (!button && !screen && !menu && !pause && !tiled && !ingame && !chat && !font && !tab && !lan) {
                 return bytes;
             }
             ClassNode node = new ClassNode();
@@ -342,6 +343,17 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                 }
                 if (tiled && !screen) {
                     changes += redirect(m, new String[] {"field_110325_k", "optionsBackground"}, RL, "tile");
+                }
+                if (pause && (m.name.equals("func_73863_a") || m.name.equals("drawScreen"))) {
+                    for (AbstractInsnNode insn : m.instructions.toArray()) {
+                        if (insn instanceof MethodInsnNode && insn.getOpcode() == INVOKEVIRTUAL
+                                && (((MethodInsnNode) insn).name.equals("func_73732_a") || ((MethodInsnNode) insn).name.equals("drawCenteredString"))
+                                && ((MethodInsnNode) insn).desc.equals("(L" + FONT + ";Ljava/lang/String;III)V")) {
+                            m.instructions.set(insn, new MethodInsnNode(INVOKESTATIC, "corvid/theme/TitleScreen", "pauseTitle",
+                                    "(Lnet/minecraft/client/gui/GuiIngameMenu;L" + FONT + ";Ljava/lang/String;III)V", false));
+                            changes++;
+                        }
+                    }
                 }
                 if (menu) {
                     changes += redirect(m, new String[] {"field_73978_o", "titlePanoramaPaths"}, "[" + RL, "panorama");

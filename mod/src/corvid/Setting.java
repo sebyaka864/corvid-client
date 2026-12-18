@@ -58,6 +58,14 @@ public final class Setting {
         name = label + ": " + name;
     }
 
+    /** A colour picked without its alpha: the picker has no transparency bar. */
+    public boolean opaque;
+
+    public Setting opaque() {
+        opaque = true;
+        return this;
+    }
+
     /** Shows this setting in the menu only while `when` holds, such as a slider that only matters with a switch off. */
     public Setting showIf(java.util.function.BooleanSupplier when) {
         shownWhen = when;

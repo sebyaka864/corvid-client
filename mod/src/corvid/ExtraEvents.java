@@ -46,7 +46,7 @@ public final class ExtraEvents {
     public void onFogColor(EntityViewRenderEvent.FogColors event) {
         if (Modules.fog.enabled()) {
             try {
-                float[] c = Modules.fog.colour();
+                float[] c = Modules.fog.colour(event.red, event.green, event.blue, (float) event.renderPartialTicks);
                 if (c != null) {
                     event.red = c[0];
                     event.green = c[1];
@@ -176,6 +176,9 @@ public final class ExtraEvents {
     public void onGuiInit(GuiScreenEvent.InitGuiEvent.Post event) {
         if (event.gui instanceof GuiMainMenu) {
             corvid.theme.Menus.splash(event.gui);
+        }
+        if (event.gui instanceof GuiIngameMenu && corvid.theme.TitleScreen.on()) {
+            corvid.theme.TitleScreen.pauseLayout(event.buttonList);
         }
         if (event.gui instanceof GuiMainMenu && corvid.theme.TitleScreen.on()) {
             corvid.theme.TitleScreen.layout((GuiMainMenu) event.gui, event.buttonList);
