@@ -20,6 +20,29 @@ public final class NametagStyle extends Module {
     private final Setting background = add(Setting.colorArgb("background", "Background", 0x40000000));
     private final Setting shadow = add(Setting.bool("shadow", "Text shadow", false));
     private final Setting walls = add(Setting.bool("walls", "Seen through walls", true));
+    /**
+     * A name's width, kept: the same names are measured every frame (a fifth of the name tags' time). Kept for two seconds
+     * and per font, so a font or Unicode setting change shows within two seconds.
+     */
+    public static int width(FontRenderer fr, String text) {
+        long now = System.nanoTime();
+        if (fr != widthFont || now - widthSince > 2_000_000_000L || WIDTHS.size() > 512) {
+            WIDTHS.clear();
+            widthFont = fr;
+            widthSince = now;
+        }
+        Integer w = WIDTHS.get(text);
+        if (w == null) {
+            w = fr.getStringWidth(text);
+            WIDTHS.put(text, w);
+        }
+        return w;
+    }
+
+    private static final java.util.HashMap<String, Integer> WIDTHS = new java.util.HashMap<String, Integer>();
+    private static FontRenderer widthFont;
+    private static long widthSince;
+
     /** White text, or black on a mostly opaque light background, where white would vanish. */
     public static int ink(int bg) {
         int luma = (bg >> 16 & 0xFF) * 299 + (bg >> 8 & 0xFF) * 587 + (bg & 0xFF) * 114;
@@ -72,7 +95,7 @@ public final class NametagStyle extends Module {
         GlStateManager.enableBlend();
         GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
         int shift = text.equals("deadmau5") ? -10 : 0;
-        int half = fr.getStringWidth(text) / 2;
+        int half = width(fr, text) / 2;
         int bg = background.color();
         if (bg >>> 24 != 0) {
             GlStateManager.disableTexture2D();

@@ -1224,6 +1224,16 @@ final class SelfTest {
                         result("tab-lookups", same && direct != null && hits >= 99 && refreshed, "isSpectator 101 times the same as the tab list ("
                                 + spectator + "), " + hits + " kept, looked up again after the list changed: " + refreshed);
                     }
+                    {
+                        String[] names = {"Steve", "\u00a7a[VIP] \u00a7fAlex", "\u00a7c\u00a7lRED \u00a77Notch", "deadmau5"};
+                        boolean same = true;
+                        for (int round = 0; round < 3; round++) {
+                            for (String name : names) {
+                                same &= corvid.feature.NametagStyle.width(mc.fontRendererObj, name) == mc.fontRendererObj.getStringWidth(name);
+                            }
+                        }
+                        result("tag-widths", same, "name tag widths kept the same as measured: " + same);
+                    }
                     String memory = new corvid.hud.MemoryHud().text(false);
                     long memoryMb = Long.parseLong(memory.replaceAll(".*% (\\d+)/.*", "$1"));
                     Runtime rt = Runtime.getRuntime();

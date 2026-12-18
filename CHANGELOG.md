@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.91
+
+### Performance
+- Name tags: each name's width is measured once and kept (for two seconds, per font) instead of every frame for every tag.
+
 ## 0.11.90
 
 ### Performance
