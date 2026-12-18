@@ -1025,6 +1025,18 @@ final class SelfTest {
                 break;
             case 460:
                 {
+                    String replaced;
+                    try {
+                        java.io.File to = new java.io.File(mc.mcDataDir, "corvid-replace-test.txt"), temp = new java.io.File(to.getPath() + ".tmp");
+                        java.nio.file.Files.write(to.toPath(), "old".getBytes("UTF-8"));
+                        java.nio.file.Files.write(temp.toPath(), "new".getBytes("UTF-8"));
+                        boolean moved = corvid.Config.replace(temp, to);
+                        replaced = moved + " " + new String(java.nio.file.Files.readAllBytes(to.toPath()), "UTF-8") + " " + temp.exists();
+                        to.delete();
+                    } catch (java.io.IOException e) {
+                        replaced = e.toString();
+                    }
+                    result("file-replace", replaced.equals("true new false"), "a saved file put in place of an existing one in one step: " + replaced);
                     String scores;
                     try {
                         mc.theWorld.getScoreboard().removeTeam(null);

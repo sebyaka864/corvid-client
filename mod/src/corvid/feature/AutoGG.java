@@ -11,6 +11,7 @@ public final class AutoGG extends Module {
     private final Setting words = add(Setting.text("words", "Game end words (comma separated)",
             "1st Killer,Winner -,Winner:,Winners -,WINNER!,VICTORY,You won,won the game,Reward Summary"));
     private long due = -1, last;
+    private net.minecraft.world.World dueIn;
 
     public AutoGG() {
         super("autogg", "AutoGG", "Says gg in chat when a game ends", false);
@@ -22,6 +23,7 @@ public final class AutoGG extends Module {
         long now = System.currentTimeMillis();
         if (due < 0 && now - last > 10_000 && ends(EnumChatFormatting.getTextWithoutFormattingCodes(formatted))) {
             due = now + Math.round(delay.get() * 1000);
+            dueIn = mc.theWorld;
         }
     }
 
@@ -46,9 +48,12 @@ public final class AutoGG extends Module {
     public void tick() {
         if (due >= 0 && System.currentTimeMillis() >= due) {
             due = -1;
+            net.minecraft.world.World in = dueIn;
+            dueIn = null;
             last = System.currentTimeMillis();
             String text = message.text().trim();
-            if (!text.isEmpty() && mc.thePlayer != null) {
+            // Left the game before the delay was up: not said in the next lobby or server.
+            if (!text.isEmpty() && mc.thePlayer != null && mc.theWorld == in) {
                 mc.thePlayer.sendChatMessage(text);
             }
         }

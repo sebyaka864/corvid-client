@@ -57,11 +57,14 @@ public final class Waypoints extends Module {
         if (file == null) {
             return;
         }
-        try (Writer out = new OutputStreamWriter(new FileOutputStream(file), "UTF-8")) {
+        File temp = new File(file.getPath() + ".tmp");
+        try (Writer out = new OutputStreamWriter(new FileOutputStream(temp), "UTF-8")) {
             out.write(new GsonBuilder().setPrettyPrinting().create().toJson(all));
         } catch (Exception e) {
             System.out.println("[corvid] cannot write " + file + ": " + e);
+            return;
         }
+        corvid.Config.replace(temp, file);
     }
 
     private String place() {

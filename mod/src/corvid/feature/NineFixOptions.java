@@ -74,9 +74,11 @@ public final class NineFixOptions extends Module {
                 for (int i = 0; i < OPTIONS.length; i++) {
                     p.setProperty(OPTIONS[i][0], String.valueOf(switches[i].on()));
                 }
-                try (OutputStream out = new FileOutputStream(file)) {
+                File temp = new File(file.getPath() + ".tmp");
+                try (OutputStream out = new FileOutputStream(temp)) {
                     p.store(out, "NineFix options (changed from Corvid)");
                 }
+                corvid.Config.replace(temp, file);
                 read = file.lastModified();
                 written = state();
             }

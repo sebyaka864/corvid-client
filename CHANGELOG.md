@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.102
+
+- Settings could be lost: on Windows every save deleted corvid.json before moving the new file in, so a game closed or a PC switched off in between started with default settings. The new file now replaces the old one in one step (profiles, waypoints and NineFix options too); a save left half done is picked up on the next start.
+- An unreadable corvid.json is kept as corvid.json.broken instead of being overwritten by the defaults.
+- AutoGG no longer says gg in the next lobby or server when you leave a finished game before its delay is up.
+
 ## 0.11.101
 
 - Fixed players and mobs that could stay invisible while the camera stood still: the entity pass only kept the sections that held an entity when the view was last searched, so one jumping or falling into another section was not drawn until the camera moved. Every section of a chunk with entities is walked again, as in OptiFine.

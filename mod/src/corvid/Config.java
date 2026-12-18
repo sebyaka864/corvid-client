@@ -33,13 +33,20 @@ public final class Config {
         if (!first.isFile() && (profiles.isDirectory() || profiles.mkdirs())) {
             write(first, filtered(defaults));
         }
+        File temp = new File(file.getPath() + ".tmp");
+        if (!file.isFile() && temp.isFile()) {
+            // Saved by a version that removed the old file before moving the new one in, and stopped in between.
+            replace(temp, file);
+        }
         if (!file.isFile()) {
             return;
         }
         try {
             apply(read(file));
         } catch (IOException | RuntimeException e) {
-            System.out.println("[corvid] " + file + " unreadable, defaults used: " + e);
+            File kept = new File(file.getPath() + ".broken");
+            replace(file, kept);
+            System.out.println("[corvid] " + file + " unreadable, defaults used, the file kept as " + kept + ": " + e);
         }
     }
 
@@ -171,11 +178,24 @@ public final class Config {
             System.out.println("[corvid] cannot write " + to + ": " + e);
             return false;
         }
-        if (!temp.renameTo(to)) {
-            to.delete();
-            return temp.renameTo(to);
+        return replace(temp, to);
+    }
+
+    /** temp in place of to in one step, so there is never a moment with neither file whole. */
+    public static boolean replace(File temp, File to) {
+        try {
+            java.nio.file.Files.move(temp.toPath(), to.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                    java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+            return true;
+        } catch (IOException | RuntimeException e) {
+            try {
+                java.nio.file.Files.move(temp.toPath(), to.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                return true;
+            } catch (IOException | RuntimeException again) {
+                System.out.println("[corvid] cannot replace " + to + ": " + again);
+                return false;
+            }
         }
-        return true;
     }
 
     /** Every module as it starts, before corvid.json: what the Default profile and shared profiles build on. */
