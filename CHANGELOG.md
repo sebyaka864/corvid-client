@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.11.131
+
+- Mod menu favourites: the star moved to the card's bottom right corner with a bigger target, so module names are no
+  longer cut short ("Armor St...", "Potion Ef...") and a near miss no longer opens the module's settings.
+- Marketplace: Delete on profiles you shared. A share now carries the SHA-256 of a secret key kept on your computer
+  (config/corvid-market-keys.json); only that key deletes it. Profiles shared before this can be deleted by their author.
+  The market workflow applies deletes for good.
+- Pause menu: the logo sits higher above the buttons.
+- The Cape module is gone from the mod menu: the cape is chosen in the launcher (Accounts > Cape), which still switches it on.
+
 ## 0.11.130
 
 - Pause menu title as on the title screen: the emblem centred over the CORVID wordmark.

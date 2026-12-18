@@ -512,12 +512,17 @@ public class OptionsScreen extends GuiScreen {
                 int fill = Render.mix(0x50000000, 0x30FFFFFF, lit);
                 Render.box(x, y, x + w, y + MARKET_ROW - 4, fill, fill, true);
             }
-            Draw.text(Draw.fit(e.name, w - 70), x + 6, y + 3, Draw.TEXT);
+            Draw.text(Draw.fit(e.name, w - 120), x + 6, y + 3, Draw.TEXT);
             Draw.small("by " + e.author + (e.verified ? "" : " (not verified)") + "  ·  " + age(now - e.time), x + 6, y + 14, Draw.WEAK);
             boolean get = hover && mouseX >= x + w - 46;
             Render.box(x + w - 46, y + 4, x + w - 6, y + 20, get ? accent : Render.alpha(accent, 0.6f),
                     Render.mix(accent, 0xFF000000, 0.25f), true);
             Draw.centered("Get", x + w - 26, y + 8, Draw.TEXT);
+            if (corvid.feature.ProfileMarket.yours(e)) {
+                boolean del = hover && mouseX >= x + w - 96 && mouseX < x + w - 52;
+                Render.box(x + w - 96, y + 4, x + w - 52, y + 20, del ? 0xFFB02030 : 0x60B02030, 0x80601018, true);
+                Draw.centered("Delete", x + w - 74, y + 8, Draw.TEXT);
+            }
         }
         GL11.glDisable(GL11.GL_SCISSOR_TEST);
     }
@@ -537,6 +542,12 @@ public class OptionsScreen extends GuiScreen {
         java.util.List<corvid.feature.ProfileMarket.Entry> list = corvid.feature.ProfileMarket.entries;
         for (int i = 0; i < list.size(); i++) {
             int y = marketY(i);
+            if (mouseY >= HEADER + 14 && mouseY >= y + 4 && mouseY < y + 20 && mouseX >= x + w - 96 && mouseX < x + w - 52
+                    && corvid.feature.ProfileMarket.yours(list.get(i))) {
+                corvid.feature.ProfileMarket.delete(list.get(i), msg -> Toasts.show("Marketplace", msg));
+                click();
+                return;
+            }
             if (mouseY >= HEADER + 14 && mouseY >= y + 4 && mouseY < y + 20 && mouseX >= x + w - 46 && mouseX < x + w - 6) {
                 corvid.feature.ProfileMarket.get(list.get(i), msg -> {
                     Toasts.show("Marketplace", msg);

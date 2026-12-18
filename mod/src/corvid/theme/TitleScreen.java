@@ -152,7 +152,7 @@ public final class TitleScreen {
         Minecraft mc = Minecraft.getMinecraft();
         // As on the title screen: the emblem centred over the wordmark.
         int e = 40, h = 24, w = h * 274 / 44, cx = menu.width / 2;
-        int top = Math.max(2, menu.height / 4 + 8 + pauseShift(menu.height) - 4 - h - e);
+        int top = Math.max(2, menu.height / 4 + 8 + pauseShift(menu.height) - 14 - h - e);
         GlStateManager.enableBlend();
         GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
         GlStateManager.color(1, 1, 1, 1);

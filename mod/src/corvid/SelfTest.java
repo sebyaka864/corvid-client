@@ -91,7 +91,74 @@ final class SelfTest {
     }
 
     private int pauseTitlesBefore;
-    private Module starred;
+    /** The marketplace deletes: a wrong key keeps a share, its key or (for an older share) its author takes it out. */
+    private void marketDeleteCheck() {
+        String key = "0123456789abcdef0123456789abcdef";
+        java.util.function.BiFunction<String, Long, String> line = (body, time) -> {
+            com.google.gson.JsonObject m = new com.google.gson.JsonObject();
+            m.addProperty("event", "message");
+            m.addProperty("id", "t" + time);
+            m.addProperty("time", time);
+            m.addProperty("message", body);
+            return m.toString();
+        };
+        java.util.Map<String, corvid.feature.ProfileMarket.Entry> all = new java.util.LinkedHashMap<>();
+        corvid.feature.ProfileMarket.Entry owned = corvid.feature.ProfileMarket.fromMessage(line.apply(
+                "{\"name\":\"PvP\",\"author\":\"Seby\",\"profile\":{},\"owner\":\"" + corvid.feature.ProfileMarket.sha256(key) + "\"}", 100L));
+        corvid.feature.ProfileMarket.Entry old = corvid.feature.ProfileMarket.fromMessage(line.apply(
+                "{\"name\":\"Old\",\"author\":\"Seby\",\"profile\":{}}", 100L));
+        all.put("seby/pvp", owned);
+        all.put("seby/old", old);
+        java.util.List<String[]> wrong = new java.util.ArrayList<>();
+        wrong.add(corvid.feature.ProfileMarket.deleteMessage(line.apply("{\"delete\":\"PvP\",\"author\":\"Seby\",\"key\":\"nope\"}", 200L)));
+        corvid.feature.ProfileMarket.applyDeletes(all, wrong);
+        boolean keptOnWrongKey = all.containsKey("seby/pvp");
+        java.util.List<String[]> right = new java.util.ArrayList<>();
+        right.add(corvid.feature.ProfileMarket.deleteMessage(line.apply("{\"delete\":\"PvP\",\"author\":\"Seby\",\"key\":\"" + key + "\"}", 200L)));
+        right.add(corvid.feature.ProfileMarket.deleteMessage(line.apply("{\"delete\":\"Old\",\"author\":\"Seby\",\"key\":\"\"}", 200L)));
+        corvid.feature.ProfileMarket.applyDeletes(all, right);
+        result("market-delete", keptOnWrongKey && all.isEmpty() && !Modules.cape.listed,
+                "kept with a wrong key: " + keptOnWrongKey + ", deleted with the key and the older share by name: " + all.isEmpty()
+                + ", Cape in the mod menu: " + Modules.cape.listed);
+    }
+
+    private Module starred, starTarget;
+    private java.util.Map<Module, Boolean> enabledBefore;
+    private boolean starredFirst;
+
+    private java.util.List<?> menuList() {
+        try {
+            java.lang.reflect.Field f = MenuScreen.class.getDeclaredField("shown");
+            f.setAccessible(true);
+            return (java.util.List<?>) f.get(mc.currentScreen);
+        } catch (ReflectiveOperationException e) {
+            return java.util.Collections.emptyList();
+        }
+    }
+
+    /** Clicks the favourite star of the menu's card i the way the mouse would: in whole-screen coordinates. */
+    private void clickStar(int i) {
+        try {
+            Object screen = mc.currentScreen;
+            java.lang.reflect.Method cx = MenuScreen.class.getDeclaredMethod("cardX", int.class), cy = MenuScreen.class.getDeclaredMethod("cardY", int.class);
+            cx.setAccessible(true);
+            cy.setAccessible(true);
+            java.lang.reflect.Field cw = MenuScreen.class.getDeclaredField("cardW"), wf = MenuScreen.class.getDeclaredField("window");
+            cw.setAccessible(true);
+            wf.setAccessible(true);
+            Object window = wf.get(screen);
+            java.lang.reflect.Field wx = window.getClass().getDeclaredField("x"), wy = window.getClass().getDeclaredField("y");
+            wx.setAccessible(true);
+            wy.setAccessible(true);
+            java.lang.reflect.Method ch = MenuScreen.class.getDeclaredMethod("cardH");
+            ch.setAccessible(true);
+            int x = (int) cx.invoke(screen, i) + cw.getInt(screen) - 9 + wx.getInt(window),
+                    y = (int) cy.invoke(screen, i) + (int) ch.invoke(screen) - 9 + wy.getInt(window);
+            call(screen, MenuScreen.class, 3, x, y, 0);
+        } catch (ReflectiveOperationException e) {
+            System.out.println("[corvid] clickStar " + e);
+        }
+    }
     private final boolean[] switchedOpen = new boolean[2];
 
     /** Whether a Corvid menu screen counts as opened long ago: it came from a tab and skips the opening animation. */
@@ -1540,6 +1607,39 @@ final class SelfTest {
                 call(mc.currentScreen, MenuScreen.class, 2, (char) 27, org.lwjgl.input.Keyboard.KEY_ESCAPE);
                 break;
             }
+            case 410:
+                mc.displayGuiScreen(new MenuScreen(null));
+                break;
+            case 413: {
+                java.util.List<?> list = menuList();
+                starTarget = (Module) list.get(2);
+                enabledBefore = new java.util.HashMap<>();
+                for (Module m : Modules.all) {
+                    enabledBefore.put(m, m.enabled());
+                }
+                clickStar(2);
+                break;
+            }
+            case 416:
+                starredFirst = starTarget.favourite && menuList().get(0) == starTarget;
+                clickStar(0);
+                break;
+            case 419: {
+                java.util.List<String> changed = new java.util.ArrayList<>();
+                for (Module m : Modules.all) {
+                    if (enabledBefore.get(m) != m.enabled()) {
+                        changed.add(m.name);
+                    }
+                }
+                screenshot("corvid-unstar.png");
+                result("favourite-star", starredFirst && !starTarget.favourite && changed.isEmpty(), starTarget.name + " starred and first: "
+                        + starredFirst + ", unstarred: " + !starTarget.favourite + ", modules switched by the clicks: " + changed);
+                mc.displayGuiScreen(null);
+                break;
+            }
+            case 421:
+                marketDeleteCheck();
+                break;
             case 430:
                 result("menu-esc-to-game", menuFromPause && mc.currentScreen == null, "Mods from the pause menu "
                         + (menuFromPause ? "opened" : "did not open") + "; after Esc: "

@@ -35,6 +35,8 @@ public final class Cape extends Module {
     public Cape() {
         super("cape", "Cape", "A cape on yourself, visible only to you", false);
         category = "Visual";
+        // Chosen in the launcher (Accounts → Cape), which switches it on: not in the mod menu.
+        listed = false;
     }
 
     /** A choice the launcher left: applied and the file taken away. Checked every two seconds, on or off. */

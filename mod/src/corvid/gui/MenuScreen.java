@@ -148,10 +148,10 @@ public class MenuScreen extends GuiScreen {
         GlStateManager.enableTexture2D();
     }
 
-    /** The favourite star of a square, in its top right corner. */
+    /** The favourite star of a square, in its bottom right corner, away from the name and the switch; a wide target. */
     private boolean onStar(int i, int mouseX, int mouseY) {
-        int x = cardX(i) + cardW - 13, y = cardY(i) + 2;
-        return mouseX >= x && mouseX < x + 12 && mouseY >= y && mouseY < y + 12;
+        int x = cardX(i) + cardW - 18, y = cardY(i) + cardH() - 18;
+        return mouseX >= x && mouseX < x + 18 && mouseY >= y && mouseY < y + 18;
     }
 
     private int tabAt(int mouseX, int mouseY) {
@@ -247,10 +247,10 @@ public class MenuScreen extends GuiScreen {
                 Render.outline(x, y, x + cardW, y + h, Render.mix(m.enabled() ? Render.alpha(accent, 0.35f) : 0x20FFFFFF,
                         Render.alpha(accent, 0.9f), hover), true);
             }
-            Draw.centered(Draw.fit(m.name, cardW - 26), x + cardW / 2, y + 5, Draw.TEXT);
+            Draw.centered(Draw.fit(m.name, cardW - 6), x + cardW / 2, y + 5, Draw.TEXT);
             if (m.favourite || i == hovered) {
                 boolean onIt = i == hovered && onStar(i, mouseX, mouseY);
-                star(x + cardW - 7, y + 8, m.favourite, m.favourite ? accent : onIt ? Draw.TEXT : Draw.WEAK);
+                star(x + cardW - 9, y + h - 9, m.favourite, m.favourite ? accent : onIt ? Draw.TEXT : Draw.WEAK);
             }
             int size = Math.max(16, Math.min(32, h - 44)), cy = y + 16 + (h - 36) / 2;
             Icons.draw(m.id, x + cardW / 2, cy, size);

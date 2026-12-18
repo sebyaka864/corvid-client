@@ -40,6 +40,8 @@ public final class ProfileMarket {
     public static final class Entry {
         public final String id, name, author;
         public final long time;
+        /** SHA-256 (hex) of the secret key kept by whoever shared it, needed to delete it; null for older shares. */
+        public String owner;
         /** From the market branch, whose posts are checked against the author's account; ntfy posts can name anyone. */
         public boolean verified;
         public JsonObject profile;
@@ -81,13 +83,20 @@ public final class ProfileMarket {
                 } catch (Exception e) {
                     System.out.println("[corvid] marketplace index: " + e);
                 }
+                List<String[]> deletes = new ArrayList<String[]>();
                 for (String line : get(TOPIC + "/json?poll=1&since=12h").split("\n")) {
+                    String[] delete = deleteMessage(line);
+                    if (delete != null) {
+                        deletes.add(delete);
+                        continue;
+                    }
                     Entry entry = fromMessage(line);
                     Entry known = entry == null ? null : all.get(entry.author.toLowerCase() + "/" + entry.name.toLowerCase());
                     if (entry != null && (known == null || !known.verified)) {
                         all.put(entry.author.toLowerCase() + "/" + entry.name.toLowerCase(), entry);
                     }
                 }
+                applyDeletes(all, deletes);
                 List<Entry> list = new ArrayList<Entry>(all.values());
                 Collections.sort(list, (a, b) -> Long.compare(b.time, a.time));
                 entries = list;
@@ -126,7 +135,132 @@ public final class ProfileMarket {
         if (!id.matches("[A-Za-z0-9]{1,24}") || name == null || !author.matches("[A-Za-z0-9_]{1,16}")) {
             return null;
         }
-        return new Entry(id, name, author, o.get("time").getAsLong(), profile != null && profile.isJsonObject() ? profile.getAsJsonObject() : null);
+        Entry e = new Entry(id, name, author, o.get("time").getAsLong(), profile != null && profile.isJsonObject() ? profile.getAsJsonObject() : null);
+        String owner = o.has("owner") ? o.get("owner").getAsString() : null;
+        e.owner = owner != null && owner.matches("[0-9a-f]{64}") ? owner : null;
+        return e;
+    }
+
+    /** A line of ntfy's poll that deletes a shared profile: author, name, key, time; null for anything else. */
+    public static String[] deleteMessage(String line) {
+        try {
+            JsonObject m = new JsonParser().parse(line).getAsJsonObject();
+            if (!m.has("message") || !"message".equals(m.get("event").getAsString())) {
+                return null;
+            }
+            JsonObject body = new JsonParser().parse(decode(m.get("message").getAsString())).getAsJsonObject();
+            if (!body.has("delete") || !body.has("author")) {
+                return null;
+            }
+            String key = body.has("key") ? body.get("key").getAsString() : "";
+            return new String[] {body.get("author").getAsString(), body.get("delete").getAsString(), key, String.valueOf(m.get("time").getAsLong())};
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /**
+     * Takes out the profiles deleted since they were shared. A share that came with an owner goes only with the key whose
+     * hash it is; an older one, shared before keys, goes with its author's name, as the share itself was only that.
+     */
+    public static void applyDeletes(Map<String, Entry> all, List<String[]> deletes) {
+        for (String[] d : deletes) {
+            String at = d[0].toLowerCase() + "/" + d[1].toLowerCase();
+            Entry e = all.get(at);
+            if (e != null && e.time <= Long.parseLong(d[3]) && (e.owner == null || e.owner.equals(sha256(d[2])))) {
+                all.remove(at);
+            }
+        }
+    }
+
+    public static String sha256(String text) {
+        try {
+            byte[] hash = java.security.MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));
+            StringBuilder s = new StringBuilder();
+            for (byte b : hash) {
+                s.append(String.format("%02x", b & 0xFF));
+            }
+            return s.toString();
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** config/corvid-market-keys.json: the secret key of each profile you shared, by lower-case name. */
+    private static java.io.File keysFile() {
+        return new java.io.File(Minecraft.getMinecraft().mcDataDir, "config/corvid-market-keys.json");
+    }
+
+    private static JsonObject keys;
+
+    /** Read once; the marketplace page asks for every row on every frame. */
+    private static synchronized JsonObject keys() {
+        if (keys == null) {
+            try (java.io.Reader in = new InputStreamReader(new java.io.FileInputStream(keysFile()), StandardCharsets.UTF_8)) {
+                keys = new JsonParser().parse(in).getAsJsonObject();
+            } catch (Exception e) {
+                keys = new JsonObject();
+            }
+        }
+        return keys;
+    }
+
+    private static synchronized void keepKey(String name, String key) {
+        JsonObject all = keys();
+        if (key == null) {
+            all.remove(name.toLowerCase());
+        } else {
+            all.addProperty(name.toLowerCase(), key);
+        }
+        try (java.io.Writer out = new java.io.OutputStreamWriter(new java.io.FileOutputStream(keysFile()), StandardCharsets.UTF_8)) {
+            out.write(all.toString());
+        } catch (java.io.IOException e) {
+            System.out.println("[corvid] marketplace keys: " + e);
+        }
+    }
+
+    /** Whether you can delete it: you shared it, and it is an older share or you have its key. */
+    public static boolean yours(Entry e) {
+        if (!e.author.equalsIgnoreCase(Minecraft.getMinecraft().getSession().getUsername())) {
+            return false;
+        }
+        JsonElement key = keys().get(e.name.toLowerCase());
+        return e.owner == null || key != null && e.owner.equals(sha256(key.getAsString()));
+    }
+
+    /** Deletes one of your shared profiles: a delete message on the topic, which the market workflow applies for good. */
+    public static void delete(Entry entry, java.util.function.Consumer<String> done) {
+        JsonElement saved = keys().get(entry.name.toLowerCase());
+        JsonObject o = new JsonObject();
+        o.addProperty("v", 1);
+        o.addProperty("delete", entry.name);
+        o.addProperty("author", Minecraft.getMinecraft().getSession().getUsername());
+        o.addProperty("key", saved == null ? "" : saved.getAsString());
+        Thread t = new Thread(() -> {
+            String result;
+            try {
+                HttpURLConnection c = open(TOPIC);
+                c.setRequestMethod("POST");
+                c.setDoOutput(true);
+                try (OutputStream out = c.getOutputStream()) {
+                    out.write(o.toString().getBytes(StandardCharsets.UTF_8));
+                }
+                boolean ok = c.getResponseCode() == 200;
+                if (ok) {
+                    keepKey(entry.name, null);
+                    List<Entry> left = new ArrayList<Entry>(entries);
+                    left.remove(entry);
+                    entries = left;
+                }
+                result = ok ? "Deleted " + entry.name + " from the marketplace" : "Could not delete " + entry.name + " (" + c.getResponseCode() + ")";
+            } catch (Exception e) {
+                result = "Could not delete " + entry.name + ": " + e.getMessage();
+            }
+            String r = result;
+            Minecraft.getMinecraft().addScheduledTask(() -> done.accept(r));
+        }, "Corvid marketplace delete");
+        t.setDaemon(true);
+        t.start();
     }
 
     /** Saves a shared profile under its name (with " 2" and so on if you have one by that name) and loads it. */
@@ -156,10 +290,17 @@ public final class ProfileMarket {
 
     /** The body shared for one of your profiles: name, you, and the profile (gzipped when long). Null when too big. */
     public static String body(String name, JsonObject profile) {
+        return body(name, profile, null);
+    }
+
+    static String body(String name, JsonObject profile, String key) {
         JsonObject o = new JsonObject();
         o.addProperty("v", 1);
         o.addProperty("name", name);
         o.addProperty("author", Minecraft.getMinecraft().getSession().getUsername());
+        if (key != null) {
+            o.addProperty("owner", sha256(key));
+        }
         o.add("profile", profile);
         String text = o.toString();
         if (text.length() > LIMIT) {
@@ -195,7 +336,14 @@ public final class ProfileMarket {
     /** Shares one of your saved profiles. */
     public static void share(String name, java.util.function.Consumer<String> done) {
         JsonObject profile = Config.shareable(name);
-        String body = profile == null ? null : body(name, profile);
+        byte[] secret = new byte[16];
+        new java.security.SecureRandom().nextBytes(secret);
+        StringBuilder hex = new StringBuilder();
+        for (byte b : secret) {
+            hex.append(String.format("%02x", b & 0xFF));
+        }
+        String key = hex.toString();
+        String body = profile == null ? null : body(name, profile, key);
         if (profile == null) {
             done.accept("Could not read " + name);
             return;
@@ -213,7 +361,11 @@ public final class ProfileMarket {
                 try (OutputStream out = c.getOutputStream()) {
                     out.write(body.getBytes(StandardCharsets.UTF_8));
                 }
-                result = c.getResponseCode() == 200 ? "Shared " + name + " on the marketplace" : "Could not share " + name + " (" + c.getResponseCode() + ")";
+                boolean ok = c.getResponseCode() == 200;
+                if (ok) {
+                    keepKey(name, key);
+                }
+                result = ok ? "Shared " + name + " on the marketplace" : "Could not share " + name + " (" + c.getResponseCode() + ")";
             } catch (Exception e) {
                 result = "Could not share " + name + ": " + e.getMessage();
             }
