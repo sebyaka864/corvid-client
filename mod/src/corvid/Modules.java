@@ -103,6 +103,7 @@ public final class Modules {
     public static final DamageTint damageTint = new DamageTint();
     public static final Waypoints waypoints = new Waypoints();
     public static final Fog fog = new Fog();
+    public static final corvid.feature.SkinLayers skinLayers = new corvid.feature.SkinLayers();
     public static final HitSounds hitSounds = new HitSounds();
     public static final SoundFilter soundFilter = new SoundFilter();
     public static final Friends friends = new Friends();
@@ -149,7 +150,7 @@ public final class Modules {
             new MemoryHud(), new ItemCounterHud(), new CompassHud(), new InventoryHud(), new SaturationHud(),
             new SessionHud(), stopwatch, new DayHud(), new PackHud(), new PlayerCountHud(),
             new CustomTextHud(), cooldowns, autoGG, autoText,
-            chunkBorders, shinyPots, glintColour, itemSize, killEffects, pickups, nametags, new corvid.hud.MouseStrokesHud(), friendInvites, hitSounds, fog, ownNametag,
+            chunkBorders, shinyPots, glintColour, itemSize, killEffects, pickups, nametags, new corvid.hud.MouseStrokesHud(), friendInvites, hitSounds, fog, skinLayers, ownNametag,
             soundFilter, friends, reconnect, new DurabilityWarning(), foodTooltip, scoreboard, tabList, corvidUsers, bossBar,
             cape, optiFineCape,
             toggleSprint, oldAnimations, hdFont, zoom, staticFov, crosshair, outline, particles, hitColor, hitboxes, itemPhysics, perspective, animations, debugMenu, theme, menuBlur, backgroundFps, motionBlur, fullbright, dynamicLights,

@@ -20,7 +20,7 @@ final class Icons {
             "chat", "writable_book", "chatanimations", "feather", "chatcopy", "paper", "chatfilter", "hopper",
             "mentions", "name_tag", "timestamps", "clock", "chattoggle", "iron_door", "cleanscreen", "glass_pane",
             "compactchat", "book", "crosshair", "arrow", "damagetint", "fermented_spider_eye", 
-            "discord", "noteblock", "durability", "anvil", "durabilitywarn", "iron_pickaxe", "fog", "web",
+            "discord", "noteblock", "durability", "anvil", "durabilitywarn", "iron_pickaxe", "fog", "web", "skinlayers", "leather_chestplate",
             "foodtooltip", "bread", "friends", "cake", "fullbright", "glowstone", "dynamiclights", "torch", "hdfont", "sign",
             "particles", "blaze_powder", "hitsounds", "jukebox", 
             "menublur", "ice", "motionblur", "sugar", "nickhider", "name_tag",

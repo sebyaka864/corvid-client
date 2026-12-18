@@ -122,6 +122,60 @@ final class SelfTest {
                 + ", Cape in the mod menu: " + Modules.cape.listed);
     }
 
+    private Object skinInfo;
+    private java.lang.reflect.Field skinField;
+    private net.minecraft.util.ResourceLocation skinWas;
+    private boolean skinLayersWas;
+    private int viewWas, drawnBefore;
+
+    /** Gives the player a skin whose outer layer is a checker with holes and half see-through pixels, and turns to look at it. */
+    private void skinLayersSetup() throws ReflectiveOperationException {
+        net.minecraft.client.renderer.texture.DynamicTexture texture = new net.minecraft.client.renderer.texture.DynamicTexture(64, 64);
+        int[] pixels = texture.getTextureData();
+        for (int t = 0; t < 64; t++) {
+            for (int s = 0; s < 64; s++) {
+                int c = (s / 2 + t / 2) % 2 == 0 ? 0xFFE0303C : 0xFF3050E0;
+                pixels[t * 64 + s] = (s * 7 + t * 3) % 11 == 0 ? 0 : (s + t) % 13 == 0 ? c & 0x80FFFFFF : c;
+            }
+        }
+        texture.updateDynamicTexture();
+        net.minecraft.util.ResourceLocation skin = mc.getTextureManager().getDynamicTextureLocation("corvidtest3dskin", texture);
+        skinInfo = mc.getNetHandler().getPlayerInfo(mc.thePlayer.getUniqueID());
+        for (java.lang.reflect.Field f : net.minecraft.client.network.NetworkPlayerInfo.class.getDeclaredFields()) {
+            if (f.getType() == net.minecraft.util.ResourceLocation.class) {
+                skinField = f;
+                break;
+            }
+        }
+        skinField.setAccessible(true);
+        skinWas = (net.minecraft.util.ResourceLocation) skinField.get(skinInfo);
+        skinField.set(skinInfo, skin);
+        skinLayersWas = Modules.skinLayers.enabled();
+        Modules.skinLayers.setEnabled(true);
+        viewWas = mc.gameSettings.thirdPersonView;
+        mc.gameSettings.thirdPersonView = 2;
+        mc.thePlayer.rotationPitch = 0;
+        mc.displayGuiScreen(null);
+        drawnBefore = corvid.feature.SkinLayers.drawn;
+    }
+
+    private void skinLayersCheck() throws ReflectiveOperationException {
+        int[] head = {32, 0, -4, -8, -4, 8, 8, 8}, white = new int[64 * 64];
+        java.util.Arrays.fill(white, 0xFFFFFFFF);
+        int fast = corvid.feature.SkinLayers.mesh(white, 64, head, true, false, null), fancy = corvid.feature.SkinLayers.mesh(white, 64, head, true, true, null);
+        int[] half = white.clone();
+        java.util.Arrays.fill(half, 0x80FFFFFF);
+        int seeThrough = corvid.feature.SkinLayers.mesh(half, 64, head, true, false, null), solidOnly = corvid.feature.SkinLayers.mesh(half, 64, head, false, false, null);
+        int drawn = corvid.feature.SkinLayers.drawn - drawnBefore;
+        screenshot("corvid-3dskin.png");
+        skinField.set(skinInfo, skinWas);
+        mc.gameSettings.thirdPersonView = viewWas;
+        Modules.skinLayers.setEnabled(skinLayersWas);
+        result("skin-layers", fast == 576 && fancy == 2304 && seeThrough == 576 && solidOnly == 0 && drawn > 0,
+                "a full hat: " + fast + " faces fast (want 576), " + fancy + " fancy (want 2304); half see-through hat " + seeThrough
+                + " with Transparent pixels, " + solidOnly + " without; frames with 3D layers: " + drawn);
+    }
+
     private Module starred, starTarget;
     private java.util.Map<Module, Boolean> enabledBefore;
     private boolean starredFirst;
@@ -1764,6 +1818,12 @@ final class SelfTest {
                 mc.displayGuiScreen(null);
                 break;
             }
+            case 600:
+                skinLayersSetup();
+                break;
+            case 608:
+                skinLayersCheck();
+                break;
             case 455: {
                 if (ONLY == null) {
                     break;

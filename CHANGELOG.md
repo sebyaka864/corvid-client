@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.133
+
+- New module 3D Skin: the skin's outer layer (hat, jacket, sleeves, trousers) as a cube per pixel. Settings: Transparent
+  pixels, Show others, Fancy compiling (fast builds only the faces that can be seen, fancy every face), Render distance
+  0.5-16 chunks (default 4, step 0.1), and a switch for Head, Body, Left arm, Right arm, Left leg and Right leg.
+  64x64 and 64x32 skins; larger HD skins keep the flat layer. Off the event bus while off.
+
 ## 0.11.132
 
 - Fog Customizer now has only: Override vanilla density (only while OptiFine Fog is Fast or Fancy), Density 0-100 (shown
