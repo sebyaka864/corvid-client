@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.124
+
+- Launcher: every text is translated into all 15 languages: progress and status lines, the Accounts page (skin, cape, Microsoft sign-in),
+  Discord Rich Presence, launch options with the collector descriptions and argument warnings, the memory line, sign-in, skin, cape and
+  Discord errors, and the Java and Minecraft download steps.
+
 ## 0.11.123
 
 - Launcher, Home: the zoom on the picture is quicker (0.38 s) and settles softly instead of creeping in.

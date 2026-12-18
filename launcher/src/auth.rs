@@ -75,7 +75,7 @@ pub fn finish(agent: &ureq::Agent, client_id: &str, code: &DeviceCode) -> Result
     let mut interval = code.interval;
     loop {
         if Instant::now() > code.expires {
-            bail!("the sign-in code expired; try again");
+            bail!("{}", crate::i18n::tr("the sign-in code expired; try again"));
         }
         sleep(Duration::from_secs(interval));
         let r = post_form(agent, &format!("{MS}/token"), &[
@@ -99,7 +99,7 @@ pub fn refresh(agent: &ureq::Agent, client_id: &str, account: &Account) -> Resul
         ("grant_type", "refresh_token"), ("client_id", client_id), ("refresh_token", token), ("scope", SCOPE),
     ])?;
     if r["error"].is_string() {
-        bail!("sign in again: {}", r["error_description"].as_str().unwrap_or("Microsoft refused the saved sign-in"));
+        bail!("{}", crate::i18n::trf("sign in again: {0}", &[&r["error_description"].as_str().unwrap_or(crate::i18n::tr("Microsoft refused the saved sign-in"))]));
     }
     minecraft(agent, &r)
 }
@@ -118,9 +118,9 @@ fn minecraft(agent: &ureq::Agent, ms: &Value) -> Result<Account> {
     }))?;
     if status == 401 {
         bail!(match xsts["XErr"].as_u64() {
-            Some(2148916233) => "this Microsoft account has no Xbox profile: sign in once at minecraft.net",
-            Some(2148916238) => "a child account must be added to a family by an adult first",
-            _ => "Xbox Live refused the sign-in",
+            Some(2148916233) => crate::i18n::tr("this Microsoft account has no Xbox profile: sign in once at minecraft.net"),
+            Some(2148916238) => crate::i18n::tr("a child account must be added to a family by an adult first"),
+            _ => crate::i18n::tr("Xbox Live refused the sign-in"),
         });
     }
     let xsts_token = xsts["Token"].as_str().context("Xbox Live sign-in failed")?;
@@ -132,7 +132,7 @@ fn minecraft(agent: &ureq::Agent, ms: &Value) -> Result<Account> {
     let mut response = agent.get("https://api.minecraftservices.com/minecraft/profile")
         .header("Authorization", &format!("Bearer {mc_token}")).call()?;
     if response.status().as_u16() == 404 {
-        bail!("this Microsoft account does not own Minecraft: Java Edition");
+        bail!("{}", crate::i18n::tr("this Microsoft account does not own Minecraft: Java Edition"));
     }
     let profile: Value = response.body_mut().read_json()?;
     Ok(Account {

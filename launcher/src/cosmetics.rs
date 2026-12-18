@@ -40,7 +40,7 @@ pub fn read_skin(path: &std::path::Path) -> Result<Vec<u8>> {
     let bytes = std::fs::read(path)?;
     let image = image::load_from_memory_with_format(&bytes, image::ImageFormat::Png).context("a skin must be a PNG")?;
     if image.width() != 64 || (image.height() != 64 && image.height() != 32) {
-        bail!("a skin is 64x64 (or 64x32), this is {}x{}", image.width(), image.height());
+        bail!("{}", crate::i18n::trf("a skin is 64x64 (or 64x32), this is {0}x{1}", &[&image.width(), &image.height()]));
     }
     Ok(bytes)
 }
@@ -55,7 +55,7 @@ pub fn upload_skin(agent: &ureq::Agent, account: &Account, png: &[u8], slim: boo
     body.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
     let mut response = agent.post(SKINS).header("Authorization", &bearer(account))
         .header("Content-Type", &format!("multipart/form-data; boundary={boundary}")).send(&body[..])?;
-    check(&mut response, "Mojang refused the skin")
+    check(&mut response, crate::i18n::tr("Mojang refused the skin"))
 }
 
 /// A Minecraft cape the account owns (Migrator, Pan, a Minecon cape...).
@@ -86,7 +86,7 @@ pub fn wear_mojang_cape(agent: &ureq::Agent, account: &Account, id: Option<&str>
             .send(json!({ "capeId": id }).to_string().as_bytes())?,
         None => agent.delete(ACTIVE_CAPE).header("Authorization", &bearer(account)).call()?,
     };
-    check(&mut response, "Mojang refused the cape")
+    check(&mut response, crate::i18n::tr("Mojang refused the cape"))
 }
 
 /// What the Accounts page shows of an account: its Minecraft capes, its skin and its OptiFine cape, as PNGs.
@@ -252,7 +252,7 @@ pub fn read_cape(path: &std::path::Path) -> Result<Vec<u8>> {
     let mut png = Vec::new();
     image::DynamicImage::ImageRgba8(cape).write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)?;
     if png.len() > MAX_CAPE {
-        bail!("the cape is {} KB once saved; at most {} KB", png.len() / 1024, MAX_CAPE / 1024);
+        bail!("{}", crate::i18n::trf("the cape is {0} KB once saved; at most {1} KB", &[&(png.len() / 1024), &(MAX_CAPE / 1024)]));
     }
     Ok(png)
 }

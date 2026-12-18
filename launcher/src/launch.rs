@@ -31,7 +31,7 @@ impl Gc {
 
     pub fn label(self) -> &'static str {
         match self {
-            Gc::Zgc => "ZGC (recommended)",
+            Gc::Zgc => crate::i18n::tr("ZGC (recommended)"),
             Gc::Shenandoah => "Shenandoah",
             Gc::G1 => "G1",
         }
@@ -39,9 +39,9 @@ impl Gc {
 
     pub fn about(self) -> &'static str {
         match self {
-            Gc::Zgc => "Pauses under a millisecond at any memory size: no stutter from garbage collection.",
-            Gc::Shenandoah => "Similar to ZGC; Temurin has it. Worth a try if ZGC stutters on this computer.",
-            Gc::G1 => "Older; does a bit more work per CPU but pauses longer, which shows as stutter.",
+            Gc::Zgc => crate::i18n::tr("Pauses under a millisecond at any memory size: no stutter from garbage collection."),
+            Gc::Shenandoah => crate::i18n::tr("Similar to ZGC; Temurin has it. Worth a try if ZGC stutters on this computer."),
+            Gc::G1 => crate::i18n::tr("Older; does a bit more work per CPU but pauses longer, which shows as stutter."),
         }
     }
 }
@@ -82,11 +82,11 @@ pub fn warnings(extra: &str) -> Vec<String> {
     let mut out = Vec::new();
     for arg in extra.split_whitespace() {
         if let Some((_, why)) = bad.iter().find(|(name, _)| arg.contains(name)) {
-            out.push(format!("{arg}: {why}"));
+            out.push(format!("{arg}: {}", crate::i18n::tr(why)));
         } else if arg.starts_with("-Xmx") || arg.starts_with("-Xms") {
-            out.push(format!("{arg}: replaces the memory setting above"));
+            out.push(crate::i18n::trf("{0}: replaces the memory setting above", &[&arg]));
         } else if arg.starts_with("-XX:+Use") && arg.ends_with("GC") {
-            out.push(format!("{arg}: replaces the collector chosen above"));
+            out.push(crate::i18n::trf("{0}: replaces the collector chosen above", &[&arg]));
         }
     }
     out

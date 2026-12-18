@@ -262,7 +262,7 @@ fn minecraft_json(home: &Home, agent: &ureq::Agent) -> Result<Value> {
 
 /// Fetches what is missing (Minecraft, libraries, natives, assets) and returns how to start the game.
 pub fn prepare(home: &Home, agent: &ureq::Agent, progress: Progress) -> Result<Plan> {
-    progress("Reading the instance", 0.0);
+    progress(crate::i18n::tr("Reading the instance"), 0.0);
     let mut patches = Vec::new();
     for uid in PATCHES {
         patches.push(read_json(&home.path(&format!("instance/patches/{uid}.json")))
@@ -311,7 +311,7 @@ pub fn prepare(home: &Home, agent: &ureq::Agent, progress: Progress) -> Result<P
         natives.push(dest.clone());
         jobs.push(Job::new(url, dest, artifact["sha1"].as_str().map(String::from)));
     }
-    net::download_all(agent, &jobs, "Downloading Minecraft and libraries", progress)?;
+    net::download_all(agent, &jobs, crate::i18n::tr("Downloading Minecraft and libraries"), progress)?;
 
     let natives_dir = home.path("natives");
     let _ = fs::remove_dir_all(&natives_dir);
@@ -334,7 +334,7 @@ pub fn prepare(home: &Home, agent: &ureq::Agent, progress: Progress) -> Result<P
         Some(Job { urls: vec![format!("{RESOURCES}{path}")], dest: assets.join("objects").join(&path),
             sha1: Some(hash.to_string()), size: o["size"].as_u64() })
     }).collect();
-    net::download_all(agent, &asset_jobs, "Downloading sounds and languages", progress)?;
+    net::download_all(agent, &asset_jobs, crate::i18n::tr("Downloading sounds and languages"), progress)?;
 
     let modern189 = &patches[2];
     let locals = |key: &str| -> Vec<PathBuf> {

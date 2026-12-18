@@ -116,7 +116,7 @@ impl Presence {
     /// Connects and shows the activity; it goes away when the Presence is dropped (the pipe closes).
     pub fn start(app_id: &str, activity: &Activity, context: &Context) -> Result<Presence> {
         if app_id.trim().is_empty() {
-            bail!("no Discord application ID");
+            bail!("{}", crate::i18n::tr("no Discord application ID"));
         }
         let mut last = None;
         for i in 0..10 {
@@ -135,6 +135,6 @@ impl Presence {
                 Err(e) => last = Some(e),
             }
         }
-        bail!("Discord is not running ({})", last.map(|e| e.to_string()).unwrap_or_default())
+        bail!("{}", crate::i18n::trf("Discord is not running ({0})", &[&last.map(|e| e.to_string()).unwrap_or_default()]))
     }
 }

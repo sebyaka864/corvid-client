@@ -97,7 +97,7 @@ fn encode(text: &str) -> String {
 
 fn curseforge_json(agent: &ureq::Agent, key: &str, url: &str) -> Result<Value> {
     if key.trim().is_empty() {
-        bail!("CurseForge needs an API key: Settings → Advanced");
+        bail!("{}", crate::i18n::tr("CurseForge needs an API key: Settings → Advanced"));
     }
     let mut response = agent.get(url).header("Accept", "application/json").header("x-api-key", key.trim()).call()?;
     if response.status().as_u16() != 200 {

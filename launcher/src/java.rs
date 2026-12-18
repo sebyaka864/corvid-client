@@ -74,13 +74,13 @@ pub fn download(home: &Home, agent: &ureq::Agent, progress: Progress) -> Result<
     };
     let arch = match std::env::consts::ARCH { "aarch64" => "aarch64", _ => "x64" };
     let url = format!("https://api.adoptium.net/v3/binary/latest/{MAJOR}/ga/{os}/{arch}/jre/hotspot/normal/eclipse");
-    progress("Downloading Java 25", 0.0);
+    progress(crate::i18n::tr("Downloading Java 25"), 0.0);
     let file = home.path(&format!("cache/java-{MAJOR}.{archive}"));
     let _ = fs::remove_file(&file);
     net::download(agent, &Job::new(url, file.clone(), None))?;
     let runtime = home.path("runtime");
     let _ = fs::remove_dir_all(&runtime);
-    progress("Unpacking Java 25", 0.5);
+    progress(crate::i18n::tr("Unpacking Java 25"), 0.5);
     net::unzip(&file, &runtime, |name| Some(PathBuf::from(name)))?;
     let _ = fs::remove_file(&file);
     find(home).filter(|j| j.starts_with(&runtime)).context("the downloaded Java does not start")

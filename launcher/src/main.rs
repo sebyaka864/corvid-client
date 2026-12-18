@@ -17,7 +17,7 @@ mod system;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -28,6 +28,7 @@ use auth::Account;
 use browse::{Kind, Sort, Source};
 use install::Home;
 use launch::Settings;
+use i18n::{tr, trf};
 
 const TITLE: &str = "Corvid Client";
 /// Launcher themes: the accent colour; the logo's red is turned to its hue.
@@ -220,14 +221,14 @@ fn version_of(zip: &Path) -> String {
 
 /// Updates the client and modern189, its base, when a newer release is out.
 fn update(home: &Home, agent: &ureq::Agent, local: &Local, report: Report) -> Result<()> {
-    report("Looking for updates", 0.0);
+    report(tr("Looking for updates"), 0.0);
     match &local.zip {
         Some(zip) => install::install_zip(home, zip, &version_of(zip))?,
         None => match install::latest_base(agent) {
             Ok(base) => {
                 if home.installed_version().as_deref() != Some(base.version.as_str()) {
                     let file = home.path(&format!("cache/{}", base.file));
-                    report(&format!("Downloading modern189 {}", base.version), 0.0);
+                    report(&trf("Downloading {0}", &[&format!("modern189 {}", base.version)]), 0.0);
                     net::download(agent, &net::Job::new(base.url.clone(), file.clone(), None))?;
                     if let Err(e) = selfupdate::verify(&file, &base) {
                         let _ = std::fs::remove_file(&file);
@@ -237,8 +238,8 @@ fn update(home: &Home, agent: &ureq::Agent, local: &Local, report: Report) -> Re
                     let _ = std::fs::remove_file(&file);
                 }
             }
-            Err(e) if home.installed_version().is_some() => report(&format!("No update check ({e})"), 0.0),
-            Err(e) => return Err(e.context("cannot reach GitHub to download modern189")),
+            Err(e) if home.installed_version().is_some() => report(&trf("No update check ({0})", &[&e]), 0.0),
+            Err(e) => return Err(e.context(trf("cannot reach GitHub to download {0}", &[&"modern189"]))),
         },
     }
     match &local.client {
@@ -250,7 +251,7 @@ fn update(home: &Home, agent: &ureq::Agent, local: &Local, report: Report) -> Re
                 if install::client_installed(home).as_deref() != Some(client.version.as_str())
                         || client.size.is_some() && installed_size != client.size {
                     let file = home.path(&format!("cache/{}", client.file));
-                    report(&format!("Downloading {TITLE} {}", client.version), 0.0);
+                    report(&trf("Downloading {0}", &[&format!("{TITLE} {}", client.version)]), 0.0);
                     net::download(agent, &net::Job::new(client.url.clone(), file.clone(), None))?;
                     if let Err(e) = selfupdate::verify(&file, &client) {
                         let _ = std::fs::remove_file(&file);
@@ -260,8 +261,8 @@ fn update(home: &Home, agent: &ureq::Agent, local: &Local, report: Report) -> Re
                     let _ = std::fs::remove_file(&file);
                 }
             }
-            Err(e) if install::client_installed(home).is_some() => report(&format!("No update check ({e})"), 0.0),
-            Err(e) => return Err(e.context(format!("cannot reach GitHub to download {TITLE}"))),
+            Err(e) if install::client_installed(home).is_some() => report(&trf("No update check ({0})", &[&e]), 0.0),
+            Err(e) => return Err(e.context(trf("cannot reach GitHub to download {0}", &[&TITLE]))),
         },
     }
     Ok(())
@@ -293,18 +294,18 @@ const OFFLINE_NEEDS_MICROSOFT: &str = "Sign in with a Microsoft account that own
 /// Microsoft refresh token is single use, so the new one must be saved.
 fn play(home: &Home, settings: &Settings, local: &Local, report: Report, extra: &[String])
         -> Result<(std::process::Child, Account)> {
-    let account = settings.account().cloned().context("add an account first (Accounts)")?;
+    let account = settings.account().cloned().context(tr("add an account first (Accounts)"))?;
     if !account.microsoft() && !settings.offline_allowed() {
         anyhow::bail!("{}", OFFLINE_NEEDS_MICROSOFT);
     }
     let (plan, java) = get_ready(home, settings, local, report)?;
     let account = if account.microsoft() {
-        report("Signing in", 1.0);
+        report(tr("Signing in"), 1.0);
         auth::refresh(&net::agent(), auth::CLIENT_ID, &account)?
     } else {
         account
     };
-    report("Starting the game", 1.0);
+    report(tr("Starting the game"), 1.0);
     let child = launch::start(home, &java::windowless(&java), &plan, settings, &account, extra)?;
     Ok((child, account))
 }
@@ -403,11 +404,6 @@ struct App {
     wardrobe_asked: String,
 }
 
-static LANGUAGE: AtomicUsize = AtomicUsize::new(0);
-
-fn tr(key: &'static str) -> &'static str {
-    i18n::t(LANGUAGE.load(Ordering::Relaxed), key)
-}
 
 /// Release notes as paragraphs: Markdown headings and list items start one, wrapped lines join the one before.
 fn paragraphs(notes: &str) -> Vec<String> {
@@ -776,7 +772,7 @@ impl App {
                 let mut s = status.lock().unwrap();
                 s.account = Some(account.clone());
                 s.running = true;
-                s.text = format!("Playing as {}", account.name);
+                s.text = trf("Playing as {0}", &[&account.name]);
                 s.hide = settings.hide_on_launch;
             }
             ctx2.request_repaint();
@@ -793,8 +789,8 @@ impl App {
             report("", 0.0);
             if !exit.success() {
                 match launch::crash_reason(home) {
-                    Some(reason) => bail!("the game crashed: {reason}"),
-                    None => bail!("the game stopped with code {}; see the log", exit.code().unwrap_or(-1)),
+                    Some(reason) => bail!("{}", trf("the game crashed: {0}", &[&reason])),
+                    None => bail!("{}", trf("the game stopped with code {0}; see the log", &[&exit.code().unwrap_or(-1)])),
                 }
             }
             Ok(())
@@ -805,12 +801,12 @@ impl App {
         let client_id = auth::CLIENT_ID;
         self.spawn(ctx, move |_, status, report| {
             let agent = net::agent();
-            report("Signing in with Microsoft", 0.0);
+            report(tr("Signing in with Microsoft"), 0.0);
             let code = auth::device_code(&agent, client_id)?;
             status.lock().unwrap().device = Some((code.user_code.clone(), code.verification_uri.clone()));
             open(&code.verification_uri);
             let account = auth::finish(&agent, client_id, &code)?;
-            report(&format!("Signed in as {}", account.name), 1.0);
+            report(&trf("Signed in as {0}", &[&account.name]), 1.0);
             status.lock().unwrap().account = Some(account);
             Ok(())
         });
@@ -820,18 +816,18 @@ impl App {
     fn cosmetic(&self, ctx: &egui::Context, account: Account, skin: Option<(Vec<u8>, bool)>, cape: Option<Option<Vec<u8>>>) {
         self.spawn(ctx, move |home, status, report| {
             let agent = net::agent();
-            report("Signing in", 0.2);
+            report(tr("Signing in"), 0.2);
             let account = auth::refresh(&agent, auth::CLIENT_ID, &account)?;
             status.lock().unwrap().account = Some(account.clone());
             if let Some((png, slim)) = skin {
-                report("Uploading the skin", 0.6);
+                report(tr("Uploading the skin"), 0.6);
                 cosmetics::upload_skin(&agent, &account, &png, slim)?;
                 let wardrobe = cosmetics::wardrobe(&agent, &account)?;
                 status.lock().unwrap().wardrobe = Some((account.uuid.clone(), wardrobe));
-                report("Skin changed: everyone sees it from your next join", 1.0);
+                report(tr("Skin changed: everyone sees it from your next join"), 1.0);
             }
             if let Some(png) = cape {
-                report("Sharing the cape", 0.6);
+                report(tr("Sharing the cape"), 0.6);
                 cosmetics::share_cape(&agent, &account, png.as_deref())?;
                 let local = home.game().join("config/corvid/cape.png");
                 match &png {
@@ -843,7 +839,7 @@ impl App {
                         let _ = std::fs::remove_file(&local);
                     }
                 }
-                report(if png.is_some() { "Cape shared: Corvid players see it within about half an hour" } else { "Cape taken away" }, 1.0);
+                report(if png.is_some() { tr("Cape shared: Corvid players see it within about half an hour") } else { tr("Cape taken away") }, 1.0);
             }
             Ok(())
         });
@@ -853,18 +849,18 @@ impl App {
     fn mojang_cape(&self, ctx: &egui::Context, account: Account, wear: Option<Option<String>>) {
         self.spawn(ctx, move |home, status, report| {
             let agent = net::agent();
-            report("Signing in", 0.2);
+            report(tr("Signing in"), 0.2);
             let account = auth::refresh(&agent, auth::CLIENT_ID, &account)?;
             status.lock().unwrap().account = Some(account.clone());
             if let Some(id) = &wear {
-                report("Changing your Minecraft cape", 0.6);
+                report(tr("Changing your Minecraft cape"), 0.6);
                 cosmetics::wear_mojang_cape(&agent, &account, id.as_deref())?;
                 cosmetics::choose_in_game(&home.game(), "minecraft")?;
             }
-            report("Loading your capes and skin", 0.8);
+            report(tr("Loading your capes and skin"), 0.8);
             let wardrobe = cosmetics::wardrobe(&agent, &account)?;
-            let text = if wear.is_some() { "Minecraft cape changed: everyone sees it from your next join".to_string() }
-                else { format!("{} Minecraft capes", wardrobe.capes.len()) };
+            let text = if wear.is_some() { tr("Minecraft cape changed: everyone sees it from your next join").to_string() }
+                else { trf("{0} Minecraft capes", &[&wardrobe.capes.len()]) };
             status.lock().unwrap().wardrobe = Some((account.uuid.clone(), wardrobe));
             report(&text, 1.0);
             Ok(())
@@ -876,20 +872,20 @@ impl App {
         let browser = ctx.clone();
         self.spawn(ctx, move |_, status, report| {
             let agent = net::agent();
-            report("Signing in", 0.3);
+            report(tr("Signing in"), 0.3);
             let account = auth::refresh(&agent, auth::CLIENT_ID, &account)?;
             status.lock().unwrap().account = Some(account.clone());
-            report("Opening OptiFine's cape editor", 0.7);
+            report(tr("Opening OptiFine's cape editor"), 0.7);
             let url = cosmetics::optifine_editor(&agent, &account)?;
             browser.open_url(egui::OpenUrl::new_tab(url));
-            report("OptiFine's cape editor opened in your browser; the game shows the new cape after a restart", 1.0);
+            report(tr("OptiFine's cape editor opened in your browser; the game shows the new cape after a restart"), 1.0);
             Ok(())
         });
     }
 
     fn update_launcher(&self, ctx: &egui::Context, release: install::Release) {
         self.spawn(ctx, move |_, status, report| {
-            report(&format!("Downloading launcher {}", release.version), 0.3);
+            report(&trf("Downloading the launcher {0}", &[&release.version]), 0.3);
             selfupdate::apply(&net::agent(), &release)?;
             status.lock().unwrap().exit = true;
             Ok(())
@@ -899,9 +895,9 @@ impl App {
     fn add_dropped(&mut self, path: &Path) {
         let name = path.file_name().map(|n| n.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
         let result = if name.contains("optifine") {
-            optifine::add(&self.home, path).map(|n| format!("{n} added to mods"))
+            optifine::add(&self.home, path).map(|n| trf("{0} added to mods", &[&n]))
         } else {
-            browse::add_file(&self.home, path).map(|(kind, n)| format!("{n} added to {}", kind.folder()))
+            browse::add_file(&self.home, path).map(|(kind, n)| trf("{0} added to {1}", &[&n, &kind.folder()]))
         };
         let mut s = self.status.lock().unwrap();
         match result {
@@ -1017,12 +1013,12 @@ impl App {
         self.save();
         let (dir, settings) = (PathBuf::from(&self.folder), self.settings.clone());
         self.spawn(ctx, move |home, status, report| {
-            report("Installing the launcher", 0.05);
+            report(tr("Installing the launcher"), 0.05);
             if cfg!(windows) {
                 installer::install(&dir)?;
             }
             get_ready(home, &settings, &Local::default(), report)?;
-            report("Done", 1.0);
+            report(tr("done"), 1.0);
             status.lock().unwrap().setup_finished = true;
             Ok(())
         });
@@ -1198,7 +1194,7 @@ impl App {
                                     }
                                     let played = self.status.lock().unwrap().played;
                                     if played >= 60 {
-                                        ui.label(egui::RichText::new(format!("· played {}h {:02}m", played / 3600, played / 60 % 60)).weak());
+                                        ui.label(egui::RichText::new(trf("· played {0}h {1}m", &[&(played / 3600), &format!("{:02}", played / 60 % 60)])).weak());
                                     }
                                 }
                                 None => {
@@ -1211,7 +1207,7 @@ impl App {
                                 match &self.optifine {
                                     Some(_) => {}
                                     None => {
-                                        if ui.add_enabled(!busy, egui::Button::new("Get OptiFine")).clicked() {
+                                        if ui.add_enabled(!busy, egui::Button::new(tr("Get OptiFine"))).clicked() {
                                             self.optifine_auto = true;
                                             open(optifine::PAGE);
                                         }
@@ -1225,7 +1221,7 @@ impl App {
                         let last = self.settings.last_server.clone();
                         if !last.is_empty() {
                             let name = self.settings.servers.iter().find(|s| s.address == last).map(|s| s.name.clone()).unwrap_or(last.clone());
-                            if ui.add_enabled(!busy && self.settings.account().is_some(), egui::Button::new(format!("↻ Rejoin {name}"))).clicked() {
+                            if ui.add_enabled(!busy && self.settings.account().is_some(), egui::Button::new(trf("↻ Rejoin {0}", &[&name]))).clicked() {
                                 self.start_game(ctx, Some(last));
                             }
                         }
@@ -1459,16 +1455,16 @@ impl App {
         card(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.label(egui::RichText::new("🎨 ggmen neo").strong());
-                ui.label(egui::RichText::new("Custom made 16x pack for this client").weak());
+                ui.label(egui::RichText::new(tr("Custom made 16x pack for this client")).weak());
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     let label = if pack.exists() { tr("installed") } else { tr("install") };
                     if ui.add_enabled(!pack.exists(), egui::Button::new(label)).clicked() {
                         let (status, ctx2) = (self.status.clone(), ctx.clone());
-                        status.lock().unwrap().text = "Downloading ggmen neo".into();
+                        status.lock().unwrap().text = trf("Downloading {0}", &[&"ggmen neo"]);
                         std::thread::spawn(move || {
                             let job = net::Job::new(PACK_URL, pack, Some(PACK_SHA1.into()));
                             status.lock().unwrap().text = match net::download(&net::agent(), &job) {
-                                Ok(()) => "ggmen neo is in Resource Packs".into(),
+                                Ok(()) => trf("{0} is in Resource packs", &[&"ggmen neo"]),
                                 Err(e) => format!("ggmen neo: {e:#}"),
                             };
                             ctx2.request_repaint();
@@ -1787,7 +1783,7 @@ impl App {
     fn account_rows(&mut self, ui: &mut egui::Ui, busy: bool) {
         let mut remove = None;
         if self.settings.accounts.is_empty() {
-            ui.label(egui::RichText::new("Add an offline name or a Microsoft account.").weak());
+            ui.label(egui::RichText::new(tr("Add an offline name or a Microsoft account.")).weak());
         }
         let accounts = self.settings.accounts.clone();
         for (i, account) in accounts.iter().enumerate() {
@@ -1849,10 +1845,10 @@ impl App {
         self.microsoft_card(ui, ctx, busy);
         ui.add_space(10.0);
         card(ui, |ui| {
-            heading(ui, "Offline");
-            ui.label(egui::RichText::new("Singleplayer and servers in offline mode.").weak());
+            heading(ui, tr("Offline"));
+            ui.label(egui::RichText::new(tr("Singleplayer and servers in offline mode.")).weak());
             ui.horizontal(|ui| {
-                ui.add(egui::TextEdit::singleline(&mut self.new_name).hint_text("Name").char_limit(16).desired_width(160.0));
+                ui.add(egui::TextEdit::singleline(&mut self.new_name).hint_text(tr("Name")).char_limit(16).desired_width(160.0));
                 let name = self.new_name.trim().to_string();
                 let allowed = self.settings.offline_allowed();
                 if ui.add_enabled(allowed && valid_name(&name), egui::Button::new("+")).clicked() {
@@ -1863,18 +1859,18 @@ impl App {
             if !self.settings.offline_allowed() {
                 ui.label(egui::RichText::new(OFFLINE_NEEDS_MICROSOFT).weak());
             } else if !self.new_name.is_empty() && !valid_name(self.new_name.trim()) {
-                ui.label(egui::RichText::new("3 to 16 letters, digits or _").weak());
+                ui.label(egui::RichText::new(tr("3 to 16 letters, digits or _")).weak());
             }
         });
         ui.add_space(10.0);
         card(ui, |ui| {
-            heading(ui, "Skin and cape");
+            heading(ui, tr("Skin and cape"));
             let account = self.settings.account().filter(|a| a.microsoft()).cloned();
             let Some(account) = account else {
-                ui.label(egui::RichText::new("Choose a Microsoft account above to change its skin and share a cape.").weak());
+                ui.label(egui::RichText::new(tr("Choose a Microsoft account above to change its skin and share a cape.")).weak());
                 return;
             };
-            ui.label(egui::RichText::new(format!("For {}. Click one to use it. The skin changes everywhere.", account.name)).weak());
+            ui.label(egui::RichText::new(trf("For {0}. Click one to use it. The skin changes everywhere.", &[&account.name])).weak());
             if self.wardrobe_asked != account.uuid && !busy {
                 self.wardrobe_asked = account.uuid.clone();
                 self.mojang_cape(ctx, account.clone(), None);
@@ -1899,7 +1895,7 @@ impl App {
     }
 
     fn cape_menu(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, account: &Account, wardrobe: Option<&cosmetics::Wardrobe>, busy: bool) {
-        ui.label(egui::RichText::new("Cape").size(16.0).strong());
+        ui.label(egui::RichText::new(tr("Cape")).size(16.0).strong());
         let rgb = u32::from_str_radix(&self.settings.cape_color, 16).ok().filter(|_| self.settings.cape_color.len() == 6)
             .map(|c| [(c >> 16) as u8, (c >> 8) as u8, c as u8]).unwrap_or([0xE0, 0x30, 0x3C]);
         let yours_file = self.home.game().join("config/corvid/cape.png");
@@ -1921,7 +1917,7 @@ impl App {
                     }
                     let mut picked = rgb;
                     ui.horizontal(|ui| {
-                        ui.label(egui::RichText::new("Colour").small());
+                        ui.label(egui::RichText::new(tr("Colour")).small());
                         if ui.color_edit_button_srgb(&mut picked).changed() {
                             color_changed = true;
                         }
@@ -1934,7 +1930,7 @@ impl App {
                     Some(png) => self.preview(ctx, yours_key.clone(), || cosmetics::cape_front(png)),
                     None => None,
                 };
-                if tile(ui, yours_texture.as_ref(), if yours.is_some() { "Uploaded" } else { "Upload..." }, self.settings.cape == "yours").clicked() {
+                if tile(ui, yours_texture.as_ref(), if yours.is_some() { tr("Uploaded") } else { tr("Upload...") }, self.settings.cape == "yours").clicked() {
                     if yours.is_some() {
                         chosen = Some("yours");
                     } else if let Some(path) = rfd::FileDialog::new().add_filter("PNG", &["png"]).pick_file() {
@@ -1963,12 +1959,12 @@ impl App {
                     }
                 }
                 if wardrobe.is_some_and(|w| !w.capes.is_empty())
-                        && tile(ui, None, "No Minecraft cape", self.settings.cape == "minecraft" && !wardrobe.unwrap().capes.iter().any(|c| c.active)).clicked() {
+                        && tile(ui, None, tr("No Minecraft cape"), self.settings.cape == "minecraft" && !wardrobe.unwrap().capes.iter().any(|c| c.active)).clicked() {
                     wear = Some(None);
                 }
             });
             ui.horizontal(|ui| {
-                if ui.button("Upload another cape...").clicked() {
+                if ui.button(tr("Upload another cape...")).clicked() {
                     if let Some(path) = rfd::FileDialog::new().add_filter("PNG", &["png"]).pick_file() {
                         match cosmetics::read_cape(&path) {
                             Ok(png) => {
@@ -1979,10 +1975,10 @@ impl App {
                         }
                     }
                 }
-                if ui.button("OptiFine cape editor").on_hover_text("Change your OptiFine cape on optifine.net (needs a donor account there)").clicked() {
+                if ui.button(tr("OptiFine cape editor")).on_hover_text(tr("Change your OptiFine cape on optifine.net (needs a donor account there)")).clicked() {
                     self.optifine_editor(ctx, account.clone());
                 }
-                if yours.is_some() && ui.button("Remove uploaded cape").clicked() {
+                if yours.is_some() && ui.button(tr("Remove uploaded cape")).clicked() {
                     self.cosmetic(ctx, account.clone(), None, Some(None));
                     if self.settings.cape == "yours" {
                         chosen = Some("corvid");
@@ -1990,7 +1986,7 @@ impl App {
                 }
             });
         });
-        ui.label(egui::RichText::new("Uploaded capes show for Corvid players; a cape is any PNG, a cape texture or a picture.").weak().small());
+        ui.label(egui::RichText::new(tr("Uploaded capes show for Corvid players; a cape is any PNG, a cape texture or a picture.")).weak().small());
         if color_changed {
             let picked = u32::from_str_radix(&self.settings.cape_color, 16).unwrap_or(0);
             let _ = cosmetics::color_in_game(&self.home.game(), [(picked >> 16) as u8, (picked >> 8) as u8, picked as u8]);
@@ -2009,7 +2005,7 @@ impl App {
     }
 
     fn skin_menu(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, account: &Account, wardrobe: Option<&cosmetics::Wardrobe>, busy: bool) {
-        ui.label(egui::RichText::new("Skin").size(16.0).strong());
+        ui.label(egui::RichText::new(tr("Skin")).size(16.0).strong());
         let library = self.home.game().join("config/corvid/skins");
         let mut saved: Vec<std::path::PathBuf> = std::fs::read_dir(&library).into_iter().flatten().flatten().map(|e| e.path())
             .filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("png"))).collect();
@@ -2022,7 +2018,7 @@ impl App {
                 if let Some(w) = wardrobe {
                     if let Some(png) = &w.skin {
                         let texture = self.preview(ctx, format!("skin {} {}", account.uuid, png.len()), || cosmetics::skin_front(png, w.slim));
-                        tile(ui, texture.as_ref(), "Current", true);
+                        tile(ui, texture.as_ref(), tr("Current"), true);
                     }
                 }
                 for path in &saved {
@@ -2031,7 +2027,7 @@ impl App {
                     let Ok(png) = std::fs::read(path) else { continue };
                     let texture = self.preview(ctx, format!("saved {} {}", path.display(), png.len()), || cosmetics::skin_front(&png, slim));
                     let response = tile(ui, texture.as_ref(), name.trim_end_matches("-slim"), false)
-                        .on_hover_text("Click to wear it; right click to forget it");
+                        .on_hover_text(tr("Click to wear it; right click to forget it"));
                     if response.clicked() {
                         upload = Some((png, slim));
                     } else if response.secondary_clicked() {
@@ -2040,16 +2036,16 @@ impl App {
                 }
             });
             ui.horizontal(|ui| {
-                ui.radio_value(&mut self.slim_skin, false, "Classic arms");
-                ui.radio_value(&mut self.slim_skin, true, "Slim arms");
-                if ui.button("Add skin...").clicked() {
+                ui.radio_value(&mut self.slim_skin, false, tr("Classic arms"));
+                ui.radio_value(&mut self.slim_skin, true, tr("Slim arms"));
+                if ui.button(tr("Add skin...")).clicked() {
                     if let Some(path) = rfd::FileDialog::new().add_filter("PNG", &["png"]).pick_file() {
                         match cosmetics::read_skin(&path) {
                             Ok(png) => {
                                 let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "skin".into());
                                 let file = library.join(format!("{}{}.png", stem.trim_end_matches("-slim"), if self.slim_skin { "-slim" } else { "" }));
                                 if let Err(e) = std::fs::create_dir_all(&library).and_then(|_| std::fs::write(&file, &png)) {
-                                    self.status.lock().unwrap().error = Some(format!("cannot keep the skin: {e}"));
+                                    self.status.lock().unwrap().error = Some(trf("cannot keep the skin: {0}", &[&e]));
                                 }
                                 upload = Some((png, self.slim_skin));
                             }
@@ -2070,16 +2066,16 @@ impl App {
     fn microsoft_card(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, busy: bool) {
         card(ui, |ui| {
             heading(ui, "Microsoft");
-            ui.label(egui::RichText::new("Online servers (Hypixel and others) need it.").weak());
-            if ui.add_enabled(!busy, egui::Button::new("Sign in with Microsoft")).clicked() {
+            ui.label(egui::RichText::new(tr("Online servers (Hypixel and others) need it.")).weak());
+            if ui.add_enabled(!busy, egui::Button::new(tr("Sign in with Microsoft"))).clicked() {
                 self.sign_in(ctx);
             }
             if let Some((code, uri)) = self.status.lock().unwrap().device.clone() {
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
-                    ui.label(format!("Open {uri} and enter"));
+                    ui.label(trf("Open {0} and enter", &[&uri]));
                     ui.label(egui::RichText::new(&code).monospace().strong().size(18.0));
-                    if ui.button("Copy").clicked() {
+                    if ui.button(tr("copy")).clicked() {
                         ctx.copy_text(code.clone());
                     }
                 });
@@ -2254,10 +2250,10 @@ impl App {
                             Ok(Some(release)) => {
                                 let version = release.version.clone();
                                 status.lock().unwrap().launcher_update = Some(release);
-                                format!("Launcher {version} is out")
+                                trf("Launcher {0} is out", &[&version])
                             }
-                            Ok(None) => "The launcher is up to date".to_string(),
-                            Err(e) => format!("Could not check: {e}"),
+                            Ok(None) => tr("The launcher is up to date").to_string(),
+                            Err(e) => trf("Could not check: {0}", &[&e]),
                         };
                         status.lock().unwrap().text = text;
                         ctx.request_repaint();
@@ -2284,7 +2280,7 @@ impl App {
     /// What Discord shows, a preview of it, and a test that shows it in Discord for a few seconds.
     fn presence_settings(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         heading(ui, "Discord Rich Presence");
-        ui.label(egui::RichText::new("{server}, {name} and {version} are filled in.").weak().small());
+        ui.label(egui::RichText::new(tr("{server}, {name} and {version} are filled in.")).weak().small());
         ui.add_space(6.0);
         let p = &mut self.settings.presence;
         egui::Grid::new("presence").num_columns(2).spacing([12.0, 6.0]).show(ui, |ui| {
@@ -2294,15 +2290,15 @@ impl App {
                                          ("Logo tooltip", &mut p.logo_text, "Corvid Client {version}"),
                                          ("Button text", &mut p.button_label, "none"),
                                          ("Button link", &mut p.button_url, "https://...")] {
-                ui.label(label);
+                ui.label(tr(label));
                 ui.add(egui::TextEdit::singleline(value).hint_text(hint).char_limit(128).desired_width(280.0));
                 ui.end_row();
             }
         });
-        toggle(ui, &mut p.show_server, "Show the server");
-        toggle(ui, &mut p.show_time, "Show the time played");
-        toggle(ui, &mut p.show_logo, "Show the logo");
-        if ui.button("Defaults").clicked() {
+        toggle(ui, &mut p.show_server, tr("Show the server"));
+        toggle(ui, &mut p.show_time, tr("Show the time played"));
+        toggle(ui, &mut p.show_logo, tr("Show the logo"));
+        if ui.button(tr("Defaults")).clicked() {
             *p = discord::Activity::default();
         }
         ui.add_space(8.0);
@@ -2336,10 +2332,10 @@ impl App {
         ui.add_space(6.0);
         ui.horizontal(|ui| {
             let ready = !launch::DISCORD_APP_ID.is_empty();
-            if ui.add_enabled(ready && self.presence_test.is_none(), egui::Button::new("Show in Discord for 15 s")).clicked() {
+            if ui.add_enabled(ready && self.presence_test.is_none(), egui::Button::new(tr("Show in Discord for 15 s"))).clicked() {
                 let (settings, ctx2) = (self.settings.clone(), ctx.clone());
                 let status = self.status.clone();
-                self.presence_test = Some("Connecting to Discord".into());
+                self.presence_test = Some(tr("Connecting to Discord").into());
                 std::thread::spawn(move || {
                     let version = install::client_installed(&Home::locate()).unwrap_or_default();
                     let name = settings.account().map(|a| a.name.clone()).unwrap_or_else(|| "Steve".into());
@@ -2348,7 +2344,7 @@ impl App {
                         Ok(presence) => {
                             std::thread::sleep(Duration::from_secs(15));
                             drop(presence);
-                            "Discord presence test done".to_string()
+                            tr("Discord presence test done").to_string()
                         }
                         Err(e) => format!("Discord: {e:#}"),
                     };
@@ -2357,9 +2353,9 @@ impl App {
                 });
             }
             if !ready {
-                ui.label(egui::RichText::new("Needs a Discord application ID: Advanced.").weak().small());
+                ui.label(egui::RichText::new(tr("Needs a Discord application ID: Advanced.")).weak().small());
             } else if self.presence_test.is_some() {
-                ui.label(egui::RichText::new("Look at your Discord profile").weak().small());
+                ui.label(egui::RichText::new(tr("Look at your Discord profile")).weak().small());
             }
         });
         if self.presence_test.is_some() && self.status.lock().unwrap().text.starts_with("Discord") {
@@ -2375,9 +2371,9 @@ impl App {
             ui.spacing_mut().slider_width = (ui.available_width() - 120.0).clamp(200.0, 520.0);
             ui.add(egui::Slider::new(&mut self.settings.memory_mb, 1024..=top).step_by(256.0).suffix(" MB"));
             if memory.total_mb != 0 {
-                ui.label(egui::RichText::new(format!("{:.1} GB used of {:.1} GB · recommended {:.1} GB",
-                    memory.used_mb() as f32 / 1024.0, memory.total_mb as f32 / 1024.0,
-                    memory.recommended_mb() as f32 / 1024.0)).weak().small());
+                ui.label(egui::RichText::new(trf("{0} GB used of {1} GB · recommended {2} GB", &[
+                    &format!("{:.1}", memory.used_mb() as f32 / 1024.0), &format!("{:.1}", memory.total_mb as f32 / 1024.0),
+                    &format!("{:.1}", memory.recommended_mb() as f32 / 1024.0)])).weak().small());
             }
             ctx.request_repaint_after(Duration::from_secs(2));
         });
@@ -2386,7 +2382,7 @@ impl App {
             egui::Grid::new("advanced").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
                 ui.label("Java");
                 let found = java::found(&self.home).map(|(path, major)| format!("Java {major}: {}", path.display()))
-                    .unwrap_or_else(|| "downloaded on first launch".into());
+                    .unwrap_or_else(|| tr("downloaded on first launch").into());
                 ui.add(egui::TextEdit::singleline(&mut self.settings.java_path).hint_text(found).desired_width(300.0));
                 ui.end_row();
             });
@@ -2395,14 +2391,14 @@ impl App {
         card(ui, |ui| self.launch_options(ui));
         ui.add_space(10.0);
         ui.horizontal(|ui| {
-            if ui.link("Game folder").clicked() {
+            if ui.link(tr("Game folder")).clicked() {
                 let _ = std::fs::create_dir_all(self.home.game());
                 open(&self.home.game().display().to_string());
             }
-            if ui.link("Log").clicked() {
+            if ui.link(tr("Log")).clicked() {
                 open(&launch::log_file(&self.home).display().to_string());
             }
-            if ui.link("Launcher folder").clicked() {
+            if ui.link(tr("Launcher folder")).clicked() {
                 open(&self.home.0.display().to_string());
             }
         });
@@ -2411,17 +2407,17 @@ impl App {
     /// The JVM's options: collector, the Java 25 options, extra arguments, and exactly what the game will get.
     fn launch_options(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
-            heading(ui, "Launch options");
+            heading(ui, tr("Launch options"));
             let recommended = launch::LaunchOptions::default();
             if (self.settings.launch != recommended || !self.settings.extra_jvm_args.trim().is_empty())
-                && ui.button("Back to recommended").clicked() {
+                && ui.button(tr("Back to recommended")).clicked() {
                 self.settings.launch = recommended;
                 self.settings.extra_jvm_args.clear();
             }
         });
         let options = &mut self.settings.launch;
         ui.horizontal(|ui| {
-            ui.label("Garbage collector");
+            ui.label(tr("Garbage collector"));
             egui::ComboBox::from_id_salt("gc").selected_text(options.gc.label()).show_ui(ui, |ui| {
                 for gc in launch::Gc::ALL {
                     ui.selectable_value(&mut options.gc, gc, gc.label()).on_hover_text(gc.about());
@@ -2429,22 +2425,21 @@ impl App {
             });
         });
         ui.label(egui::RichText::new(options.gc.about()).weak().small());
-        ui.checkbox(&mut options.compact_headers, "Compact object headers")
-            .on_hover_text("Java 25: objects take less memory, and the game runs a little faster");
-        ui.checkbox(&mut options.string_dedup, "String deduplication")
-            .on_hover_text("Equal text in memory is kept once: less memory for a little CPU time");
-        ui.checkbox(&mut options.all_memory, "Start with all of the memory (-Xms = -Xmx)")
-            .on_hover_text("The heap never has to grow, so no stutter from resizing, but Task Manager shows all of it in use. \
-                            With little free memory the game starts small anyway.");
+        ui.checkbox(&mut options.compact_headers, tr("Compact object headers"))
+            .on_hover_text(tr("Java 25: objects take less memory, and the game runs a little faster"));
+        ui.checkbox(&mut options.string_dedup, tr("String deduplication"))
+            .on_hover_text(tr("Equal text in memory is kept once: less memory for a little CPU time"));
+        ui.checkbox(&mut options.all_memory, tr("Start with all of the memory (-Xms = -Xmx)"))
+            .on_hover_text(tr("The heap never has to grow, so no stutter from resizing, but Task Manager shows all of it in use. With little free memory the game starts small anyway."));
         ui.horizontal(|ui| {
-            ui.label("Extra arguments");
-            ui.add(egui::TextEdit::singleline(&mut self.settings.extra_jvm_args).hint_text("none needed").desired_width(250.0));
+            ui.label(tr("Extra arguments"));
+            ui.add(egui::TextEdit::singleline(&mut self.settings.extra_jvm_args).hint_text(tr("none needed")).desired_width(250.0));
         });
         for warning in launch::warnings(&self.settings.extra_jvm_args) {
             ui.colored_label(RED_TEXT, egui::RichText::new(warning).small());
         }
         let flags = launch::jvm_flags(&self.settings, system::memory()).join(" ");
-        ui.label(egui::RichText::new("The game starts with").weak().small());
+        ui.label(egui::RichText::new(tr("The game starts with")).weak().small());
         ui.add(egui::Label::new(egui::RichText::new(flags).monospace().small()).wrap());
     }
 }
@@ -2452,7 +2447,7 @@ impl App {
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = &ui.ctx().clone();
-        LANGUAGE.store(i18n::index(&self.settings.language), Ordering::Relaxed);
+        i18n::set_language(&self.settings.language);
         let (busy, running, exit, hide, reveal) = {
             let mut s = self.status.lock().unwrap();
             if let Some(account) = s.account.take() {
@@ -2530,7 +2525,7 @@ impl eframe::App for App {
                 ui.with_layout(egui::Layout::bottom_up(egui::Align::LEFT), |ui| {
                     if let Some(error) = &s.error {
                         ui.horizontal_wrapped(|ui| {
-                            if ui.button("Open log").clicked() {
+                            if ui.button(tr("Open log")).clicked() {
                                 open(&launch::log_file(&self.home).display().to_string());
                             }
                             ui.colored_label(RED_TEXT, error);
@@ -2623,7 +2618,7 @@ fn main() -> Result<()> {
         Ok(Box::new(App::new(cc)))
     }))
         .map_err(|e| anyhow::anyhow!("{e}"))
-        .context("cannot open the launcher window")
+        .context(tr("cannot open the launcher window"))
 }
 
 #[cfg(test)]
