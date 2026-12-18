@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.130
+
+- Pause menu title as on the title screen: the emblem centred over the CORVID wordmark.
+- Loading screen in the theme's accent color: the crow, CORVID, the glow behind them and the progress bar, read from
+  the saved settings before the mod loads (red when the theme is off or on its default).
+
 ## 0.11.129
 
 - Menu window: Mods, Settings, Profiles and Theme switch without the window opening again (no jump), as Settings and

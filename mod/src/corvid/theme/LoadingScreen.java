@@ -73,8 +73,9 @@ public final class LoadingScreen {
         last = System.currentTimeMillis();
         frames++;
         if (emblem < 0) {
-            emblem = upload(read("emblem.png"));
-            BufferedImage atlas = read("logo.png");
+            accent = savedAccent();
+            emblem = upload(tinted(read("emblem.png")));
+            BufferedImage atlas = tinted(read("logo.png"));
             int u = atlas.getWidth() / 256;
             BufferedImage word = new BufferedImage(274 * u, 44 * u, BufferedImage.TYPE_INT_ARGB);
             Graphics2D g = word.createGraphics();
@@ -113,7 +114,7 @@ public final class LoadingScreen {
         float breathe = 0.5f + 0.5f * (float) Math.sin((System.currentTimeMillis() - start) / 700.0);
         float glow = 120 * unit;
         GlStateManager.disableCull();
-        radial(cx, cy, glow * (0.9f + 0.1f * breathe), (int) (40 + 30 * breathe) << 24 | 0xE5263C);
+        radial(cx, cy, glow * (0.9f + 0.1f * breathe), (int) (40 + 30 * breathe) << 24 | accent);
 
         // The crow eases in over the first half second (Apple's curve), then floats.
         float in = corvid.gui.Draw.apple(Math.min(1, (System.currentTimeMillis() - start) / 600f));
@@ -126,7 +127,7 @@ public final class LoadingScreen {
         float barW = 220 * unit, barH = Math.max(3, 4 * unit), by = wy + wh + 26 * unit;
         GlStateManager.disableTexture2D();
         quad(cx - barW / 2, by, cx + barW / 2, by + barH, 0x30FFFFFF, 0x30FFFFFF);
-        quad(cx - barW / 2, by, cx - barW / 2 + barW * shownProgress, by + barH, 0xFFE5263C, 0xFFB81C30);
+        quad(cx - barW / 2, by, cx - barW / 2 + barW * shownProgress, by + barH, 0xFF000000 | accent, 0xFF000000 | darker(accent));
         // A light running along the bar, as on a macOS install.
         float run = ((System.currentTimeMillis() - start) % 1600) / 1600f, rx = cx - barW / 2 + barW * shownProgress * run;
         fade(Math.max(cx - barW / 2, rx - 18 * unit), by, rx, by + barH, 0x00FFFFFF, 0x60FFFFFF);
@@ -214,6 +215,45 @@ public final class LoadingScreen {
         textW = width;
         textH = height;
         textShown = s;
+    }
+
+    private static final int RED = 0xE5263C;
+    /** The theme's accent saved in config/corvid.json (the config is read later, when the mod loads), as RGB. */
+    private static int accent = RED;
+
+    private static int savedAccent() {
+        java.io.File file = new java.io.File(net.minecraft.client.Minecraft.getMinecraft().mcDataDir, "config/corvid.json");
+        try (java.io.Reader in = new java.io.InputStreamReader(new java.io.FileInputStream(file), "UTF-8")) {
+            com.google.gson.JsonObject theme = new com.google.gson.JsonParser().parse(in).getAsJsonObject().getAsJsonObject("theme");
+            if (theme == null || theme.has("enabled") && !theme.get("enabled").getAsBoolean()) {
+                return RED;
+            }
+            com.google.gson.JsonObject settings = theme.getAsJsonObject("settings");
+            if (settings == null || !settings.has("accent")) {
+                return RED;
+            }
+            int rgb = (int) (settings.get("accent").getAsLong() & 0xFFFFFF);
+            return rgb == (java.awt.Color.HSBtoRGB(355 / 360f, 0.85f, 1) & 0xFFFFFF) ? RED : rgb;
+        } catch (java.io.IOException | RuntimeException e) {
+            return RED;
+        }
+    }
+
+    /** Art drawn in red, turned into the accent (Tint's recolouring), or as it is for the default accent. */
+    private static BufferedImage tinted(BufferedImage image) {
+        if (accent == RED) {
+            return image;
+        }
+        int w = image.getWidth(), h = image.getHeight();
+        BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        int[] argb = image.getRGB(0, 0, w, h, null, 0, w);
+        Tint.recolour(argb, accent);
+        out.setRGB(0, 0, w, h, argb, 0, w);
+        return out;
+    }
+
+    private static int darker(int rgb) {
+        return (rgb >> 16 & 0xFF) * 4 / 5 << 16 | (rgb >> 8 & 0xFF) * 4 / 5 << 8 | (rgb & 0xFF) * 4 / 5;
     }
 
     private static BufferedImage read(String name) throws Exception {

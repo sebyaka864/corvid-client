@@ -150,17 +150,16 @@ public final class TitleScreen {
         }
         pauseTitles++;
         Minecraft mc = Minecraft.getMinecraft();
-        // The wordmark's picture has clear space around the letters: about 0.4 of its height left, 0.9 right.
-        int e = 46, h = 32, w = h * 274 / 44, padLeft = h * 2 / 5, padRight = h * 9 / 10;
-        int total = e + 2 - padLeft + w - padRight, left = menu.width / 2 - total / 2;
-        int top = Math.max(2, menu.height / 4 + 8 + pauseShift(menu.height) - 4 - e);
+        // As on the title screen: the emblem centred over the wordmark.
+        int e = 40, h = 24, w = h * 274 / 44, cx = menu.width / 2;
+        int top = Math.max(2, menu.height / 4 + 8 + pauseShift(menu.height) - 4 - h - e);
         GlStateManager.enableBlend();
         GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
         GlStateManager.color(1, 1, 1, 1);
         mc.getTextureManager().bindTexture(Tint.of(EMBLEM));
         smooth();
-        Gui.drawModalRectWithCustomSizedTexture(left, top, 0, 0, e, e, e, e);
-        int wx = left + e + 2 - padLeft, wy = top + (e - h) / 2;
+        Gui.drawModalRectWithCustomSizedTexture(cx - e / 2, top, 0, 0, e, e, e, e);
+        int wx = cx - w / 2, wy = top + e + 2;
         mc.getTextureManager().bindTexture(Tint.of(LOGO));
         smooth();
         int half = w * 155 / 274;
