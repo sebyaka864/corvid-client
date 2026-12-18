@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.126
+
+- Pause menu: "Save and Quit" instead of "Save and Quit to Title"; the buttons and the Corvid title sit lower, just below
+  the middle of the screen (buttons other mods add move with them).
+- Mods list (Mod Options): the Disable button is gone, so Corvid (or another mod) cannot be switched off from there by mistake.
+
 ## 0.11.125
 
 - Fog is now Fog Customizer: "Override vanilla density" with a Density slider (0 = no fog, 100 = thick), shown only while

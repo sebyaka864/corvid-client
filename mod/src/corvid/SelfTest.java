@@ -1480,17 +1480,27 @@ final class SelfTest {
                 break;
             case 443: {
                 boolean stats = false;
-                int achievements = 0;
+                int achievements = 0, backY = 0;
+                String quit = "";
                 for (net.minecraft.client.gui.GuiButton b : screenButtons(mc.currentScreen)) {
                     stats |= b.id == 6;
+                    if (b.id == 1) {
+                        quit = b.displayString;
+                    }
+                    if (b.id == 4) {
+                        backY = b.yPosition;
+                    }
                     if (b.id == 5) {
                         achievements = b.getButtonWidth();
                     }
                 }
                 int titles = corvid.theme.TitleScreen.pauseTitles - pauseTitlesBefore;
                 screenshot("corvid-pause-menu.png");
-                result("pause-menu", !stats && achievements == 200 && titles > 0, "Statistics " + (stats ? "still there" : "gone")
-                        + ", Achievements " + achievements + " wide, Corvid title drawn " + titles + " times");
+                int wantY = Math.max(mc.currentScreen.height / 4 + 8, mc.currentScreen.height / 2 - 40);
+                result("pause-menu", !stats && achievements == 200 && titles > 0 && quit.equals("Save and Quit") && backY == wantY,
+                        "Statistics " + (stats ? "still there" : "gone") + ", Achievements " + achievements + " wide, Corvid title drawn "
+                        + titles + " times, quit button \"" + quit + "\", Back to Game at y " + backY + " of " + mc.currentScreen.height
+                        + " (want " + wantY + ")");
                 mc.displayGuiScreen(null);
                 break;
             }
@@ -1526,6 +1536,25 @@ final class SelfTest {
                 result("fog-customizer", thick < 15 && thin > 150 && back && fog.get("color").opaque,
                         "fog ends at " + thick + " (density 100) and " + thin + " (density 0) of 100; night vision undone: "
                         + (undone == null ? "no" : undone[0] + ", " + undone[1] + ", " + undone[2]) + " (was 0.4, 0.5, 0.6)");
+                break;
+            }
+            case 449:
+                mc.displayGuiScreen(new net.minecraftforge.fml.client.GuiModList(null));
+                break;
+            case 450:
+                ((net.minecraftforge.fml.client.GuiModList) mc.currentScreen).selectModIndex(0);
+                break;
+            case 452: {
+                boolean shown = false, found = false;
+                for (net.minecraft.client.gui.GuiButton b : screenButtons(mc.currentScreen)) {
+                    if (b.id == 21) {
+                        found = true;
+                        shown |= b.visible;
+                    }
+                }
+                screenshot("corvid-mod-list.png");
+                result("mods-no-disable", found && !shown, "Mods list Disable button " + (!found ? "missing" : shown ? "shown" : "hidden"));
+                mc.displayGuiScreen(null);
                 break;
             }
             case 499: {

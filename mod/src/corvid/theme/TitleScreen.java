@@ -80,11 +80,13 @@ public final class TitleScreen {
         buttons.add(new GuiButton(OPTIONS, cx - 100, y + 48, 98, 20, "Corvid Options"));
     }
 
-    /** The pause menu without Statistics: Achievements takes the whole row. */
+    /** The pause menu without Statistics (Achievements takes the whole row), and "Save and Quit" without "to Title". */
     public static void pauseLayout(List<GuiButton> buttons) {
         GuiButton achievements = null, statistics = null;
         for (GuiButton b : buttons) {
-            if (b.id == 5) {
+            if (b.id == 1 && "Save and Quit to Title".equals(b.displayString)) {
+                b.displayString = "Save and Quit";
+            } else if (b.id == 5) {
                 achievements = b;
             } else if (b.id == 6) {
                 statistics = b;
@@ -93,6 +95,25 @@ public final class TitleScreen {
         if (achievements != null && statistics != null && statistics.yPosition == achievements.yPosition) {
             buttons.remove(statistics);
             place(achievements, achievements.xPosition, achievements.yPosition, 200);
+        }
+    }
+
+    /** How far the pause menu's buttons move down: Back to Game at 40 above the middle instead of a quarter down. */
+    private static int pauseShift(int height) {
+        return Math.max(0, height / 2 - 40 - (height / 4 + 8));
+    }
+
+    /** Moves every pause menu button down by pauseShift, other mods' too, except the ones in the corner (`corner` ids). */
+    public static void pauseMove(int height, List<GuiButton> buttons, int... corner) {
+        int dy = pauseShift(height);
+        for (GuiButton b : buttons) {
+            boolean keep = false;
+            for (int id : corner) {
+                keep |= b.id == id;
+            }
+            if (!keep) {
+                b.yPosition += dy;
+            }
         }
     }
 
@@ -107,7 +128,7 @@ public final class TitleScreen {
         Minecraft mc = Minecraft.getMinecraft();
         int e = 28, h = 18, w = h * 274 / 44, client = font.getStringWidth("CLIENT") * 2;
         int total = e + 6 + w + client, left = menu.width / 2 - total / 2;
-        int top = Math.max(4, menu.height / 4 + 8 - 8 - e);
+        int top = Math.max(4, menu.height / 4 + 8 + pauseShift(menu.height) - 8 - e);
         GlStateManager.enableBlend();
         GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
         GlStateManager.color(1, 1, 1, 1);

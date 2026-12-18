@@ -172,6 +172,25 @@ public final class ExtraEvents {
         }
     }
 
+    /** Forge's Mods list Disable button, hidden: it only offers to switch mods (Corvid too) off until the next start. */
+    private GuiButton modDisable;
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void onGuiPlaced(GuiScreenEvent.InitGuiEvent.Post event) {
+        if (event.gui instanceof GuiIngameMenu && corvid.theme.TitleScreen.on()) {
+            corvid.theme.TitleScreen.pauseMove(event.gui.height, event.buttonList, CORVID_BUTTON, FRIENDS_BUTTON);
+        }
+        modDisable = null;
+        if (event.gui.getClass().getName().equals("net.minecraftforge.fml.client.GuiModList")) {
+            for (GuiButton b : event.buttonList) {
+                if (b.id == 21 && "Disable".equals(b.displayString)) {
+                    modDisable = b;
+                    b.visible = false;
+                }
+            }
+        }
+    }
+
     @SubscribeEvent
     public void onGuiInit(GuiScreenEvent.InitGuiEvent.Post event) {
         if (event.gui instanceof GuiMainMenu) {
@@ -207,6 +226,9 @@ public final class ExtraEvents {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void onGuiDrawStart(GuiScreenEvent.DrawScreenEvent.Pre event) {
+        if (modDisable != null) {
+            modDisable.visible = false;
+        }
         if (event.gui instanceof GuiChat && Modules.chatAnimations.enabled()) {
             Modules.chatAnimations.before((GuiChat) event.gui);
         }
