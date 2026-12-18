@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.96
+
+- Perspective: on servers that forbid freelook (Hypixel, Gamster) the key now does nothing and a toast says freelook is not allowed there.
+
 ## 0.11.95
 
 - Fixed a crash while building chunks (`ArrayIndexOutOfBoundsException` in `RegionRenderCache`): connected textures on glass panes next to stairs looked up blocks past the edge of the region; those lookups now go to the world cache.

@@ -16,7 +16,6 @@ public final class Perspective extends Module {
     private final Setting f5 = add(Setting.bool("f5", "Integration in the F5 menu", false));
     private final Setting invert = add(Setting.bool("invert", "Invert pitch", false));
     private boolean active, fromF5;
-    private String toldIp;
     private long lastFrame;
     private int viewBefore, lastView;
     private float yaw, pitch, targetYaw, targetPitch;
@@ -32,7 +31,7 @@ public final class Perspective extends Module {
             if (view != (start.index() == 0 ? 1 : 2)) {
                 stop(0);
             }
-        } else if (f5.on() && !active && lastView == 2 && view == 0) {
+        } else if (f5.on() && !active && lastView == 2 && view == 0 && !blocked()) {
             begin(0);
             fromF5 = true;
         } else if (Keys.perspective.getKeyCode() != 0) {
@@ -58,15 +57,15 @@ public final class Perspective extends Module {
             return;
         }
         viewBefore = before;
+        active = true;
+        if (blocked()) {
+            corvid.Toasts.show("Perspective", "Freelook is not allowed on this server");
+            return;
+        }
         yaw = targetYaw = mc.thePlayer.rotationYaw;
         pitch = targetPitch = mc.thePlayer.rotationPitch;
         mc.gameSettings.thirdPersonView = start.index() == 0 ? 1 : 2;
-        active = true;
         lastFrame = System.nanoTime();
-        if (blocked() && checkedIp != toldIp) {
-            toldIp = checkedIp;
-            corvid.Toasts.show("Perspective", "Freelook is not allowed on this server: third person only");
-        }
     }
 
     /** Self-test: as if the key were pressed or let go. */
