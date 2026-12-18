@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.127
+
+- Pause menu rows: Back to Game; Mods (the Right Shift menu); Server List and Open to LAN; MC Options and Corvid Options;
+  Save and Quit. Achievements, Statistics and Forge's Mod Options are hidden.
+- The Corvid title in the pause menu is bigger and tighter: emblem, CORVID and CLIENT close together.
+- Joining a server from the in-game Server List first leaves the world properly (the old server is told, a
+  singleplayer world is saved and closed), the way Save and Quit and Disconnect do.
+
 ## 0.11.126
 
 - Pause menu: "Save and Quit" instead of "Save and Quit to Title"; the buttons and the Corvid title sit lower, just below

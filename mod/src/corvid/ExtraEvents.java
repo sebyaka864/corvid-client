@@ -197,7 +197,7 @@ public final class ExtraEvents {
             corvid.theme.Menus.splash(event.gui);
         }
         if (event.gui instanceof GuiIngameMenu && corvid.theme.TitleScreen.on()) {
-            corvid.theme.TitleScreen.pauseLayout(event.buttonList);
+            corvid.theme.TitleScreen.pauseLayout(event.gui, event.buttonList);
         }
         if (event.gui instanceof GuiMainMenu && corvid.theme.TitleScreen.on()) {
             corvid.theme.TitleScreen.layout((GuiMainMenu) event.gui, event.buttonList);
@@ -255,8 +255,18 @@ public final class ExtraEvents {
 
     @SubscribeEvent
     public void onGuiAction(GuiScreenEvent.ActionPerformedEvent.Pre event) {
-        if (event.button.id == corvid.theme.TitleScreen.OPTIONS && event.gui instanceof GuiMainMenu) {
+        if (event.button.id == corvid.theme.TitleScreen.OPTIONS && (event.gui instanceof GuiMainMenu || event.gui instanceof GuiIngameMenu)) {
             mc.displayGuiScreen(new corvid.gui.OptionsScreen(event.gui, false));
+            event.setCanceled(true);
+            return;
+        }
+        if (event.button.id == corvid.theme.TitleScreen.MODS && event.gui instanceof GuiIngameMenu) {
+            mc.displayGuiScreen(new MenuScreen(event.gui));
+            event.setCanceled(true);
+            return;
+        }
+        if (event.button.id == corvid.theme.TitleScreen.SERVERS && event.gui instanceof GuiIngameMenu) {
+            mc.displayGuiScreen(new net.minecraft.client.gui.GuiMultiplayer(event.gui));
             event.setCanceled(true);
             return;
         }

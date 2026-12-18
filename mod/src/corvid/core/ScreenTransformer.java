@@ -53,6 +53,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                 || transformedName.equals("net.minecraft.client.multiplayer.ChunkProviderClient")) {
             bytes = emptyChunks(transformedName, bytes);
         }
+        if (transformedName.equals("net.minecraft.client.multiplayer.GuiConnecting")) {
+            bytes = connecting(bytes);
+        }
         if (transformedName.equals("net.minecraft.client.renderer.chunk.RenderChunk")) {
             bytes = compiledHook(bytes);
         }
@@ -1040,6 +1043,27 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
     }
 
     /** TileEntitySkullRenderer.renderSkull's SkinManager.loadSkin(texture, type) becomes SkullSkins.loadSkin. */
+    /** GuiConnecting's constructors start with {@code Menus.leaveWorld();}. */
+    private static byte[] connecting(byte[] bytes) {
+        ClassNode node = new ClassNode();
+        new ClassReader(bytes).accept(node, 0);
+        int changes = 0;
+        for (Object o : node.methods) {
+            MethodNode m = (MethodNode) o;
+            if (m.name.equals("<init>")) {
+                m.instructions.insert(new MethodInsnNode(INVOKESTATIC, MENUS, "leaveWorld", "()V", false));
+                changes++;
+            }
+        }
+        if (changes == 0) {
+            return bytes;
+        }
+        ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+        node.accept(writer);
+        System.out.println("[corvid] GuiConnecting leaves the world first (" + changes + ")");
+        return writer.toByteArray();
+    }
+
     private static byte[] skullSkins(byte[] bytes) {
         try {
             ClassNode node = new ClassNode();

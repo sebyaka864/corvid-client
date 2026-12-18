@@ -231,6 +231,20 @@ public final class Menus {
     }
 
     /** LoadingScreenRenderer.setLoadingProgress, after its dirt: the background picture over it while a world loads. */
+    /**
+     * GuiConnecting's first step: a server joined from the in-game Server List leaves the world the way Save and Quit and
+     * Disconnect do (GuiConnecting itself only unloads it), so the old server or the integrated one is told and closed.
+     */
+    public static int worldsLeft;
+
+    public static void leaveWorld() {
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getMinecraft();
+        if (mc.theWorld != null) {
+            worldsLeft++;
+            mc.theWorld.sendQuittingDisconnectingPacket();
+        }
+    }
+
     public static void loading() {
         if (!on()) {
             return;

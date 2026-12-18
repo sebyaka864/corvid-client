@@ -1479,26 +1479,32 @@ final class SelfTest {
                 mc.displayGuiScreen(new net.minecraft.client.gui.GuiIngameMenu());
                 break;
             case 443: {
-                boolean stats = false;
-                int achievements = 0, backY = 0;
-                String quit = "";
+                boolean hidden = true;
+                int backY = 0, added = 0;
+                String quit = "", options = "";
                 for (net.minecraft.client.gui.GuiButton b : screenButtons(mc.currentScreen)) {
-                    stats |= b.id == 6;
+                    if (b.id == 5 || b.id == 6 || b.id == 12) {
+                        hidden &= !b.visible;
+                    }
                     if (b.id == 1) {
                         quit = b.displayString;
+                    }
+                    if (b.id == 0) {
+                        options = b.displayString;
                     }
                     if (b.id == 4) {
                         backY = b.yPosition;
                     }
-                    if (b.id == 5) {
-                        achievements = b.getButtonWidth();
+                    if (b.id == corvid.theme.TitleScreen.MODS || b.id == corvid.theme.TitleScreen.SERVERS || b.id == corvid.theme.TitleScreen.OPTIONS) {
+                        added++;
                     }
                 }
                 int titles = corvid.theme.TitleScreen.pauseTitles - pauseTitlesBefore;
                 screenshot("corvid-pause-menu.png");
                 int wantY = Math.max(mc.currentScreen.height / 4 + 8, mc.currentScreen.height / 2 - 40);
-                result("pause-menu", !stats && achievements == 200 && titles > 0 && quit.equals("Save and Quit") && backY == wantY,
-                        "Statistics " + (stats ? "still there" : "gone") + ", Achievements " + achievements + " wide, Corvid title drawn "
+                result("pause-menu", hidden && added == 3 && options.equals("MC Options") && titles > 0 && quit.equals("Save and Quit") && backY == wantY,
+                        "Achievements, Statistics, Mod Options " + (hidden ? "hidden" : "shown") + ", Mods / Server List / Corvid Options "
+                        + added + " of 3, \"" + options + "\", Corvid title drawn "
                         + titles + " times, quit button \"" + quit + "\", Back to Game at y " + backY + " of " + mc.currentScreen.height
                         + " (want " + wantY + ")");
                 mc.displayGuiScreen(null);
@@ -1556,6 +1562,19 @@ final class SelfTest {
                 result("mods-no-disable", found && !shown, "Mods list Disable button " + (!found ? "missing" : shown ? "shown" : "hidden"));
                 mc.displayGuiScreen(null);
                 break;
+            }
+            case 455: {
+                if (ONLY == null) {
+                    break;
+                }
+                // Joining a server unloads this world, so it ends a run of only the chosen steps, like Save and Quit ends a full one.
+                int before = corvid.theme.Menus.worldsLeft;
+                mc.displayGuiScreen(new net.minecraft.client.multiplayer.GuiConnecting(new net.minecraft.client.gui.GuiMainMenu(), mc,
+                        new net.minecraft.client.multiplayer.ServerData("Self test", "127.0.0.1:1", false)));
+                result("server-list-join", corvid.theme.Menus.worldsLeft - before == 1 && mc.theWorld == null && mc.getIntegratedServer() == null,
+                        "joining from the world: left it first " + (corvid.theme.Menus.worldsLeft - before) + " time(s), world "
+                        + (mc.theWorld == null ? "unloaded" : "still loaded") + ", integrated server " + (mc.getIntegratedServer() == null ? "stopped" : "running"));
+                return true;
             }
             case 499: {
                 int decoded = corvid.theme.Tint.decoded - tintDecoded, recoloured = corvid.theme.Tint.recoloured - tintRecoloured;

@@ -9,6 +9,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiMainMenu;
+import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.util.ResourceLocation;
 
@@ -19,7 +20,7 @@ import net.minecraft.util.ResourceLocation;
  * add keep their places. Minecraft's logo and splash are blanked (see Menus), so the panorama stays Minecraft's.
  */
 public final class TitleScreen {
-    public static final int OPTIONS = 0x6d1894;
+    public static final int OPTIONS = 0x6d1894, MODS = 0x6d1898, SERVERS = 0x6d1899;
     private static final ResourceLocation EMBLEM = new ResourceLocation("corvid", "textures/gui/emblem.png");
     private static final ResourceLocation LOGO = new ResourceLocation("corvid", "textures/gui/logo.png");
     public static int pauseTitles;
@@ -80,22 +81,45 @@ public final class TitleScreen {
         buttons.add(new GuiButton(OPTIONS, cx - 100, y + 48, 98, 20, "Corvid Options"));
     }
 
-    /** The pause menu without Statistics (Achievements takes the whole row), and "Save and Quit" without "to Title". */
-    public static void pauseLayout(List<GuiButton> buttons) {
-        GuiButton achievements = null, statistics = null;
+    /**
+     * The pause menu's rows: Back to Game; Mods (the Right Shift menu); Server List and Open to LAN; MC Options and Corvid
+     * Options; Save and Quit. Achievements, Statistics and Forge's Mod Options are hidden, not removed, for mods that look
+     * for them; buttons other mods add keep their places.
+     */
+    public static void pauseLayout(GuiScreen menu, List<GuiButton> buttons) {
+        int cx = menu.width / 2, y = menu.height / 4 + 8;
         for (GuiButton b : buttons) {
-            if (b.id == 1 && "Save and Quit to Title".equals(b.displayString)) {
-                b.displayString = "Save and Quit";
-            } else if (b.id == 5) {
-                achievements = b;
-            } else if (b.id == 6) {
-                statistics = b;
+            switch (b.id) {
+                case 4:
+                    place(b, cx - 100, y, 200);
+                    break;
+                case 7:
+                    place(b, cx + 2, y + 48, 98);
+                    break;
+                case 0:
+                    place(b, cx - 100, y + 72, 98);
+                    if ("Options...".equals(b.displayString)) {
+                        b.displayString = "MC Options";
+                    }
+                    break;
+                case 1:
+                    place(b, cx - 100, y + 96, 200);
+                    if ("Save and Quit to Title".equals(b.displayString)) {
+                        b.displayString = "Save and Quit";
+                    }
+                    break;
+                case 5:
+                case 6:
+                case 12:
+                    b.visible = false;
+                    break;
+                default:
+                    break;
             }
         }
-        if (achievements != null && statistics != null && statistics.yPosition == achievements.yPosition) {
-            buttons.remove(statistics);
-            place(achievements, achievements.xPosition, achievements.yPosition, 200);
-        }
+        buttons.add(new GuiButton(MODS, cx - 100, y + 24, 200, 20, "Mods"));
+        buttons.add(new GuiButton(SERVERS, cx - 100, y + 48, 98, 20, "Server List"));
+        buttons.add(new GuiButton(OPTIONS, cx + 2, y + 72, 98, 20, "Corvid Options"));
     }
 
     /** How far the pause menu's buttons move down: Back to Game at 40 above the middle instead of a quarter down. */
@@ -126,24 +150,27 @@ public final class TitleScreen {
         }
         pauseTitles++;
         Minecraft mc = Minecraft.getMinecraft();
-        int e = 28, h = 18, w = h * 274 / 44, client = font.getStringWidth("CLIENT") * 2;
-        int total = e + 6 + w + client, left = menu.width / 2 - total / 2;
-        int top = Math.max(4, menu.height / 4 + 8 + pauseShift(menu.height) - 8 - e);
+        // The wordmark's picture has clear space around the letters: about 0.4 of its height left, 0.9 right.
+        int e = 38, h = 24, w = h * 274 / 44, padLeft = h * 2 / 5, padRight = h * 9 / 10;
+        float scale = 2.5f;
+        int client = Math.round(font.getStringWidth("CLIENT") * scale);
+        int total = e + 2 - padLeft + w - padRight + 7 + client, left = menu.width / 2 - total / 2;
+        int top = Math.max(2, menu.height / 4 + 8 + pauseShift(menu.height) - 4 - e);
         GlStateManager.enableBlend();
         GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
         GlStateManager.color(1, 1, 1, 1);
         mc.getTextureManager().bindTexture(Tint.of(EMBLEM));
         smooth();
         Gui.drawModalRectWithCustomSizedTexture(left, top, 0, 0, e, e, e, e);
-        int wx = left + e + 6, wy = top + (e - h) / 2;
+        int wx = left + e + 2 - padLeft, wy = top + (e - h) / 2;
         mc.getTextureManager().bindTexture(Tint.of(LOGO));
         smooth();
         int half = w * 155 / 274;
         Gui.drawScaledCustomSizeModalRect(wx, wy, 0, 0, 155, 44, half, h, 256, 256);
         Gui.drawScaledCustomSizeModalRect(wx + half, wy, 0, 45, 119, 44, w - half, h, 256, 256);
         GlStateManager.pushMatrix();
-        GlStateManager.translate(wx + w, top + (e - 14) / 2f, 0);
-        GlStateManager.scale(2, 2, 1);
+        GlStateManager.translate(wx + w - padRight + 7, top + (e - 7 * scale) / 2f, 0);
+        GlStateManager.scale(scale, scale, 1);
         font.drawStringWithShadow("CLIENT", 0, 0, 0xFFFFFFFF);
         GlStateManager.popMatrix();
     }
