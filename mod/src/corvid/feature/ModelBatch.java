@@ -67,7 +67,7 @@ public final class ModelBatch {
         if (depth == 0 || !enabled || !R.OK || NameTags.shaders() || !plain(part)) {
             return false;
         }
-        emit(part, scale, IDENTITY);
+        emit(part, scale, IDENTITY, 0);
         return true;
     }
 
@@ -94,7 +94,10 @@ public final class ModelBatch {
     }
 
     /** ModelRenderer.render's transforms in order: offset, rotation point, then Z, Y, X turns; children inherit them. */
-    private static void emit(ModelRenderer part, float scale, double[] parent) {
+    /** A matrix per nesting level, used again for every part: one made per part was the most a fight's frames allocated here. */
+    private static double[][] levels = new double[8][12];
+
+    private static void emit(ModelRenderer part, float scale, double[] parent, int level) {
         if (part.isHidden || !part.showModel) {
             return;
         }
@@ -109,7 +112,7 @@ public final class ModelBatch {
             meshes.put(part, mesh);
         }
         double[] m = multiply(parent, part.offsetX + part.rotationPointX * scale, part.offsetY + part.rotationPointY * scale,
-                part.offsetZ + part.rotationPointZ * scale, part.rotateAngleX, part.rotateAngleY, part.rotateAngleZ, quick ? mesh : null);
+                part.offsetZ + part.rotationPointZ * scale, part.rotateAngleX, part.rotateAngleY, part.rotateAngleZ, quick ? mesh : null, matrix(level));
         float[] v = mesh.data;
         int n = v.length / FLOATS;
         if (n > 0) {
@@ -150,13 +153,24 @@ public final class ModelBatch {
         parts++;
         if (part.childModels != null) {
             for (ModelRenderer child : part.childModels) {
-                emit(child, scale, m);
+                emit(child, scale, m, level + 1);
             }
         }
     }
 
     /** parent × translate(t) × rotZ × rotY × rotX, as 3×4 row-major. */
-    private static double[] multiply(double[] p, double tx, double ty, double tz, float ax, float ay, float az, Mesh turns) {
+    private static double[] matrix(int level) {
+        if (level >= levels.length) {
+            double[][] more = java.util.Arrays.copyOf(levels, level * 2);
+            for (int i = levels.length; i < more.length; i++) {
+                more[i] = new double[12];
+            }
+            levels = more;
+        }
+        return levels[level];
+    }
+
+    private static double[] multiply(double[] p, double tx, double ty, double tz, float ax, float ay, float az, Mesh turns, double[] m) {
         // Most angles stay the same from frame to frame (a squid's tentacles only swing on one axis): their sine and
         // cosine are kept with the part, by the angle's exact bits, so the result is the same to the last bit.
         if (turns == null) {
@@ -183,7 +197,6 @@ public final class ModelBatch {
         double r00 = cz * cy, r01 = cz * sy * sx - sz * cx, r02 = cz * sy * cx + sz * sx;
         double r10 = sz * cy, r11 = sz * sy * sx + cz * cx, r12 = sz * sy * cx - cz * sx;
         double r20 = -sy, r21 = cy * sx, r22 = cy * cx;
-        double[] m = new double[12];
         for (int row = 0; row < 3; row++) {
             double a = p[row * 4], b = p[row * 4 + 1], c = p[row * 4 + 2];
             m[row * 4] = a * r00 + b * r10 + c * r20;

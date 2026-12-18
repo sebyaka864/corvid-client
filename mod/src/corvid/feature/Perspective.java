@@ -14,7 +14,9 @@ public final class Perspective extends Module {
     private final Setting smooth = add(Setting.bool("smooth", "Smooth camera", false));
     private final Setting start = add(Setting.choice("start", "Perspective start", 0, "Back", "Front"));
     private final Setting f5 = add(Setting.bool("f5", "Integration in the F5 menu", false));
-    private boolean active, fromF5;
+    private final Setting invert = add(Setting.bool("invert", "Invert pitch", false));
+    private boolean active, fromF5, toldHypixel;
+    private long lastFrame;
     private int viewBefore, lastView;
     private float yaw, pitch, targetYaw, targetPitch;
 
@@ -59,6 +61,20 @@ public final class Perspective extends Module {
         pitch = targetPitch = mc.thePlayer.rotationPitch;
         mc.gameSettings.thirdPersonView = start.index() == 0 ? 1 : 2;
         active = true;
+        lastFrame = System.nanoTime();
+        if (hypixel() && !toldHypixel) {
+            toldHypixel = true;
+            corvid.Toasts.show("Perspective", "Hypixel does not allow freelook: third person only");
+        }
+    }
+
+    /** Self-test: as if the key were pressed or let go. */
+    public void press(boolean down) {
+        if (down) {
+            begin(mc.gameSettings.thirdPersonView);
+        } else {
+            stop(viewBefore);
+        }
     }
 
     private void stop(int view) {
@@ -79,11 +95,21 @@ public final class Perspective extends Module {
         return m.active && m.enabled() && entity == mc.getRenderViewEntity() && !hypixel();
     }
 
-    /** Hypixel does not allow freelook. */
+    private static String checkedIp;
+    private static boolean checkedHypixel;
+
+    /** Hypixel does not allow freelook. Read every frame, so the answer is kept for the address it was worked out for. */
     private static boolean hypixel() {
         net.minecraft.client.multiplayer.ServerData server = mc.getCurrentServerData();
-        return server != null && !mc.isSingleplayer() && server.serverIP != null
-                && server.serverIP.toLowerCase().replaceAll(":\\d+$", "").endsWith("hypixel.net");
+        if (server == null || mc.isSingleplayer() || server.serverIP == null) {
+            return false;
+        }
+        String ip = server.serverIP;
+        if (ip != checkedIp) {
+            checkedIp = ip;
+            checkedHypixel = ip.toLowerCase().replaceAll(":\\d+$", "").endsWith("hypixel.net");
+        }
+        return checkedHypixel;
     }
 
     /** Entity.setAngles (the mouse turning the player): true when it turns the camera instead. */
@@ -93,14 +119,18 @@ public final class Perspective extends Module {
         }
         Perspective m = Modules.perspective;
         m.targetYaw += dx * 0.15f;
-        m.targetPitch = MathHelper.clamp_float(m.targetPitch - dy * 0.15f, -90, 90);
+        m.targetPitch = MathHelper.clamp_float(m.targetPitch + (m.invert.on() ? dy : -dy) * 0.15f, -90, 90);
         return true;
     }
 
-    /** Every frame: Smooth camera eases the camera towards where the mouse turned it. */
+    /** Every frame: Smooth camera eases the camera towards where the mouse turned it, at the same speed at any FPS. */
     public void frame() {
-        yaw = smooth.on() ? yaw + (targetYaw - yaw) * 0.25f : targetYaw;
-        pitch = smooth.on() ? pitch + (targetPitch - pitch) * 0.25f : targetPitch;
+        long now = System.nanoTime();
+        float seconds = Math.min(0.1f, (now - lastFrame) / 1e9f);
+        lastFrame = now;
+        float follow = smooth.on() ? 1 - (float) Math.pow(0.75, seconds * 60) : 1;
+        yaw += (targetYaw - yaw) * follow;
+        pitch += (targetPitch - pitch) * follow;
     }
 
     /** EntityRenderer.orientCamera's reads of the entity's yaw and pitch (and their previous values). */

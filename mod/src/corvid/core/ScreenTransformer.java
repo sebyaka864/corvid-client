@@ -117,6 +117,14 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             bytes = replaceField(bytes, "func_78467_g", "field_70125_A", p, "pitch", d);
             bytes = replaceField(bytes, "func_78467_g", "field_70127_C", p, "prevPitch", d);
         }
+        if (transformedName.equals("net.minecraft.client.renderer.entity.RenderManager")) {
+            // Name tags, dropped items and other billboards face the camera, not where the player looks.
+            String p = "corvid/feature/Perspective", d = "(Lnet/minecraft/entity/Entity;)F";
+            bytes = replaceField(bytes, "func_180597_a", "field_70177_z", p, "yaw", d);
+            bytes = replaceField(bytes, "func_180597_a", "field_70126_B", p, "prevYaw", d);
+            bytes = replaceField(bytes, "func_180597_a", "field_70125_A", p, "pitch", d);
+            bytes = replaceField(bytes, "func_180597_a", "field_70127_C", p, "prevPitch", d);
+        }
         if (transformedName.equals("net.minecraft.client.renderer.entity.RenderEntityItem")) {
             bytes = itemPhysics(bytes);
         }

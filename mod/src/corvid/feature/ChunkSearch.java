@@ -475,22 +475,39 @@ public final class ChunkSearch {
      * Back in the walk's order: a walk only steps away from the camera's section, so it reaches sections in order of
      * their distance in steps (which the draw order of see-through blocks needs); sections added later are sorted in.
      */
+    /** byDistance's work arrays, kept: made new on every walk they were a tenth of what a fight's frames allocate. */
+    private static int[] sortD = new int[0], sortStart = new int[0], sortX = new int[0], sortY = new int[0], sortZ = new int[0], sortCol = new int[0];
+    private static RenderChunk[] sortC = new RenderChunk[0];
+
     private static void byDistance() {
         int max = 0;
-        int[] d = new int[count];
+        if (sortD.length < count) {
+            int n = count + count / 4;
+            sortD = new int[n];
+            sortX = new int[n];
+            sortY = new int[n];
+            sortZ = new int[n];
+            sortCol = new int[n];
+            sortC = new RenderChunk[n];
+        }
+        int[] d = sortD;
         for (int k = 0; k < count; k++) {
             d[k] = (Math.abs(posX[k] - ox) + Math.abs(posY[k] - oy) + Math.abs(posZ[k] - oz)) >> 4;
             max = Math.max(max, d[k]);
         }
-        int[] start = new int[max + 2];
+        if (sortStart.length < max + 2) {
+            sortStart = new int[max + 2 + 16];
+        }
+        int[] start = sortStart;
+        java.util.Arrays.fill(start, 0, max + 2, 0);
         for (int k = 0; k < count; k++) {
             start[d[k] + 1]++;
         }
-        for (int i = 1; i < start.length; i++) {
+        for (int i = 1; i < max + 2; i++) {
             start[i] += start[i - 1];
         }
-        RenderChunk[] c = new RenderChunk[count];
-        int[] x = new int[count], y = new int[count], z = new int[count], col = new int[count];
+        RenderChunk[] c = sortC;
+        int[] x = sortX, y = sortY, z = sortZ, col = sortCol;
         for (int k = 0; k < count; k++) {
             int to = start[d[k]]++;
             c[to] = chunks[k];
@@ -504,6 +521,7 @@ public final class ChunkSearch {
         System.arraycopy(y, 0, posY, 0, count);
         System.arraycopy(z, 0, posZ, 0, count);
         System.arraycopy(col, 0, colOf, 0, count);
+        java.util.Arrays.fill(c, 0, count, null);
     }
 
     /**

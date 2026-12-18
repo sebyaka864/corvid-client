@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.11.93
+
+### Perspective
+- Name tags, dropped items and other things that turn to the viewer now face the camera while you look around, not where your player looks.
+- Smooth camera follows at the same speed at any FPS (at high FPS it used to be instant).
+- New Invert pitch setting.
+- On Hypixel, which does not allow freelook, the key gives third person only and now says so once.
+
+### Performance
+- Less garbage per frame: the section search keeps its sorting arrays, entity models reuse one matrix per nesting level, and Perspective no longer runs a regular expression every frame to check for Hypixel.
+
 ## 0.11.92
 
 ### Client

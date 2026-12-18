@@ -1234,6 +1234,22 @@ final class SelfTest {
                         }
                         result("tag-widths", same, "name tag widths kept the same as measured: " + same);
                     }
+                    {
+                        boolean was = Modules.perspective.enabled();
+                        Modules.perspective.setEnabled(true);
+                        float playerYaw = mc.thePlayer.rotationYaw;
+                        Modules.perspective.press(true);
+                        corvid.feature.Perspective.turn(mc.thePlayer, 600, 0);
+                        Modules.perspective.frame();
+                        mc.getRenderManager().cacheActiveRenderInfo(mc.theWorld, mc.fontRendererObj, mc.thePlayer, mc.pointedEntity, mc.gameSettings, 0);
+                        float view = mc.getRenderManager().playerViewY;
+                        boolean third = mc.gameSettings.thirdPersonView == 1;
+                        Modules.perspective.press(false);
+                        Modules.perspective.setEnabled(was);
+                        boolean faces = Math.abs(view - (playerYaw + 90)) < 0.01f && mc.thePlayer.rotationYaw == playerYaw;
+                        result("perspective", faces && third && mc.gameSettings.thirdPersonView == 0, "camera turned 90 degrees, name tags face it: "
+                                + faces + " (view " + view + ", player " + mc.thePlayer.rotationYaw + "), third person while held: " + third);
+                    }
                     String memory = new corvid.hud.MemoryHud().text(false);
                     long memoryMb = Long.parseLong(memory.replaceAll(".*% (\\d+)/.*", "$1"));
                     Runtime rt = Runtime.getRuntime();
