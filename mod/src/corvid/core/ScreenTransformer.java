@@ -75,6 +75,7 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         }
         if (transformedName.equals("net.minecraft.entity.Entity")) {
             bytes = lightCache(bytes, "func_70070_b", "(F)I");
+            bytes = lightCache(bytes, "func_70013_c", "(F)F");
         }
         if (transformedName.equals("net.minecraft.client.renderer.WorldVertexBufferUploader")) {
             bytes = colourAfterDraw(bytes);
@@ -998,6 +999,13 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                                     || ((MethodInsnNode) insn).owner.equals("net/minecraft/client/multiplayer/WorldClient"))) {
                         m.instructions.set(insn, new MethodInsnNode(INVOKESTATIC, "corvid/feature/LightCache", "combinedLight",
                                 "(Lnet/minecraft/world/World;Lnet/minecraft/util/BlockPos;I)I", false));
+                        changed++;
+                    } else if (insn.getOpcode() == INVOKEVIRTUAL && ((MethodInsnNode) insn).name.equals("func_175724_o")
+                            && ((MethodInsnNode) insn).desc.equals("(Lnet/minecraft/util/BlockPos;)F")
+                            && (((MethodInsnNode) insn).owner.equals("net/minecraft/world/World")
+                                    || ((MethodInsnNode) insn).owner.equals("net/minecraft/client/multiplayer/WorldClient"))) {
+                        m.instructions.set(insn, new MethodInsnNode(INVOKESTATIC, "corvid/feature/LightCache", "brightness",
+                                "(Lnet/minecraft/world/World;Lnet/minecraft/util/BlockPos;)F", false));
                         changed++;
                     }
                 }

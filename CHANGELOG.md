@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.100
+
+- Faster mob and player rendering: the brightness Minecraft reads for every layer of every mob (armour, held item, head, cape) each frame is now looked up once per block per tick, like the light entities are drawn with. The picture is the same.
+
 ## 0.11.99
 
 - Faster entity rendering with OptiFine: Corvid's own Name Distance listener no longer makes OptiFine build a Forge name tag event for every entity every frame. Hidden tags are answered before the event is built, and the event is skipped when no other mod listens. Without OptiFine the listener works as before.

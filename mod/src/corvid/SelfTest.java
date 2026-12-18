@@ -1027,6 +1027,20 @@ final class SelfTest {
                 break;
             case 460:
                 {
+                    int lightSame = 0, lightTried = 0;
+                    net.minecraft.util.BlockPos at = new net.minecraft.util.BlockPos(mc.thePlayer);
+                    for (int dx = -8; dx <= 8; dx++) {
+                        for (int dy = -2; dy <= 4; dy++) {
+                            net.minecraft.util.BlockPos lp = at.add(dx, dy, dx * 3 % 7);
+                            lightTried += 2;
+                            lightSame += corvid.feature.LightCache.brightness(mc.theWorld, lp) == mc.theWorld.getLightBrightness(lp) ? 1 : 0;
+                            lightSame += corvid.feature.LightCache.brightness(mc.theWorld, lp) == mc.theWorld.getLightBrightness(lp) ? 1 : 0;
+                        }
+                    }
+                    float seen = mc.thePlayer.getBrightness(1);
+                    boolean playerSame = seen == mc.theWorld.getLightBrightness(new net.minecraft.util.BlockPos(mc.thePlayer.posX, mc.thePlayer.posY + mc.thePlayer.getEyeHeight(), mc.thePlayer.posZ));
+                    result("light-brightness", lightSame == lightTried && playerSame, "cached block brightness the same as the world's " + lightSame + "/" + lightTried
+                            + ", the player's own " + playerSame);
                     Modules.visuals.applyPreset();
                     mc.gameSettings.setOptionValue(net.minecraft.client.settings.GameSettings.Options.USE_VBO, 1);
                     boolean switchedOff = !mc.gameSettings.useVbo;
