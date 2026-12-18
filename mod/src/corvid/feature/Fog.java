@@ -6,42 +6,37 @@ import net.minecraft.block.material.Material;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.potion.Potion;
 
-/**
- * Pushes the distance fog back, sets how thick it is or removes it, and can tint it; water, lava and blindness keep
- * their own fog.
- */
+/** Fog density, color, and fog without vanilla's extra calculations; water, lava and blindness keep their own fog. */
 public final class Fog extends Module {
-    private final Setting none = add(Setting.bool("none", "No fog at all", false));
-    private final Setting overrideDensity = add(Setting.bool("override", "Override vanilla density", false).showIf(() -> !this.none.on()));
-    private final Setting density = add(Setting.number("density", "Density", 50, 0, 100, 1)
-            .showIf(() -> !this.none.on() && this.overrideDensity.on()));
-    private final Setting distance = add(Setting.number("distance", "Fog starts at (% of render distance)", 100, 75, 200, 5)
-            .showIf(() -> !this.none.on() && !this.overrideDensity.on()));
-    private final Setting overrideValues = add(Setting.bool("values", "Override vanilla fog values (no night vision tint)", false));
-    private final Setting tint = add(Setting.bool("tint", "Custom fog color", false));
-    private final Setting color = add(Setting.color("color", "Fog color", 6).opaque().showIf(() -> this.tint.on()));
-    /** The fog colour's brightness without night vision over the world's own fog brightness, from the last frame without it. */
+    private final Setting overrideDensity = add(Setting.bool("override", "Override vanilla density", false));
+    private final Setting density = add(Setting.number("density", "Density", 50, 0, 100, 1).showIf(() -> this.overrideDensity.on()));
+    private final Setting color = add(Setting.colorArgb("color", "Color", 0xFFC0D8FF).opaque());
+    private final Setting overrideValues = add(Setting.bool("values", "Override vanilla fog values (ignore additional vanilla fog calculations like night vision)", false));
+    /** The fog color's brightness without night vision over the world's own fog brightness, from the last frame without it. */
     private float brightness = 1;
-    private final Setting fromOptiFine = add(Setting.bool("ofmoved", "OptiFine's fog setting taken over", false).showIf(() -> false));
 
     public Fog() {
-        super("fog", "Fog Customizer", "Fog thickness, distance and color, or no fog at all", false);
+        super("fog", "Fog Customizer", "Fog density and color", false);
         category = "Visual";
     }
 
-    /**
-     * OptiFine's fog type, which this module now stands for (its Fog and Fog Start are out of the video settings): 3 (off)
-     * with No fog at all, else 2 (fancy, the fog this module moves). Once, OptiFine's own Off becomes No fog at all here.
-     */
-    public int optiFineFog(int current) {
-        if (!fromOptiFine.on()) {
-            fromOptiFine.set(1);
-            if (current == 3) {
-                none.set(1);
-                setEnabled(true);
-            }
+    /** OptiFine's Fog is Fast or Fancy (or there is no OptiFine, so fog is always on). */
+    public static boolean optiFineFogOn() {
+        try {
+            java.lang.reflect.Field f = mc.gameSettings.getClass().getDeclaredField("ofFogType");
+            f.setAccessible(true);
+            return f.getInt(mc.gameSettings) != 3;
+        } catch (ReflectiveOperationException e) {
+            return true;
         }
-        return enabled() && none.on() ? 3 : 2;
+    }
+
+    @Override
+    public void tick() {
+        // Override vanilla density can only be on while OptiFine's Fog is.
+        if (overrideDensity.on() && !optiFineFogOn()) {
+            overrideDensity.set(0);
+        }
     }
 
     private boolean plain() {
@@ -50,35 +45,26 @@ public final class Fog extends Module {
     }
 
     public void render(int fogMode, float far) {
-        if (fogMode < 0 || !plain()) {
+        if (fogMode < 0 || !plain() || !overrideDensity.on() || !optiFineFogOn()) {
             return;
         }
-        if (none.on()) {
-            GlStateManager.setFogStart(far * 50);
-            GlStateManager.setFogEnd(far * 60);
-            return;
-        }
-        if (overrideDensity.on()) {
-            double t = density.get() / 100, end = far * (2 - 1.9 * t);
-            GlStateManager.setFogStart((float) (end * 0.75 * (1 - t)));
-            GlStateManager.setFogEnd((float) end);
-            return;
-        }
-        double k = distance.get() / 100;
-        GlStateManager.setFogStart((float) (far * 0.75 * k));
-        GlStateManager.setFogEnd((float) (far * k));
+        double t = density.get() / 100, end = far * (2 - 1.9 * t);
+        GlStateManager.setFogStart((float) (end * 0.75 * (1 - t)));
+        GlStateManager.setFogEnd((float) end);
     }
 
-    /** The fog colour as red, green, blue (0..1), or null to keep Minecraft's (r, g, b, worked out for this frame). */
+    /**
+     * The fog as the chosen color, as bright as Minecraft's fog is this frame (r, g, b): darker at night and in rain, lifted
+     * by night vision; with Override vanilla fog values night vision's lift is taken out. Null keeps Minecraft's.
+     */
     public float[] colour(float r, float g, float b, float partialTicks) {
         if (!plain()) {
             return null;
         }
-        if (tint.on()) {
-            int c = color.color();
-            return new float[] {(c >> 16 & 0xFF) / 255f, (c >> 8 & 0xFF) / 255f, (c & 0xFF) / 255f};
-        }
-        return overrideValues.on() ? withoutNightVision(r, g, b, partialTicks) : null;
+        float[] base = overrideValues.on() ? withoutNightVision(r, g, b, partialTicks) : null;
+        float k = Math.min(1, base != null ? Math.max(base[0], Math.max(base[1], base[2])) : Math.max(r, Math.max(g, b)));
+        int c = color.color();
+        return new float[] {(c >> 16 & 0xFF) / 255f * k, (c >> 8 & 0xFF) / 255f * k, (c & 0xFF) / 255f * k};
     }
 
     /**

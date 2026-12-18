@@ -199,6 +199,10 @@ final class SelfTest {
             return;
         }
         try {
+            if (!started && ONLY != null && ticks < 59) {
+                // A run of chosen steps goes straight to the world, without the start menu checks.
+                ticks = 59;
+            }
             if (!started) {
                 ++ticks;
                 if (ticks == 20) {
@@ -383,6 +387,16 @@ final class SelfTest {
     private Object profile;
 
     /** An OptiFine int or boolean option field (booleans as 0 or 1), -1 without it. */
+    private static void setOptiFineInt(String name, int value) {
+        try {
+            java.lang.reflect.Field f = net.minecraft.client.settings.GameSettings.class.getDeclaredField(name);
+            f.setAccessible(true);
+            f.setInt(Minecraft.getMinecraft().gameSettings, value);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            System.out.println("[corvid] " + name + ": " + e);
+        }
+    }
+
     private static int optiFineInt(String name) {
         try {
             java.lang.reflect.Field f = net.minecraft.client.settings.GameSettings.class.getDeclaredField(name);
@@ -1352,24 +1366,6 @@ final class SelfTest {
                     Modules.visuals.applyPreset();
                     int lightsOff = optiFineInt("ofDynamicLights");
                     boolean fov = optiFineInt("ofDynamicFov") == 1 && optiFineInt("ofScreenshotSize") == 1;
-                    boolean fogWas = Modules.fog.enabled();
-                    Modules.fog.setEnabled(false);
-                    Modules.visuals.applyPreset();
-                    int fogOff = optiFineInt("ofFogType");
-                    Setting noFog = null;
-                    for (Setting st : Modules.fog.settings) {
-                        if (st.id.equals("none")) {
-                            noFog = st;
-                        }
-                    }
-                    double noFogWas = noFog.get();
-                    noFog.set(1);
-                    Modules.fog.setEnabled(true);
-                    Modules.visuals.applyPreset();
-                    int fogNone = optiFineInt("ofFogType");
-                    noFog.set(noFogWas);
-                    Modules.fog.setEnabled(fogWas);
-                    Modules.visuals.applyPreset();
                     float gammaWas = mc.gameSettings.gammaSetting;
                     net.minecraft.client.gui.GuiScreen screenWas = mc.currentScreen;
                     mc.currentScreen = null;
@@ -1394,13 +1390,13 @@ final class SelfTest {
                     Modules.fullbright.setEnabled(false);
                     mc.gameSettings.gammaSetting = gammaWas;
                     mc.currentScreen = screenWas;
-                    result("video-pages", weatherInDetails && dragged && lightsOn == 1 && lightsOff == 3 && fov && gaps == 0 && gammaKept && mainLaid && mainPages == 0 && fogOff == 2 && fogNone == 3,
+                    result("video-pages", weatherInDetails && dragged && lightsOn == 1 && lightsOff == 3 && fov && gaps == 0 && gammaKept && mainLaid && mainPages == 0,
                             "main page " + mainNames + ": Fullscreen Resolution in, Brightness, Chunk Updates and Fast Render out " + mainLaid
                             + "; Performance and Other buttons or twice-shown labels left: " + mainPages + ", Fast Render " + optiFineInt("ofFastRender")
                             + "; Weather in Details: " + weatherInDetails
                             + "; pages with an empty row before their buttons: " + gaps + "; Brightness module: a moved slider value kept past Bright, level 25 is half brightness: " + gammaKept
                             + "; an OptiFine slider (" + (slider == null ? "none" : slider.getClass().getSimpleName()) + ") follows the mouse while held: " + dragged
-                            + "; Dynamic Lights module on " + lightsOn + ", off " + lightsOff + " (1 fast, 3 off); Dynamic FOV kept on, screenshots 1x: " + fov + "; OptiFine fog with the Fog module off " + fogOff + ", with No fog at all " + fogNone + " (2 fancy, 3 off)");
+                            + "; Dynamic Lights module on " + lightsOn + ", off " + lightsOff + " (1 fast, 3 off); Dynamic FOV kept on, screenshots 1x: " + fov);
                     net.minecraft.client.gui.GuiScreen skin = new net.minecraft.client.gui.GuiCustomizeSkin(mc.currentScreen);
                     skin.setWorldAndResolution(mc, video.width, video.height);
                     int capeButtons = 0;
@@ -1708,10 +1704,15 @@ final class SelfTest {
                     fog.put(st.id, st);
                 }
                 boolean fogWas = Modules.fog.enabled();
-                double[] was = {fog.get("none").get(), fog.get("override").get(), fog.get("density").get(), fog.get("values").get(), fog.get("tint").get()};
+                double[] was = {fog.get("override").get(), fog.get("density").get(), fog.get("values").get(), fog.get("color").get()};
                 Modules.fog.setEnabled(true);
-                fog.get("none").set(0);
-                fog.get("tint").set(0);
+                fog.get("color").set(0xFFFFFFFFL);
+                int ofFogWas = optiFineInt("ofFogType");
+                setOptiFineInt("ofFogType", 3);
+                fog.get("override").set(1);
+                Modules.fog.tick();
+                boolean refused = !fog.get("override").on();
+                setOptiFineInt("ofFogType", 2);
                 fog.get("override").set(1);
                 fog.get("density").set(100);
                 Modules.fog.render(0, 100);
@@ -1719,21 +1720,29 @@ final class SelfTest {
                 fog.get("density").set(0);
                 Modules.fog.render(0, 100);
                 float thin = org.lwjgl.opengl.GL11.glGetFloat(org.lwjgl.opengl.GL11.GL_FOG_END);
+                setOptiFineInt("ofFogType", ofFogWas);
                 fog.get("values").set(1);
-                float[] none = Modules.fog.colour(0.4f, 0.5f, 0.6f, 0);
+                Modules.fog.colour(0.4f, 0.5f, 0.6f, 0);
+                fog.get("values").set(0);
                 mc.thePlayer.addPotionEffect(new net.minecraft.potion.PotionEffect(net.minecraft.potion.Potion.nightVision.id, 400));
+                float[] lifted = Modules.fog.colour(0.4f / 0.6f, 0.5f / 0.6f, 1f, 0);
+                fog.get("values").set(1);
                 float[] undone = Modules.fog.colour(0.4f / 0.6f, 0.5f / 0.6f, 1f, 0);
                 mc.thePlayer.removePotionEffectClient(net.minecraft.potion.Potion.nightVision.id);
-                fog.get("none").set(was[0]);
-                fog.get("override").set(was[1]);
-                fog.get("density").set(was[2]);
-                fog.get("values").set(was[3]);
-                fog.get("tint").set(was[4]);
+                fog.get("override").set(was[0]);
+                fog.get("density").set(was[1]);
+                fog.get("values").set(was[2]);
+                fog.get("color").set(was[3]);
                 Modules.fog.setEnabled(fogWas);
-                boolean back = none == null && undone != null && Math.abs(undone[0] - 0.4f) < 0.01f && Math.abs(undone[2] - 0.6f) < 0.01f;
-                result("fog-customizer", thick < 15 && thin > 150 && back && fog.get("color").opaque,
-                        "fog ends at " + thick + " (density 100) and " + thin + " (density 0) of 100; night vision undone: "
-                        + (undone == null ? "no" : undone[0] + ", " + undone[1] + ", " + undone[2]) + " (was 0.4, 0.5, 0.6)");
+                boolean back = Math.abs(lifted[0] - 1) < 0.01f && Math.abs(undone[0] - 0.6f) < 0.01f;
+                java.util.List<String> ids = new java.util.ArrayList<>();
+                for (Setting st : Modules.fog.settings) {
+                    ids.add(st.id);
+                }
+                result("fog-customizer", refused && thick < 15 && thin > 150 && back && fog.get("color").opaque
+                        && ids.equals(java.util.Arrays.asList("override", "density", "color", "values")),
+                        "settings " + ids + "; override refused with OptiFine fog off: " + refused + "; fog ends at " + thick + " (density 100) and " + thin + " (density 0) of 100; white fog with night vision "
+                        + lifted[0] + ", with Override vanilla fog values " + undone[0] + " (want 1 and 0.6)");
                 break;
             }
             case 449:

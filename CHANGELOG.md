@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.132
+
+- Fog Customizer now has only: Override vanilla density (only while OptiFine Fog is Fast or Fancy), Density 0-100 (shown
+  with the override), Color, and Override vanilla fog values (ignore additional vanilla fog calculations like night vision).
+  No fog at all, the fog distance and the Custom fog color switch are gone; the color follows vanilla fog brightness.
+- OptiFine's Fog and Fog Start are back in Video Settings.
+- Self-test runs of chosen steps skip the start menu checks.
+
 ## 0.11.131
 
 - Mod menu favourites: the star moved to the card's bottom right corner with a bigger target, so module names are no
