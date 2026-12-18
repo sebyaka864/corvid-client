@@ -58,6 +58,7 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         }
         if (transformedName.equals("net.minecraft.world.World")) {
             bytes = activeChunks(bytes);
+            bytes = flowCache(bytes);
         }
         if (transformedName.equals("net.minecraft.client.renderer.chunk.ChunkRenderDispatcher")) {
             bytes = lazyUploads(bytes);
@@ -991,6 +992,41 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             return writer.toByteArray();
         } catch (Throwable t) {
             System.out.println("[corvid] " + name + " light left as it was: " + t);
+            return bytes;
+        }
+    }
+
+    /** World.handleMaterialAcceleration's Block.modifyAcceleration becomes FlowCache.accelerate. */
+    private static byte[] flowCache(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, 0);
+            int changed = 0;
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (!m.name.equals("func_72918_a")) {
+                    continue;
+                }
+                for (AbstractInsnNode insn : m.instructions.toArray()) {
+                    if (insn.getOpcode() == INVOKEVIRTUAL && ((MethodInsnNode) insn).name.equals("func_176197_a")
+                            && ((MethodInsnNode) insn).owner.equals("net/minecraft/block/Block")) {
+                        m.instructions.set(insn, new MethodInsnNode(INVOKESTATIC, "corvid/feature/FlowCache", "accelerate",
+                                "(Lnet/minecraft/block/Block;Lnet/minecraft/world/World;Lnet/minecraft/util/BlockPos;"
+                                        + "Lnet/minecraft/entity/Entity;Lnet/minecraft/util/Vec3;)Lnet/minecraft/util/Vec3;", false));
+                        changed++;
+                    }
+                }
+            }
+            if (changed == 0) {
+                System.out.println("[corvid] no liquid push in World.handleMaterialAcceleration");
+                return bytes;
+            }
+            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            node.accept(writer);
+            System.out.println("[corvid] liquid flow cached in World.handleMaterialAcceleration (" + changed + ")");
+            return writer.toByteArray();
+        } catch (Throwable t) {
+            System.out.println("[corvid] liquid push left as it was: " + t);
             return bytes;
         }
     }

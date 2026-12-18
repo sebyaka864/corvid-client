@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.88
+
+### Performance
+- Near water with many squids or fish: water's push on mobs works out each block's flow once per tick instead of once per mob, on the client only. The push is exactly the same; players, the server and modded liquids keep the original path.
+
 ## 0.11.87
 
 ### Client

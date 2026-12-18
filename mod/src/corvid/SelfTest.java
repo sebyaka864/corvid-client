@@ -1172,6 +1172,42 @@ final class SelfTest {
                         capeButtons += b.displayString.contains("OptiFine Cape") ? 1 : 0;
                     }
                     String gl = corvid.feature.Visuals.glLine("OpenGL: 4.6.0 Compatibility Profile Context 26.10.1.261008, ATI Technologies Inc., AMD Radeon RX 9060 XT");
+                    {
+                        net.minecraft.world.World w = mc.theWorld;
+                        net.minecraft.util.BlockPos base = new net.minecraft.util.BlockPos(mc.thePlayer).up(30);
+                        java.util.List<net.minecraft.util.BlockPos> placed = new java.util.ArrayList<net.minecraft.util.BlockPos>();
+                        for (int dx = -3; dx <= 3; dx++) {
+                            for (int dz = -3; dz <= 3; dz++) {
+                                net.minecraft.util.BlockPos p = base.add(dx, 0, dz);
+                                int flowLevel = Math.min(7, Math.abs(dx) + Math.abs(dz));
+                                w.setBlockState(p, net.minecraft.init.Blocks.flowing_water.getDefaultState()
+                                        .withProperty(net.minecraft.block.BlockLiquid.LEVEL, flowLevel), 0);
+                                placed.add(p);
+                            }
+                        }
+                        int same = 0;
+                        long hitsBefore = corvid.feature.FlowCache.hits;
+                        net.minecraft.entity.passive.EntitySquid squid = new net.minecraft.entity.passive.EntitySquid(w);
+                        try {
+                            for (int round = 0; round < 2; round++) {
+                                for (net.minecraft.util.BlockPos p : placed) {
+                                    net.minecraft.block.Block block = w.getBlockState(p).getBlock();
+                                    net.minecraft.util.Vec3 direct = corvid.feature.FlowCache.direct(block, w, p);
+                                    net.minecraft.util.Vec3 cached = corvid.feature.FlowCache.accelerate(block, w, p, squid, new net.minecraft.util.Vec3(0, 0, 0));
+                                    same += direct.xCoord == cached.xCoord && direct.yCoord == cached.yCoord && direct.zCoord == cached.zCoord ? 1 : 0;
+                                }
+                            }
+                        } catch (Throwable t) {
+                            same = -1;
+                            System.out.println("[corvid] flow-cache " + t);
+                        }
+                        long hits = corvid.feature.FlowCache.hits - hitsBefore;
+                        for (net.minecraft.util.BlockPos p : placed) {
+                            w.setBlockState(p, net.minecraft.init.Blocks.air.getDefaultState(), 0);
+                        }
+                        result("flow-cache", same == placed.size() * 2 && hits >= placed.size(), "water's push on mobs: "
+                                + same + "/" + placed.size() * 2 + " flows the same as the block's own, " + hits + " served from the cache");
+                    }
                     String memory = new corvid.hud.MemoryHud().text(false);
                     long memoryMb = Long.parseLong(memory.replaceAll(".*% (\\d+)/.*", "$1"));
                     Runtime rt = Runtime.getRuntime();
