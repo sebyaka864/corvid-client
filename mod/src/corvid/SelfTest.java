@@ -2695,7 +2695,8 @@ final class SelfTest {
                 }
                 mc.theWorld.removeEntityFromWorld(-8200);
                 result("name-distance", namesCpu[1] < namesCpu[0], String.format("150 players 20-38 blocks away, 2 s each: all name tags %.0f fps (%.0f us CPU a frame),"
-                        + " tags within 16 blocks %.0f fps (%.0f us)", namesFps[0], namesCpu[0], namesFps[1], namesCpu[1]));
+                        + " tags within 16 blocks %.0f fps (%.0f us); OptiFine events not built %d", namesFps[0], namesCpu[0], namesFps[1], namesCpu[1],
+                        corvid.feature.OptiFineCalls.unheardEvents));
                 result("particle-distance", dropped && kept, "at 8 blocks a particle 12 blocks away is dropped " + dropped + ", one 2 blocks away kept " + kept);
                 break;
             }

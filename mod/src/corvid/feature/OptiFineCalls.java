@@ -411,6 +411,42 @@ public final class OptiFineCalls {
     private static int busId = -1;
     public static int unheardEvents;
 
+    private static final java.util.concurrent.ConcurrentHashMap<Object, Boolean> namePre = new java.util.concurrent.ConcurrentHashMap<Object, Boolean>();
+    private static boolean nameTagsUnhooked;
+
+    /**
+     * Reflector.postForgeBusEvent, before it builds the event: 1 cancelled, 0 not, -1 build and post it. A name tag hidden by
+     * Name Distance is cancelled here, so Corvid's own listener no longer makes OptiFine build one event per entity a frame.
+     */
+    public static int answer(Object constructor, Object[] a) {
+        if (constructor != null && namePre(constructor)) {
+            if (!nameTagsUnhooked) {
+                nameTagsUnhooked = true;
+                net.minecraftforge.common.MinecraftForge.EVENT_BUS.unregister(corvid.Events.NAME_TAGS);
+            }
+            if (a != null && a.length > 0 && a[0] instanceof net.minecraft.entity.Entity
+                    && corvid.feature.Visuals.nameHidden((net.minecraft.entity.Entity) a[0])) {
+                return 1;
+            }
+        }
+        return unheard(constructor) ? 0 : -1;
+    }
+
+    private static boolean namePre(Object constructor) {
+        Boolean known = namePre.get(constructor);
+        if (known == null) {
+            try {
+                Object c = constructor.getClass().getMethod("getTargetConstructor").invoke(constructor);
+                known = c instanceof java.lang.reflect.Constructor
+                        && ((java.lang.reflect.Constructor<?>) c).getDeclaringClass() == net.minecraftforge.client.event.RenderLivingEvent.Specials.Pre.class;
+            } catch (Throwable t) {
+                known = false;
+            }
+            namePre.put(constructor, known);
+        }
+        return known;
+    }
+
     /** True when no listener would see the event OptiFine is about to build (RenderLivingEvent for every entity), so it is not built. */
     public static boolean unheard(Object constructor) {
         if (broken || constructor == null) {

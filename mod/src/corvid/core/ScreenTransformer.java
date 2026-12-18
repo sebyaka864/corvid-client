@@ -637,12 +637,14 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                     InsnList list = new InsnList();
                     LabelNode build = new LabelNode();
                     list.add(new VarInsnNode(ALOAD, 0));
-                    list.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/OptiFineCalls", "unheard", "(Ljava/lang/Object;)Z", false));
-                    list.add(new JumpInsnNode(IFEQ, build));
-                    list.add(new InsnNode(ICONST_0));
+                    list.add(new VarInsnNode(ALOAD, 1));
+                    list.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/OptiFineCalls", "answer", "(Ljava/lang/Object;[Ljava/lang/Object;)I", false));
+                    list.add(new InsnNode(DUP));
+                    list.add(new JumpInsnNode(IFLT, build));
                     list.add(new InsnNode(IRETURN));
                     list.add(build);
-                    list.add(new FrameNode(F_NEW, 2, new Object[] {"net/optifine/reflect/ReflectorConstructor", "[Ljava/lang/Object;"}, 0, new Object[0]));
+                    list.add(new FrameNode(F_NEW, 2, new Object[] {"net/optifine/reflect/ReflectorConstructor", "[Ljava/lang/Object;"}, 1, new Object[] {INTEGER}));
+                    list.add(new InsnNode(POP));
                     m.instructions.insert(list);
                     ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
                     node.accept(writer);

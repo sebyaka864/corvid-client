@@ -37,6 +37,7 @@ public final class CorvidMod {
                 });
         Events events = new Events();
         MinecraftForge.EVENT_BUS.register(events);
+        MinecraftForge.EVENT_BUS.register(Events.NAME_TAGS);
         if (FMLCommonHandler.instance().bus() != MinecraftForge.EVENT_BUS) {
             FMLCommonHandler.instance().bus().register(events);
         }

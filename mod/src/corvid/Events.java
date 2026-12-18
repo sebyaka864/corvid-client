@@ -30,10 +30,15 @@ public final class Events {
     /** Frames the HUD was drawn in; tests read it. */
     public static int hudFrames;
 
-    @SubscribeEvent
-    public void onNameTag(net.minecraftforge.client.event.RenderLivingEvent.Specials.Pre<net.minecraft.entity.EntityLivingBase> event) {
-        if (corvid.feature.Visuals.nameHidden(event.entity)) {
-            event.setCanceled(true);
+    /** Name Distance without OptiFine; with it, OptiFineCalls.answer asks first and takes this off the bus. */
+    public static final NameTags NAME_TAGS = new NameTags();
+
+    public static final class NameTags {
+        @SubscribeEvent
+        public void onNameTag(net.minecraftforge.client.event.RenderLivingEvent.Specials.Pre<net.minecraft.entity.EntityLivingBase> event) {
+            if (corvid.feature.Visuals.nameHidden(event.entity)) {
+                event.setCanceled(true);
+            }
         }
     }
 

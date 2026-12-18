@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.99
+
+- Faster entity rendering with OptiFine: Corvid's own Name Distance listener no longer makes OptiFine build a Forge name tag event for every entity every frame. Hidden tags are answered before the event is built, and the event is skipped when no other mod listens. Without OptiFine the listener works as before.
+
 ## 0.11.98
 
 - Perspective: a key press refused on a server without freelook no longer turns freelook on by itself after moving to another server, and no longer undoes an F5 press when the key is let go.
