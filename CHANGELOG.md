@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.121
+
+- Launcher, Home: a new Launch game button: bigger, LAUNCH GAME in capitals with a lighter top half and a fine edge, and under it the crow and the version ("Corvid 0.11.121 · Minecraft 1.8.9"), which was a separate line above it.
+
 ## 0.11.120
 
 - Launcher, Home: the Servers column is wider in the smaller window, so server names fit instead of ending in "…"; the status reads "30428 · 12 ms" (players online, ping) so the ping is not cut off.

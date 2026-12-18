@@ -1108,18 +1108,45 @@ impl App {
                         ui.set_width(ui.available_width());
                         ui.add_space(26.0);
                         ui.add(egui::Image::new(&self.wordmark).fit_to_exact_size(egui::vec2(300.0, 300.0 * 176.0 / 1240.0)));
-                        ui.add_space(6.0);
-                        ui.label(egui::RichText::new(match &installed.0 {
-                            Some(client) => format!("Minecraft 1.8.9 · Corvid {client}"),
-                            None => "Minecraft 1.8.9".into(),
-                        }).weak()).on_hover_text(format!("modern189 {} · Forge 1.8.9 · Java 25", installed.1.as_deref().unwrap_or("-")));
-                        ui.add_space(10.0);
+                        ui.add_space(16.0);
                         let label = if running { tr("playing") } else if busy { tr("wait") } else { tr("launch") };
-                        let play = egui::Button::new(egui::RichText::new(label).size(22.0).strong().color(on_accent()))
-                            .fill(accent()).min_size(egui::vec2(ui.available_width(), 54.0)).corner_radius(10.0);
+                        let version = match &installed.0 {
+                            Some(client) => format!("Corvid {client} · Minecraft 1.8.9"),
+                            None => "Minecraft 1.8.9".into(),
+                        };
                         let can = self.settings.account().is_some();
                         let enter = ctx.memory(|m| m.focused().is_none()) && ui.input(|i| i.key_pressed(egui::Key::Enter));
-                        let play = ui.add_enabled(!busy && can, play).on_hover_text("Enter");
+                        let enabled = !busy && can;
+                        let (rect, play) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 66.0),
+                            if enabled { egui::Sense::click() } else { egui::Sense::hover() });
+                        let play = play.on_hover_text(format!("Enter · modern189 {} · Forge 1.8.9 · Java 25",
+                            installed.1.as_deref().unwrap_or("-")));
+                        if enabled && play.hovered() {
+                            ctx.set_cursor_icon(egui::CursorIcon::PointingHand);
+                        }
+                        let lift = smooth(ctx, play.id.with("lift"), enabled && play.hovered());
+                        let painter = ui.painter();
+                        painter.rect_filled(rect, 10.0, if enabled { accent() } else { accent().gamma_multiply(0.55) });
+                        let mut top = rect;
+                        top.set_bottom(rect.center().y);
+                        painter.rect_filled(top, egui::CornerRadius { nw: 10, ne: 10, sw: 0, se: 0 },
+                            egui::Color32::from_white_alpha((20.0 + 16.0 * lift) as u8));
+                        painter.rect_stroke(rect, 10.0, egui::Stroke::new(1.0, egui::Color32::from_white_alpha(50)), egui::StrokeKind::Inside);
+                        let title = egui::pos2(rect.center().x, rect.top() + 25.0);
+                        // Drawn twice, a hair apart: the font has no bold weight.
+                        for dx in [0.0, 0.8] {
+                            painter.text(title + egui::vec2(dx, 0.0), egui::Align2::CENTER_CENTER, label.to_uppercase(),
+                                egui::FontId::proportional(25.0), on_accent());
+                        }
+                        let line = painter.layout_no_wrap(version, egui::FontId::proportional(13.0), on_accent().gamma_multiply(0.85));
+                        let (size, gap) = (15.0, 6.0);
+                        let left = rect.center().x - (size + gap + line.size().x) / 2.0;
+                        let middle = rect.top() + 49.0;
+                        painter.circle(egui::pos2(left + size / 2.0, middle), size / 2.0 + 1.5, egui::Color32::from_black_alpha(120),
+                            egui::Stroke::new(1.0, egui::Color32::from_white_alpha(90)));
+                        painter.image(self.icon.id(), egui::Rect::from_center_size(egui::pos2(left + size / 2.0, middle), egui::vec2(size, size)),
+                            egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), egui::Color32::WHITE);
+                        painter.galley(egui::pos2(left + size + gap, middle - line.size().y / 2.0), line, on_accent());
                         // While getting ready the button fills with the progress, smoothed so it does not jump.
                         let progress = if busy && !running { self.status.lock().unwrap().progress } else { 0.0 };
                         let shown = glide(ctx, egui::Id::new("launch progress"), progress, if self.settings.animations { 0.4 } else { 0.0 },
