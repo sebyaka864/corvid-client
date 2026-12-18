@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.134
+
+- Mod menu: a favourite's star shows filled in the accent color; it was drawn clockwise and culled, so it vanished.
+- Esc in the Server List opened from the pause menu goes back to the pause menu, not the game.
+
 ## 0.11.133
 
 - New module 3D Skin: the skin's outer layer (hat, jacket, sleeves, trousers) as a cube per pixel. Settings: Transparent

@@ -139,7 +139,8 @@ public class MenuScreen extends GuiScreen {
             GL11.glVertex2f(cx, cy);
         }
         for (int k = 0; k <= (filled ? 10 : 9); k++) {
-            double a = -Math.PI / 2 + k * Math.PI / 5, r = k % 2 == 0 ? 5 : 2.1;
+            // Counter-clockwise on screen, as Minecraft's GUI draws: the other way round the filled star is culled.
+            double a = -Math.PI / 2 - k * Math.PI / 5, r = k % 2 == 0 ? 5 : 2.1;
             GL11.glVertex2f(cx + (float) (Math.cos(a) * r), cy + (float) (Math.sin(a) * r));
         }
         GL11.glEnd();

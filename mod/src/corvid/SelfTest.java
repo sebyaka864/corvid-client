@@ -1657,6 +1657,24 @@ final class SelfTest {
                 call(mc.currentScreen, MenuScreen.class, 2, (char) 27, org.lwjgl.input.Keyboard.KEY_ESCAPE);
                 break;
             }
+            case 407:
+                mc.displayGuiScreen(new net.minecraft.client.gui.GuiIngameMenu());
+                break;
+            case 408:
+                for (net.minecraft.client.gui.GuiButton b : screenButtons(mc.currentScreen)) {
+                    if (b.id == corvid.theme.TitleScreen.SERVERS) {
+                        call(mc.currentScreen, net.minecraft.client.gui.GuiScreen.class, 3, b.xPosition + 5, b.yPosition + 5, 0);
+                    }
+                }
+                break;
+            case 409: {
+                boolean list = mc.currentScreen instanceof net.minecraft.client.gui.GuiMultiplayer;
+                ExtraEvents.escapeToPause(mc.currentScreen);
+                result("servers-esc-to-pause", list && mc.currentScreen instanceof net.minecraft.client.gui.GuiIngameMenu,
+                        "Server List from the pause menu " + (list ? "opened" : "did not open") + "; after Esc: "
+                        + (mc.currentScreen == null ? "the game" : mc.currentScreen.getClass().getSimpleName()));
+                break;
+            }
             case 410:
                 mc.displayGuiScreen(new MenuScreen(null));
                 break;
@@ -1672,6 +1690,7 @@ final class SelfTest {
             }
             case 416:
                 starredFirst = starTarget.favourite && menuList().get(0) == starTarget;
+                screenshot("corvid-star.png");
                 clickStar(0);
                 break;
             case 419: {
@@ -1806,15 +1825,12 @@ final class SelfTest {
                 ((net.minecraftforge.fml.client.GuiModList) mc.currentScreen).selectModIndex(0);
                 break;
             case 452: {
-                boolean shown = false, found = false;
+                boolean found = false;
                 for (net.minecraft.client.gui.GuiButton b : screenButtons(mc.currentScreen)) {
-                    if (b.id == 21) {
-                        found = true;
-                        shown |= b.visible;
-                    }
+                    found |= b.id == 21;
                 }
                 screenshot("corvid-mod-list.png");
-                result("mods-no-disable", found && !shown, "Mods list Disable button " + (!found ? "missing" : shown ? "shown" : "hidden"));
+                result("mods-no-disable", !found, "Mods list Disable button, after a mod was clicked: " + (found ? "still in the list" : "gone"));
                 mc.displayGuiScreen(null);
                 break;
             }

@@ -148,8 +148,23 @@ public final class ExtraEvents {
         if (event.gui instanceof net.minecraft.client.gui.GuiMultiplayer
                 && corvid.theme.ServerSearch.key((net.minecraft.client.gui.GuiMultiplayer) event.gui)) {
             event.setCanceled(true);
+        } else if (org.lwjgl.input.Keyboard.getEventKeyState() && org.lwjgl.input.Keyboard.getEventKey() == org.lwjgl.input.Keyboard.KEY_ESCAPE
+                && escapeToPause(event.gui)) {
+            event.setCanceled(true);
         }
     }
+
+    public static boolean escapeToPause(net.minecraft.client.gui.GuiScreen gui) {
+        if (gui == null || gui != serversFromPause) {
+            return false;
+        }
+        serversFromPause = null;
+        Minecraft.getMinecraft().displayGuiScreen(new GuiIngameMenu());
+        return true;
+    }
+
+    /** The Server List opened from the pause menu: Esc goes back there rather than to the game. */
+    public static net.minecraft.client.gui.GuiScreen serversFromPause;
 
     @SubscribeEvent
     public void onGuiMouse(GuiScreenEvent.MouseInputEvent.Pre event) {
@@ -172,22 +187,15 @@ public final class ExtraEvents {
         }
     }
 
-    /** Forge's Mods list Disable button, hidden: it only offers to switch mods (Corvid too) off until the next start. */
-    private GuiButton modDisable;
-
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void onGuiPlaced(GuiScreenEvent.InitGuiEvent.Post event) {
         if (event.gui instanceof GuiIngameMenu && corvid.theme.TitleScreen.on()) {
             corvid.theme.TitleScreen.pauseMove(event.gui.height, event.buttonList, CORVID_BUTTON, FRIENDS_BUTTON);
         }
-        modDisable = null;
         if (event.gui.getClass().getName().equals("net.minecraftforge.fml.client.GuiModList")) {
-            for (GuiButton b : event.buttonList) {
-                if (b.id == 21 && "Disable".equals(b.displayString)) {
-                    modDisable = b;
-                    b.visible = false;
-                }
-            }
+            // Forge's Disable button only offers to switch mods (Corvid too) off until the next start. Out of the list, not
+            // just hidden: the list shows it again when a mod is clicked, before the next frame could hide it.
+            event.buttonList.removeIf(b -> b.id == 21 && "Disable".equals(b.displayString));
         }
     }
 
@@ -230,9 +238,6 @@ public final class ExtraEvents {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void onGuiDrawStart(GuiScreenEvent.DrawScreenEvent.Pre event) {
-        if (modDisable != null) {
-            modDisable.visible = false;
-        }
         if (event.gui instanceof GuiChat && Modules.chatAnimations.enabled()) {
             Modules.chatAnimations.before((GuiChat) event.gui);
         }
@@ -275,7 +280,8 @@ public final class ExtraEvents {
             return;
         }
         if (event.button.id == corvid.theme.TitleScreen.SERVERS && event.gui instanceof GuiIngameMenu) {
-            mc.displayGuiScreen(new net.minecraft.client.gui.GuiMultiplayer(event.gui));
+            serversFromPause = new net.minecraft.client.gui.GuiMultiplayer(event.gui);
+            mc.displayGuiScreen(serversFromPause);
             event.setCanceled(true);
             return;
         }
