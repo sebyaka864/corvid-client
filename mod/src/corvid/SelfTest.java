@@ -801,6 +801,17 @@ final class SelfTest {
                     boolean scores = corvid.feature.Scoreboard.number("\u00a7c12") && corvid.feature.Scoreboard.number("\u00a7c-3")
                             && !corvid.feature.Scoreboard.number("\u00a7cR \u00a7fRed: \u00a7a\u2714");
                     result("sidebar-numbers", scores, "only a red score counts as a number; a red team line stays");
+                    corvid.feature.BackgroundFps.testBackground = true;
+                    long bgStart = System.nanoTime();
+                    for (int f = 0; f < 4; f++) {
+                        Modules.backgroundFps.frame();
+                    }
+                    long bgMs = (System.nanoTime() - bgStart) / 1000000L;
+                    corvid.feature.BackgroundFps.testBackground = false;
+                    Modules.backgroundFps.frame();
+                    int optionsLimit = mc.gameSettings.limitFramerate;
+                    result("background-fps", bgMs >= 150 && bgMs < 400, "4 frames in the background at 15 FPS took " + bgMs
+                            + " ms; frame rate setting untouched: " + optionsLimit);
                     result("nick-hider", click && renamed, "your name hidden as a whole word: " + renamed + ", [ACCEPT] still clickable: " + click);
                 }
                 result("chat-filter", hides && keeps, "a listed phrase hidden: " + hides + ", other messages kept: " + keeps);

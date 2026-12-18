@@ -442,6 +442,7 @@ public final class Events {
             } catch (RuntimeException e) {
                 Failures.report(Modules.crosshair, e);
             }
+            Modules.backgroundFps.frame();
             return;
         }
         renderFrames++;

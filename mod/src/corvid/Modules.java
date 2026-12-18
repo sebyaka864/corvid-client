@@ -17,6 +17,7 @@ import corvid.feature.TabList;
 import corvid.feature.BlockOutline;
 import corvid.feature.ChatCopy;
 import corvid.feature.ChatFilter;
+import corvid.feature.BackgroundFps;
 import corvid.feature.DurabilityWarning;
 import corvid.feature.Fog;
 import corvid.feature.FoodTooltip;
@@ -93,6 +94,7 @@ public final class Modules {
     public static final CleanScreen cleanScreen = new CleanScreen();
     public static final ChatMentions mentions = new ChatMentions();
     public static final MenuBlur menuBlur = new MenuBlur();
+    public static final BackgroundFps backgroundFps = new BackgroundFps();
     public static final MotionBlur motionBlur = new MotionBlur();
     public static final ChatFilter chatFilter = new ChatFilter();
     public static final ChatToggle chatToggle = new ChatToggle();
@@ -150,7 +152,7 @@ public final class Modules {
             chunkBorders, shinyPots, glintColour, itemSize, killEffects, pickups, nametags, new corvid.hud.MouseStrokesHud(), friendInvites, hitSounds, fog, ownNametag,
             soundFilter, friends, reconnect, new DurabilityWarning(), foodTooltip, scoreboard, tabList, corvidUsers, bossBar,
             cape, optiFineCape,
-            toggleSprint, oldAnimations, hdFont, zoom, staticFov, crosshair, outline, particles, hitColor, hitboxes, itemPhysics, perspective, animations, debugMenu, theme, menuBlur, motionBlur, fullbright, dynamicLights,
+            toggleSprint, oldAnimations, hdFont, zoom, staticFov, crosshair, outline, particles, hitColor, hitboxes, itemPhysics, perspective, animations, debugMenu, theme, menuBlur, backgroundFps, motionBlur, fullbright, dynamicLights,
             cleanScreen, damageTint, tntTimer, time, chat,
             shareCoordinates, nickHider, waypoints, durability, visuals, nineFix)));
 
