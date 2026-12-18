@@ -23,7 +23,8 @@ public final class ChatFilter extends Module {
             }
         }
         String text = message.getUnformattedText().toLowerCase();
-        if (joinLeave.on() && (text.endsWith(" joined the lobby!") || text.matches(".* (joined|left)\\.?$"))) {
+        boolean player = text.startsWith("<") || text.contains(": ");
+        if (joinLeave.on() && !player && (text.endsWith(" joined the lobby!") || text.matches(".* (joined|left)\\.?$"))) {
             return true;
         }
         for (String word : words.text().split(",")) {

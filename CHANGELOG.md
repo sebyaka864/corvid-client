@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.104
+
+- Chat Filter: "Hide join and leave messages" no longer hides what players write when it ends in "joined" or "left" (such as "<Steve> go left"); only the server's notices are hidden.
+- Highlight Username In Chat: a message that names you keeps the colours its parts inherit (they turned white).
+
 ## 0.11.103
 
 - Launcher: the Corvid jar and the modern189 package are checked against the release's size and SHA-256 before they are installed, as the launcher itself already was. A download cut short is thrown away instead of being installed (a broken jar used to stop the game from starting, and was never fetched again).

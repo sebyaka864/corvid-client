@@ -67,7 +67,8 @@ public final class ChatMentions extends Module {
             return;
         }
         ChatComponentText c = new ChatComponentText(text);
-        c.setChatStyle(style.createShallowCopy());
+        // Deep: the piece is appended to a new parent, so a colour it only inherited would be lost.
+        c.setChatStyle(style.createDeepCopy());
         to.appendSibling(c);
     }
 

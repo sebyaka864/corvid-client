@@ -742,6 +742,26 @@ final class SelfTest {
                 boolean hides = Modules.chatFilter.hides(new ChatComponentText("<x> BUY NOW cheap"));
                 boolean keeps = !Modules.chatFilter.hides(new ChatComponentText("<x> good fight"));
                 words.reset();
+                for (Setting s : Modules.chatFilter.settings) {
+                    if (s.id.equals("chatfilter.joinleave")) {
+                        double was = s.get();
+                        s.set(1);
+                        hides &= Modules.chatFilter.hides(new ChatComponentText("Friend > Bob left."));
+                        keeps &= !Modules.chatFilter.hides(new ChatComponentText("<x> go left")) && !Modules.chatFilter.hides(new ChatComponentText("[VIP] x: he left"));
+                        s.set(was);
+                    }
+                }
+                {
+                    net.minecraft.util.IChatComponent gold = new ChatComponentText("hi ");
+                    gold.getChatStyle().setColor(net.minecraft.util.EnumChatFormatting.GOLD);
+                    gold.appendSibling(new ChatComponentText("from " + mc.thePlayer.getName() + " and friends"));
+                    net.minecraft.util.IChatComponent marked = Modules.mentions.mark(gold);
+                    boolean goldKept = false;
+                    for (net.minecraft.util.IChatComponent part : marked) {
+                        goldKept |= part.getUnformattedTextForChat().contains("friends") && part.getChatStyle().getColor() == net.minecraft.util.EnumChatFormatting.GOLD;
+                    }
+                    result("mention-colours", goldKept, "the colour a message part inherits kept around your highlighted name: " + goldKept);
+                }
                 result("chat-filter", hides && keeps, "a listed phrase hidden: " + hides + ", other messages kept: " + keeps);
                 int before = Modules.waypoints.list().size();
                 Modules.waypoints.addHere("Self test");
