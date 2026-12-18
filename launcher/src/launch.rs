@@ -55,14 +55,14 @@ pub struct LaunchOptions {
     pub compact_headers: bool,
     /// -XX:+UseStringDeduplication: equal strings share memory.
     pub string_dedup: bool,
-    /// -Xms the same as -Xmx: all of the memory taken at start. Off by default since 0.11.115: the heap starts at 512 MB
-    /// and grows as needed, so Task Manager shows what the game uses (an old "same_start" setting is not carried over).
-    pub full_start: bool,
+    /// -Xms the same as -Xmx: all of the memory taken at start, so the heap never resizes. On by default; a new name so the
+    /// "full_start" that 0.11.115 to 0.11.122 saved off is not carried over.
+    pub all_memory: bool,
 }
 
 impl Default for LaunchOptions {
     fn default() -> LaunchOptions {
-        LaunchOptions { gc: Gc::Zgc, compact_headers: true, string_dedup: true, full_start: false }
+        LaunchOptions { gc: Gc::Zgc, compact_headers: true, string_dedup: true, all_memory: true }
     }
 }
 
@@ -100,7 +100,7 @@ pub fn jvm_flags(settings: &Settings, memory: crate::system::Memory) -> Vec<Stri
     let extra: Vec<String> = settings.extra_jvm_args.split_whitespace().map(String::from).collect();
     let has = |prefix: &str| extra.iter().any(|a| a.starts_with(prefix));
     let heap = settings.memory_mb.max(1024);
-    let start = if !options.full_start || memory.constrained(heap) { heap.min(512) } else { heap };
+    let start = if !options.all_memory || memory.constrained(heap) { heap.min(512) } else { heap };
     let mut flags = Vec::new();
     // An -Xms above the player's own -Xmx would stop the JVM from starting.
     if !has("-Xms") && !has("-Xmx") {
@@ -115,7 +115,7 @@ pub fn jvm_flags(settings: &Settings, memory: crate::system::Memory) -> Vec<Stri
     }
     // ZGC keeps the heap near 3 GB (all 1.8.9 needs) and goes above only when it must, up to -Xmx; memory it no longer
     // uses goes back to Windows after 30 s instead of 5 minutes.
-    if !own_gc && options.gc == Gc::Zgc && !has("-Xmx") && !has("-XX:SoftMaxHeapSize") {
+    if !own_gc && options.gc == Gc::Zgc && start < heap && !has("-Xmx") && !has("-XX:SoftMaxHeapSize") {
         if heap > SOFT_HEAP_MB {
             flags.push(format!("-XX:SoftMaxHeapSize={SOFT_HEAP_MB}M"));
         }
@@ -395,14 +395,13 @@ mod tests {
     #[test]
     fn defaults_are_the_recommended_flags() {
         let settings = Settings { memory_mb: 4096, ..Settings::default() };
-        assert_eq!(jvm_flags(&settings, PLENTY), ["-Xms512M", "-Xmx4096M", "-XX:+UseZGC", "-XX:SoftMaxHeapSize=3072M",
-            "-XX:ZUncommitDelay=30", "-XX:+UseCompactObjectHeaders", "-XX:+UseStringDeduplication", "-XX:+UnlockDiagnosticVMOptions",
-            "-XX:+DebugNonSafepoints"]);
-        let mut full = Settings { memory_mb: 2048, ..Settings::default() };
-        full.launch.full_start = true;
-        assert_eq!(jvm_flags(&full, PLENTY)[..4], ["-Xms2048M", "-Xmx2048M", "-XX:+UseZGC", "-XX:ZUncommitDelay=30"]);
-        let old: LaunchOptions = serde_json::from_str(r#"{"gc":"Zgc","same_start":true}"#).unwrap();
-        assert!(!old.full_start);
+        assert_eq!(jvm_flags(&settings, PLENTY), ["-Xms4096M", "-Xmx4096M", "-XX:+UseZGC", "-XX:+UseCompactObjectHeaders",
+            "-XX:+UseStringDeduplication", "-XX:+UnlockDiagnosticVMOptions", "-XX:+DebugNonSafepoints"]);
+        let mut small = Settings { memory_mb: 4096, ..Settings::default() };
+        small.launch.all_memory = false;
+        assert_eq!(jvm_flags(&small, PLENTY)[..5], ["-Xms512M", "-Xmx4096M", "-XX:+UseZGC", "-XX:SoftMaxHeapSize=3072M", "-XX:ZUncommitDelay=30"]);
+        let saved: LaunchOptions = serde_json::from_str(r#"{"gc":"Zgc","full_start":false}"#).unwrap();
+        assert!(saved.all_memory);
     }
 
     #[test]

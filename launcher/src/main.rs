@@ -583,6 +583,11 @@ fn paint_art(rect: egui::Rect, art: &egui::TextureHandle, focus: egui::Vec2, zoo
     egui::Shape::Vec(vec![image.into(), shade.into()])
 }
 
+/// Fast at first and settling softly, like the animations on Apple's systems.
+fn quart_out(t: f32) -> f32 {
+    1.0 - (1.0 - t).powi(4)
+}
+
 /// 29000 as "29.000".
 fn thousands(n: i64) -> String {
     let digits = n.unsigned_abs().to_string();
@@ -1236,7 +1241,7 @@ impl App {
                     };
                     // Pointing at the picture (or the button on it) moves the camera in a little.
                     let closer = glide(ctx, egui::Id::new("hero zoom"), if ui.rect_contains_pointer(rect) { 1.0 } else { 0.0 },
-                        if self.settings.animations { 0.7 } else { 0.0 }, egui::emath::easing::cubic_out);
+                        if self.settings.animations { 0.38 } else { 0.0 }, quart_out);
                     ui.painter().set(behind, paint_art(rect, &self.art, focus, 1.12 + 0.07 * closer, 10.0, 210, 30));
                     ui.add_space(12.0);
                     card(ui, |ui| {
@@ -2428,7 +2433,7 @@ impl App {
             .on_hover_text("Java 25: objects take less memory, and the game runs a little faster");
         ui.checkbox(&mut options.string_dedup, "String deduplication")
             .on_hover_text("Equal text in memory is kept once: less memory for a little CPU time");
-        ui.checkbox(&mut options.full_start, "Start with all of the memory (-Xms = -Xmx)")
+        ui.checkbox(&mut options.all_memory, "Start with all of the memory (-Xms = -Xmx)")
             .on_hover_text("The heap never has to grow, so no stutter from resizing, but Task Manager shows all of it in use. \
                             With little free memory the game starts small anyway.");
         ui.horizontal(|ui| {

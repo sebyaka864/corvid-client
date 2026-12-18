@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.123
+
+- Launcher, Home: the zoom on the picture is quicker (0.38 s) and settles softly instead of creeping in.
+- Launcher: "Start with all of the memory" (-Xms = -Xmx) is on by default again, also for those who had it off since 0.11.115; it is in Settings → Advanced → Launch options. With it off, the game starts at 512 MB and grows as before.
+
 ## 0.11.122
 
 - Launcher, Home: pointing at the picture behind Launch game moves the camera in a little, smoothly, and back out when you leave it.
