@@ -55,6 +55,8 @@ public final class NameTags {
     private static boolean spoiled;
     private static Quads into;
     private static Object captureTexture, vanillaTexture;
+    /** A tag the batch cannot draw (see spoil), kept so it is not laid out again every frame only to be refused. */
+    private static final Object[] SPOILED = new Object[0];
     private static final java.util.HashMap<String, Object[]> VANILLA_CACHE = new java.util.HashMap<String, Object[]>();
 
     private NameTags() {
@@ -206,6 +208,9 @@ public final class NameTags {
         plane(entity, x, y, z, rm);
         int shift = text.equals("deadmau5") ? -10 : 0;
         Object[] kept = VANILLA_CACHE.get(tagKey);
+        if (kept == SPOILED) {
+            return false;
+        }
         Quads see, solid;
         int half;
         Object texture;
@@ -231,6 +236,9 @@ public final class NameTags {
                 into = null;
             }
             if (spoiled) {
+                if (!obfuscated(text)) {
+                    VANILLA_CACHE.put(tagKey, SPOILED);
+                }
                 return false;
             }
             texture = captureTexture;

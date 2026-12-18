@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.98
+
+- Perspective: a key press refused on a server without freelook no longer turns freelook on by itself after moving to another server, and no longer undoes an F5 press when the key is let go.
+- Nametags: a tag the batch cannot draw (such as one with the health heart in Minecraft's font) is no longer laid out again every frame before being drawn the usual way.
+
 ## 0.11.97
 
 - Nametags: with the Nametags module on, tags now go through Batched Name Tags too (one draw for all of a frame's tags instead of several per tag), with your size, height, background, text colour, shadow and through-walls choice. Tags that need another font page (such as the health heart) are still drawn one by one.

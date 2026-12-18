@@ -15,7 +15,7 @@ public final class Perspective extends Module {
     private final Setting start = add(Setting.choice("start", "Perspective start", 0, "Back", "Front"));
     private final Setting f5 = add(Setting.bool("f5", "Integration in the F5 menu", false));
     private final Setting invert = add(Setting.bool("invert", "Invert pitch", false));
-    private boolean active, fromF5;
+    private boolean active, fromF5, refused;
     private long lastFrame;
     private int viewBefore, lastView;
     private float yaw, pitch, targetYaw, targetPitch;
@@ -59,6 +59,7 @@ public final class Perspective extends Module {
         viewBefore = before;
         active = true;
         if (blocked()) {
+            refused = true;
             corvid.Toasts.show("Perspective", "Freelook is not allowed on this server");
             return;
         }
@@ -78,9 +79,11 @@ public final class Perspective extends Module {
     }
 
     private void stop(int view) {
-        active = fromF5 = false;
-        mc.gameSettings.thirdPersonView = view;
-        lastView = view;
+        if (!refused) {
+            mc.gameSettings.thirdPersonView = view;
+            lastView = view;
+        }
+        active = fromF5 = refused = false;
     }
 
     @Override
@@ -92,7 +95,7 @@ public final class Perspective extends Module {
 
     private static boolean on(Entity entity) {
         Perspective m = Modules.perspective;
-        return m.active && m.enabled() && entity == mc.getRenderViewEntity() && !blocked();
+        return m.active && !m.refused && m.enabled() && entity == mc.getRenderViewEntity() && !blocked();
     }
 
     private static String checkedIp;
