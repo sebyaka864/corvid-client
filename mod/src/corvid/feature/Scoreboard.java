@@ -113,7 +113,7 @@ public final class Scoreboard extends Module {
 
     public static int text(FontRenderer font, String text, int x, int y, int color) {
         note(text);
-        boolean number = text != null && text.startsWith("§c");
+        boolean number = number(text);
         if (active() && !Modules.scoreboard.numbers.on() && number) {
             return 0;
         }
@@ -129,6 +129,11 @@ public final class Scoreboard extends Module {
         }
         lastColor = color;
         return font.drawString(text, x, y, color, active() && Modules.scoreboard.shadow.on());
+    }
+
+    /** Minecraft writes a score as §c and its digits; a line that only starts red (a team's name) is not one. */
+    public static boolean number(String text) {
+        return text != null && text.matches("§c-?\\d+");
     }
 
     private static boolean title(String text) {

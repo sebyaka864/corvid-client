@@ -797,6 +797,9 @@ final class SelfTest {
                         int given = corvid.feature.DurabilityWarning.warnings - warnedBefore;
                         result("durability-warning", given == 2, "two worn swords, the hand empty in between: " + given + " warnings");
                     }
+                    boolean scores = corvid.feature.Scoreboard.number("\u00a7c12") && corvid.feature.Scoreboard.number("\u00a7c-3")
+                            && !corvid.feature.Scoreboard.number("\u00a7cR \u00a7fRed: \u00a7a\u2714");
+                    result("sidebar-numbers", scores, "only a red score counts as a number; a red team line stays");
                     result("nick-hider", click && renamed, "your name hidden as a whole word: " + renamed + ", [ACCEPT] still clickable: " + click);
                 }
                 result("chat-filter", hides && keeps, "a listed phrase hidden: " + hides + ", other messages kept: " + keeps);

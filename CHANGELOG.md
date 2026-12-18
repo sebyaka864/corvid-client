@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.107
+
+- Scoreboard: with the red numbers hidden, sidebar lines that start in red (such as team lines in Bed Wars) were hidden too; now only the scores are.
+
 ## 0.11.106
 
 - Durability Warning: after a worn item left your hand or armour slot, another worn item of the same kind put there got no warning.
