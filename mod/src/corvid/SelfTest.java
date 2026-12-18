@@ -47,6 +47,8 @@ final class SelfTest {
     private int autoTextWait;
     private int entityBefore;
     private int entityDistance;
+    private int tintAccent, tintDecoded, tintRecoloured;
+    private static final net.minecraft.util.ResourceLocation TINT_ART = new net.minecraft.util.ResourceLocation("corvid", "textures/gui/emblem.png");
     private boolean entityEmpty;
     private int searchWaits;
 
@@ -1456,6 +1458,27 @@ final class SelfTest {
                 mc.gameSettings.renderDistanceChunks = entityDistance;
                 mc.renderGlobal.loadRenderers();
                 break;
+            case 486:
+                tintAccent = Modules.theme.accentColor.argb();
+                tintDecoded = corvid.theme.Tint.decoded;
+                tintRecoloured = corvid.theme.Tint.recoloured;
+                break;
+            case 487: case 489: case 491: case 493: case 495: case 497: {
+                int[] colours = {0xFF2080FF, 0xFF20D040, 0xFFE0A020};
+                Modules.theme.accentColor.set(0xFFFFFFFFL & colours[(step - 487) / 2 % 3]);
+                corvid.theme.Tint.of(TINT_ART);
+                break;
+            }
+            case 488: case 490: case 492: case 494: case 496: case 498:
+                corvid.theme.Tint.of(TINT_ART);
+                break;
+            case 499: {
+                int decoded = corvid.theme.Tint.decoded - tintDecoded, recoloured = corvid.theme.Tint.recoloured - tintRecoloured;
+                Modules.theme.accentColor.set(0xFFFFFFFFL & tintAccent);
+                result("art-colour-cache", decoded <= 1 && recoloured >= 3, "accent changed 6 times: the emblem decoded " + decoded
+                        + " times, recoloured " + recoloured + " times");
+                break;
+            }
             case 462: {
                 final int px = (int) Math.floor(mc.thePlayer.posX), py = (int) Math.floor(mc.thePlayer.posY),
                         pz = (int) Math.floor(mc.thePlayer.posZ);

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.118
+
+- Less CPU with a custom or animated accent: the menu art is decoded once and recoloured from memory, instead of read from the PNG again for every new colour (an animated accent asks for one every tick; in a profile that background work came to a third of the game thread's time).
+
 ## 0.11.117
 
 - Fix: after a world change or a new render distance, the entity list from 0.11.116 could be made from the old sections before the next search, and an error there turned the fast section search off until restart (less FPS). It now waits for the next search.

@@ -35,6 +35,10 @@ public final class Tint {
     private static int iconsFor = -1, iconJobFor = -1;
     /** The window icons as drawn, by size, read once: with an animated accent they are recoloured every tick. */
     private static final Map<Integer, int[]> ICONS = new java.util.concurrent.ConcurrentHashMap<Integer, int[]>();
+    /** The art as drawn, read once: with an animated accent it is recoloured every tick, and decoding was most of that. */
+    /** Self-test: pictures decoded, and recoloured. */
+    public static volatile int decoded, recoloured;
+    private static final Map<String, Picture> ART = new java.util.concurrent.ConcurrentHashMap<String, Picture>();
     private static Future<ByteBuffer[]> iconJob;
 
     private Tint() {
@@ -110,11 +114,18 @@ public final class Tint {
             final int rgb = want;
             e.pendingFor = want;
             e.pending = WORKER.submit(() -> {
-                BufferedImage image = read(path);
-                int w = image.getWidth(), h = image.getHeight();
-                int[] argb = image.getRGB(0, 0, w, h, null, 0, w);
+                Picture art = ART.get(path);
+                if (art == null) {
+                    BufferedImage image = read(path);
+                    int w = image.getWidth(), h = image.getHeight();
+                    art = new Picture(w, h, image.getRGB(0, 0, w, h, null, 0, w));
+                    ART.put(path, art);
+                    decoded++;
+                }
+                int[] argb = art.argb.clone();
                 recolour(argb, rgb);
-                return new Picture(w, h, argb);
+                recoloured++;
+                return new Picture(art.width, art.height, argb);
             });
         }
         // While the new colour is worked out, the last one stays: dragging the colour picker does not flash red.
