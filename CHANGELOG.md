@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.97
+
+- Nametags: with the Nametags module on, tags now go through Batched Name Tags too (one draw for all of a frame's tags instead of several per tag), with your size, height, background, text colour, shadow and through-walls choice. Tags that need another font page (such as the health heart) are still drawn one by one.
+
 ## 0.11.96
 
 - Perspective: on servers that forbid freelook (Hypixel, Gamster) the key now does nothing and a toast says freelook is not allowed there.

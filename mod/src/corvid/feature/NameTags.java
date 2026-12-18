@@ -35,6 +35,16 @@ public final class NameTags {
     private static String cacheFont;
     private static long cacheTime;
     private static Letters recording;
+    /** The tag being collected: Nametags' style, or vanilla's. */
+    private static double tagSize, tagLift;
+    private static int tagBg, tagInk;
+    private static boolean tagShadow, tagWalls, seeThrough;
+
+    /** The cache key: the text, and the text colour and shadow when they are not vanilla's. */
+    private static String key(String text) {
+        return tagInk == -1 && !tagShadow ? text : text + '\u0000' + tagInk + tagShadow;
+    }
+
     /** Tags in the last batch, for the self-test. */
     public static int lastTags;
     private static int tags;
@@ -52,10 +62,22 @@ public final class NameTags {
 
     /** Render.renderLivingLabel: true when the tag was collected (or is too far to draw), false to let vanilla draw it. */
     public static boolean label(Entity entity, String text, double x, double y, double z, int maxDistance) {
+        return label(entity, text, x, y, z, maxDistance, 1, 0, 0x3F000000, -1, false, true);
+    }
+
+    /** As label, in Nametags' style: size, lift in blocks, background, text colour, shadow and whether tags show through walls. */
+    public static boolean label(Entity entity, String text, double x, double y, double z, int maxDistance, double size, double lift,
+            int bg, int ink, boolean shadow, boolean walls) {
         RenderManager rm = mc.getRenderManager();
-        if (rm.livingPlayer == null || shaders()) {
+        if (rm.livingPlayer == null || shaders() || collecting && frame == Events.renderFrames && seeThrough != walls) {
             return false;
         }
+        tagSize = size;
+        tagLift = lift;
+        tagBg = bg;
+        tagInk = ink;
+        tagShadow = shadow;
+        tagWalls = walls;
         String font = HdFont.usable();
         if (font == null) {
             return vanillaLabel(entity, text, x, y, z, maxDistance, rm);
@@ -70,7 +92,8 @@ public final class NameTags {
         if (collecting && frame == Events.renderFrames && mode != 1) {
             return false;
         }
-        Tag cached = CACHE.get(text);
+        String key = key(text);
+        Tag cached = CACHE.get(key);
         if (cached == null && !HdFont.covers(text)) {
             return false;
         }
@@ -89,18 +112,21 @@ public final class NameTags {
             frame = Events.renderFrames;
             tags = 0;
             mode = 1;
+            seeThrough = walls;
         }
         tags++;
         plane(entity, x, y, z, rm);
         FontRenderer fr = mc.fontRendererObj;
-        double yaw = Math.toRadians(-rm.playerViewY), pitch = Math.toRadians(rm.playerViewX);
         int shift = text.equals("deadmau5") ? -10 : 0;
         int half = cached != null ? cached.half : fr.getStringWidth(text) / 2;
         WorldRenderer back = BACK.getWorldRenderer();
-        vertex(back, -half - 1, -1 + shift).color(0, 0, 0, 0.25f).endVertex();
-        vertex(back, -half - 1, 8 + shift).color(0, 0, 0, 0.25f).endVertex();
-        vertex(back, half + 1, 8 + shift).color(0, 0, 0, 0.25f).endVertex();
-        vertex(back, half + 1, -1 + shift).color(0, 0, 0, 0.25f).endVertex();
+        if (bg >>> 24 != 0) {
+            int r = bg >> 16 & 0xFF, g = bg >> 8 & 0xFF, b = bg & 0xFF, a = bg >>> 24;
+            vertex(back, -half - 1, -1 + shift).color(r, g, b, a).endVertex();
+            vertex(back, -half - 1, 8 + shift).color(r, g, b, a).endVertex();
+            vertex(back, half + 1, 8 + shift).color(r, g, b, a).endVertex();
+            vertex(back, half + 1, -1 + shift).color(r, g, b, a).endVertex();
+        }
         if (cached != null && cached.see.fits(SEE.getWorldRenderer()) && cached.solid.fits(SOLID.getWorldRenderer())) {
             cached.see.emit(SEE.getWorldRenderer());
             cached.solid.emit(SOLID.getWorldRenderer());
@@ -110,16 +136,16 @@ public final class NameTags {
         try {
             target = SEE.getWorldRenderer();
             recording = see;
-            fr.drawString(text, -half, shift, 553648127);
+            fr.drawString(text, -half, shift, tagInk & 0xFFFFFF | 0x20000000);
             target = SOLID.getWorldRenderer();
             recording = solid;
-            fr.drawString(text, -half, shift, -1);
+            fr.drawString(text, -half, shift, tagInk, tagShadow);
         } finally {
             target = null;
             recording = null;
         }
         if (cached == null && !obfuscated(text)) {
-            CACHE.put(text, new Tag(half, see, solid));
+            CACHE.put(key, new Tag(half, see, solid));
         }
         GlStateManager.color(1, 1, 1, 1);
         return true;
@@ -127,10 +153,10 @@ public final class NameTags {
 
     /** Vanilla's translate, rotate by the view and scale by -1/60 * 1.6, worked out once for the tag's plane. */
     private static void plane(Entity entity, double x, double y, double z, RenderManager rm) {
-        float scale = 0.016666668f * 1.6f;
+        float scale = 0.016666668f * 1.6f * (float) tagSize;
         double yaw = Math.toRadians(-rm.playerViewY), pitch = Math.toRadians(rm.playerViewX);
         ox = x;
-        oy = y + entity.height + 0.5;
+        oy = y + entity.height + 0.5 + (float) tagLift;
         oz = z;
         ux = -scale * Math.cos(yaw);
         uy = 0;
@@ -164,6 +190,8 @@ public final class NameTags {
         if (collecting && mode != 2) {
             return false;
         }
+        String tagKey = key(text);
+        int bg = tagBg;
         if (!collecting) {
             BACK.getWorldRenderer().begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_COLOR);
             SEE.getWorldRenderer().begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX_COLOR);
@@ -173,10 +201,11 @@ public final class NameTags {
             tags = 0;
             mode = 2;
             vanillaTexture = null;
+            seeThrough = tagWalls;
         }
         plane(entity, x, y, z, rm);
         int shift = text.equals("deadmau5") ? -10 : 0;
-        Object[] kept = VANILLA_CACHE.get(text);
+        Object[] kept = VANILLA_CACHE.get(tagKey);
         Quads see, solid;
         int half;
         Object texture;
@@ -194,9 +223,9 @@ public final class NameTags {
             captureTexture = null;
             try {
                 into = see;
-                fr.drawString(text, -half, shift, 553648127);
+                fr.drawString(text, -half, shift, tagInk & 0xFFFFFF | 0x20000000);
                 into = solid;
-                fr.drawString(text, -half, shift, -1);
+                fr.drawString(text, -half, shift, tagInk, tagShadow);
             } finally {
                 capturing = false;
                 into = null;
@@ -206,7 +235,7 @@ public final class NameTags {
             }
             texture = captureTexture;
             if (!obfuscated(text)) {
-                VANILLA_CACHE.put(text, new Object[] {half, see, solid, texture});
+                VANILLA_CACHE.put(tagKey, new Object[] {half, see, solid, texture});
             }
         }
         if (texture != null && vanillaTexture != null && texture != vanillaTexture || !see.fits(SEE.getWorldRenderer())
@@ -218,10 +247,13 @@ public final class NameTags {
         }
         tags++;
         WorldRenderer back = BACK.getWorldRenderer();
-        vertex(back, -half - 1, -1 + shift).color(0, 0, 0, 0.25f).endVertex();
-        vertex(back, -half - 1, 8 + shift).color(0, 0, 0, 0.25f).endVertex();
-        vertex(back, half + 1, 8 + shift).color(0, 0, 0, 0.25f).endVertex();
-        vertex(back, half + 1, -1 + shift).color(0, 0, 0, 0.25f).endVertex();
+        if (bg >>> 24 != 0) {
+            int r = bg >> 16 & 0xFF, g = bg >> 8 & 0xFF, b = bg & 0xFF, a = bg >>> 24;
+            vertex(back, -half - 1, -1 + shift).color(r, g, b, a).endVertex();
+            vertex(back, -half - 1, 8 + shift).color(r, g, b, a).endVertex();
+            vertex(back, half + 1, 8 + shift).color(r, g, b, a).endVertex();
+            vertex(back, half + 1, -1 + shift).color(r, g, b, a).endVertex();
+        }
         see.emit(SEE.getWorldRenderer());
         solid.emit(SOLID.getWorldRenderer());
         GlStateManager.color(1, 1, 1, 1);
@@ -420,7 +452,11 @@ public final class NameTags {
         GlStateManager.disableLighting();
         GlStateManager.disableCull();
         GlStateManager.depthMask(false);
-        GlStateManager.disableDepth();
+        if (seeThrough) {
+            GlStateManager.disableDepth();
+        } else {
+            GlStateManager.enableDepth();
+        }
         GlStateManager.enableBlend();
         GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
         GlStateManager.disableTexture2D();
@@ -434,7 +470,11 @@ public final class NameTags {
         } else {
             HdFont.bindTexture();
         }
-        SEE.draw();
+        if (seeThrough) {
+            SEE.draw();
+        } else {
+            SEE.getWorldRenderer().finishDrawing();
+        }
         GlStateManager.enableDepth();
         GlStateManager.depthMask(true);
         SOLID.draw();

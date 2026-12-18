@@ -612,7 +612,7 @@ public final class Visuals extends Module {
     public static boolean nameTag(net.minecraft.entity.Entity e, String text, double x, double y, double z, int maxDistance) {
         CorvidUsers.tag(e, text, x, y, z, maxDistance);
         if (corvid.Modules.nametags.enabled()) {
-            return corvid.Modules.nametags.draw(e, text, x, y, z, maxDistance);
+            return corvid.Modules.nametags.draw(e, text, x, y, z, maxDistance, ready() && m().fastTags.on());
         }
         return ready() && m().fastTags.on() && NameTags.label(e, text, x, y, z, maxDistance);
     }

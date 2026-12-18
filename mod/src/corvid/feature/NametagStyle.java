@@ -51,7 +51,7 @@ public final class NametagStyle extends Module {
 
     private final Setting health = add(Setting.bool("health", "Players' health", false));
     /** Self-test: tags drawn. */
-    public static int drawn;
+    public static int drawn, batched;
     public static String last;
 
     public NametagStyle() {
@@ -69,8 +69,8 @@ public final class NametagStyle extends Module {
         return text;
     }
 
-    /** Render.renderLivingLabel in its place, as vanilla draws it with the options. */
-    public boolean draw(Entity entity, String text, double x, double y, double z, int maxDistance) {
+    /** Render.renderLivingLabel in its place, as vanilla draws it with the options; batched with the frame's other tags when it can be. */
+    public boolean draw(Entity entity, String text, double x, double y, double z, int maxDistance, boolean batch) {
         RenderManager rm = mc.getRenderManager();
         if (rm.livingPlayer == null || entity.getDistanceSqToEntity(rm.livingPlayer) > maxDistance * maxDistance) {
             return true;
@@ -78,6 +78,11 @@ public final class NametagStyle extends Module {
         text = text(entity, text);
         last = text;
         drawn++;
+        int bg = background.color();
+        if (batch && NameTags.label(entity, text, x, y, z, maxDistance, size.get() / 100, height.get(), bg, ink(bg), shadow.on(), walls.on())) {
+            batched++;
+            return true;
+        }
         FontRenderer fr = mc.fontRendererObj;
         float scale = 0.016666668f * 1.6f * (float) (size.get() / 100);
         GlStateManager.pushMatrix();
@@ -96,7 +101,6 @@ public final class NametagStyle extends Module {
         GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
         int shift = text.equals("deadmau5") ? -10 : 0;
         int half = width(fr, text) / 2;
-        int bg = background.color();
         if (bg >>> 24 != 0) {
             GlStateManager.disableTexture2D();
             Tessellator t = Tessellator.getInstance();

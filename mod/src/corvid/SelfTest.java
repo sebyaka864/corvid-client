@@ -497,6 +497,8 @@ final class SelfTest {
     private int moduleFailures;
 
     /** -Dcorvid.selftest.only=a-b,c-d: only the world's setup, those steps and Save and Quit run (a test of a minute or two). */
+    private static String heartTag;
+    private static int plainBatched;
     private static final int[][] ONLY = only(System.getProperty("corvid.selftest.only"));
 
     private static int[][] only(String spec) {
@@ -2735,12 +2737,19 @@ final class SelfTest {
                 setting("nametags", "size", 150);
                 setting("nametags", "health", 1);
                 setting("nametags", "shadow", 1);
+                Modules.visuals.fastTags.set(1);
                 break;
             }
-            case 3216:
+            case 3214:
                 screenshot("corvid-nametags.png");
-                result("nametags", corvid.feature.NametagStyle.drawn > 0 && corvid.feature.NametagStyle.last != null && corvid.feature.NametagStyle.last.contains("\u2764"),
-                        corvid.feature.NametagStyle.drawn + " tags drawn, last: " + corvid.feature.NametagStyle.last);
+                heartTag = corvid.feature.NametagStyle.last;
+                setting("nametags", "health", 0);
+                plainBatched = corvid.feature.NametagStyle.batched;
+                break;
+            case 3216:
+                result("nametags", corvid.feature.NametagStyle.drawn > 0 && corvid.feature.NametagStyle.batched > plainBatched && heartTag != null
+                        && heartTag.contains("\u2764"), corvid.feature.NametagStyle.drawn + " tags drawn, with health " + plainBatched + " batched (last: "
+                        + heartTag + "), without " + (corvid.feature.NametagStyle.batched - plainBatched) + " batched");
                 mc.theWorld.removeEntityFromWorld(-9001);
                 Modules.nametags.setEnabled(false);
                 break;
