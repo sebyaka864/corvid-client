@@ -1250,6 +1250,25 @@ final class SelfTest {
                         result("perspective", faces && third && mc.gameSettings.thirdPersonView == 0, "camera turned 90 degrees, name tags face it: "
                                 + faces + " (view " + view + ", player " + mc.thePlayer.rotationYaw + "), third person while held: " + third);
                     }
+                    {
+                        String head = "";
+                        boolean ok = false;
+                        try {
+                            Class<?> textureClass = Class.forName("com.mojang.authlib.minecraft.MinecraftProfileTexture");
+                            Class<?> typeClass = Class.forName("com.mojang.authlib.minecraft.MinecraftProfileTexture$Type");
+                            Object texture = textureClass.getConstructor(String.class, java.util.Map.class)
+                                    .newInstance("http://textures.minecraft.net/texture/corvidselftesthead", null);
+                            Object skinType = typeClass.getField("SKIN").get(null);
+                            long hits = corvid.feature.SkullSkins.hits;
+                            net.minecraft.util.ResourceLocation first = corvid.feature.SkullSkins.loadSkin(mc.getSkinManager(), texture, skinType);
+                            net.minecraft.util.ResourceLocation second = corvid.feature.SkullSkins.loadSkin(mc.getSkinManager(), texture, skinType);
+                            ok = first.toString().equals("minecraft:skins/corvidselftesthead") && second == first && corvid.feature.SkullSkins.hits == hits + 1;
+                            head = first + ", kept: " + (second == first);
+                        } catch (Throwable t) {
+                            head = t.toString();
+                        }
+                        result("head-skins", ok, "a head's skin name made once and kept: " + head);
+                    }
                     String memory = new corvid.hud.MemoryHud().text(false);
                     long memoryMb = Long.parseLong(memory.replaceAll(".*% (\\d+)/.*", "$1"));
                     Runtime rt = Runtime.getRuntime();

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.94
+
+### Performance
+- Player heads (placed or worn, like lobby NPCs): the skin texture's name is made once per texture and kept while the texture is loaded, instead of being made again from its URL on every frame for every head.
+
 ## 0.11.93
 
 ### Perspective

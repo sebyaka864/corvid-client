@@ -64,6 +64,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                 || transformedName.equals("net.minecraft.client.network.NetHandlerPlayClient")) {
             bytes = playerInfos(transformedName, bytes);
         }
+        if (transformedName.equals("net.minecraft.client.renderer.tileentity.TileEntitySkullRenderer")) {
+            bytes = skullSkins(bytes);
+        }
         if (transformedName.equals("net.minecraft.client.renderer.chunk.ChunkRenderDispatcher")) {
             bytes = lazyUploads(bytes);
         }
@@ -1004,6 +1007,42 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             return writer.toByteArray();
         } catch (Throwable t) {
             System.out.println("[corvid] " + name + " light left as it was: " + t);
+            return bytes;
+        }
+    }
+
+    /** TileEntitySkullRenderer.renderSkull's SkinManager.loadSkin(texture, type) becomes SkullSkins.loadSkin. */
+    private static byte[] skullSkins(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, 0);
+            int changed = 0;
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (!m.name.equals("func_180543_a")) {
+                    continue;
+                }
+                for (AbstractInsnNode insn : m.instructions.toArray()) {
+                    if (insn.getOpcode() == INVOKEVIRTUAL && ((MethodInsnNode) insn).name.equals("func_152792_a")
+                            && ((MethodInsnNode) insn).owner.equals("net/minecraft/client/resources/SkinManager")
+                            && ((MethodInsnNode) insn).desc.equals("(Lcom/mojang/authlib/minecraft/MinecraftProfileTexture;"
+                                    + "Lcom/mojang/authlib/minecraft/MinecraftProfileTexture$Type;)Lnet/minecraft/util/ResourceLocation;")) {
+                        m.instructions.set(insn, new MethodInsnNode(INVOKESTATIC, "corvid/feature/SkullSkins", "loadSkin",
+                                "(Lnet/minecraft/client/resources/SkinManager;Ljava/lang/Object;Ljava/lang/Object;)Lnet/minecraft/util/ResourceLocation;", false));
+                        changed++;
+                    }
+                }
+            }
+            if (changed == 0) {
+                System.out.println("[corvid] no skin lookup in TileEntitySkullRenderer.renderSkull");
+                return bytes;
+            }
+            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            node.accept(writer);
+            System.out.println("[corvid] head skin names kept in TileEntitySkullRenderer.renderSkull (" + changed + ")");
+            return writer.toByteArray();
+        } catch (Throwable t) {
+            System.out.println("[corvid] head skins left as they were: " + t);
             return bytes;
         }
     }
