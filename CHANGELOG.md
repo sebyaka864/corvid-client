@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.119
+
+- Launcher: opens smaller (940 x 590, and never more than 85% of the screen), so it fits small screens.
+- Launcher, Servers: the Play button no longer covers the player count and ping; long names and status lines end in "…" instead. The status shows players online and ping (the server's slot limit is gone).
+
 ## 0.11.118
 
 - Less CPU with a custom or animated accent: the menu art is decoded once and recoloured from memory, instead of read from the PNG again for every new colour (an animated accent asks for one every tick; in a profile that background work came to a third of the game thread's time).

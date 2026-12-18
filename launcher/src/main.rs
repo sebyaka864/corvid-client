@@ -467,6 +467,22 @@ fn reveal_window() {
 #[cfg(not(windows))]
 fn reveal_window() {}
 
+/// The main screen's size in pixels; large when unknown.
+#[cfg(windows)]
+fn screen_size() -> (f32, f32) {
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn GetSystemMetrics(index: i32) -> i32;
+    }
+    let (w, h) = unsafe { (GetSystemMetrics(0), GetSystemMetrics(1)) };
+    if w <= 0 || h <= 0 { (f32::MAX, f32::MAX) } else { (w as f32, h as f32) }
+}
+
+#[cfg(not(windows))]
+fn screen_size() -> (f32, f32) {
+    (f32::MAX, f32::MAX)
+}
+
 /// A switch in the style of the rest of the launcher.
 fn toggle(ui: &mut egui::Ui, on: &mut bool, text: &str) -> egui::Response {
     ui.horizontal(|ui| {
@@ -1285,11 +1301,15 @@ impl App {
                             });
                             return;
                         }
-                        ui.vertical(|ui| {
-                            ui.label(egui::RichText::new(&server.name).strong().color(text_strong()));
+                        // The buttons on the right keep their room; the name and status shorten with "…" instead of running under them.
+                        let buttons = if editable { 300.0 } else { 80.0 };
+                        let text_width = (ui.available_width() - buttons).max(60.0);
+                        ui.allocate_ui(egui::vec2(text_width, 40.0), |ui| ui.vertical(|ui| {
+                            ui.set_max_width(text_width);
+                            ui.add(egui::Label::new(egui::RichText::new(&server.name).strong().color(text_strong())).truncate());
                             let line = match pings.get(&server.address) {
                                 None => "…".to_string(),
-                                Some(Ok(p)) => format!("{} / {} {} · {} ms", p.online, p.max, tr("players"), p.ping_ms),
+                                Some(Ok(p)) => format!("{} {} · {} ms", p.online, tr("players"), p.ping_ms),
                                 Some(Err(_)) => tr("offline").to_string(),
                             };
                             let color = match pings.get(&server.address) {
@@ -1306,12 +1326,12 @@ impl App {
                                     0.5 + 0.5 * (ui.input(|i| i.time) as f32 * 5.0).sin()
                                 };
                                 ui.painter().circle_filled(dot.center(), 4.0, color.gamma_multiply(pulse));
-                                ui.label(egui::RichText::new(line).small().color(gray(170)));
+                                ui.add(egui::Label::new(egui::RichText::new(line).small().color(gray(170))).truncate());
                             });
                             if editable {
-                                ui.label(egui::RichText::new(&server.address).small().weak());
+                                ui.add(egui::Label::new(egui::RichText::new(&server.address).small().weak()).truncate());
                             }
-                        });
+                        }));
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             if editable && ui.button(tr("remove")).clicked() {
                                 remove = Some(i);
@@ -2525,8 +2545,10 @@ fn main() -> Result<()> {
     }
     let settings = Settings::load(&Home::locate());
     let icon = Some(themed(ICON, &settings.theme)).map(|i| egui::IconData { width: i.width(), height: i.height(), rgba: i.into_raw() });
-    let mut viewport = egui::ViewportBuilder::default().with_title(TITLE).with_inner_size([1040.0, 640.0])
-        .with_min_inner_size([860.0, 540.0]).with_drag_and_drop(true);
+    let (screen_w, screen_h) = screen_size();
+    let size = [940f32.min(screen_w * 0.85), 590f32.min(screen_h * 0.8)];
+    let mut viewport = egui::ViewportBuilder::default().with_title(TITLE).with_inner_size(size)
+        .with_min_inner_size([size[0].min(760.0), size[1].min(480.0)]).with_drag_and_drop(true);
     if let Some(icon) = icon {
         viewport = viewport.with_icon(icon);
     }

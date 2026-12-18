@@ -23,7 +23,6 @@ pub fn defaults() -> Vec<Server> {
 #[derive(Clone)]
 pub struct Status {
     pub online: i64,
-    pub max: i64,
     pub ping_ms: u128,
     /// The server's 64x64 icon, a PNG, when it has one.
     pub icon: Option<std::sync::Arc<Vec<u8>>>,
@@ -107,7 +106,6 @@ pub fn ping(address: &str) -> Result<Status> {
     let status: Value = serde_json::from_slice(&json)?;
     Ok(Status {
         online: status["players"]["online"].as_i64().unwrap_or(0),
-        max: status["players"]["max"].as_i64().unwrap_or(0),
         ping_ms,
         icon: favicon(&status),
     })
