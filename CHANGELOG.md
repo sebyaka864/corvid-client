@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.135
+
+- Forge Mods list: the Disable button no longer flashes when a mod is clicked; it is taken out of the screen's buttons
+  instead of hidden every frame.
+
 ## 0.11.134
 
 - Mod menu: a favourite's star shows filled in the accent color; it was drawn clockwise and culled, so it vanished.
