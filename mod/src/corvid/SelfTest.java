@@ -777,6 +777,26 @@ final class SelfTest {
                         Combat.click(1);
                     }
                     result("cps", Combat.cps(1) == cpsBefore + 3, "3 right clicks counted: " + (Combat.cps(1) - cpsBefore));
+                    {
+                        Module durability = Modules.get("durabilitywarn");
+                        boolean durabilityOn = durability.enabled();
+                        durability.setEnabled(true);
+                        int slot = mc.thePlayer.inventory.currentItem;
+                        net.minecraft.item.ItemStack held = mc.thePlayer.inventory.getStackInSlot(slot);
+                        int warnedBefore = corvid.feature.DurabilityWarning.warnings;
+                        for (int round = 0; round < 2; round++) {
+                            net.minecraft.item.ItemStack worn = new net.minecraft.item.ItemStack(net.minecraft.init.Items.diamond_sword);
+                            worn.setItemDamage(worn.getMaxDamage() - 5);
+                            mc.thePlayer.inventory.setInventorySlotContents(slot, worn);
+                            durability.tick();
+                            mc.thePlayer.inventory.setInventorySlotContents(slot, null);
+                            durability.tick();
+                        }
+                        mc.thePlayer.inventory.setInventorySlotContents(slot, held);
+                        durability.setEnabled(durabilityOn);
+                        int given = corvid.feature.DurabilityWarning.warnings - warnedBefore;
+                        result("durability-warning", given == 2, "two worn swords, the hand empty in between: " + given + " warnings");
+                    }
                     result("nick-hider", click && renamed, "your name hidden as a whole word: " + renamed + ", [ACCEPT] still clickable: " + click);
                 }
                 result("chat-filter", hides && keeps, "a listed phrase hidden: " + hides + ", other messages kept: " + keeps);

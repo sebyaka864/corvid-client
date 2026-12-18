@@ -15,6 +15,8 @@ public final class DurabilityWarning extends Module {
     private final Setting below = add(Setting.number("below", "Warn below (% durability)", 10, 3, 50, 1));
     private final Setting sound = add(Setting.bool("sound", "Sound", true));
     private final Set<String> warned = new HashSet<String>();
+    /** Self-test: warnings given. */
+    public static int warnings;
 
     public DurabilityWarning() {
         super("durabilitywarn", "Durability Warning", "A warning when armour or your weapon is about to break", true);
@@ -34,7 +36,7 @@ public final class DurabilityWarning extends Module {
 
     private void check(ItemStack stack, String slot) {
         if (stack == null || !stack.isItemStackDamageable()) {
-            warned.remove(slot);
+            warned.removeIf(k -> k.startsWith(slot + ":"));
             return;
         }
         int max = stack.getMaxDamage();
@@ -45,6 +47,7 @@ public final class DurabilityWarning extends Module {
             return;
         }
         if (warned.add(key)) {
+            warnings++;
             mc.ingameGUI.setRecordPlaying(EnumChatFormatting.RED + stack.getDisplayName() + " is about to break ("
                     + (max - stack.getItemDamage()) + " left)", false);
             if (sound.on()) {

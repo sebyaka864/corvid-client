@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.106
+
+- Durability Warning: after a worn item left your hand or armour slot, another worn item of the same kind put there got no warning.
+
 ## 0.11.105
 
 - Nick Hider: messages with your name keep their clickable parts and hover text (Hypixel's party invite [ACCEPT] stopped working), and your name is only replaced as a whole word.
