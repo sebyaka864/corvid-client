@@ -93,13 +93,6 @@
   .small { margin: 14px 0 0; color: var(--muted); font-size: 13px; }
   @media (max-width: 760px) { .fps { grid-template-columns: 1fr; } }
 
-  /* Screenshots */
-  .shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
-  .shots figure { margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
-  .shots img { display: block; width: 100%; height: auto; aspect-ratio: 886 / 598; object-fit: cover; object-position: center top; }
-  .shots figcaption { padding: 12px 16px; color: var(--muted); font-size: 14px; }
-  @media (max-width: 860px) { .shots { grid-template-columns: 1fr; } }
-
   /* Feature groups */
   .group { margin-top: 40px; }
   .group:first-of-type { margin-top: 0; }
@@ -174,19 +167,7 @@
     </div>
   </div>
 
-  <section id="look">
-    <div class="wrap">
-      <h2 class="caps">See it</h2>
-      <p class="lead">Screenshots from the game and the launcher, as they are now.</p>
-      <div class="shots">
-        <figure><img src="img/mod-menu.jpg" width="1024" height="768" loading="lazy" alt="Corvid's mod menu in game: mods as tiles with icons and switches, categories on the left, a search box"><figcaption>Right Shift opens the menu: every mod is a tile with its switch, by category, with search.</figcaption></figure>
-        <figure><img src="img/title-screen.jpg" width="1024" height="768" loading="lazy" alt="Corvid's title screen: the crow emblem, the CORVID logo and the main buttons over a red night sky"><figcaption>The title screen with Corvid's theme. The accent colour is yours to pick.</figcaption></figure>
-        <figure><img src="img/launcher.jpg" width="886" height="598" loading="lazy" alt="The Corvid launcher's Home page: Launch game, news, and servers with player count and ping"><figcaption>The launcher: one button to play, the changelog, and servers with live player count and ping.</figcaption></figure>
-      </div>
-    </div>
-  </section>
-
-  <section id="features" style="padding-top:0">
+  <section id="features">
     <div class="wrap">
       <h2 class="caps">What you get</h2>
       <p class="lead">77 mods, each a switch with its own options. A mod that breaks switches itself off; the game goes on.</p>
