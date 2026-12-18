@@ -46,6 +46,7 @@ final class SelfTest {
 
     private int autoTextWait;
     private int entityBefore;
+    private int entityDistance;
     private boolean entityEmpty;
     private int searchWaits;
 
@@ -1441,6 +1442,20 @@ final class SelfTest {
                         + " the section was empty before: " + entityEmpty + ")");
                 break;
             }
+            case 478:
+                entityDistance = mc.gameSettings.renderDistanceChunks;
+                mc.gameSettings.renderDistanceChunks = entityDistance > 4 ? entityDistance - 2 : entityDistance + 2;
+                mc.renderGlobal.loadRenderers();
+                corvid.feature.ChunkSearch.entities(false);
+                break;
+            case 484:
+                corvid.feature.ChunkSearch.entities(false);
+                result("entity-sections-reload", corvid.feature.ChunkSearch.working(), "render distance " + entityDistance + " -> "
+                        + mc.gameSettings.renderDistanceChunks + ", entity list made again before and after the next search: section search still on "
+                        + corvid.feature.ChunkSearch.working());
+                mc.gameSettings.renderDistanceChunks = entityDistance;
+                mc.renderGlobal.loadRenderers();
+                break;
             case 462: {
                 final int px = (int) Math.floor(mc.thePlayer.posX), py = (int) Math.floor(mc.thePlayer.posY),
                         pz = (int) Math.floor(mc.thePlayer.posZ);

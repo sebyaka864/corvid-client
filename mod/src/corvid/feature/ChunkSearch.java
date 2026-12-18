@@ -71,6 +71,7 @@ public final class ChunkSearch {
     private static Object[] keptInfo = new Object[0];
     private static int keptCount;
     private static List entityList;
+    private static Object entityWorld;
     private static int entityListSize = -1;
     /** Self-test: sections given to OptiFine's entity list by the last pass. */
     public static int entitySections;
@@ -186,6 +187,11 @@ public final class ChunkSearch {
                 }
             }
         }
+    }
+
+    /** Self-test: the search has not given up and left the work to OptiFine. */
+    public static boolean working() {
+        return ready();
     }
 
     private static boolean ready() {
@@ -358,6 +364,8 @@ public final class ChunkSearch {
             countZ = field(c, "field_178166_e", "countChunksZ").getInt(viewFrustum);
             index.clear();
             indexedFrustum = viewFrustum;
+            keptCount = 0;
+            entityList = null;
             colSeen = new int[countX * countZ];
             colOut = new boolean[countX * countZ];
             chunkOf = new net.minecraft.world.chunk.Chunk[countX * countZ];
@@ -761,6 +769,7 @@ public final class ChunkSearch {
             keep(k, infos, entities, tiles, frame, layered, now);
         }
         entityList = entities;
+        entityWorld = net.minecraft.client.Minecraft.getMinecraft().theWorld;
         entities(true);
         if (layered && regions) {
             // Solid and cutout: OptiFine draws once each time the next section is in another region, so sections of one
@@ -784,7 +793,9 @@ public final class ChunkSearch {
     @SuppressWarnings({"rawtypes", "unchecked"})
     public static void entities(boolean filled) {
         List list = entityList;
-        if (list == null || !filled && list.size() != entityListSize) {
+        // A new world or render distance leaves the kept sections pointing into the old ones until the next search.
+        if (list == null || !filled && (list.size() != entityListSize
+                || entityWorld != net.minecraft.client.Minecraft.getMinecraft().theWorld)) {
             entityList = null;
             return;
         }

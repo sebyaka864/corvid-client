@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.117
+
+- Fix: after a world change or a new render distance, the entity list from 0.11.116 could be made from the old sections before the next search, and an error there turned the fast section search off until restart (less FPS). It now waits for the next search.
+
 ## 0.11.116
 
 - More FPS: OptiFine's entity loop gets only the sections that hold entities, worked out again each tick, instead of every section of each chunk with entities (16 to a column, nearly all empty), which it went through on every frame. An entity that walks into a chunk or section shows by the next tick even with the camera still.
