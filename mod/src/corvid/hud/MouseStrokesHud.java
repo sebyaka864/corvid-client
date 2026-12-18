@@ -8,7 +8,7 @@ import net.minecraft.client.Minecraft;
 public final class MouseStrokesHud extends HudModule {
     private static final int SIZE = 40, TRAIL = 12;
     private final Setting sensitivity = add(Setting.number("sens", "Sensitivity", 1, 0.2, 4, 0.1));
-    private final Setting dot = add(Setting.colorArgb("dot", "Dot colour", 0xFFFFFFFF));
+    private final Setting dot = add(Setting.colorArgb("dot", "Dot color", 0xFFFFFFFF));
     private final float[] trailX = new float[TRAIL], trailY = new float[TRAIL];
     private float x, y, lastYaw, lastPitch;
     private int at;

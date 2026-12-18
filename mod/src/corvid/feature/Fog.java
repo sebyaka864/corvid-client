@@ -18,14 +18,14 @@ public final class Fog extends Module {
     private final Setting distance = add(Setting.number("distance", "Fog starts at (% of render distance)", 100, 75, 200, 5)
             .showIf(() -> !this.none.on() && !this.overrideDensity.on()));
     private final Setting overrideValues = add(Setting.bool("values", "Override vanilla fog values (no night vision tint)", false));
-    private final Setting tint = add(Setting.bool("tint", "Custom fog colour", false));
-    private final Setting color = add(Setting.color("color", "Fog colour", 6).opaque().showIf(() -> this.tint.on()));
+    private final Setting tint = add(Setting.bool("tint", "Custom fog color", false));
+    private final Setting color = add(Setting.color("color", "Fog color", 6).opaque().showIf(() -> this.tint.on()));
     /** The fog colour's brightness without night vision over the world's own fog brightness, from the last frame without it. */
     private float brightness = 1;
     private final Setting fromOptiFine = add(Setting.bool("ofmoved", "OptiFine's fog setting taken over", false).showIf(() -> false));
 
     public Fog() {
-        super("fog", "Fog Customizer", "Fog thickness, distance and colour, or no fog at all", false);
+        super("fog", "Fog Customizer", "Fog thickness, distance and color, or no fog at all", false);
         category = "Visual";
     }
 

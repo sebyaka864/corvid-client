@@ -205,11 +205,11 @@ public class OptionsScreen extends GuiScreen {
     private static List<Row> profileLook() {
         List<Row> list = new ArrayList<Row>();
         add(list, heading("Text (every HUD module)"), setting("Text Shadow", "hud", "textshadow"),
-                setting("Text Colour", "hud", "textcolor"));
+                setting("Text Color", "hud", "textcolor"));
         add(list, heading("Background (every HUD module)"), setting("Background", "hud", "background"),
-                setting("Background Colour", "hud", "bgcolor"), setting("Rounded Corners", "hud", "rounded"),
+                setting("Background Color", "hud", "bgcolor"), setting("Rounded Corners", "hud", "rounded"),
                 setting("Border", "hud", "border"),
-                setting("Border Colour", "hud", "bordercolor"), setting("Border Width", "hud", "borderwidth"));
+                setting("Border Color", "hud", "bordercolor"), setting("Border Width", "hud", "borderwidth"));
         return list;
     }
 
@@ -598,7 +598,7 @@ public class OptionsScreen extends GuiScreen {
             return;
         }
         if (h == Header.MODS) {
-            Header.switchTo(new MenuScreen(parent));
+            Header.switchTo(() -> new MenuScreen(parent));
             return;
         }
         if (h == Header.SETTINGS || h == Header.PROFILES) {

@@ -9,7 +9,7 @@ import corvid.TextHud;
 
 public final class CpsHud extends TextHud {
     private final Setting mode = add(Setting.choice("mode", "CPS type", 2, "LMB", "RMB", "LMB/RMB"));
-    private final Setting separatorColor = add(Setting.color("separatorcolor", "Separator colour", 9).showIf(() -> mode.index() == 2));
+    private final Setting separatorColor = add(Setting.color("separatorcolor", "Separator color", 9).showIf(() -> mode.index() == 2));
 
     public CpsHud() {
         super("cps", "CPS", "Clicks per second", true, 0.0f, 0.055f);

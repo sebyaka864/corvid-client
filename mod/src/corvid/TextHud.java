@@ -9,7 +9,7 @@ import java.util.List;
  */
 public abstract class TextHud extends HudModule {
     protected final Setting brackets = add(Setting.bool("brackets", "Brackets [ ]", false));
-    private final Setting bracketColor = add(Setting.color("bracketcolor", "Bracket colour", 9).showIf(() -> brackets.on()));
+    private final Setting bracketColor = add(Setting.color("bracketcolor", "Bracket color", 9).showIf(() -> brackets.on()));
     private final Setting textSize = add(Setting.number("textsize", "Text size", 1, 0.2, 1.5, 0.05));
 
     protected TextHud(String id, String name, String description, boolean on, float x, float y) {

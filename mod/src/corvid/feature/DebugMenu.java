@@ -18,14 +18,14 @@ public final class DebugMenu extends Module {
     private final Setting adjust = add(Setting.number("adjust", "Scale adjustment", 0, -0.5, 0.5, 0.01));
     private final Setting overMods = add(Setting.bool("overmods", "Render over mods", false));
     private final Setting mode = add(Setting.choice("mode", "Keybind mode", 0, "Toggle", "Hold"));
-    private final Setting background = add(Setting.colorArgb("bgcolor", "Background colour", 0x90505050));
-    private final Setting text = add(Setting.colorArgb("textcolor", "Text colour", 0xFFE0E0E0));
+    private final Setting background = add(Setting.colorArgb("bgcolor", "Background color", 0x90505050));
+    private final Setting text = add(Setting.colorArgb("textcolor", "Text color", 0xFFE0E0E0));
     private final Setting shadow = add(Setting.bool("shadow", "Text shadow", false));
     private List<String> left, right;
     private boolean shown;
 
     public DebugMenu() {
-        super("debugmenu", "F3 Menu", "The F3 debug screen: its size, colours, key and place over the mods", false);
+        super("debugmenu", "F3 Menu", "The F3 debug screen: its size, colors, key and place over the mods", false);
     }
 
     /** The Show debug menu key (Controls, Corvid): with F3 and Toggle, vanilla's own handling is left as it is. */

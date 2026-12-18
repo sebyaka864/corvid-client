@@ -205,9 +205,13 @@ public final class ExtraEvents {
                 event.buttonList.add(new GuiButton(FRIENDS_BUTTON, 6, 6, 70, 20, friendsLabel()));
             }
         } else if (event.gui instanceof GuiMainMenu || event.gui instanceof GuiIngameMenu) {
-            event.buttonList.add(new GuiButton(CORVID_BUTTON, 6, 6, 70, 20, "Corvid"));
+            // Corvid's pause menu has Mods and Corvid Options, so the corner button is only for Minecraft's own layout.
+            boolean corner = !(event.gui instanceof GuiIngameMenu && corvid.theme.TitleScreen.on());
+            if (corner) {
+                event.buttonList.add(new GuiButton(CORVID_BUTTON, 6, 6, 70, 20, "Corvid"));
+            }
             if (Modules.friendInvites.enabled()) {
-                event.buttonList.add(new GuiButton(FRIENDS_BUTTON, 6, 30, 70, 20, friendsLabel()));
+                event.buttonList.add(new GuiButton(FRIENDS_BUTTON, 6, corner ? 30 : 6, 70, 20, friendsLabel()));
             }
         }
         corvid.theme.Menus.labels(event.buttonList);

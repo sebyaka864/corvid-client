@@ -27,16 +27,16 @@ public final class Hitboxes extends Module {
     private static final String[][] KINDS = {{"itemframes", "Item frames"}, {"xporbs", "XP orbs"}, {"fireworks", "Fireworks"},
         {"items", "Item drops"}, {"witherskulls", "Wither skulls"}, {"snowballs", "Snowballs"}, {"fireballs", "Fireballs"},
         {"passive", "Passive"}, {"players", "Players"}, {"arrows", "Arrows"}, {"projectiles", "Projectiles"}};
-    private final Setting mainColor = add(Setting.color("maincolor", "Main hitbox colour", 0));
+    private final Setting mainColor = add(Setting.color("maincolor", "Main hitbox color", 0));
     private final Setting mainSize = add(Setting.number("mainsize", "Main hitbox size", 2, 1, 10, 1));
     private final Setting[] on = new Setting[KINDS.length], color = new Setting[KINDS.length], size = new Setting[KINDS.length];
 
     public Hitboxes() {
-        super("hitboxes", "Hitbox", "F3 + B hitboxes: colour and size for each kind of entity", false);
+        super("hitboxes", "Hitbox", "F3 + B hitboxes: color and size for each kind of entity", false);
         for (int i = 0; i < KINDS.length; i++) {
             final int k = i;
             on[i] = add(Setting.bool(KINDS[i][0], KINDS[i][1] + " hitbox", true));
-            color[i] = add(Setting.color(KINDS[i][0] + "color", KINDS[i][1] + " hitbox colour", 0).showIf(() -> on[k].on()));
+            color[i] = add(Setting.color(KINDS[i][0] + "color", KINDS[i][1] + " hitbox color", 0).showIf(() -> on[k].on()));
             size[i] = add(Setting.number(KINDS[i][0] + "size", KINDS[i][1] + " hitbox size", 2, 1, 10, 1).showIf(() -> on[k].on()));
         }
     }

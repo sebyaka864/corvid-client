@@ -102,7 +102,7 @@ public final class Tint {
                 e.applied = e.pendingFor;
             } catch (Exception | LinkageError ex) {
                 e.failed = true;
-                System.out.println("[corvid] " + source + " keeps its colour: " + ex);
+                System.out.println("[corvid] " + source + " keeps its color: " + ex);
             }
             e.pending = null;
             if (e.applied == want) {
@@ -185,7 +185,7 @@ public final class Tint {
                     org.lwjgl.opengl.Display.setIcon(icons);
                 }
             } catch (Exception | LinkageError e) {
-                System.out.println("[corvid] window icon keeps its colour: " + e);
+                System.out.println("[corvid] window icon keeps its color: " + e);
             }
             iconsFor = iconJobFor;
             iconJob = null;

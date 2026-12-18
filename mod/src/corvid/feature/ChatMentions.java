@@ -20,7 +20,7 @@ public final class ChatMentions extends Module {
     private final Setting underline = add(Setting.bool("underline", "Username underline effect", false));
     private final Setting italic = add(Setting.bool("italic", "Username italic effect", false));
     private final Setting sound = add(Setting.bool("sound", "Notification sound", true));
-    private final Setting color = add(Setting.chatColor("color", "Username colour", 3));
+    private final Setting color = add(Setting.chatColor("color", "Username color", 3));
 
     public ChatMentions() {
         super("mentions", "Highlight Username In Chat", "Your name stands out in chat, and a message that names you pings", false);

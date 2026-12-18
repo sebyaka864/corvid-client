@@ -18,7 +18,7 @@ import net.minecraft.client.renderer.GlStateManager;
  * corvid.core.ScreenTransformer): its line backgrounds, text and scroll bar are collected, then drawn panel first.
  */
 public final class RoundedChat extends Module {
-    private final Setting background = add(Setting.colorArgb("bgcolor", "Background colour", 0x80000000));
+    private final Setting background = add(Setting.colorArgb("bgcolor", "Background color", 0x80000000));
     private final Setting glass = addGlass();
     private final Setting rounded = add(Setting.bool("rounded", "Rounded corners", true));
     private final Setting padding = add(Setting.number("padding", "Padding", 2, 0, 6, 1));
@@ -35,7 +35,7 @@ public final class RoundedChat extends Module {
     public static int drawn;
 
     public RoundedChat() {
-        super("roundedchat", "Rounded Chat", "Chat on one rounded panel; colour, corners, padding, outline", true);
+        super("roundedchat", "Rounded Chat", "Chat on one rounded panel; color, corners, padding, outline", true);
         category = "Chat";
     }
 

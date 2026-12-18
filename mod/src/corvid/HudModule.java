@@ -28,14 +28,14 @@ public abstract class HudModule extends Module {
     }
 
     void addStyle() {
-        textColor = add(Setting.color("textcolor", "Text colour", 0));
+        textColor = add(Setting.color("textcolor", "Text color", 0));
         textShadow = add(Setting.bool("textshadow", "Text shadow", true));
         rounded = add(Setting.bool("rounded", "Rounded corners", true));
         background = add(Setting.bool("background", "Background", true));
-        backgroundColor = add(Setting.colorArgb("bgcolor", "Background colour", 0x66000000).showIf(() -> background.on()));
+        backgroundColor = add(Setting.colorArgb("bgcolor", "Background color", 0x66000000).showIf(() -> background.on()));
         addGlass().showIf(() -> background.on());
         border = add(Setting.bool("border", "Border", false));
-        borderColor = add(Setting.colorArgb("bordercolor", "Border colour", 0xFFE8303A).showIf(() -> border.on()));
+        borderColor = add(Setting.colorArgb("bordercolor", "Border color", 0xFFE8303A).showIf(() -> border.on()));
         borderWidth = add(Setting.number("borderwidth", "Border width", 1, 1, 10, 1).showIf(() -> border.on()));
         String[] layout = layout();
         if (layout != null) {

@@ -11,7 +11,7 @@ import net.minecraft.client.network.OldServerPinger;
 
 public final class PingHud extends TextHud {
     private final Setting prefix = add(Setting.bool("prefix", "Prefix (Ping: )", false));
-    private final Setting colonColor = add(Setting.color("coloncolor", "Colon colour", 0).showIf(() -> prefix.on()));
+    private final Setting colonColor = add(Setting.color("coloncolor", "Colon color", 0).showIf(() -> prefix.on()));
     private final Setting serverPing = add(Setting.bool("serverping", "Use server ping instead of calculating", true));
     private final OldServerPinger pinger = new OldServerPinger();
     private volatile long measured = -1;

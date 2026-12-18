@@ -13,9 +13,9 @@ import net.minecraft.util.MathHelper;
 
 /** Lines on the edges of the chunk you stand in, and the corners of the chunks around it. */
 public final class ChunkBorders extends Module {
-    private final Setting color = add(Setting.colorArgb("color", "Corner colour", 0xFFFF2640));
+    private final Setting color = add(Setting.colorArgb("color", "Corner color", 0xFFFF2640));
     private final Setting grid = add(Setting.bool("grid", "Grid on the chunk's sides", true));
-    private final Setting gridColor = add(Setting.colorArgb("gridcolor", "Grid colour", 0x66FFFF55).showIf(() -> grid.on()));
+    private final Setting gridColor = add(Setting.colorArgb("gridcolor", "Grid color", 0x66FFFF55).showIf(() -> grid.on()));
     private final Setting around = add(Setting.bool("around", "Corners of the chunks around", true));
     /** Lines drawn in the last frame, for the self-test. */
     public static int lines;

@@ -21,10 +21,13 @@ final class Header {
     private Header() {
     }
 
-    /** A tab opens another screen: the window stays as it is, as between Settings and Profiles, instead of opening again. */
-    static void switchTo(net.minecraft.client.gui.GuiScreen screen) {
+    /**
+     * A tab opens another screen: the window stays as it is, as between Settings and Profiles, instead of opening again.
+     * The screen is made after the switch is marked, since it reads opened() when it is made.
+     */
+    static void switchTo(java.util.function.Supplier<net.minecraft.client.gui.GuiScreen> screen) {
         switched = System.currentTimeMillis();
-        Minecraft.getMinecraft().displayGuiScreen(screen);
+        Minecraft.getMinecraft().displayGuiScreen(screen.get());
     }
 
     /** When a menu screen counts as opened: long ago if a tab just switched to it, so it shows already open. */

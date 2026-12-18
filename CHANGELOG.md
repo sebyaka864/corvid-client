@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.11.129
+
+- Menu window: Mods, Settings, Profiles and Theme switch without the window opening again (no jump), as Settings and
+  Profiles already did: the new screen was made before the switch was marked.
+- Pause menu: no Corvid button in the top left corner (Mods and Corvid Options are in the menu); Friends takes its place.
+- Color picker: Hex right under Effect; Speed under Hex, only for an effect that moves, from 0.1 to 1 in steps of 0.1;
+  the picker is shorter without it.
+- Every "colour" in the menus is now "color" (Hit color, Glint Color, Outline color...); saved settings keep their ids.
+
 ## 0.11.128
 
 - Item Physics: only a falling item spins (Rotate speed, 0 to 5 in steps of 0.1); lying on the ground or floating it stays still.

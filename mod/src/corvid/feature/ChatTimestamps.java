@@ -14,7 +14,7 @@ public final class ChatTimestamps extends Module {
     static final String CODES = "fc6ea b95d70".replace(" ", "");
     private final Setting twentyFour = add(Setting.bool("twentyfour", "24 hour", true));
     private final Setting bold = add(Setting.bool("bold", "Bold", false));
-    private final Setting color = add(Setting.chatColor("color", "Time colour", 9));
+    private final Setting color = add(Setting.chatColor("color", "Time color", 9));
     private final Setting seconds = add(Setting.bool("seconds", "Seconds", false));
 
     public ChatTimestamps() {

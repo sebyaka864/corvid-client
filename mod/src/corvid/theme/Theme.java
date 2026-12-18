@@ -38,7 +38,7 @@ public final class Theme extends Module {
             System.out.println("[corvid] theme-choice: " + e);
         }
     }
-    public final Setting accentColor = add(Setting.colorArgb("accent", "Accent colour", Render.hsb(355, 0.85f, 1)));
+    public final Setting accentColor = add(Setting.colorArgb("accent", "Accent color", Render.hsb(355, 0.85f, 1)));
     public final Setting background = add(Setting.number("background", "Background brightness", 4, 0, 40, 1));
     public final Setting gradient = add(Setting.bool("gradient", "Gradient", true));
     public final Setting gradientStrength = add(Setting.number("gradientstrength", "Gradient strength", 40, 0, 100, 5));
@@ -69,7 +69,7 @@ public final class Theme extends Module {
             .showIf(() -> menuAnimations.on()));
 
     public Theme() {
-        super("theme", "Theme", "Black buttons with a glowing red outline and a gradient; every colour is yours to pick", true);
+        super("theme", "Theme", "Black buttons with a glowing red outline and a gradient; every color is yours to pick", true);
     }
 
     /** Before 0.10.32 the accent was a hue and a saturation. */

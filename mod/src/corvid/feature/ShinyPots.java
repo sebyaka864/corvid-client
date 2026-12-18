@@ -20,7 +20,7 @@ import net.minecraft.util.ResourceLocation;
  */
 public final class ShinyPots extends Module {
     private static final ResourceLocation GLINT = new ResourceLocation("textures/misc/enchanted_item_glint.png");
-    private final Setting color = add(Setting.colorArgb("color", "Glow colour", 0xFF8040CC));
+    private final Setting color = add(Setting.colorArgb("color", "Glow color", 0xFF8040CC));
     private final Setting all = add(Setting.bool("all", "Every enchanted item too", false));
     /** Slots drawn with the glow, for the self-test. */
     public static int drawn;

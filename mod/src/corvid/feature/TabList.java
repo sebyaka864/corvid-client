@@ -43,7 +43,7 @@ public final class TabList extends Module {
     private final Setting headerShadow = add(Setting.bool("headershadow", "Header and footer text shadow", true));
     private final Setting numbers = add(Setting.bool("numbers", "Show ping numbers", false));
     private final Setting hidePing = add(Setting.bool("hideping", "Hide ping", false));
-    private final Setting dynamic = add(Setting.bool("dynamicping", "Dynamic ping colour", true).showIf(() -> numbers.on()));
+    private final Setting dynamic = add(Setting.bool("dynamicping", "Dynamic ping color", true).showIf(() -> numbers.on()));
     private final Setting nameShadow = add(Setting.bool("nameshadow", "Name text shadow", true));
     private final Setting pingShadow = add(Setting.bool("pingshadow", "Ping text shadow", true).showIf(() -> numbers.on()));
     private final Setting corvidFont = add(Setting.bool("corvidfont", "Corvid font", false));
@@ -52,11 +52,11 @@ public final class TabList extends Module {
     private final Setting borderWidth = add(Setting.number("borderwidth", "Border width", 0, 0, 10, 1));
     private final Setting scale = add(Setting.choice("scale", "Scale", 0, "Auto", "Small", "Normal", "Large", "Extra Large"));
     private final Setting rounded = add(Setting.bool("rounded", "Rounded corners", false));
-    private final Setting background = add(Setting.colorArgb("bgcolor", "Background colour", 0x80000000));
-    private final Setting borderColor = add(Setting.colorArgb("bordercolor", "Border colour", 0xFFE8303A).showIf(() -> borderWidth.get() > 0));
-    private final Setting rowColor = add(Setting.colorArgb("rowcolor", "Rows colour", 0x20FFFFFF));
+    private final Setting background = add(Setting.colorArgb("bgcolor", "Background color", 0x80000000));
+    private final Setting borderColor = add(Setting.colorArgb("bordercolor", "Border color", 0xFFE8303A).showIf(() -> borderWidth.get() > 0));
+    private final Setting rowColor = add(Setting.colorArgb("rowcolor", "Rows color", 0x20FFFFFF));
     private final Setting highlight = add(Setting.bool("highlight", "Highlight own name", false));
-    private final Setting highlightColor = add(Setting.color("highlightcolor", "Own name colour", 3).showIf(() -> highlight.on()));
+    private final Setting highlightColor = add(Setting.color("highlightcolor", "Own name color", 3).showIf(() -> highlight.on()));
     private boolean pushed;
     private static Field headerField, footerField, orderField;
     private static Method scores, ping;

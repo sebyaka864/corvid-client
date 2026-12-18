@@ -92,6 +92,18 @@ final class SelfTest {
 
     private int pauseTitlesBefore;
     private Module starred;
+    private final boolean[] switchedOpen = new boolean[2];
+
+    /** Whether a Corvid menu screen counts as opened long ago: it came from a tab and skips the opening animation. */
+    private static boolean alreadyOpen(Object screen) {
+        try {
+            java.lang.reflect.Field f = screen.getClass().getDeclaredField("opened");
+            f.setAccessible(true);
+            return System.currentTimeMillis() - f.getLong(screen) > 2000;
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return false;
+        }
+    }
     private boolean menuFromPause;
 
     /** Calls a screen's mouseClicked (3 arguments) or keyTyped (2), declared in `in`, under either name. */
@@ -1533,6 +1545,23 @@ final class SelfTest {
                         + (menuFromPause ? "opened" : "did not open") + "; after Esc: "
                         + (mc.currentScreen == null ? "the game" : mc.currentScreen.getClass().getSimpleName()));
                 break;
+            case 431:
+                mc.displayGuiScreen(new MenuScreen(null));
+                break;
+            case 434:
+                clickTab(84 + 40);
+                break;
+            case 436:
+                switchedOpen[0] = alreadyOpen(mc.currentScreen);
+                clickTab(40);
+                break;
+            case 438:
+                switchedOpen[1] = alreadyOpen(mc.currentScreen);
+                result("tab-switch", switchedOpen[0] && switchedOpen[1], "Mods to Settings "
+                        + (switchedOpen[0] ? "kept the window" : "opened it again") + ", Settings to Mods "
+                        + (switchedOpen[1] ? "kept the window" : "opened it again"));
+                mc.displayGuiScreen(null);
+                break;
             case 440:
                 pauseTitlesBefore = corvid.theme.TitleScreen.pauseTitles;
                 mc.displayGuiScreen(new net.minecraft.client.gui.GuiIngameMenu());
@@ -1561,7 +1590,11 @@ final class SelfTest {
                 int titles = corvid.theme.TitleScreen.pauseTitles - pauseTitlesBefore;
                 screenshot("corvid-pause-menu.png");
                 int wantY = Math.max(mc.currentScreen.height / 4 + 8, mc.currentScreen.height / 2 - 40);
-                result("pause-menu", hidden && added == 3 && options.equals("MC Options") && titles > 0 && quit.equals("Save and Quit") && backY == wantY,
+                boolean corner = false;
+                for (net.minecraft.client.gui.GuiButton b : screenButtons(mc.currentScreen)) {
+                    corner |= "Corvid".equals(b.displayString);
+                }
+                result("pause-menu", !corner && hidden && added == 3 && options.equals("MC Options") && titles > 0 && quit.equals("Save and Quit") && backY == wantY,
                         "Achievements, Statistics, Mod Options " + (hidden ? "hidden" : "shown") + ", Mods / Server List / Corvid Options "
                         + added + " of 3, \"" + options + "\", Corvid title drawn "
                         + titles + " times, quit button \"" + quit + "\", Back to Game at y " + backY + " of " + mc.currentScreen.height

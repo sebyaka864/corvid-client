@@ -14,7 +14,7 @@ public final class KeystrokesHud extends HudModule {
     private final Setting mouse = add(Setting.bool("mouse", "Mouse buttons", true));
     private final Setting space = add(Setting.bool("space", "Space bar", true));
     private final Setting cps = add(Setting.bool("cps", "CPS on mouse buttons", true));
-    private final Setting pressed = add(Setting.color("pressed", "Pressed colour", 0));
+    private final Setting pressed = add(Setting.color("pressed", "Pressed color", 0));
     /** How far each key's highlight has faded in: W A S D LMB RMB Space. */
     private final float[] fade = new float[7];
     private long lastFrame;

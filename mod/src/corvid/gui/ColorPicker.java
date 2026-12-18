@@ -14,7 +14,9 @@ import net.minecraft.client.gui.GuiTextField;
  * in the bars, a column of ready colours, the effect (static, breathing, rainbow, chroma) and the hex value.
  */
 final class ColorPicker {
-    static final int W = 186, H = 166;
+    /** H is the tallest it gets, with the speed row: where it is placed leaves that much room. */
+    static final int W = 186, H = 150;
+    private static final int HEX = 116, SPEED = 133;
     private static final int[] PRESETS = {0xFFFF0000, 0xFF00FF00, 0xFF0000FF, 0xFFFFFF00, 0xFFFF7700, 0xFFAA00FF, 0xFFD0D0D0,
         0xFFFFFFFF, 0xFF000000};
 
@@ -40,7 +42,7 @@ final class ColorPicker {
         alpha = setting.opaque ? 1 : (c >>> 24) / 255f;
         effect = setting.effect();
         speed = setting.speed();
-        hex = new GuiTextField(0, Minecraft.getMinecraft().fontRendererObj, x + 34, y + H - 18, 60, 12);
+        hex = new GuiTextField(0, Minecraft.getMinecraft().fontRendererObj, x + 34, y + HEX, 60, 12);
         hex.setEnableBackgroundDrawing(false);
         hex.setMaxStringLength(8);
         hex.setText(hexText());
@@ -68,15 +70,21 @@ final class ColorPicker {
         }
     }
 
+    /** The height now: the speed row only shows for an effect that moves. */
+    private int height() {
+        return effect != 0 ? H : 142;
+    }
+
     boolean contains(int mx, int my) {
-        return mx >= x && mx < x + W && my >= y && my < y + H + (effects ? 4 * 12 : 0);
+        return mx >= x && mx < x + W && my >= y && my < y + Math.max(height(), effects ? 98 + 14 + 4 * 12 : 0);
     }
 
     void draw(int mouseX, int mouseY) {
         int accent = Draw.accent();
-        Render.glow(x, y, x + W, y + H, 0xFF000000, 6, 0.5f);
-        Render.box(x, y, x + W, y + H, 0xF0141418, 0xF0141418, true);
-        Render.outline(x, y, x + W, y + H, Render.alpha(accent, 0.6f), true);
+        int h = height();
+        Render.glow(x, y, x + W, y + h, 0xFF000000, 6, 0.5f);
+        Render.box(x, y, x + W, y + h, 0xF0141418, 0xF0141418, true);
+        Render.outline(x, y, x + W, y + h, Render.alpha(accent, 0.6f), true);
         int sx = x + 6, sy = y + 6, sw = 96, sh = 86;
         int pure = 0xFF000000 | Color.HSBtoRGB(hue, 1, 1);
         Render.gradientH(sx, sy, sx + sw, sy + sh, 0xFFFFFFFF, pure);
@@ -117,18 +125,18 @@ final class ColorPicker {
         Draw.text(Setting.EFFECTS[effect], x + 44, ly + 3, Draw.TEXT);
         Draw.text("v", x + 104, ly + 3, Draw.WEAK);
         if (effect != 0) {
-            int sy2 = y + 120;
+            int sy2 = y + SPEED;
+            double shown = Math.max(0.1, Math.min(1, speed));
             Draw.text("Speed:", x + 6, sy2 + 1, Draw.TEXT);
-            int bx = x + 42, bw = 70;
+            int bx = x + 40, bw = 56, k = bx + (int) Math.round(bw * (shown - 0.1) / 0.9);
             Render.box(bx, sy2 + 3, bx + bw, sy2 + 6, 0xFF3A3A40, 0xFF3A3A40, true);
-            Render.box(bx, sy2 + 3, bx + (int) Math.round(bw * speed), sy2 + 6, accent, accent, true);
-            int k = bx + (int) Math.round(bw * speed);
+            Render.box(bx, sy2 + 3, k, sy2 + 6, accent, accent, true);
             Render.roundRect(k - 3, sy2, k + 3, sy2 + 9, 3, 0xFFFFFFFF);
-            Draw.text(String.format("%.2f", speed), x + 124, sy2 + 1, Draw.WEAK);
+            Draw.text(String.format("%.1f", shown), x + 101, sy2 + 1, Draw.WEAK);
         }
-        Draw.text("Hex:", x + 6, y + H - 18, Draw.TEXT);
-        Render.box(x + 30, y + H - 21, x + 112, y + H - 7, 0xFF202026, 0xFF202026, true);
-        Render.outline(x + 30, y + H - 21, x + 112, y + H - 7, hex.isFocused() ? accent : 0x40FFFFFF, true);
+        Draw.text("Hex:", x + 6, y + HEX, Draw.TEXT);
+        Render.box(x + 30, y + HEX - 3, x + 112, y + HEX + 11, 0xFF202026, 0xFF202026, true);
+        Render.outline(x + 30, y + HEX - 3, x + 112, y + HEX + 11, hex.isFocused() ? accent : 0x40FFFFFF, true);
         hex.drawTextBox();
         int c = argb();
         Draw.text("R: " + (c >> 16 & 0xFF), x + 124, ly + 2, Draw.TEXT);
@@ -175,7 +183,7 @@ final class ColorPicker {
                 return true;
             }
         }
-        if (effect != 0 && my >= y + 117 && my < y + 132 && mx >= x + 38 && mx < x + 116) {
+        if (effect != 0 && my >= y + SPEED - 3 && my < y + SPEED + 12 && mx >= x + 36 && mx < x + 100) {
             dragging = 3;
             drag(mx, my);
             return true;
@@ -203,7 +211,7 @@ final class ColorPicker {
             saturation = fx;
             brightness = 1 - fy;
         } else if (dragging == 3) {
-            speed = Math.round(clamp((mx - x - 42) / 70f) * 20) / 20.0;
+            speed = 0.1 + Math.round(clamp((mx - x - 40) / 56f) * 9) / 10.0;
             apply();
             return;
         } else if (dragging == 1) {

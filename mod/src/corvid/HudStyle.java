@@ -6,17 +6,17 @@ package corvid;
  */
 public final class HudStyle extends Module {
     public final Setting hideInF3 = add(Setting.bool("hideInF3", "Hide with F3 open", true));
-    public final Setting textColor = add(Setting.color("textcolor", "Text colour", 0));
+    public final Setting textColor = add(Setting.color("textcolor", "Text color", 0));
     public final Setting textShadow = add(Setting.bool("textshadow", "Text shadow", true));
     public final Setting rounded = add(Setting.bool("rounded", "Rounded corners", true));
     public final Setting background = add(Setting.bool("background", "Background", true));
-    public final Setting backgroundColor = add(Setting.colorArgb("bgcolor", "Background colour", 0x66000000));
+    public final Setting backgroundColor = add(Setting.colorArgb("bgcolor", "Background color", 0x66000000));
     public final Setting border = add(Setting.bool("border", "Border", false));
-    public final Setting borderColor = add(Setting.colorArgb("bordercolor", "Border colour", 0xFFE8303A));
+    public final Setting borderColor = add(Setting.colorArgb("bordercolor", "Border color", 0xFFE8303A));
     public final Setting borderWidth = add(Setting.number("borderwidth", "Border width", 1, 1, 10, 1));
 
     HudStyle() {
-        super("hud", "HUD", "Shows the HUD modules; each has its own colours and background", true);
+        super("hud", "HUD", "Shows the HUD modules; each has its own colors and background", true);
     }
 
     @Override

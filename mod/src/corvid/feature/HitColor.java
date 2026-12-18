@@ -6,10 +6,10 @@ import corvid.Setting;
 
 /** The colour an entity flashes when it is hit (vanilla red at 30%). */
 public final class HitColor extends Module {
-    private final Setting color = add(Setting.colorArgb("color", "Hit colour", 0x4DFF0000));
+    private final Setting color = add(Setting.colorArgb("color", "Hit color", 0x4DFF0000));
 
     public HitColor() {
-        super("hitcolor", "Hit Color", "The colour an entity flashes when it is hit", false);
+        super("hitcolor", "Hit Color", "The color an entity flashes when it is hit", false);
     }
 
     /** RendererLivingEntity.setBrightness: channel 0 red, 1 green, 2 blue, 3 alpha of the hurt colour. */

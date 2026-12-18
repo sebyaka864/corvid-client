@@ -329,11 +329,11 @@ public class MenuScreen extends GuiScreen {
         if (h == Header.CLOSE) {
             window.close();
         } else if (h == Header.SETTINGS || h == Header.PROFILES) {
-            Header.switchTo(new OptionsScreen(parent, h == Header.PROFILES));
+            Header.switchTo(() -> new OptionsScreen(parent, h == Header.PROFILES));
         } else if (Header.sideAt(height, 0, mouseX, mouseY)) {
             mc.displayGuiScreen(new HudEditorScreen(this));
         } else if (Header.sideAt(height, 1, mouseX, mouseY)) {
-            mc.displayGuiScreen(OptionsScreen.theme(parent));
+            Header.switchTo(() -> OptionsScreen.theme(parent));
         } else if (tabAt(mouseX, mouseY) >= 0) {
             tab = TABS[tabAt(mouseX, mouseY)];
             tabChanged = System.currentTimeMillis();

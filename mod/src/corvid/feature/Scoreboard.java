@@ -22,10 +22,10 @@ public final class Scoreboard extends Module {
     private final Setting scale = add(Setting.number("scale", "Size (%)", 100, 50, 150, 5));
     private final Setting background = add(Setting.number("background", "Background (%)", 160, 0, 300, 10));
     private final Setting shadow = add(Setting.bool("shadow", "Text shadow", true));
-    private final Setting textColor = add(Setting.colorArgb("textcolor", "Text colour", 0xFFFFFFFF));
-    private final Setting titleColor = add(Setting.colorArgb("titlecolor", "Title colour", 0xFFFFFFFF));
-    private final Setting numberColor = add(Setting.colorArgb("numbercolor", "Number colour", 0xFFFF5555));
-    private final Setting backgroundColor = add(Setting.colorArgb("backgroundcolor", "Background colour", 0xFF000000));
+    private final Setting textColor = add(Setting.colorArgb("textcolor", "Text color", 0xFFFFFFFF));
+    private final Setting titleColor = add(Setting.colorArgb("titlecolor", "Title color", 0xFFFFFFFF));
+    private final Setting numberColor = add(Setting.colorArgb("numbercolor", "Number color", 0xFFFF5555));
+    private final Setting backgroundColor = add(Setting.colorArgb("backgroundcolor", "Background color", 0xFF000000));
     /** Self-test: the colour the last line was drawn in. */
     public static int lastColor;
     private static boolean scaled;

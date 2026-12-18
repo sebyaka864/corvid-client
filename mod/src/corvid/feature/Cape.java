@@ -21,7 +21,7 @@ import net.minecraft.util.ResourceLocation;
 public final class Cape extends Module {
     public static final String[] CHOICES = {"corvid", "yours", "optifine", "minecraft"};
     private final Setting own = add(Setting.choice("style", "Cape", 0, "Corvid", "Yours (from the launcher)", "OptiFine", "Minecraft"));
-    private final Setting color = add(Setting.colorArgb("color", "Corvid cape colour", 0xFFE0303C).showIf(() -> own.index() == 0));
+    private final Setting color = add(Setting.colorArgb("color", "Corvid cape color", 0xFFE0303C).showIf(() -> own.index() == 0));
     private int loadedColor;
     private volatile BufferedImage downloaded;
     private volatile boolean downloading;

@@ -22,24 +22,24 @@ public final class Crosshair extends Module {
     private final Setting gap = add(Setting.number("gap", "Gap", 0, 0, 40, 1));
     private final Setting hitSpread = add(Setting.bool("hitspread", "Spread on hit", true));
     private final Setting thickness = add(Setting.number("thickness", "Thickness", 2, 1, 10, 1));
-    private final Setting color = add(Setting.color("color", "Colour", 0));
+    private final Setting color = add(Setting.color("color", "Color", 0));
     private final Setting outline = add(Setting.bool("outline", "Outline", true));
-    private final Setting outlineColor = add(Setting.color("outlinecolor", "Outline colour", 10).showIf(() -> outline.on()));
+    private final Setting outlineColor = add(Setting.color("outlinecolor", "Outline color", 10).showIf(() -> outline.on()));
     private final Setting outlineSize = add(Setting.number("outlinesize", "Outline size", 1, 1, 10, 1).showIf(() -> outline.on()));
     private final Setting dot = add(Setting.bool("dot", "Dot", false));
-    private final Setting dotColor = add(Setting.color("dotcolor", "Dot colour", 0).showIf(() -> dot.on() || type.index() == 5 || type.index() == 6));
+    private final Setting dotColor = add(Setting.color("dotcolor", "Dot color", 0).showIf(() -> dot.on() || type.index() == 5 || type.index() == 6));
     private final Setting dotSize = add(Setting.number("dotsize", "Dot size", 1, 1, 10, 1).showIf(() -> dot.on() || type.index() == 5 || type.index() == 6));
     private final Setting dotType = add(Setting.choice("dottype", "Dot type", 0, "Circle", "Square").showIf(() -> dot.on() || type.index() == 5 || type.index() == 6));
     private final Setting scale = add(Setting.number("scale", "Size multiplier", 1, 1, 4, 0.1));
-    private final Setting players = add(Setting.bool("players", "Player colour", false));
-    private final Setting playerColor = add(Setting.color("playercolor", "Player colour", 5).showIf(() -> players.on()));
-    private final Setting hostile = add(Setting.bool("hostile", "Hostile colour", false));
-    private final Setting hostileColor = add(Setting.color("hostilecolor", "Hostile colour", 2).showIf(() -> hostile.on()));
-    private final Setting passive = add(Setting.bool("passive", "Passive colour", false));
-    private final Setting passiveColor = add(Setting.color("passivecolor", "Passive colour", 4).showIf(() -> passive.on()));
-    private final Setting healthShift = add(Setting.bool("healthshift", "Health colour shift", false));
-    private final Setting healthColor = add(Setting.color("healthcolor", "Health colour shift colour", 1).showIf(() -> healthShift.on()));
-    private final Setting threshold = add(Setting.number("threshold", "Health colour shift threshold (hearts)", 4.5, 0.5, 10, 0.5)
+    private final Setting players = add(Setting.bool("players", "Player color", false));
+    private final Setting playerColor = add(Setting.color("playercolor", "Player color", 5).showIf(() -> players.on()));
+    private final Setting hostile = add(Setting.bool("hostile", "Hostile color", false));
+    private final Setting hostileColor = add(Setting.color("hostilecolor", "Hostile color", 2).showIf(() -> hostile.on()));
+    private final Setting passive = add(Setting.bool("passive", "Passive color", false));
+    private final Setting passiveColor = add(Setting.color("passivecolor", "Passive color", 4).showIf(() -> passive.on()));
+    private final Setting healthShift = add(Setting.bool("healthshift", "Health color shift", false));
+    private final Setting healthColor = add(Setting.color("healthcolor", "Health color shift color", 1).showIf(() -> healthShift.on()));
+    private final Setting threshold = add(Setting.number("threshold", "Health color shift threshold (hearts)", 4.5, 0.5, 10, 0.5)
             .showIf(() -> healthShift.on()));
     private final Setting inF3 = add(Setting.bool("inf3", "Visible in F3 menu", false));
     private final Setting inSpectator = add(Setting.bool("inspectator", "Visible in spectator mode", true));
@@ -47,7 +47,7 @@ public final class Crosshair extends Module {
     private final Setting inThirdPerson = add(Setting.bool("inthirdperson", "Visible in third person", false));
 
     public Crosshair() {
-        super("crosshair", "Custom Crosshair", "Your own crosshair shape and colour", false);
+        super("crosshair", "Custom Crosshair", "Your own crosshair shape and color", false);
     }
 
     /** Before 0.11 the arms had one length (1-12) and the thickness went to 4. */
