@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.120
+
+- Launcher, Home: the Servers column is wider in the smaller window, so server names fit instead of ending in "…"; the status reads "30428 · 12 ms" (players online, ping) so the ping is not cut off.
+
 ## 0.11.119
 
 - Launcher: opens smaller (940 x 590, and never more than 85% of the screen), so it fits small screens.

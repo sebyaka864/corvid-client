@@ -1096,7 +1096,7 @@ impl App {
 
     fn home_page(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, busy: bool, running: bool) {
         let width = ui.available_width();
-        let right = (width * 0.36).clamp(240.0, 320.0);
+        let right = (width * 0.4).clamp(280.0, 330.0);
         ui.horizontal_top(|ui| {
             ui.allocate_ui(egui::vec2(width - right - 16.0, ui.available_height()), |ui| {
                 ui.vertical(|ui| {
@@ -1302,14 +1302,14 @@ impl App {
                             return;
                         }
                         // The buttons on the right keep their room; the name and status shorten with "…" instead of running under them.
-                        let buttons = if editable { 300.0 } else { 80.0 };
+                        let buttons = if editable { 300.0 } else { 66.0 };
                         let text_width = (ui.available_width() - buttons).max(60.0);
                         ui.allocate_ui(egui::vec2(text_width, 40.0), |ui| ui.vertical(|ui| {
                             ui.set_max_width(text_width);
                             ui.add(egui::Label::new(egui::RichText::new(&server.name).strong().color(text_strong())).truncate());
                             let line = match pings.get(&server.address) {
                                 None => "…".to_string(),
-                                Some(Ok(p)) => format!("{} {} · {} ms", p.online, tr("players"), p.ping_ms),
+                                Some(Ok(p)) => format!("{} · {} ms", p.online, p.ping_ms),
                                 Some(Err(_)) => tr("offline").to_string(),
                             };
                             let color = match pings.get(&server.address) {

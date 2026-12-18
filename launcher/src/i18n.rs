@@ -70,7 +70,6 @@ const TABLE: &[(&str, [&str; 15])] = &[
     ("server_name", ["Name", "Nume", "Название", "Назва", "Nombre", "Nome", "Nom", "Name", "Nome", "Nazwa", "Název", "Naam", "Ad", "Név", "Namn"]),
     ("server_address", ["Address", "Adresă", "Адрес", "Адреса", "Dirección", "Endereço", "Adresse", "Adresse", "Indirizzo", "Adres", "Adresa", "Adres", "Adres", "Cím", "Adress"]),
     ("remove", ["Remove", "Șterge", "Удалить", "Видалити", "Quitar", "Remover", "Retirer", "Entfernen", "Rimuovi", "Usuń", "Odebrat", "Verwijderen", "Kaldır", "Eltávolítás", "Ta bort"]),
-    ("players", ["players", "jucători", "игроков", "гравців", "jugadores", "jogadores", "joueurs", "Spieler", "giocatori", "graczy", "hráčů", "spelers", "oyuncu", "játékos", "spelare"]),
     ("offline", ["Can't reach", "Nu răspunde", "Недоступен", "Недоступний", "Sin respuesta", "Sem resposta", "Injoignable", "Nicht erreichbar", "Non raggiungibile", "Brak odpowiedzi", "Nedostupný", "Onbereikbaar", "Ulaşılamıyor", "Nem elérhető", "Svarar inte"]),
     ("play", ["Play", "Joacă", "Играть", "Грати", "Jugar", "Jogar", "Jouer", "Spielen", "Gioca", "Graj", "Hrát", "Spelen", "Oyna", "Játék", "Spela"]),
     ("quick_play", ["Quick play", "Joc rapid", "Быстрая игра", "Швидка гра", "Juego rápido", "Jogo rápido", "Jeu rapide", "Schnellstart", "Gioco rapido", "Szybka gra", "Rychlá hra", "Snel spelen", "Hızlı oyna", "Gyors játék", "Snabbspel"]),
