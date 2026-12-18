@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.110
+
+- FPS, CPS, Ping, Armor and Toggle Sprint displays: their menus were missing Liquid Glass and Text shadow, so with a Liquid Glass theme their background was always glass and could not be made plain. Both options are back.
+
 ## 0.11.109
 
 - Background FPS is back (Utility, on by default): the frame rate drops to the "Unfocused FPS Limit" (15 by default) while the game window is in the background. Since 0.11.15 that option in Options did nothing. It no longer changes the game's own frame rate setting, so the low limit can never be saved to options.txt.

@@ -31,7 +31,7 @@ public final class ToggleSprint extends TextHud {
 
     @Override
     protected String[] layout() {
-        return new String[] {"sneak", "sprinttext", "flytext", "sneaktext", "flyspeed", "rounded", "background", "bgcolor", "textcolor",
+        return new String[] {"sneak", "sprinttext", "flytext", "sneaktext", "flyspeed", "rounded", "background", "bgcolor", "glass", "textcolor", "textshadow",
             "sprintkey", "flykey", "sneakkey"};
     }
 

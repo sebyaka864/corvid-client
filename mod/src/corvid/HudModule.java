@@ -47,6 +47,12 @@ public abstract class HudModule extends Module {
                     }
                 }
             }
+            // A setting the layout does not name (Liquid Glass, Text shadow) still belongs in the menu, after the rest.
+            for (Setting s : settings) {
+                if (!kept.contains(s)) {
+                    kept.add(s);
+                }
+            }
             settings.clear();
             settings.addAll(kept);
         }

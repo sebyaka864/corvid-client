@@ -23,8 +23,8 @@ public final class PingHud extends TextHud {
 
     @Override
     protected String[] layout() {
-        return new String[] {"prefix", "rounded", "coloncolor", "background", "bgcolor", "border", "bordercolor", "brackets",
-            "bracketcolor", "textcolor", "serverping", "borderwidth", "textsize"};
+        return new String[] {"prefix", "rounded", "coloncolor", "background", "bgcolor", "glass", "border", "bordercolor", "brackets",
+            "bracketcolor", "textcolor", "textshadow", "serverping", "borderwidth", "textsize"};
     }
 
     /** Calculating: the server list's ping, every 5 seconds, measured by a connection of its own. */

@@ -812,6 +812,16 @@ final class SelfTest {
                     int optionsLimit = mc.gameSettings.limitFramerate;
                     result("background-fps", bgMs >= 150 && bgMs < 400, "4 frames in the background at 15 FPS took " + bgMs
                             + " ms; frame rate setting untouched: " + optionsLimit);
+                    {
+                        Module fpsHud = Modules.get("fps");
+                        boolean glassRow = false, shadowRow = false;
+                        for (Setting s : fpsHud.settings) {
+                            glassRow |= s.id.equals("glass");
+                            shadowRow |= s.id.equals("textshadow");
+                        }
+                        result("hud-style-rows", glassRow && shadowRow, "the FPS display lists Liquid Glass: " + glassRow
+                                + ", Text shadow: " + shadowRow);
+                    }
                     result("nick-hider", click && renamed, "your name hidden as a whole word: " + renamed + ", [ACCEPT] still clickable: " + click);
                 }
                 result("chat-filter", hides && keeps, "a listed phrase hidden: " + hides + ", other messages kept: " + keeps);
