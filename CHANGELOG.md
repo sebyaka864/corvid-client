@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.95
+
+- Fixed a crash while building chunks (`ArrayIndexOutOfBoundsException` in `RegionRenderCache`): connected textures on glass panes next to stairs looked up blocks past the edge of the region; those lookups now go to the world cache.
+- Perspective: on servers that forbid freelook (Hypixel, Gamster) a toast says so once per server, and the key works like F5 (plain third person).
+- Launcher: a switch that is on now has a dark knob when the accent is light (white, yellow), so on and off are easy to tell apart.
+
 ## 0.11.94
 
 ### Performance

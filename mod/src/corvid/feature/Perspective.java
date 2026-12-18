@@ -15,7 +15,8 @@ public final class Perspective extends Module {
     private final Setting start = add(Setting.choice("start", "Perspective start", 0, "Back", "Front"));
     private final Setting f5 = add(Setting.bool("f5", "Integration in the F5 menu", false));
     private final Setting invert = add(Setting.bool("invert", "Invert pitch", false));
-    private boolean active, fromF5, toldHypixel;
+    private boolean active, fromF5;
+    private String toldIp;
     private long lastFrame;
     private int viewBefore, lastView;
     private float yaw, pitch, targetYaw, targetPitch;
@@ -62,9 +63,9 @@ public final class Perspective extends Module {
         mc.gameSettings.thirdPersonView = start.index() == 0 ? 1 : 2;
         active = true;
         lastFrame = System.nanoTime();
-        if (hypixel() && !toldHypixel) {
-            toldHypixel = true;
-            corvid.Toasts.show("Perspective", "Hypixel does not allow freelook: third person only");
+        if (blocked() && checkedIp != toldIp) {
+            toldIp = checkedIp;
+            corvid.Toasts.show("Perspective", "Freelook is not allowed on this server: third person only");
         }
     }
 
@@ -92,14 +93,15 @@ public final class Perspective extends Module {
 
     private static boolean on(Entity entity) {
         Perspective m = Modules.perspective;
-        return m.active && m.enabled() && entity == mc.getRenderViewEntity() && !hypixel();
+        return m.active && m.enabled() && entity == mc.getRenderViewEntity() && !blocked();
     }
 
     private static String checkedIp;
-    private static boolean checkedHypixel;
+    private static boolean checkedBlocked;
+    private static final String[] BLOCKED = {"hypixel.net", "gamster.org"};
 
-    /** Hypixel does not allow freelook. Read every frame, so the answer is kept for the address it was worked out for. */
-    private static boolean hypixel() {
+    /** Servers whose rules forbid freelook. Read every frame, so the answer is kept for the address it was worked out for. */
+    private static boolean blocked() {
         net.minecraft.client.multiplayer.ServerData server = mc.getCurrentServerData();
         if (server == null || mc.isSingleplayer() || server.serverIP == null) {
             return false;
@@ -107,9 +109,13 @@ public final class Perspective extends Module {
         String ip = server.serverIP;
         if (ip != checkedIp) {
             checkedIp = ip;
-            checkedHypixel = ip.toLowerCase().replaceAll(":\\d+$", "").endsWith("hypixel.net");
+            String host = ip.toLowerCase().replaceAll(":\\d+$", "").replaceAll("\\.$", "");
+            checkedBlocked = false;
+            for (String b : BLOCKED) {
+                checkedBlocked |= host.equals(b) || host.endsWith("." + b);
+            }
         }
-        return checkedHypixel;
+        return checkedBlocked;
     }
 
     /** Entity.setAngles (the mouse turning the player): true when it turns the camera instead. */

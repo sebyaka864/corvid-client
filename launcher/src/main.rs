@@ -463,7 +463,8 @@ fn toggle(ui: &mut egui::Ui, on: &mut bool, text: &str) -> egui::Response {
         let fill = gray(70).lerp_to_gamma(accent(), t);
         ui.painter().rect_filled(rect, 10.0, fill);
         let x = egui::lerp((rect.left() + 10.0)..=(rect.right() - 10.0), t);
-        ui.painter().circle_filled(egui::pos2(x, rect.center().y), 7.0, egui::Color32::WHITE);
+        let knob = egui::Color32::WHITE.lerp_to_gamma(on_accent(), t);
+        ui.painter().circle_filled(egui::pos2(x, rect.center().y), 7.0, knob);
         let label = ui.add(egui::Label::new(text).sense(egui::Sense::click()));
         if label.clicked() {
             *on = !*on;

@@ -56,6 +56,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (transformedName.equals("net.minecraft.client.renderer.chunk.RenderChunk")) {
             bytes = compiledHook(bytes);
         }
+        if (transformedName.equals("net.minecraft.client.renderer.RegionRenderCache")) {
+            bytes = regionEdge(bytes);
+        }
         if (transformedName.equals("net.minecraft.world.World")) {
             bytes = activeChunks(bytes);
             bytes = flowCache(bytes);
@@ -1043,6 +1046,40 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             return writer.toByteArray();
         } catch (Throwable t) {
             System.out.println("[corvid] head skins left as they were: " + t);
+            return bytes;
+        }
+    }
+
+    /** RegionRenderCache.getBlockState has no bounds check: connected textures on a pane next to stairs can ask 3 blocks past the section, so those go to ChunkCache.getBlockState. */
+    private static byte[] regionEdge(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, ClassReader.EXPAND_FRAMES);
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (!m.name.equals("func_180495_p") || !m.desc.equals("(Lnet/minecraft/util/BlockPos;)Lnet/minecraft/block/state/IBlockState;")) {
+                    continue;
+                }
+                LabelNode start = new LabelNode(), end = new LabelNode(), handler = new LabelNode();
+                m.instructions.insert(start);
+                m.instructions.add(end);
+                m.instructions.add(handler);
+                m.instructions.add(new FrameNode(F_NEW, 2, new Object[] {node.name, "net/minecraft/util/BlockPos"}, 1, new Object[] {"java/lang/ArrayIndexOutOfBoundsException"}));
+                m.instructions.add(new InsnNode(POP));
+                m.instructions.add(new VarInsnNode(ALOAD, 0));
+                m.instructions.add(new VarInsnNode(ALOAD, 1));
+                m.instructions.add(new MethodInsnNode(INVOKESPECIAL, node.superName, "func_180495_p", m.desc, false));
+                m.instructions.add(new InsnNode(ARETURN));
+                m.tryCatchBlocks.add(new org.objectweb.asm.tree.TryCatchBlockNode(start, end, handler, "java/lang/ArrayIndexOutOfBoundsException"));
+                ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+                node.accept(writer);
+                System.out.println("[corvid] block lookups past the edge of a RegionRenderCache go to ChunkCache");
+                return writer.toByteArray();
+            }
+            System.out.println("[corvid] no RegionRenderCache.getBlockState");
+            return bytes;
+        } catch (Throwable t) {
+            System.out.println("[corvid] RegionRenderCache left as it was: " + t);
             return bytes;
         }
     }
