@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.115
+
+- Less RAM: the game no longer takes all of its memory at start (it took the whole memory setting, 8 GB for some, as soon as it opened). The heap starts at 512 MB and grows as needed; with ZGC it is kept near 3 GB unless the game needs more, and memory no longer used goes back to Windows after 30 s. "Start with all of the memory" in Settings → Advanced brings back the old way.
+
 ## 0.11.114
 
 - More FPS while moving the camera: the section search keeps each section's render info and compiled chunk until it is rebuilt, and reads each column's chunk once per tick, instead of reading every section's object on every frame (about 16% less time in that search).

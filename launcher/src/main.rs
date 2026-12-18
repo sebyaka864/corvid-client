@@ -2368,7 +2368,7 @@ impl App {
             .on_hover_text("Java 25: objects take less memory, and the game runs a little faster");
         ui.checkbox(&mut options.string_dedup, "String deduplication")
             .on_hover_text("Equal text in memory is kept once: less memory for a little CPU time");
-        ui.checkbox(&mut options.same_start, "Start with all of the memory (-Xms = -Xmx)")
+        ui.checkbox(&mut options.full_start, "Start with all of the memory (-Xms = -Xmx; Task Manager then shows all of it in use)")
             .on_hover_text("The heap never has to grow, so no stutter from resizing. With little free memory \
                             the game starts small anyway.");
         ui.horizontal(|ui| {
