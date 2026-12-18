@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.89
+
+### Performance
+- Entity models: each part keeps the sine and cosine of its last angles, so angles that did not change since the last frame (most of them, like a squid's tentacles on two of three axes) are not worked out again. The drawn vertices are the same to the last bit.
+
 ## 0.11.88
 
 ### Performance

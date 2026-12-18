@@ -98,8 +98,6 @@ public final class ModelBatch {
         if (part.isHidden || !part.showModel) {
             return;
         }
-        double[] m = multiply(parent, part.offsetX + part.rotationPointX * scale, part.offsetY + part.rotationPointY * scale,
-                part.offsetZ + part.rotationPointZ * scale, part.rotateAngleX, part.rotateAngleY, part.rotateAngleZ);
         boolean quick = fast;
         Map<ModelRenderer, Mesh> meshes = quick ? MESHES : OLD_MESHES;
         Mesh mesh = meshes.get(part);
@@ -110,6 +108,8 @@ public final class ModelBatch {
             }
             meshes.put(part, mesh);
         }
+        double[] m = multiply(parent, part.offsetX + part.rotationPointX * scale, part.offsetY + part.rotationPointY * scale,
+                part.offsetZ + part.rotationPointZ * scale, part.rotateAngleX, part.rotateAngleY, part.rotateAngleZ, quick ? mesh : null);
         float[] v = mesh.data;
         int n = v.length / FLOATS;
         if (n > 0) {
@@ -156,8 +156,29 @@ public final class ModelBatch {
     }
 
     /** parent × translate(t) × rotZ × rotY × rotX, as 3×4 row-major. */
-    private static double[] multiply(double[] p, double tx, double ty, double tz, float ax, float ay, float az) {
-        double cx = Math.cos(ax), sx = Math.sin(ax), cy = Math.cos(ay), sy = Math.sin(ay), cz = Math.cos(az), sz = Math.sin(az);
+    private static double[] multiply(double[] p, double tx, double ty, double tz, float ax, float ay, float az, Mesh turns) {
+        // Most angles stay the same from frame to frame (a squid's tentacles only swing on one axis): their sine and
+        // cosine are kept with the part, by the angle's exact bits, so the result is the same to the last bit.
+        if (turns == null) {
+            turns = SCRATCH_TURNS;
+            turns.ax = turns.ay = turns.az = -1;
+        }
+        if (Float.floatToRawIntBits(ax) != turns.ax) {
+            turns.ax = Float.floatToRawIntBits(ax);
+            turns.cx = Math.cos(ax);
+            turns.sx = Math.sin(ax);
+        }
+        if (Float.floatToRawIntBits(ay) != turns.ay) {
+            turns.ay = Float.floatToRawIntBits(ay);
+            turns.cy = Math.cos(ay);
+            turns.sy = Math.sin(ay);
+        }
+        if (Float.floatToRawIntBits(az) != turns.az) {
+            turns.az = Float.floatToRawIntBits(az);
+            turns.cz = Math.cos(az);
+            turns.sz = Math.sin(az);
+        }
+        double cx = turns.cx, sx = turns.sx, cy = turns.cy, sy = turns.sy, cz = turns.cz, sz = turns.sz;
         // Rz·Ry·Rx
         double r00 = cz * cy, r01 = cz * sy * sx - sz * cx, r02 = cz * sy * cx + sz * sx;
         double r10 = sz * cy, r11 = sz * sy * sx + cz * cx, r12 = sz * sy * cx - cz * sx;
@@ -231,10 +252,21 @@ public final class ModelBatch {
     }
 
     /** A part's boxes at a scale, before its own turn: x y z u v and the normal TexturedQuad.draw works out, per corner. */
+    private static final Mesh SCRATCH_TURNS = new Mesh();
+
     private static final class Mesh {
         final float scale;
         final int boxes;
         final float[] data;
+        /** The last angles' bits (-1 is a NaN no angle has here) and their cosines and sines. */
+        int ax = -1, ay = -1, az = -1;
+        double cx, sx, cy, sy, cz, sz;
+
+        Mesh() {
+            scale = 0;
+            boxes = 0;
+            data = new float[0];
+        }
 
         Mesh(ModelRenderer part, float scale) {
             this.scale = scale;
