@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.105
+
+- Nick Hider: messages with your name keep their clickable parts and hover text (Hypixel's party invite [ACCEPT] stopped working), and your name is only replaced as a whole word.
+- CPS: clicks are no longer kept for the whole session when no CPS display is on.
+
 ## 0.11.104
 
 - Chat Filter: "Hide join and leave messages" no longer hides what players write when it ends in "joined" or "left" (such as "<Steve> go left"); only the server's notices are hidden.

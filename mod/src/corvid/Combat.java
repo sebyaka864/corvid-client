@@ -29,6 +29,8 @@ public final class Combat {
     public static void click(int button) {
         long now = System.currentTimeMillis();
         (button == 0 ? left : right).addLast(now);
+        // Pruned here too: with the CPS displays off nothing else reads them, and they would pile up all session.
+        cps(button);
     }
 
     public static int cps(int button) {

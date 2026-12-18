@@ -18,10 +18,18 @@ public final class NickHider extends Module {
             return message;
         }
         String name = mc.thePlayer.getName();
-        String text = message.getFormattedText();
-        if (name.isEmpty() || !text.contains(name)) {
+        if (name.isEmpty() || !message.getUnformattedText().contains(name)) {
             return message;
         }
-        return new ChatComponentText(text.replace(name, alias.choices[alias.index()]));
+        // Part by part, so clickable parts (party invites, [ACCEPT]) and hover text stay; the name only as a whole word.
+        java.util.regex.Pattern whole = java.util.regex.Pattern.compile("(?<![A-Za-z0-9_])" + java.util.regex.Pattern.quote(name) + "(?![A-Za-z0-9_])");
+        String shown = java.util.regex.Matcher.quoteReplacement(alias.choices[alias.index()]);
+        IChatComponent hidden = new ChatComponentText("");
+        for (IChatComponent part : message) {
+            ChatComponentText c = new ChatComponentText(whole.matcher(part.getUnformattedTextForChat()).replaceAll(shown));
+            c.setChatStyle(part.getChatStyle().createDeepCopy());
+            hidden.appendSibling(c);
+        }
+        return hidden;
     }
 }

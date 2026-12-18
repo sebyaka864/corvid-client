@@ -761,6 +761,23 @@ final class SelfTest {
                         goldKept |= part.getUnformattedTextForChat().contains("friends") && part.getChatStyle().getColor() == net.minecraft.util.EnumChatFormatting.GOLD;
                     }
                     result("mention-colours", goldKept, "the colour a message part inherits kept around your highlighted name: " + goldKept);
+                    net.minecraft.util.IChatComponent invite = new ChatComponentText(mc.thePlayer.getName() + " was invited, " + mc.thePlayer.getName() + "s too ");
+                    net.minecraft.util.IChatComponent accept = new ChatComponentText("[ACCEPT]");
+                    accept.getChatStyle().setChatClickEvent(new net.minecraft.event.ClickEvent(net.minecraft.event.ClickEvent.Action.RUN_COMMAND, "/party accept x"));
+                    invite.appendSibling(accept);
+                    net.minecraft.util.IChatComponent nick = Modules.nickHider.hide(invite);
+                    boolean click = false;
+                    for (net.minecraft.util.IChatComponent part : nick) {
+                        click |= part.getUnformattedTextForChat().equals("[ACCEPT]") && part.getChatStyle().getChatClickEvent() != null;
+                    }
+                    String nickText = nick.getUnformattedText();
+                    boolean renamed = nickText.startsWith("You was invited") && nickText.contains(mc.thePlayer.getName() + "s too");
+                    int cpsBefore = Combat.cps(1);
+                    for (int c = 0; c < 3; c++) {
+                        Combat.click(1);
+                    }
+                    result("cps", Combat.cps(1) == cpsBefore + 3, "3 right clicks counted: " + (Combat.cps(1) - cpsBefore));
+                    result("nick-hider", click && renamed, "your name hidden as a whole word: " + renamed + ", [ACCEPT] still clickable: " + click);
                 }
                 result("chat-filter", hides && keeps, "a listed phrase hidden: " + hides + ", other messages kept: " + keeps);
                 int before = Modules.waypoints.list().size();
