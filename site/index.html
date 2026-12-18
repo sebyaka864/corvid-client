@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Corvid Client: free Minecraft 1.8.9 PvP client</title>
-<meta name="description" content="Corvid is a free Minecraft 1.8.9 PvP client with 83 mods, its own launcher and a modern base: Forge 1.8.9 on Java 25 and LWJGL 3.">
+<meta name="description" content="Corvid is a free, open source Minecraft 1.8.9 PvP client: 77 mods, 1.7 animations, its own launcher, and a modern base (Forge 1.8.9 on Java 25 and LWJGL 3).">
 <meta property="og:title" content="Corvid Client">
 <meta property="og:description" content="A free Minecraft 1.8.9 PvP client. Clever as a crow.">
 <meta property="og:image" content="img/emblem.png">
@@ -93,6 +93,22 @@
   .small { margin: 14px 0 0; color: var(--muted); font-size: 13px; }
   @media (max-width: 760px) { .fps { grid-template-columns: 1fr; } }
 
+  /* Screenshots */
+  .shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .shots figure { margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .shots img { display: block; width: 100%; height: auto; aspect-ratio: 886 / 598; object-fit: cover; object-position: center top; }
+  .shots figcaption { padding: 12px 16px; color: var(--muted); font-size: 14px; }
+  @media (max-width: 860px) { .shots { grid-template-columns: 1fr; } }
+
+  /* Feature groups */
+  .group { margin-top: 40px; }
+  .group:first-of-type { margin-top: 0; }
+  .group h3 { margin: 0 0 14px; font-size: 15px; color: var(--accent); }
+  .no { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+  .no li { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; color: #b8b8c2; font-size: 15px; }
+  .no li::before { content: "\2715"; margin-right: 10px; color: var(--accent); font-weight: 700; }
+  code { background: #1d1d22; border-radius: 4px; padding: 1px 6px; font-size: 0.9em; }
+
   details { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; margin-bottom: 12px; }
   summary { cursor: pointer; font-weight: 600; }
   details p { margin: 10px 0 0; color: #b8b8c2; }
@@ -124,6 +140,7 @@
   <a class="brand caps" href="#"><img src="img/emblem.png" alt="">Corvid Client</a>
   <nav class="caps">
     <a href="#features">Features</a>
+    <a href="#launcher">Launcher</a>
     <a href="#fps">FPS</a>
     <a href="#faq">FAQ</a>
     <a href="https://github.com/sebyaka864/corvid-client/blob/main/CHANGELOG.md">Changelog</a>
@@ -151,13 +168,89 @@
   <div class="wrap">
     <div class="tiles caps">
       <a class="tile" href="#install"><span class="sky" style="background-image:url(img/sky0.png)"></span><div><small>One download, ready to play</small><strong>Single<br>install</strong></div></a>
-      <a class="tile" href="#features"><span class="sky" style="background-image:url(img/sky1.png)"></span><div><small>83 built-in mods</small><strong>Everything<br>for PvP</strong></div></a>
+      <a class="tile" href="#features"><span class="sky" style="background-image:url(img/sky1.png)"></span><div><small>77 built-in mods</small><strong>Everything<br>for PvP</strong></div></a>
       <a class="tile" href="#fps"><span class="sky" style="background-image:url(img/sky2.png)"></span><div><small>OptiFine plus our own work</small><strong>Built<br>for FPS</strong></div></a>
-      <a class="tile" href="#features"><span class="sky" style="background-image:url(img/sky3.png)"></span><div><small>Java 25 and LWJGL 3</small><strong>Modern<br>under the hood</strong></div></a>
+      <a class="tile" href="#launcher"><span class="sky" style="background-image:url(img/sky3.png)"></span><div><small>Java 25, LWJGL 3, a Rust launcher</small><strong>Modern<br>under the hood</strong></div></a>
     </div>
   </div>
 
-  <section id="fps">
+  <section id="look">
+    <div class="wrap">
+      <h2 class="caps">See it</h2>
+      <p class="lead">Screenshots from the game and the launcher, as they are now.</p>
+      <div class="shots">
+        <figure><img src="img/mod-menu.jpg" width="1024" height="768" loading="lazy" alt="Corvid's mod menu in game: mods as tiles with icons and switches, categories on the left, a search box"><figcaption>Right Shift opens the menu: every mod is a tile with its switch, by category, with search.</figcaption></figure>
+        <figure><img src="img/title-screen.jpg" width="1024" height="768" loading="lazy" alt="Corvid's title screen: the crow emblem, the CORVID logo and the main buttons over a red night sky"><figcaption>The title screen with Corvid's theme. The accent colour is yours to pick.</figcaption></figure>
+        <figure><img src="img/launcher.jpg" width="886" height="598" loading="lazy" alt="The Corvid launcher's Home page: Launch game, news, and servers with player count and ping"><figcaption>The launcher: one button to play, the changelog, and servers with live player count and ping.</figcaption></figure>
+      </div>
+    </div>
+  </section>
+
+  <section id="features" style="padding-top:0">
+    <div class="wrap">
+      <h2 class="caps">What you get</h2>
+      <p class="lead">77 mods, each a switch with its own options. A mod that breaks switches itself off; the game goes on.</p>
+
+      <div class="group">
+        <h3 class="caps">PvP</h3>
+        <div class="grid">
+          <div class="card"><b>1.7 animations</b><p>Old Animations brings back 1.7's look, each part a switch: block hitting, item and rod positions, the sword blocking pose, armour hit tint and more.</p></div>
+          <div class="card"><b>PvP HUD</b><p>FPS, CPS, Keystrokes, Armor Status, Potion Effects, Combo, Reach Display, Ping, Coordinates, Item Counter, pearl and gapple cooldowns.</p></div>
+          <div class="card"><b>Movement and view</b><p>Toggle Sprint (and sneak), Zoom, Static FOV and Perspective. Perspective (freelook) turns itself off on Hypixel and Gamster, which forbid it.</p></div>
+          <div class="card"><b>Hits</b><p>Hit Sounds, Hit Particles, Hit Color and Kill Effects, plus a TNT Timer and Durability Warning.</p></div>
+          <div class="card"><b>Waypoints</b><p>Mark a spot with B, one more where you die; seen through walls with the distance.</p></div>
+          <div class="card"><b>HUD editor</b><p>Drag every element where you want it, resize it from a corner, and style them all at once.</p></div>
+        </div>
+      </div>
+
+      <div class="group">
+        <h3 class="caps">Look</h3>
+        <div class="grid">
+          <div class="card"><b>Themes</b><p>Your accent colour on menus, buttons and the hotbar, with glow, gradient and animations (pulse, rainbow, wave).</p></div>
+          <div class="card"><b>Custom font</b><p>Smooth text everywhere Minecraft writes: Corvid's font, a Windows font or your own .ttf.</p></div>
+          <div class="card"><b>Chat</b><p>Rounded panel, compact repeats (x2), timestamps, mentions, a word filter, copy a line and smooth animations.</p></div>
+          <div class="card"><b>Capes</b><p>Corvid's cape in any colour, your Minecraft capes or your own picture, chosen in the launcher.</p></div>
+          <div class="card"><b>Visuals</b><p>Item Physics, Glint Colour, Shiny Pots, Nametags, Block Outline, Custom Crosshair, Fog, Time and Weather Changer, Menu and Motion Blur.</p></div>
+          <div class="card"><b>Profiles</b><p>Save sets of mods, HUD places and settings, and switch between them in one click.</p></div>
+        </div>
+      </div>
+
+      <div class="group">
+        <h3 class="caps">Performance</h3>
+        <div class="grid">
+          <div class="card"><b>Faster frames</b><p>A faster visible-chunk search, entity culling, a cached HUD and lighter name tags, on top of OptiFine.</p></div>
+          <div class="card"><b>Modern Java</b><p>Java 25 with the ZGC collector: short pauses, so fewer stutters. The game starts small in memory and grows only as it needs.</p></div>
+          <div class="card"><b>Background FPS</b><p>A low frame rate while the game is in the background, so the rest of your PC stays fast.</p></div>
+        </div>
+      </div>
+
+      <div class="group">
+        <h3 class="caps">With friends</h3>
+        <div class="grid">
+          <div class="card"><b>Corvid badges</b><p>A badge in the tab list and on name tags shows who else plays Corvid.</p></div>
+          <div class="card"><b>Friends</b><p>Friends, requests, messages and groups from the title screen.</p></div>
+          <div class="card"><b>Discord presence</b><p>Show friends the server you are on, with your own text, or hide it.</p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="launcher" style="padding-top:0">
+    <div class="wrap">
+      <h2 class="caps">The launcher</h2>
+      <p class="lead">One small program that installs everything and keeps it up to date. In 15 languages.</p>
+      <div class="grid">
+        <div class="card"><b>Quick play</b><p>Your servers with live player count and ping; Play joins straight from the launcher.</p></div>
+        <div class="card"><b>Mods, packs, shaders</b><p>Search Modrinth and CurseForge for 1.8.9 and install in one click, or drop files on the window.</p></div>
+        <div class="card"><b>Accounts</b><p>Microsoft sign-in with a code, several accounts, and offline names for singleplayer.</p></div>
+        <div class="card"><b>Capes and skins</b><p>See your capes and pick one, colour Corvid's cape, keep a skin library, and open OptiFine's cape editor.</p></div>
+        <div class="card"><b>Updates itself</b><p>The launcher and the client update on their own. The changelog is on Home.</p></div>
+        <div class="card"><b>Your settings</b><p>Memory with a recommendation for your PC, window size, Java options and Discord texts.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="fps" style="padding-top:0">
     <div class="wrap">
       <h2 class="caps">FPS: Corvid vs Badlion</h2>
       <p class="lead">Same PC, same Minecraft 1.8.9, played by the Corvid developer.</p>
@@ -188,32 +281,29 @@
     </div>
   </section>
 
-  <section id="features">
+  <section id="fair" style="padding-top:0">
     <div class="wrap">
-      <h2 class="caps">What you get</h2>
-      <p class="lead">Open the menu in game with Right Shift.</p>
-      <div class="grid">
-        <div class="card"><b>PvP HUD</b><p>FPS, CPS, Keystrokes, Armor Status, Potion Effects, Reach, Combo, Ping, Coordinates and more.</p></div>
-        <div class="card"><b>HUD editor</b><p>Drag every element where you want it and resize it.</p></div>
-        <div class="card"><b>Themes</b><p>Your accent colour, glow, gradient and animations, on menus, buttons and the hotbar.</p></div>
-        <div class="card"><b>Corvid badges</b><p>See who else plays Corvid: a badge in the tab list and on name tags.</p></div>
-        <div class="card"><b>Profiles</b><p>Save sets of mods and settings and switch in one click.</p></div>
-        <div class="card"><b>Smoother game</b><p>Entity culling, batched text, faster chunk search and lighter name tags.</p></div>
-        <div class="card"><b>Updates itself</b><p>The launcher and the client stay up to date on their own.</p></div>
-        <div class="card"><b>Mods, packs, shaders</b><p>Search Modrinth and CurseForge from the launcher and install in one click.</p></div>
-        <div class="card"><b>Discord presence</b><p>Show friends the server you are on, with your own text.</p></div>
-      </div>
+      <h2 class="caps">Fair play</h2>
+      <p class="lead">Everything Corvid does is visual or something you could do by hand. It has none of these:</p>
+      <ul class="no">
+        <li>Reach or hitbox changes</li>
+        <li>Aim help</li>
+        <li>Auto clicker</li>
+        <li>Other players' health</li>
+        <li>X-ray</li>
+        <li>Freelook on Hypixel or Gamster</li>
+      </ul>
     </div>
   </section>
 
-  <section id="install" style="padding-top:0">
+  <section id="install">
     <div class="wrap">
       <h2 class="caps">Install</h2>
-      <p class="lead">About 200 MB. Java is downloaded for you when it is missing.</p>
+      <p class="lead">Windows 10 or 11, 64-bit. The launcher is a 13 MB download; it fetches the game (about 300 MB) and Java 25 when you don't have it.</p>
       <div class="grid">
         <div class="card"><b>1. Download</b><p>Get <code>corvid-launcher.exe</code> with the button above.</p></div>
-        <div class="card"><b>2. Run it</b><p>Pick a language and a folder. Shortcuts go on the desktop and in the Start menu.</p></div>
-        <div class="card"><b>3. Play</b><p>Add your account under Accounts and press Launch game.</p></div>
+        <div class="card"><b>2. Run it</b><p>Pick a language and a folder. No administrator needed; shortcuts go on the desktop and in the Start menu.</p></div>
+        <div class="card"><b>3. Play</b><p>Sign in under Accounts and press Launch game.</p></div>
       </div>
     </div>
   </section>
@@ -223,9 +313,12 @@
       <h2 class="caps">FAQ</h2>
       <details><summary>Is Corvid free?</summary><p>Yes. It is open source under the MIT license.</p></details>
       <details><summary>Which Minecraft version?</summary><p>1.8.9, the PvP version most servers use.</p></details>
-      <details><summary>Can I get banned for using it?</summary><p>Corvid has no cheats. Some servers have rules about mods such as freelook or fullbright: check the rules of the server you play on.</p></details>
+      <details><summary>Do I need to own Minecraft?</summary><p>Yes, to play online: sign in with the Microsoft account that owns Minecraft: Java Edition.</p></details>
+      <details><summary>Can I get banned for using it?</summary><p>Corvid has no cheats (see Fair play). Some servers have rules about mods such as freelook or fullbright: check the rules of the server you play on.</p></details>
+      <details><summary>Is OptiFine included?</summary><p>No, its license does not allow it. Download OptiFine for 1.8.9 from its website and the launcher adds it by itself, or drop the jar on the launcher's window.</p></details>
+      <details><summary>Can I add my own mods?</summary><p>Yes: Forge 1.8.9 mods, from the launcher's Browse page or by dropping the jar on its window.</p></details>
       <details><summary>Does it run on macOS or Linux?</summary><p>Windows only for now.</p></details>
-      <details><summary>How do I uninstall it?</summary><p>Windows Settings → Apps → Corvid → Uninstall.</p></details>
+      <details><summary>How do I uninstall it?</summary><p>Windows Settings → Apps → Corvid Client → Uninstall. Your worlds and settings stay in <code>%APPDATA%\corvid</code>; delete that folder too to remove everything.</p></details>
     </div>
   </section>
 
