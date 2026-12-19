@@ -292,19 +292,31 @@ const OFFLINE_NEEDS_MICROSOFT: &str = "Sign in with a Microsoft account that own
 
 /// Updates, fetches what is missing, signs in again and starts the game. The account comes back refreshed: a
 /// Microsoft refresh token is single use, so the new one must be saved.
-fn play(home: &Home, settings: &Settings, local: &Local, report: Report, extra: &[String])
+fn play(home: &Home, settings: &Settings, local: &Local, report: Report, extra: &[String], signed: &dyn Fn(&Account))
         -> Result<(std::process::Child, Account)> {
     let account = settings.account().cloned().context(tr("add an account first (Accounts)"))?;
     if !account.microsoft() && !settings.offline_allowed() {
         anyhow::bail!("{}", OFFLINE_NEEDS_MICROSOFT);
     }
-    let (plan, java) = get_ready(home, settings, local, report)?;
-    let account = if account.microsoft() {
-        report(tr("Signing in"), 1.0);
-        auth::refresh(&net::agent(), auth::CLIENT_ID, &account)?
-    } else {
-        account
+    let (ready, signing) = std::thread::scope(|scope| {
+        // Signing in is five requests to Microsoft and Xbox: made while the files are checked, not after.
+        let signing = account.microsoft().then(|| scope.spawn(|| auth::refresh(&net::agent(), auth::CLIENT_ID, &account)));
+        let ready = get_ready(home, settings, local, report);
+        if signing.is_some() {
+            report(tr("Signing in"), 1.0);
+        }
+        (ready, signing.map(|s| s.join().unwrap_or_else(|_| Err(anyhow::anyhow!("the sign-in stopped")))))
+    });
+    let account = match signing {
+        Some(result) => {
+            let account = result?;
+            // Saved even if the game then fails to start: the old refresh token is used up.
+            signed(&account);
+            account
+        }
+        None => account,
     };
+    let (plan, java) = ready?;
     report(tr("Starting the game"), 1.0);
     let child = launch::start(home, &java::windowless(&java), &plan, settings, &account, extra)?;
     Ok((child, account))
@@ -324,7 +336,7 @@ fn headless(args: &[String]) -> Result<i32> {
     }
     let local = Local { zip: value("--zip").map(PathBuf::from), client: value("--client").map(PathBuf::from) };
     let report = |text: &str, progress: f32| println!("[launcher] {text} {:.0}%", progress * 100.0);
-    let (mut child, account) = play(&home, &settings, &local, &report, &[])?;
+    let (mut child, account) = play(&home, &settings, &local, &report, &[], &|_| {})?;
     println!("[launcher] game started as {}, log: {}", account.name, launch::log_file(&home).display());
     Ok(child.wait()?.code().unwrap_or(1))
 }
@@ -767,7 +779,8 @@ impl App {
         }
         let ctx2 = ctx.clone();
         self.spawn(ctx, move |home, status, report| {
-            let (mut child, account) = play(home, &settings, &Local::default(), report, &extra)?;
+            let (mut child, account) = play(home, &settings, &Local::default(), report, &extra,
+                &|account| status.lock().unwrap().account = Some(account.clone()))?;
             {
                 let mut s = status.lock().unwrap();
                 s.account = Some(account.clone());

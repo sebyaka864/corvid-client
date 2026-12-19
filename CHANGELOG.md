@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.138
+
+- Launcher: the Microsoft sign-in (five requests to Microsoft and Xbox) now runs while the update check and the game
+  files are checked, instead of after them, so Play starts the game sooner. The refreshed sign-in is saved even if
+  the game then fails to start.
+
 ## 0.11.137
 
 - Fog Customizer: Override vanilla fog values is right from the first frame it is switched on with night vision already
