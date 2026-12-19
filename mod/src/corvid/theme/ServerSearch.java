@@ -28,7 +28,10 @@ public final class ServerSearch {
     private static GuiMultiplayer screen;
     private static GuiTextField field;
     private static String applied = "";
-    private static Field selector, saved, entries, top;
+    private static Field selector, saved, entries, top, bottom;
+    /** The screen's scale (see TitleScreen.scale) and the search box, in screen pixels. */
+    private static float scale = 1;
+    private static int boxX, boxY, boxW, boxH;
 
     private ServerSearch() {
     }
@@ -55,6 +58,7 @@ public final class ServerSearch {
             saved = field(GuiMultiplayer.class, "field_146804_i", "savedServerList");
             entries = field(ServerSelectionList.class, "field_148198_l", "serverListInternet");
             top = field(GuiSlot.class, "field_148153_b", "top");
+            bottom = field(GuiSlot.class, "field_148154_c", "bottom");
         }
     }
 
@@ -66,13 +70,23 @@ public final class ServerSearch {
             fields();
             String text = menu == screen && field != null ? field.getText() : "";
             screen = menu;
-            field = new GuiTextField(0x6d1895, Minecraft.getMinecraft().fontRendererObj, menu.width / 2 - 150 + 5, 35, 290, 12);
+            scale = TitleScreen.scale(menu.height);
+            boxW = Math.round(300 * scale);
+            boxH = Math.round(16 * scale);
+            boxX = menu.width / 2 - boxW / 2;
+            boxY = scale > 1 ? 26 : 31;
+            // Drawn scaled from the box's corner, so the field sits where it did in a 300 by 16 box.
+            field = new GuiTextField(0x6d1895, Minecraft.getMinecraft().fontRendererObj, 5, 4, 290, 12);
             field.setEnableBackgroundDrawing(false);
             field.setMaxStringLength(48);
             field.setText(text);
             Object list = selector.get(menu);
             if (list != null) {
                 top.setInt(list, TOP);
+                bottom.setInt(list, menu.height - Math.round(64 * scale));
+            }
+            if (scale > 1) {
+                enlarge(menu);
             }
             if (text.isEmpty()) {
                 applied = "";
@@ -81,6 +95,33 @@ public final class ServerSearch {
             System.out.println("[corvid] server search off: " + e);
             field = null;
         }
+    }
+
+    /** Minecraft's two button rows, bigger by the screen's scale, around the middle as before. */
+    private static void enlarge(GuiMultiplayer menu) throws ReflectiveOperationException {
+        int cx = menu.width / 2, h = Math.round(20 * scale);
+        for (GuiButton b : buttons(menu)) {
+            int row = b.yPosition == menu.height - 52 ? 52 : b.yPosition == menu.height - 28 ? 28 : 0;
+            if (row == 0 || b.id < 0 || b.id > 8) {
+                continue;
+            }
+            int w = Math.round(b.getButtonWidth() * scale);
+            TitleScreen.place(b, cx + Math.round((b.xPosition - cx) * scale), menu.height - Math.round(row * scale), w, h, scale);
+        }
+    }
+
+    /** GuiMultiplayer.drawScreen's title, bigger with the screen and just above the search box. */
+    public static void title(GuiMultiplayer menu, net.minecraft.client.gui.FontRenderer font, String text, int x, int y, int color) {
+        if (menu != screen || field == null || scale <= 1) {
+            menu.drawCenteredString(font, text, x, y, color);
+            return;
+        }
+        float s = scale * 1.2f;
+        net.minecraft.client.renderer.GlStateManager.pushMatrix();
+        net.minecraft.client.renderer.GlStateManager.translate(x, boxY - 4 - 8 * s, 0);
+        net.minecraft.client.renderer.GlStateManager.scale(s, s, 1);
+        font.drawStringWithShadow(text, -font.getStringWidth(text) / 2f, 0, color);
+        net.minecraft.client.renderer.GlStateManager.popMatrix();
     }
 
     private static boolean searching() {
@@ -135,20 +176,24 @@ public final class ServerSearch {
         if (menu != screen || field == null) {
             return;
         }
-        int x = menu.width / 2 - 150, accent = Modules.theme.accent();
+        int accent = Modules.theme.accent(), x2 = boxX + boxW, y2 = boxY + boxH;
         // The list's hover text (ping, players) ends with item lighting switched on, which darkened the box.
         net.minecraft.client.renderer.RenderHelper.disableStandardItemLighting();
         net.minecraft.client.renderer.GlStateManager.color(1, 1, 1, 1);
         if (Modules.theme.glass()) {
-            Modules.theme.glassTinted(x, 31, x + 300, 47, field.isFocused() ? 0xC0101014 : 0x90101014);
+            Modules.theme.glassTinted(boxX, boxY, x2, y2, field.isFocused() ? 0xC0101014 : 0x90101014);
         } else {
-            Render.box(x, 31, x + 300, 47, 0x60000000, 0x60000000, true);
-            Render.outline(x, 31, x + 300, 47, field.isFocused() ? accent : 0x50FFFFFF, true);
+            Render.box(boxX, boxY, x2, y2, 0x60000000, 0x60000000, true);
+            Render.outline(boxX, boxY, x2, y2, field.isFocused() ? accent : 0x50FFFFFF, true);
         }
+        net.minecraft.client.renderer.GlStateManager.pushMatrix();
+        net.minecraft.client.renderer.GlStateManager.translate(boxX, boxY, 0);
+        net.minecraft.client.renderer.GlStateManager.scale(scale, scale, 1);
         if (field.getText().isEmpty() && !field.isFocused()) {
-            Minecraft.getMinecraft().fontRendererObj.drawString("Search servers...", x + 5, 35, 0xFF8A8A92);
+            Minecraft.getMinecraft().fontRendererObj.drawString("Search servers...", 5, 4, 0xFF8A8A92);
         }
         field.drawTextBox();
+        net.minecraft.client.renderer.GlStateManager.popMatrix();
     }
 
     /** A click: true when it was the search box's, or a move arrow that must wait for the search to be cleared. */
@@ -156,13 +201,12 @@ public final class ServerSearch {
         if (menu != screen || field == null) {
             return false;
         }
-        field.mouseClicked(mouseX, mouseY, Mouse.getEventButton());
-        int x = menu.width / 2 - 150;
-        if (mouseX >= x && mouseX < x + 300 && mouseY >= 31 && mouseY < 47) {
+        field.mouseClicked(Math.round((mouseX - boxX) / scale), Math.round((mouseY - boxY) / scale), Mouse.getEventButton());
+        if (mouseX >= boxX && mouseX < boxX + boxW && mouseY >= boxY && mouseY < boxY + boxH) {
             return true;
         }
         int listLeft = menu.width / 2 - 110;
-        return searching() && mouseY >= TOP && mouseY < menu.height - 64 && mouseX >= listLeft && mouseX < listLeft + 32;
+        return searching() && mouseY >= TOP && mouseY < menu.height - Math.round(64 * scale) && mouseX >= listLeft && mouseX < listLeft + 32;
     }
 
     /** A key: true when the search box took it (typing anywhere starts a search), or a move that must wait. */

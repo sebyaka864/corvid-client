@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.150
+
+- The multiplayer screen is drawn bigger, as the title screen: its title, the search box and Minecraft's two rows of buttons; the server list ends above them. Buttons other mods add keep their places.
+
 ## 0.11.149
 
 - The language button is gone from the title screen: Language is in Options. It is hidden, not removed, for mods that look for it.

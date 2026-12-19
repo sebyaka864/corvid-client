@@ -245,8 +245,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             boolean font = transformedName.equals("net.minecraft.client.gui.FontRenderer");
             boolean tab = transformedName.equals("net.minecraft.client.gui.GuiPlayerTabOverlay");
             boolean lan = transformedName.equals("net.minecraft.client.gui.ServerListEntryLanScan");
+            boolean multi = transformedName.equals("net.minecraft.client.gui.GuiMultiplayer");
             boolean tiled = contains(bytes, "field_110325_k") || contains(bytes, "optionsBackground");
-            if (!button && !screen && !menu && !pause && !tiled && !ingame && !chat && !font && !tab && !lan) {
+            if (!button && !screen && !menu && !pause && !tiled && !ingame && !chat && !font && !tab && !lan && !multi) {
                 return bytes;
             }
             ClassNode node = new ClassNode();
@@ -366,13 +367,16 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                 if (tiled && !screen) {
                     changes += redirect(m, new String[] {"field_110325_k", "optionsBackground"}, RL, "tile");
                 }
-                if (pause && (m.name.equals("func_73863_a") || m.name.equals("drawScreen"))) {
+                if ((pause || multi) && (m.name.equals("func_73863_a") || m.name.equals("drawScreen"))) {
                     for (AbstractInsnNode insn : m.instructions.toArray()) {
                         if (insn instanceof MethodInsnNode && insn.getOpcode() == INVOKEVIRTUAL
                                 && (((MethodInsnNode) insn).name.equals("func_73732_a") || ((MethodInsnNode) insn).name.equals("drawCenteredString"))
                                 && ((MethodInsnNode) insn).desc.equals("(L" + FONT + ";Ljava/lang/String;III)V")) {
-                            m.instructions.set(insn, new MethodInsnNode(INVOKESTATIC, "corvid/theme/TitleScreen", "pauseTitle",
-                                    "(Lnet/minecraft/client/gui/GuiIngameMenu;L" + FONT + ";Ljava/lang/String;III)V", false));
+                            m.instructions.set(insn, pause
+                                    ? new MethodInsnNode(INVOKESTATIC, "corvid/theme/TitleScreen", "pauseTitle",
+                                            "(Lnet/minecraft/client/gui/GuiIngameMenu;L" + FONT + ";Ljava/lang/String;III)V", false)
+                                    : new MethodInsnNode(INVOKESTATIC, "corvid/theme/ServerSearch", "title",
+                                            "(Lnet/minecraft/client/gui/GuiMultiplayer;L" + FONT + ";Ljava/lang/String;III)V", false));
                             changes++;
                         }
                     }

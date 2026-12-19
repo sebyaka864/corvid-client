@@ -28,7 +28,7 @@ public final class TitleScreen {
     private static String skinName;
     /** How much bigger than Minecraft's size the title screen is drawn, as on Badlion: 1.25 from 300 GUI pixels high. */
     private static float scale = 1;
-    private static final java.util.Set<GuiButton> BIG = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<GuiButton, Boolean>());
+    private static final java.util.Map<GuiButton, Float> BIG = new java.util.WeakHashMap<GuiButton, Float>();
 
     private TitleScreen() {
     }
@@ -41,13 +41,19 @@ public final class TitleScreen {
         return Math.round(v * scale);
     }
 
-    /** The scale a title screen button is drawn at: real size, so the mouse hits what is drawn. */
+    /** How much bigger the title and multiplayer screens are: only with themed buttons, as Minecraft's picture is 20 high. */
+    static float scale(int height) {
+        return corvid.Modules.theme.styleButtons() ? Math.max(1, Math.min(1.25f, height / 240f)) : 1;
+    }
+
+    /** The scale an enlarged button is drawn at: its real size, so the mouse hits what is drawn. */
     public static float big(GuiButton b) {
-        return BIG.contains(b) && Minecraft.getMinecraft().currentScreen instanceof GuiMainMenu ? scale : 1;
+        Float s = BIG.get(b);
+        return s == null ? 1 : s;
     }
 
     public static void enlarge(GuiButton b) {
-        BIG.add(b);
+        BIG.put(b, scale);
     }
 
     private static int emblem(int height) {
@@ -66,8 +72,7 @@ public final class TitleScreen {
 
     public static void layout(GuiMainMenu menu, List<GuiButton> buttons) {
         // Bigger buttons only in the theme: Minecraft's button picture is 20 high.
-        scale = corvid.Modules.theme.styleButtons() ? Math.max(1, Math.min(1.25f, menu.height / 240f)) : 1;
-        BIG.clear();
+        scale = scale(menu.height);
         int cx = menu.width / 2, y = column(menu.height), w = u(200), h = u(20), step = u(24), half = (w - u(4)) / 2;
         int left = cx - w / 2, right = left + w - half;
         for (GuiButton b : buttons) {
@@ -199,9 +204,17 @@ public final class TitleScreen {
         }
     }
 
-    private static void place(GuiButton b, int x, int y, int w, int h) {
+    static void place(GuiButton b, int x, int y, int w, int h, float s) {
         place(b, x, y, w);
-        enlarge(b);
+        BIG.put(b, s);
+        setHeight(b, h);
+    }
+
+    private static void place(GuiButton b, int x, int y, int w, int h) {
+        place(b, x, y, w, h, scale);
+    }
+
+    private static void setHeight(GuiButton b, int h) {
         try {
             if (height == null) {
                 height = field("field_146121_g", "height");
