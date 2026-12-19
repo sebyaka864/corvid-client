@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.162
+
+- Arrows in singleplayer: entity ids start at 1. The player was entity 0, and an arrow whose shooter has id 0 is sent without its speed, so our arrows appeared hanging a few blocks in front of us and dropped until the server moved them.
+
 ## 0.11.161
 
 - Old Animations: a drawn bow stretches along its own length as in 1.7, instead of towards the camera (1.8 dropped the turns around the pull stretch), so it no longer looks huge and pressed against the screen.

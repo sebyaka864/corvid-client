@@ -20,6 +20,28 @@ public final class CorvidMod {
     public void preInit(FMLPreInitializationEvent event) {
         Config.load(event.getModConfigurationDirectory());
         Modules.waypoints.load(event.getModConfigurationDirectory());
+        skipEntityIdZero();
+    }
+
+    /**
+     * A shooter with entity id 0 makes the arrow's spawn packet carry no speed (data 0 means "no shooter"), so in
+     * singleplayer, where the player is often the first entity, our arrows hung in front of us until the server moved them.
+     */
+    private static void skipEntityIdZero() {
+        try {
+            java.lang.reflect.Field next;
+            try {
+                next = net.minecraft.entity.Entity.class.getDeclaredField("field_70152_a");
+            } catch (NoSuchFieldException e) {
+                next = net.minecraft.entity.Entity.class.getDeclaredField("nextEntityID");
+            }
+            next.setAccessible(true);
+            if (next.getInt(null) == 0) {
+                next.setInt(null, 1);
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            System.out.println("[corvid] entity ids not moved off 0: " + e);
+        }
     }
 
     @Mod.EventHandler

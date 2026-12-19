@@ -544,6 +544,7 @@ final class SelfTest {
     private int sectionTick;
     private int bowTick;
     private boolean bowWas;
+    private double bowSpeed;
     private net.minecraft.world.WorldSettings.GameType bowMode;
     private net.minecraft.item.ItemStack bowStack;
     private int sneakTick;
@@ -1460,6 +1461,7 @@ final class SelfTest {
             switch (bowTick) {
                 case 1:
                     mc.displayGuiScreen(null);
+                    mc.thePlayer.rotationPitch = -30;
                     bowWas = Modules.oldAnimations.enabled();
                     bowMode = server.theItemInWorldManager.getGameType();
                     bowStack = server.inventory.getStackInSlot(slot);
@@ -1473,7 +1475,16 @@ final class SelfTest {
                 case 22: case 82: net.minecraft.client.settings.KeyBinding.setKeyBindState(use, true); break;
                 case 47: screenshot("corvid-bow-draw.png"); break;
                 case 48: case 108: net.minecraft.client.settings.KeyBinding.setKeyBindState(use, false); break;
-                case 50: screenshot("corvid-bow-after2.png"); break;
+                case 51:
+                    bowSpeed = 0;
+                    for (Object o : mc.theWorld.loadedEntityList) {
+                        if (o instanceof net.minecraft.entity.projectile.EntityArrow) {
+                            net.minecraft.entity.Entity e = (net.minecraft.entity.Entity) o;
+                            bowSpeed = Math.max(bowSpeed, Math.sqrt(e.motionX * e.motionX + e.motionY * e.motionY + e.motionZ * e.motionZ));
+                        }
+                    }
+                    screenshot("corvid-bow-after2.png");
+                    break;
                 case 54: screenshot("corvid-bow-after6.png"); break;
                 case 62: screenshot("corvid-bow-after14.png"); Modules.oldAnimations.setEnabled(false); break;
                 case 80: screenshot("corvid-bow-idle-off.png"); break;
@@ -1483,7 +1494,7 @@ final class SelfTest {
                     server.setGameType(bowMode);
                     server.inventory.setInventorySlotContents(slot, bowStack);
                     server.inventory.setInventorySlotContents(slot == 8 ? 7 : 8, null);
-                    result("bow-shots", true, "bow idle, drawn and after the shot, Old Animations on then off (screenshots)");
+                    result("bow-shots", bowSpeed > 1, "our arrow flies on the client at " + String.format("%.2f", bowSpeed) + " blocks/tick (player id " + mc.thePlayer.getEntityId() + ")");
                     this.step++;
                     break;
                 default:
