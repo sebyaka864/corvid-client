@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.173
+
+- The vanilla crosshair shows again with GUI Pre Render on: the cached HUD picture wrote depth over the whole screen and the crosshair, drawn after it further back, was hidden behind it.
+- Fishing rod line no longer flashes towards the corner of the world when a rod is cast quickly in F5: a spawned object kept its last-tick position at 0,0,0 until its first tick and was drawn between the two before it (a vanilla bug).
+
 ## 0.11.172
 
 - Animations: Throwing is off by default.

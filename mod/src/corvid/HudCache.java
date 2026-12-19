@@ -160,6 +160,8 @@ public final class HudCache {
         GlStateManager.resetColor();
         GlStateManager.color(1, 1, 1, 1);
         GlStateManager.bindTexture(texture);
+        // Drawn after it, the vanilla crosshair sits at zLevel -90, behind the picture's depth: it would be hidden.
+        GlStateManager.depthMask(false);
         Tessellator tessellator = Tessellator.getInstance();
         WorldRenderer wr = tessellator.getWorldRenderer();
         wr.begin(7, DefaultVertexFormats.POSITION_TEX);
@@ -168,6 +170,7 @@ public final class HudCache {
         wr.pos(w, 0, 0).tex(1, 1).endVertex();
         wr.pos(0, 0, 0).tex(0, 1).endVertex();
         tessellator.draw();
+        GlStateManager.depthMask(true);
         GlStateManager.bindTexture(0);
         GlStateManager.enableAlpha();
         GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);

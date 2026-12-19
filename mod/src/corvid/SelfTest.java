@@ -1630,6 +1630,12 @@ final class SelfTest {
             mc.gameSettings.thirdPersonView = 0;
             mc.thePlayer.rotationPitch = -30;
             probeCacheWas = Modules.visuals.hudCache.on();
+            // The self-test switched every module on at the start; the modules as the config file has them instead.
+            Config.load(new File(mc.mcDataDir, "config"));
+            System.out.println("[corvid] crosshair probe with Custom Crosshair " + (Modules.crosshair.enabled() ? "on" : "off"));
+        }
+        if (probeTick == 50) {
+            screenshot("corvid-vanilla-crosshair.png");
         }
         if (probeTick % 30 == 0 && probeTick <= 150) {
             int phase = probeTick / 30 - 1;
@@ -1723,7 +1729,80 @@ final class SelfTest {
         }
     }
 
+    /** Self-test 1625: a fishing rod cast and reeled in over and over in F5, hooks drawn far from the player counted. */
+    static boolean spawnFixOff;
+    static int hookPhase = -1;
+    private static final int[] HOOK_FRAMES = new int[2], HOOK_FAR = new int[2];
+    private int hookTick;
+    private net.minecraft.item.ItemStack hookStack;
+
+    static void hookProbe(float partial) {
+        if (mc().theWorld == null) {
+            return;
+        }
+        for (Object o : mc().theWorld.loadedEntityList) {
+            if (o instanceof net.minecraft.entity.projectile.EntityFishHook) {
+                net.minecraft.entity.projectile.EntityFishHook h = (net.minecraft.entity.projectile.EntityFishHook) o;
+                double x = h.lastTickPosX + (h.posX - h.lastTickPosX) * partial - mc().thePlayer.posX;
+                double y = h.lastTickPosY + (h.posY - h.lastTickPosY) * partial - mc().thePlayer.posY;
+                double z = h.lastTickPosZ + (h.posZ - h.lastTickPosZ) * partial - mc().thePlayer.posZ;
+                if (x * x + y * y + z * z > 40 * 40) {
+                    HOOK_FAR[hookPhase]++;
+                }
+            }
+        }
+        HOOK_FRAMES[hookPhase]++;
+    }
+
+    private void hookCheck() {
+        hookTick++;
+        this.step--;
+        net.minecraft.entity.player.EntityPlayerMP server = net.minecraft.server.MinecraftServer.getServer().getConfigurationManager()
+                .getPlayerByUsername(mc.thePlayer.getName());
+        int slot = mc.thePlayer.inventory.currentItem;
+        if (hookTick == 1) {
+            mc.displayGuiScreen(null);
+            mc.gameSettings.hideGUI = false;
+            hookStack = server.inventory.getStackInSlot(slot);
+            server.inventory.setInventorySlotContents(slot, new net.minecraft.item.ItemStack(net.minecraft.init.Items.fishing_rod));
+            mc.thePlayer.inventory.setInventorySlotContents(slot, new net.minecraft.item.ItemStack(net.minecraft.init.Items.fishing_rod));
+            mc.thePlayer.rotationPitch = 0;
+            mc.gameSettings.thirdPersonView = 2;
+            spawnFixOff = true;
+            hookPhase = 0;
+        }
+        if (hookTick == 200) {
+            spawnFixOff = false;
+            hookPhase = 1;
+        }
+        if (hookTick > 1 && hookTick < 400 && hookTick % 5 == 0 && mc.thePlayer.getHeldItem() != null) {
+            mc.playerController.sendUseItem(mc.thePlayer, mc.theWorld, mc.thePlayer.getHeldItem());
+        }
+        if (hookTick == 400) {
+            hookPhase = -1;
+            if (mc.thePlayer.fishEntity == null) {
+                mc.playerController.sendUseItem(mc.thePlayer, mc.theWorld, mc.thePlayer.getHeldItem());
+            }
+        }
+        if (hookTick == 420) {
+            screenshot("corvid-crosshair-f5.png");
+            mc.gameSettings.thirdPersonView = 0;
+        }
+        if (hookTick == 430) {
+            screenshot("corvid-crosshair.png");
+            mc.playerController.sendUseItem(mc.thePlayer, mc.theWorld, mc.thePlayer.getHeldItem());
+            server.inventory.setInventorySlotContents(slot, hookStack);
+            mc.thePlayer.inventory.setInventorySlotContents(slot, hookStack == null ? null : hookStack.copy());
+            result("rod-line", HOOK_FAR[0] > 0 && HOOK_FAR[1] == 0, String.format("rod cast and reeled in 80 times in F5: frames with a hook drawn over 40 blocks away,"
+                    + " as before %d of %d, with the spawn position fixed %d of %d", HOOK_FAR[0], HOOK_FRAMES[0], HOOK_FAR[1], HOOK_FRAMES[1]));
+            this.step++;
+        }
+    }
+
     private void perfSteps(int step) throws Exception {
+        if (step == 1625) {
+            hookCheck();
+        }
         if (step == 1624) {
             arrowCheck();
         }

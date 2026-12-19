@@ -441,7 +441,22 @@ public final class Events {
     public static float spin;
 
     @SubscribeEvent
+    public void onJoin(net.minecraftforge.event.entity.EntityJoinWorldEvent event) {
+        net.minecraft.entity.Entity e = event.entity;
+        // A spawned object keeps its last-tick position at 0,0,0 until its first tick and is drawn between the two for
+        // the frames before: a fishing line stretched towards the world's corner.
+        if (event.world.isRemote && !SelfTest.spawnFixOff && e.lastTickPosX == 0 && e.lastTickPosY == 0 && e.lastTickPosZ == 0) {
+            e.lastTickPosX = e.prevPosX = e.posX;
+            e.lastTickPosY = e.prevPosY = e.posY;
+            e.lastTickPosZ = e.prevPosZ = e.posZ;
+        }
+    }
+
+    @SubscribeEvent
     public void onRenderTick(TickEvent.RenderTickEvent event) {
+        if (event.phase == TickEvent.Phase.START && SelfTest.hookPhase >= 0) {
+            SelfTest.hookProbe(event.renderTickTime);
+        }
         if (event.phase == TickEvent.Phase.END) {
             try {
                 Modules.crosshair.drawHidden();
