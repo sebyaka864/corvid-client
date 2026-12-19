@@ -164,6 +164,7 @@ public final class Modules {
         style.category = "HUD";
         style.listed = false;
         theme.listed = false;
+        animations.listed = false;
         for (Module m : new Module[] {toggleSprint, zoom, staticFov, crosshair, outline, particles, hitColor, hitboxes, perspective}) {
             m.category = "PvP";
         }

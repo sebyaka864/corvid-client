@@ -153,7 +153,7 @@ public class OptionsScreen extends GuiScreen {
                 break;
             case 1:
                 add(list, heading("Render Options"), setting("Model Bobbing Only", "the hand bobs, the camera stays still", "graphics", "modelbobbing"),
-                        setting("Centered Potion Inventory", "with Old Animations on", "oldanimations", "inventory"),
+                        setting("Centered Potion Inventory", "with Animations on", "oldanimations", "inventory"),
                         setting("Hide Block Particles", "breaking, hitting, sprinting, landing", "graphics", "breaking"), setting("Hide Lava Particles", "graphics", "lava"),
                         setting("Unfocused FPS Limit", "with Background FPS on", "backgroundfps", "limit"));
                 add(list, heading("FPS Boost"), setting("Fast Entity Shadows", "the same shadows, all drawn at once", "graphics", "fastshadows"),
@@ -188,7 +188,11 @@ public class OptionsScreen extends GuiScreen {
                         key("HUD Editor Keybind", Keys.hudEditor),
                         setting("Enhanced Mod Sorting", "enabled modules first", "theme", "sorting"));
                 add(list, heading("Animations"), setting("Menu Animations", "theme", "menuanimations"),
-                        setting("Menu Animation Speed", "theme", "menuspeed"));
+                        setting("Menu Animation Speed", "theme", "menuspeed"),
+                        setting("Smooth Hotbar", "animations", "hotbarslide"), setting("Hotbar Item Bounce", "animations", "hotbarbounce"),
+                        setting("Inventory Open Animation", "animations", "inventoryopen"), setting("Tab List Drop-down", "animations", "tabopen"),
+                        setting("Menu Background Fade", "animations", "backgroundfade"),
+                        setting("Scoreboard and Titles Slide In", "animations", "appear"));
                 if (Modules.nineFix.available()) {
                     add(list, heading("NineFix (after a restart)"));
                     add(list, all("ninefix"));

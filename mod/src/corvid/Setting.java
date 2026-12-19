@@ -126,6 +126,11 @@ public final class Setting {
         return this;
     }
 
+    public Setting about(String text) {
+        hint = text;
+        return this;
+    }
+
     /** A heading drawn above this setting in its module's settings, starting a group. */
     public String section;
 

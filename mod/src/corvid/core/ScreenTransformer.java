@@ -681,7 +681,7 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             "net.minecraft.client.renderer.EntityRenderer", "net.minecraft.client.renderer.entity.RenderManager",
             "net.minecraft.client.renderer.InventoryEffectRenderer", "net.minecraftforge.client.GuiIngameForge",
             "net.minecraft.client.renderer.entity.RenderItem", "net.minecraft.client.renderer.entity.RenderSnowball",
-            "net.minecraft.client.model.ModelBiped"));
+            "net.minecraft.client.model.ModelBiped", "net.minecraft.client.entity.AbstractClientPlayer"));
 
     /** Xaero's mods bind framebuffers through GL30/ARB/EXT directly; their binds go through HudCache.bindTarget too. */
     private static byte[] unheardEvents(byte[] bytes) {
@@ -3423,6 +3423,13 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                             m.instructions.set(insn, new MethodInsnNode(INVOKESTATIC, OA, "projectile",
                                     "(Lnet/minecraft/client/renderer/entity/RenderItem;Lnet/minecraft/item/ItemStack;"
                                     + "Lnet/minecraft/client/renderer/block/model/ItemCameraTransforms$TransformType;)V", false));
+                            changes++;
+                        }
+                    }
+                } else if (is(m, "func_175154_l", "getSkinType", "()Ljava/lang/String;")) {
+                    for (AbstractInsnNode insn : m.instructions.toArray()) {
+                        if (insn.getOpcode() == ARETURN) {
+                            m.instructions.insertBefore(insn, call("skinType", "(Ljava/lang/String;)Ljava/lang/String;"));
                             changes++;
                         }
                     }

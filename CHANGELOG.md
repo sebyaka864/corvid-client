@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.163
+
+- Old Animations is now called Animations, with its settings in this order: Hitbox, No Shaking, Shaking Intensity (0-200, hidden while No Shaking is on), Inventory, Health Animation, Damage Animation, Sneaking, Old Enchant Glint, 1.8 Skins, Item Hold, Item Switch, Block Hit, Eat, Throwing, Fishing Rod, Bow Animation, Always Swing, then a separator and Left Handed. Short tooltips say where each one comes from.
+- New 1.8 Skins switch: off shows every skin with 1.7's wide arms.
+- Block Hit now covers swords and bows, plus the third-person sword blocking pose. Bow Animation is only the 1.7 bow pull.
+- Always Swing restarts the hit animation on every click, with no delay.
+- The hotbar, inventory, tab list, menu background and scoreboard animations moved to Corvid Options > Animations. They are no longer a mod in the list.
+
 ## 0.11.162
 
 - Arrows in singleplayer: entity ids start at 1. The player was entity 0, and an arrow whose shooter has id 0 is sent without its speed, so our arrows appeared hanging a few blocks in front of us and dropped until the server moved them.

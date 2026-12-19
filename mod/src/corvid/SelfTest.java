@@ -545,6 +545,9 @@ final class SelfTest {
     private int bowTick;
     private boolean bowWas;
     private double bowSpeed;
+    private int skinTick;
+    private boolean animWas;
+    private String skinOwn, skinOff;
     private net.minecraft.world.WorldSettings.GameType bowMode;
     private net.minecraft.item.ItemStack bowStack;
     private int sneakTick;
@@ -1450,6 +1453,33 @@ final class SelfTest {
             } catch (ReflectiveOperationException e) {
                 result("old-sneak", false, e.toString());
                 this.step++;
+            }
+        }
+        if (step == 1610) {
+            skinTick++;
+            this.step--;
+            corvid.Setting skins = Modules.oldAnimations.settings.stream().filter(x -> x.id.equals("skins18")).findFirst().get();
+            switch (skinTick) {
+                case 1:
+                    animWas = Modules.oldAnimations.enabled();
+                    Modules.oldAnimations.setEnabled(true);
+                    skinOwn = mc.thePlayer.getSkinType();
+                    skins.set(0);
+                    skinOff = mc.thePlayer.getSkinType();
+                    skins.set(1);
+                    mc.displayGuiScreen(new corvid.gui.SettingsScreen(null, Modules.oldAnimations));
+                    break;
+                case 15:
+                    screenshot("corvid-animations-settings.png");
+                    break;
+                case 16:
+                    mc.displayGuiScreen(null);
+                    Modules.oldAnimations.setEnabled(animWas);
+                    result("animations-skins", "default".equals(skinOff) && skinOwn.equals(mc.thePlayer.getSkinType()),
+                            "1.8 Skins off gives " + skinOff + ", on gives " + skinOwn + " (settings screenshot)");
+                    this.step++;
+                    break;
+                default:
             }
         }
         if (step == 1609) {

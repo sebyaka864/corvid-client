@@ -29,7 +29,7 @@ public final class Animations extends Module {
 
     public static boolean hotbar() {
         Animations m = Modules.animations;
-        return m.enabled() && (m.hotbarSlide.on() || m.hotbarBounce.on());
+        return (m.hotbarSlide.on() || m.hotbarBounce.on());
     }
 
     /** Once a frame: the selector's place in slots, gliding to the selected one. */
@@ -42,7 +42,7 @@ public final class Animations extends Module {
         }
         float dt = m.lastFrame == 0 ? 1 : (now - m.lastFrame) / 1e9f;
         m.lastFrame = now;
-        if (!m.enabled() || !m.hotbarSlide.on() || m.selector < 0) {
+        if (!m.hotbarSlide.on() || m.selector < 0) {
             m.selector = slot;
         } else {
             m.selector += (slot - m.selector) * (1 - (float) Math.exp(-dt * 22));
@@ -57,7 +57,7 @@ public final class Animations extends Module {
     public static float bounce() {
         Animations m = Modules.animations;
         float t = (System.nanoTime() - m.selectedAt) / 220e6f;
-        if (!m.enabled() || !m.hotbarBounce.on() || t >= 1) {
+        if (!m.hotbarBounce.on() || t >= 1) {
             return 1;
         }
         return 1 + 0.22f * (float) Math.sin(t * Math.PI) * (1 - t * 0.4f);
@@ -65,7 +65,7 @@ public final class Animations extends Module {
 
     /** After an inventory's dimmed background (so the dimming stays full screen): it grows from 90% with a soft overshoot. */
     public void inventoryBackground(GuiScreen screen) {
-        if (!enabled() || !inventoryOpen.on() || !(screen instanceof GuiContainer)) {
+        if (!inventoryOpen.on() || !(screen instanceof GuiContainer)) {
             return;
         }
         if (screen != opened) {
@@ -88,13 +88,13 @@ public final class Animations extends Module {
     /** The tab list's unfolding when it appears: 0 to 1 over 180 ms, 1 when off. */
     public static float tabList() {
         Animations m = Modules.animations;
-        return m.enabled() && m.tabOpen.on() ? m.appear("tab", 180) : 1;
+        return m.tabOpen.on() ? m.appear("tab", 180) : 1;
     }
 
     /** The scoreboard, the boss bar or the title screen: 0 to 1 over `ms` once it shows, 1 when off. */
     public static float appearing(String what, float ms) {
         Animations m = Modules.animations;
-        return m.enabled() && m.appearing.on() ? m.appear(what, ms) : 1;
+        return m.appearing.on() ? m.appear(what, ms) : 1;
     }
 
     /**
@@ -125,7 +125,7 @@ public final class Animations extends Module {
 
     public static boolean worldBackground(GuiScreen screen) {
         Animations m = Modules.animations;
-        if (!corvid.theme.Menus.ready || net.minecraft.client.Minecraft.getMinecraft().theWorld == null || !m.enabled() || !m.backgroundFade.on()) {
+        if (!corvid.theme.Menus.ready || net.minecraft.client.Minecraft.getMinecraft().theWorld == null || !m.backgroundFade.on()) {
             return false;
         }
         float in = m.appear("background", 160);

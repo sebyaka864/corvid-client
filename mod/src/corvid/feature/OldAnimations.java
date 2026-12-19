@@ -46,27 +46,27 @@ import net.minecraftforge.client.ForgeHooksClient;
  * corvid.core.ScreenTransformer hooks.
  */
 public final class OldAnimations extends Module {
-    private final Setting itemPosition = add(Setting.bool("itemposition", "1.7 item position", true));
-    private final Setting rod = add(Setting.bool("rod", "1.7 fishing rod position", true).showIf(() -> itemPosition.on()));
-    private final Setting blockHit = add(Setting.bool("blockhit", "Block hitting (swing while blocking)", true));
-    private final Setting eat = add(Setting.bool("eat", "Swing while eating and drinking", true));
-    private final Setting bow = add(Setting.bool("bow", "1.7 bow (swing while drawing)", true));
-    private final Setting alwaysSwing = add(Setting.bool("alwaysswing", "Always swing (punch while using an item)", true));
-    private final Setting itemSwitch = add(Setting.bool("itemswitch", "1.7 item switching", true));
-    private final Setting swordPose = add(Setting.bool("swordpose", "1.7 sword blocking pose (third person)", true));
-    private final Setting leftHand = add(Setting.bool("lefthand", "Hold items in the left hand", false));
-    private final Setting projectiles = add(Setting.bool("projectiles", "1.7 thrown potions, pearls and snowballs", true));
-    private final Setting redArmor = add(Setting.bool("redarmor", "Hit tint on armour", true));
-    private final Setting glint = add(Setting.bool("glint", "Old enchant glint", true));
-    private final Setting sneak = add(Setting.bool("sneak", "Smooth sneaking", true));
-    private final Setting hitbox = add(Setting.bool("hitbox", "1.7 hitboxes (F3+B)", true));
-    private final Setting inventory = add(Setting.bool("inventory", "Centered inventory", true));
-    private final Setting hearts = add(Setting.bool("hearts", "1.7 heart blinking", true));
-    private final Setting noShake = add(Setting.bool("noshake", "No hurt shake", false));
-    private final Setting shake = add(Setting.number("shake", "Hurt shake (%)", 100, 0, 200, 5).showIf(() -> !noShake.on()));
+    private final Setting hitbox = add(Setting.bool("hitbox", "Hitbox", true).about("Hitboxes from 1.7"));
+    private final Setting noShake = add(Setting.bool("noshake", "No Shaking", false).about("No screen shake when you take damage"));
+    private final Setting shake = add(Setting.number("shake", "Shaking Intensity", 100, 0, 200, 5).showIf(() -> !noShake.on()));
+    private final Setting inventory = add(Setting.bool("inventory", "Inventory", true).about("Centered inventory, as in 1.7"));
+    private final Setting hearts = add(Setting.bool("hearts", "Health Animation", true).about("Hearts blink as in 1.7"));
+    private final Setting redArmor = add(Setting.bool("redarmor", "Damage Animation", true).about("Red hit tint on armor, as in 1.7"));
+    private final Setting sneak = add(Setting.bool("sneak", "Sneaking", true).about("Smooth sneaking from 1.7"));
+    private final Setting glint = add(Setting.bool("glint", "Old Enchant Glint", true));
+    private final Setting skins18 = add(Setting.bool("skins18", "1.8 Skins", true).about("Slim arm skins, added in 1.8"));
+    private final Setting itemPosition = add(Setting.bool("itemposition", "Item Hold", true));
+    private final Setting itemSwitch = add(Setting.bool("itemswitch", "Item Switch", true));
+    private final Setting blockHit = add(Setting.bool("blockhit", "Block Hit", true).about("Swords and bows, as in 1.7"));
+    private final Setting eat = add(Setting.bool("eat", "Eat", true).about("Eating and drinking from 1.7"));
+    private final Setting projectiles = add(Setting.bool("projectiles", "Throwing", true));
+    private final Setting rod = add(Setting.bool("rod", "Fishing Rod", true).about("Holding position from 1.7").showIf(() -> itemPosition.on()));
+    private final Setting bow = add(Setting.bool("bow", "Bow Animation", true));
+    private final Setting alwaysSwing = add(Setting.bool("alwaysswing", "Always Swing", true).about("No delay on the hit animation"));
+    private final Setting leftHand = add(Setting.bool("lefthand", "Left Handed", false).section(""));
 
     public OldAnimations() {
-        super("oldanimations", "Old Animations", "1.7's item positions, swings, hitboxes, hearts, inventory, sneaking and more", false);
+        super("oldanimations", "Animations", "1.7's item positions, swings, hitboxes, hearts, inventory, sneaking and more", false);
         category = "PvP";
     }
 
@@ -82,7 +82,7 @@ public final class OldAnimations extends Module {
 
     /** The swing an item in use is drawn with (kind: BLOCK, EAT or BOW); Minecraft 1.8 always uses 0. */
     public static float swing(float swing, int kind) {
-        return on(kind == BLOCK ? m().blockHit : kind == EAT ? m().eat : m().bow) ? swing : 0;
+        return on(kind == EAT ? m().eat : m().blockHit) ? swing : 0;
     }
 
     private static boolean stretching;
@@ -109,6 +109,11 @@ public final class OldAnimations extends Module {
         }
     }
 
+    /** AbstractClientPlayer.getSkinType: 1.7 had no slim arms. */
+    public static String skinType(String type) {
+        return Menus.ready && m().enabled() && !m().skins18.on() ? "default" : type;
+    }
+
     /** LayerArmorBase.shouldCombineTextures: true lets the hurt tint reach the armour, as in 1.7. */
     public static boolean redArmor() {
         return on(m().redArmor);
@@ -129,10 +134,11 @@ public final class OldAnimations extends Module {
         eye = eye < 0 || !sneak.on() || target <= eye || target - eye > 0.5f ? target : target - (target - eye) * 0.4f;
         boolean attack = mc.gameSettings.keyBindAttack.isKeyDown() && mc.currentScreen == null;
         boolean onBlock = mc.objectMouseOver != null && mc.objectMouseOver.typeOfHit == MovingObjectPosition.MovingObjectType.BLOCK;
-        if (alwaysSwing.on() && player.isUsingItem() && attack && (!attackWas || onBlock)) {
+        boolean click = attack && !attackWas;
+        if (alwaysSwing.on() && (click || player.isUsingItem() && attack && onBlock)) {
             int end = player.isPotionActive(net.minecraft.potion.Potion.digSpeed) ? 5 - player.getActivePotionEffect(net.minecraft.potion.Potion.digSpeed).getAmplifier()
                     : player.isPotionActive(net.minecraft.potion.Potion.digSlowdown) ? 8 + player.getActivePotionEffect(net.minecraft.potion.Potion.digSlowdown).getAmplifier() * 2 : 6;
-            if (!player.isSwingInProgress || player.swingProgressInt >= end / 2 || player.swingProgressInt < 0) {
+            if (click || !player.isSwingInProgress || player.swingProgressInt >= end / 2 || player.swingProgressInt < 0) {
                 player.swingProgressInt = -1;
                 player.isSwingInProgress = true;
             }
@@ -222,7 +228,7 @@ public final class OldAnimations extends Module {
 
     /** ModelBiped.setRotationAngles, at the end: 1.7 did not turn a blocking arm inwards. */
     public static void pose(ModelBiped model) {
-        if (model.heldItemRight == 3 && on(m().swordPose)) {
+        if (model.heldItemRight == 3 && on(m().blockHit)) {
             model.bipedRightArm.rotateAngleY += (float) (Math.PI / 6);
         }
     }
@@ -282,7 +288,7 @@ public final class OldAnimations extends Module {
         rendering = null;
         net.minecraft.entity.EntityLivingBase by = holder;
         holder = null;
-        if (type == ItemCameraTransforms.TransformType.THIRD_PERSON && stack != null && on(m().swordPose)
+        if (type == ItemCameraTransforms.TransformType.THIRD_PERSON && stack != null && on(m().blockHit)
                 && by instanceof net.minecraft.entity.player.EntityPlayer && ((net.minecraft.entity.player.EntityPlayer) by).getItemInUseCount() > 0
                 && stack.getItemUseAction() == net.minecraft.item.EnumAction.BLOCK) {
             // 1.7's sword held flat while blocking, as Sk1er's Old Animations puts it.
