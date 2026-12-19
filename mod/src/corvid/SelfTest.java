@@ -542,6 +542,10 @@ final class SelfTest {
      */
     private int tipTick;
     private int sectionTick;
+    private int bowTick;
+    private boolean bowWas;
+    private net.minecraft.world.WorldSettings.GameType bowMode;
+    private net.minecraft.item.ItemStack bowStack;
     private int sneakTick;
     private boolean sneakWas;
     private final StringBuilder sneakEyes = new StringBuilder();
@@ -1445,6 +1449,44 @@ final class SelfTest {
             } catch (ReflectiveOperationException e) {
                 result("old-sneak", false, e.toString());
                 this.step++;
+            }
+        }
+        if (step == 1609) {
+            bowTick++;
+            this.step--;
+            net.minecraft.entity.player.EntityPlayerMP server = net.minecraft.server.MinecraftServer.getServer().getConfigurationManager()
+                    .getPlayerByUsername(mc.thePlayer.getName());
+            int use = mc.gameSettings.keyBindUseItem.getKeyCode(), slot = mc.thePlayer.inventory.currentItem;
+            switch (bowTick) {
+                case 1:
+                    mc.displayGuiScreen(null);
+                    bowWas = Modules.oldAnimations.enabled();
+                    bowMode = server.theItemInWorldManager.getGameType();
+                    bowStack = server.inventory.getStackInSlot(slot);
+                    Modules.oldAnimations.setEnabled(true);
+                    server.setGameType(net.minecraft.world.WorldSettings.GameType.SURVIVAL);
+                    server.inventory.setInventorySlotContents(slot, new net.minecraft.item.ItemStack(net.minecraft.init.Items.bow));
+                    server.inventory.setInventorySlotContents(slot == 8 ? 7 : 8, new net.minecraft.item.ItemStack(net.minecraft.init.Items.arrow, 64));
+                    break;
+                case 10: mc.displayGuiScreen(null); break;
+                case 20: screenshot("corvid-bow-idle.png"); break;
+                case 22: case 82: net.minecraft.client.settings.KeyBinding.setKeyBindState(use, true); break;
+                case 47: screenshot("corvid-bow-draw.png"); break;
+                case 48: case 108: net.minecraft.client.settings.KeyBinding.setKeyBindState(use, false); break;
+                case 50: screenshot("corvid-bow-after2.png"); break;
+                case 54: screenshot("corvid-bow-after6.png"); break;
+                case 62: screenshot("corvid-bow-after14.png"); Modules.oldAnimations.setEnabled(false); break;
+                case 80: screenshot("corvid-bow-idle-off.png"); break;
+                case 107: screenshot("corvid-bow-draw-off.png"); break;
+                case 115:
+                    Modules.oldAnimations.setEnabled(bowWas);
+                    server.setGameType(bowMode);
+                    server.inventory.setInventorySlotContents(slot, bowStack);
+                    server.inventory.setInventorySlotContents(slot == 8 ? 7 : 8, null);
+                    result("bow-shots", true, "bow idle, drawn and after the shot, Old Animations on then off (screenshots)");
+                    this.step++;
+                    break;
+                default:
             }
         }
         if (step == 1606) {

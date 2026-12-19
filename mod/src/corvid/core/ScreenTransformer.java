@@ -3458,6 +3458,16 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             int changes = 0;
             for (Object o : node.methods) {
                 MethodNode m = (MethodNode) o;
+                if (is(m, "func_178098_a", "doBowTransformations", "(FLnet/minecraft/client/entity/AbstractClientPlayer;)V")) {
+                    for (AbstractInsnNode insn : m.instructions.toArray()) {
+                        if (insn.getOpcode() == INVOKESTATIC && isCall(insn, "func_179152_a", "scale")) {
+                            m.instructions.insertBefore(insn, call("bowStretchBegin", "()V"));
+                            m.instructions.insert(insn, call("bowStretchEnd", "()V"));
+                            changes++;
+                        }
+                    }
+                    continue;
+                }
                 if (is(m, "func_78441_a", "updateEquippedItem", "()V")) {
                     returnIf(m, call("equip", "(Lnet/minecraft/client/renderer/ItemRenderer;)Z", new VarInsnNode(ALOAD, 0)), node.name);
                     changes++;

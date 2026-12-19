@@ -85,6 +85,30 @@ public final class OldAnimations extends Module {
         return on(kind == BLOCK ? m().blockHit : kind == EAT ? m().eat : m().bow) ? swing : 0;
     }
 
+    private static boolean stretching;
+
+    /**
+     * Around ItemRenderer.doBowTransformations' pull stretch: 1.7 stretched the bow along its own length (turned back by
+     * its sprite angles, then forward again); 1.8 dropped the turns, so the drawn bow stretched towards the camera.
+     */
+    public static void bowStretchBegin() {
+        stretching = on(m().bow);
+        if (stretching) {
+            GlStateManager.rotate(-335, 0, 0, 1);
+            GlStateManager.rotate(-50, 0, 1, 0);
+            GlStateManager.translate(0, 0.5f, 0);
+        }
+    }
+
+    public static void bowStretchEnd() {
+        if (stretching) {
+            stretching = false;
+            GlStateManager.translate(0, -0.5f, 0);
+            GlStateManager.rotate(50, 0, 1, 0);
+            GlStateManager.rotate(335, 0, 0, 1);
+        }
+    }
+
     /** LayerArmorBase.shouldCombineTextures: true lets the hurt tint reach the armour, as in 1.7. */
     public static boolean redArmor() {
         return on(m().redArmor);

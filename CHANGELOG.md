@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.161
+
+- Old Animations: a drawn bow stretches along its own length as in 1.7, instead of towards the camera (1.8 dropped the turns around the pull stretch), so it no longer looks huge and pressed against the screen.
+
 ## 0.11.160
 
 - Faster chunk building with OptiFine: the three Forge calls it makes through reflection for every block and layer (canRenderInLayer, hasTileEntity, setRenderLayer) are now direct calls. In a recorded profile they took about a quarter of the chunk builder threads' time.
