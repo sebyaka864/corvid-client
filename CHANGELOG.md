@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.151
+
+- More room between the bigger multiplayer screen's title and its search box; the server list starts under the box.
+
 ## 0.11.150
 
 - The multiplayer screen is drawn bigger, as the title screen: its title, the search box and Minecraft's two rows of buttons; the server list ends above them. Buttons other mods add keep their places.

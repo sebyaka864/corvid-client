@@ -31,7 +31,7 @@ public final class ServerSearch {
     private static Field selector, saved, entries, top, bottom;
     /** The screen's scale (see TitleScreen.scale) and the search box, in screen pixels. */
     private static float scale = 1;
-    private static int boxX, boxY, boxW, boxH;
+    private static int boxX, boxY, boxW, boxH, listTop = TOP;
 
     private ServerSearch() {
     }
@@ -74,7 +74,8 @@ public final class ServerSearch {
             boxW = Math.round(300 * scale);
             boxH = Math.round(16 * scale);
             boxX = menu.width / 2 - boxW / 2;
-            boxY = scale > 1 ? 26 : 31;
+            boxY = scale > 1 ? 34 : 31;
+            listTop = scale > 1 ? boxY + boxH + 4 : TOP;
             // Drawn scaled from the box's corner, so the field sits where it did in a 300 by 16 box.
             field = new GuiTextField(0x6d1895, Minecraft.getMinecraft().fontRendererObj, 5, 4, 290, 12);
             field.setEnableBackgroundDrawing(false);
@@ -82,7 +83,7 @@ public final class ServerSearch {
             field.setText(text);
             Object list = selector.get(menu);
             if (list != null) {
-                top.setInt(list, TOP);
+                top.setInt(list, listTop);
                 bottom.setInt(list, menu.height - Math.round(64 * scale));
             }
             if (scale > 1) {
@@ -118,7 +119,7 @@ public final class ServerSearch {
         }
         float s = scale * 1.2f;
         net.minecraft.client.renderer.GlStateManager.pushMatrix();
-        net.minecraft.client.renderer.GlStateManager.translate(x, boxY - 4 - 8 * s, 0);
+        net.minecraft.client.renderer.GlStateManager.translate(x, boxY - 10 - 8 * s, 0);
         net.minecraft.client.renderer.GlStateManager.scale(s, s, 1);
         font.drawStringWithShadow(text, -font.getStringWidth(text) / 2f, 0, color);
         net.minecraft.client.renderer.GlStateManager.popMatrix();
@@ -206,7 +207,7 @@ public final class ServerSearch {
             return true;
         }
         int listLeft = menu.width / 2 - 110;
-        return searching() && mouseY >= TOP && mouseY < menu.height - Math.round(64 * scale) && mouseX >= listLeft && mouseX < listLeft + 32;
+        return searching() && mouseY >= listTop && mouseY < menu.height - Math.round(64 * scale) && mouseX >= listLeft && mouseX < listLeft + 32;
     }
 
     /** A key: true when the search box took it (typing anywhere starts a search), or a move that must wait. */
