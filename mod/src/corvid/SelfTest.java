@@ -1411,7 +1411,88 @@ final class SelfTest {
         }
     }
 
+    private static int ctmTick, ctmWas;
+    private static long ctmCpu;
+    private static final long[][] CTM_CPU = new long[3][2];
+    private static Object ctmProfile;
+
+    private static long batcherCpu() {
+        java.lang.management.ThreadMXBean bean = java.lang.management.ManagementFactory.getThreadMXBean();
+        long sum = 0;
+        for (java.lang.management.ThreadInfo info : bean.getThreadInfo(bean.getAllThreadIds())) {
+            if (info != null && info.getThreadName().startsWith("Chunk Batcher")) {
+                sum += Math.max(0, bean.getThreadCpuTime(info.getThreadId()));
+            }
+        }
+        return sum;
+    }
+
+    /** Self-test 1620: chunk builder CPU time over a field of glass and panes with connected textures off, fast and fancy. */
+    private void ctmCost() throws Exception {
+        ctmTick++;
+        this.step--;
+        Object g = mc.gameSettings;
+        Field field = g.getClass().getField("ofConnectedTextures");
+        if (ctmTick == 1) {
+            ctmWas = field.getInt(g);
+            final net.minecraft.world.WorldServer ws = mc.getIntegratedServer().worldServerForDimension(mc.thePlayer.dimension);
+            final int px = net.minecraft.util.MathHelper.floor_double(mc.thePlayer.posX), py = net.minecraft.util.MathHelper.floor_double(mc.thePlayer.posY),
+                    pz = net.minecraft.util.MathHelper.floor_double(mc.thePlayer.posZ);
+            mc.getIntegratedServer().addScheduledTask(() -> {
+                net.minecraft.block.state.IBlockState[] kinds = {net.minecraft.init.Blocks.glass.getDefaultState(),
+                        net.minecraft.init.Blocks.stained_glass.getDefaultState(), net.minecraft.init.Blocks.glass_pane.getDefaultState(),
+                        net.minecraft.init.Blocks.stained_glass_pane.getDefaultState()};
+                for (int x = -48; x <= 48; x++) {
+                    for (int z = -48; z <= 48; z++) {
+                        if (Math.abs(x) < 3 && Math.abs(z) < 3) {
+                            continue;
+                        }
+                        for (int y = 0; y < 12; y++) {
+                            if ((x + y + z) % 4 == 0) {
+                                continue;
+                            }
+                            net.minecraft.block.state.IBlockState state = kinds[Math.floorMod(x / 3 + z / 3 + y / 4, 4)];
+                            if (state.getBlock() instanceof net.minecraft.block.BlockStainedGlass || state.getBlock() instanceof net.minecraft.block.BlockStainedGlassPane) {
+                                state = state.getBlock().getStateFromMeta(Math.floorMod(x / 6 + z / 6, 16));
+                            }
+                            ws.setBlockState(new net.minecraft.util.BlockPos(px + x, py + y, pz + z), state, 2);
+                        }
+                    }
+                }
+            });
+        }
+        int[] modes = {3, 1, 2};
+        int round = (ctmTick - 100) / 80;
+        if (ctmTick >= 100 && (ctmTick - 100) % 80 == 0) {
+            if (round > 0) {
+                int prev = round - 1;
+                CTM_CPU[prev % 3][prev / 3] = batcherCpu() - ctmCpu;
+                if (prev == 4) {
+                    profileEnd(ctmProfile, "corvid-ctm.jfr");
+                }
+            }
+            if (round < 6) {
+                field.setInt(g, modes[round % 3]);
+                if (round == 4) {
+                    ctmProfile = profileStart();
+                }
+                ctmCpu = batcherCpu();
+                mc.renderGlobal.loadRenderers();
+            } else {
+                field.setInt(g, ctmWas);
+                mc.renderGlobal.loadRenderers();
+                result("ctm-cost", true, String.format("chunk builder CPU for one full rebuild (two rounds each): off %d/%d ms, fast %d/%d ms, fancy %d/%d ms",
+                        CTM_CPU[0][0] / 1000000, CTM_CPU[0][1] / 1000000, CTM_CPU[1][0] / 1000000, CTM_CPU[1][1] / 1000000,
+                        CTM_CPU[2][0] / 1000000, CTM_CPU[2][1] / 1000000));
+                this.step++;
+            }
+        }
+    }
+
     private void perfSteps(int step) throws Exception {
+        if (step == 1620) {
+            ctmCost();
+        }
         if (step == 1619) {
             gpuTick++;
             this.step--;
