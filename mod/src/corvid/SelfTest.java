@@ -164,6 +164,71 @@ final class SelfTest {
         }
     }
 
+    /**
+     * Checks Pixels.argb against getRGB on the image kinds PNGs decode to, then applies a 128x pack (made from the
+     * vanilla textures, in the test home) and times reloads with getRGB and with Pixels.argb.
+     */
+    private void resourceReload() {
+        String wrong = pixelsMismatch();
+        net.minecraft.client.resources.ResourcePackRepository repo = mc.getResourcePackRepository();
+        repo.updateRepositoryEntriesAll();
+        java.util.List<net.minecraft.client.resources.ResourcePackRepository.Entry> packs = new java.util.ArrayList<>();
+        for (Object o : repo.getRepositoryEntriesAll()) {
+            net.minecraft.client.resources.ResourcePackRepository.Entry e = (net.minecraft.client.resources.ResourcePackRepository.Entry) o;
+            if (e.getResourcePackName().equals("corvid-hd-test.zip")) {
+                packs.add(e);
+            }
+        }
+        repo.setRepositories(packs);
+        long[] took = new long[4];
+        for (int i = 0; i < took.length; i++) {
+            corvid.feature.Pixels.fast = i >= 2;
+            long start = System.nanoTime();
+            mc.refreshResources();
+            took[i] = (System.nanoTime() - start) / 1_000_000;
+        }
+        corvid.feature.Pixels.fast = true;
+        repo.setRepositories(new java.util.ArrayList<net.minecraft.client.resources.ResourcePackRepository.Entry>());
+        mc.refreshResources();
+        result("resource-reload", wrong == null && packs.size() == 1 && Failures.count == 0, "Pixels.argb differs from getRGB: " + wrong
+                + "; 128x pack found: " + packs.size() + "; reloads with getRGB " + took[0] + " and " + took[1] + " ms, read directly " + took[2]
+                + " and " + took[3] + " ms");
+    }
+
+    /** The first image kind where Pixels.argb and getRGB disagree, or null. */
+    private static String pixelsMismatch() {
+        java.util.Random random = new java.util.Random(189);
+        java.util.List<java.awt.image.BufferedImage> images = new java.util.ArrayList<>();
+        for (int type : new int[] {java.awt.image.BufferedImage.TYPE_INT_ARGB, java.awt.image.BufferedImage.TYPE_INT_RGB, java.awt.image.BufferedImage.TYPE_4BYTE_ABGR,
+                java.awt.image.BufferedImage.TYPE_3BYTE_BGR, java.awt.image.BufferedImage.TYPE_BYTE_GRAY, java.awt.image.BufferedImage.TYPE_BYTE_INDEXED,
+                java.awt.image.BufferedImage.TYPE_BYTE_BINARY}) {
+            java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(37, 23, type);
+            for (int y = 0; y < 23; y++) {
+                for (int x = 0; x < 37; x++) {
+                    image.setRGB(x, y, random.nextInt());
+                }
+            }
+            images.add(image);
+            images.add(image.getSubimage(3, 2, 20, 15));
+            try {
+                java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();
+                javax.imageio.ImageIO.write(image, "png", png);
+                images.add(javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(png.toByteArray())));
+            } catch (java.io.IOException e) {
+                return "PNG round trip: " + e;
+            }
+        }
+        for (java.awt.image.BufferedImage image : images) {
+            int w = image.getWidth() - 2, h = image.getHeight() - 3, scan = w + 5;
+            int[] want = image.getRGB(1, 2, w, h, new int[scan * h + 4], 4, scan);
+            int[] got = corvid.feature.Pixels.argb(image, 1, 2, w, h, new int[scan * h + 4], 4, scan);
+            if (!java.util.Arrays.equals(want, got)) {
+                return image.toString();
+            }
+        }
+        return null;
+    }
+
     private long loadStart, loadFilled;
     private final long[] loadReturned = new long[2], loadPlayed = new long[2];
     private Object skinInfo;
@@ -1884,6 +1949,9 @@ final class SelfTest {
             case 615:
             case 616:
                 worldLoad(step);
+                break;
+            case 618:
+                resourceReload();
                 break;
             case 600:
                 skinLayersSetup();

@@ -191,6 +191,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (transformedName.equals("net.minecraft.world.WorldServer") || transformedName.equals("net.minecraft.world.gen.ChunkProviderServer")) {
             return saveTicks(transformedName, bytes);
         }
+        if (transformedName.startsWith("net.minecraft.client.renderer.texture.")) {
+            bytes = fastPixels(transformedName, bytes);
+        }
         if (transformedName.equals("net.minecraft.client.renderer.tileentity.TileEntitySignRenderer")) {
             return signText(bytes);
         }
@@ -2203,6 +2206,38 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
             node.accept(writer);
             System.out.println("[corvid] worlds open without waiting for terrain: " + changes + " change(s) in " + transformedName);
+            return writer.toByteArray();
+        } catch (Throwable t) {
+            System.out.println("[corvid] " + transformedName + " left as it was: " + t);
+            return bytes;
+        }
+    }
+
+    /** Texture loading reads pixels through Pixels.argb, which gives what BufferedImage.getRGB gives, faster. */
+    private static byte[] fastPixels(String transformedName, byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, 0);
+            int changes = 0;
+            for (Object o : node.methods) {
+                for (AbstractInsnNode insn = ((MethodNode) o).instructions.getFirst(); insn != null; insn = insn.getNext()) {
+                    if (insn.getOpcode() == INVOKEVIRTUAL && ((MethodInsnNode) insn).owner.equals("java/awt/image/BufferedImage")
+                            && ((MethodInsnNode) insn).name.equals("getRGB") && ((MethodInsnNode) insn).desc.equals("(IIII[III)[I")) {
+                        MethodInsnNode call = (MethodInsnNode) insn;
+                        call.setOpcode(INVOKESTATIC);
+                        call.owner = "corvid/feature/Pixels";
+                        call.name = "argb";
+                        call.desc = "(Ljava/awt/image/BufferedImage;IIII[III)[I";
+                        changes++;
+                    }
+                }
+            }
+            if (changes == 0) {
+                return bytes;
+            }
+            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            node.accept(writer);
+            System.out.println("[corvid] texture pixels read directly: " + changes + " call(s) in " + transformedName);
             return writer.toByteArray();
         } catch (Throwable t) {
             System.out.println("[corvid] " + transformedName + " left as it was: " + t);

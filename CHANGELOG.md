@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.139
+
+- Resource packs apply faster: texture pixels are read straight from the decoded PNG instead of through Java's colour
+  conversion per pixel, about 4 times faster for that step (600 textures at 128x: 200 ms down to 48 ms). The pixels are
+  exactly the same; images that are not plain 8-bit sRGB or palette PNGs are read as before.
+
 ## 0.11.138
 
 - Launcher: the Microsoft sign-in (five requests to Microsoft and Xbox) now runs while the update check and the game
