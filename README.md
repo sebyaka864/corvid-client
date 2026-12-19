@@ -7,8 +7,8 @@ modern189 is the base and stays a plain base for mods; everything a PvP client a
 
 ## Install
 
-Download `corvid-launcher.exe` from the [latest release](https://github.com/sebyaka864/corvid-client/releases), start it and
-follow the installer (language, folder). It downloads about 200 MB (and Java 25 if it is missing) and installs Corvid
+Download the installer, `CorvidSetup.exe`, from the [site](https://sebyaka864.github.io/corvid-client/), start it and
+follow it (language, folder); run it again later to Repair or Uninstall. It downloads about 200 MB (and Java 25 if it is missing) and installs Corvid
 as a program: Start menu and desktop shortcuts, updated by itself, removable in Windows Settings → Apps. Then add a
 name under **Accounts** and press **Launch game**.
 

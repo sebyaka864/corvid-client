@@ -1,5 +1,6 @@
-//! The launcher keeps itself up to date from the client's releases: it downloads the new corvid-launcher.exe next to
-//! itself, swaps the two (Windows lets a running program be renamed, not overwritten) and starts the new one.
+//! The launcher keeps itself up to date from the site, where its installer is (the installer is the launcher itself,
+//! acting as one when run from outside the install folder): it downloads it next to itself, swaps the two (Windows lets
+//! a running program be renamed, not overwritten) and starts the new one. GitHub releases carry only the client mod.
 
 use std::fs;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -11,7 +12,6 @@ use crate::install::{self, Release};
 use crate::net::{self, Job};
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
-const EXE: &str = "corvid-launcher.exe";
 const NEW: &str = "corvid-launcher.new.exe";
 const OLD: &str = "corvid-launcher.old.exe";
 /// One update at a time: two writing the same download made a broken launcher of the right size.
@@ -20,13 +20,29 @@ static UPDATING: AtomicBool = AtomicBool::new(false);
 static STAGED: OnceLock<std::path::PathBuf> = OnceLock::new();
 static DONE: AtomicU64 = AtomicU64::new(0);
 static TOTAL: AtomicU64 = AtomicU64::new(0);
-/// GitHub gives one connection about 150 KB/s: the file comes in this many pieces at once.
+/// A slow connection per download: the file comes in this many pieces at once.
 const PIECES: u64 = 8;
+/// The site's download folder: the installer, and launcher.json saying its version, size and SHA-256.
+pub const SITE: &str = "https://sebyaka864.github.io/corvid-client/download/";
+pub const SETUP: &str = "CorvidSetup.exe";
 
 /// The newest launcher, if it is newer than this one.
 pub fn check(agent: &ureq::Agent) -> Result<Option<Release>> {
-    let release = install::latest(agent, install::CLIENT_REPO, |n| n == EXE)?;
+    let release = on_site(agent)?;
     Ok(install::newer(&release.version, VERSION).then_some(release))
+}
+
+/// The launcher the site offers.
+fn on_site(agent: &ureq::Agent) -> Result<Release> {
+    let info = net::get_json(agent, &format!("{SITE}launcher.json"))?;
+    Ok(Release {
+        version: info["version"].as_str().context("launcher.json has no version")?.to_string(),
+        file: SETUP.to_string(),
+        url: format!("{SITE}{SETUP}"),
+        notes: info["notes"].as_str().unwrap_or_default().to_string(),
+        size: info["size"].as_u64(),
+        sha256: info["sha256"].as_str().map(str::to_ascii_lowercase),
+    })
 }
 
 /// Puts the new launcher in this one's place and starts it; this one should close right after.
@@ -196,7 +212,7 @@ mod tests {
     #[ignore = "network"]
     fn pieces_make_the_release_file() {
         let agent = crate::net::agent();
-        let release = crate::install::latest(&agent, crate::install::CLIENT_REPO, |n| n == super::EXE).unwrap();
+        let release = super::on_site(&agent).unwrap();
         let dest = std::env::temp_dir().join("corvid-pieces-test.exe");
         let started = std::time::Instant::now();
         super::fetch(&agent, &release, &dest).unwrap();

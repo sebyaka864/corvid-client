@@ -139,7 +139,7 @@
     <a href="https://github.com/sebyaka864/corvid-client/blob/main/CHANGELOG.md">Changelog</a>
     <a href="https://github.com/sebyaka864/corvid-client">GitHub</a>
   </nav>
-  <a class="download caps dl" href="https://github.com/sebyaka864/corvid-client/releases">Download</a>
+  <a class="download caps dl" href="download/CorvidSetup.exe" download>Download</a>
 </header>
 
 <main>
@@ -149,7 +149,7 @@
       <h1 class="caps">Corvid Client</h1>
       <p>A free PvP client for Minecraft 1.8.9. Clever as a crow.</p>
       <div class="buttons caps">
-        <a class="btn red dl" href="https://github.com/sebyaka864/corvid-client/releases">
+        <a class="btn red dl" href="download/CorvidSetup.exe" download>
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7 1h2v7.6l2.8-2.8 1.4 1.4L8 12.4 2.8 7.2l1.4-1.4L7 8.6zM2 13h12v2H2z"/></svg>Download for Windows</a>
         <a class="btn dark" href="https://github.com/sebyaka864/corvid-client">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.5 15.6c.4 0 .5-.2.5-.4v-1.5c-2.2.5-2.7-1-2.7-1-.4-.9-.9-1.2-.9-1.2-.7-.5.1-.5.1-.5.8.1 1.2.8 1.2.8.7 1.3 1.9.9 2.4.7 0-.5.3-.9.5-1.1-1.8-.2-3.6-.9-3.6-4 0-.9.3-1.6.8-2.1-.1-.2-.4-1 .1-2.1 0 0 .7-.2 2.2.8a7.4 7.4 0 0 1 4 0c1.5-1 2.2-.8 2.2-.8.4 1.1.2 1.9.1 2.1.5.6.8 1.3.8 2.1 0 3.1-1.9 3.8-3.6 4 .3.3.6.8.6 1.5v2.2c0 .2.1.5.6.4A8 8 0 0 0 8 0z"/></svg>Source code</a>
@@ -280,10 +280,10 @@
   <section id="install">
     <div class="wrap">
       <h2 class="caps">Install</h2>
-      <p class="lead">Windows 10 or 11, 64-bit. The launcher is a 13 MB download; it fetches the game (about 300 MB) and Java 25 when you don't have it.</p>
+      <p class="lead">Windows 10 or 11, 64-bit. The installer is a 13 MB download; it fetches the game (about 300 MB) and Java 25 when you don't have it.</p>
       <div class="grid">
-        <div class="card"><b>1. Download</b><p>Get <code>corvid-launcher.exe</code> with the button above.</p></div>
-        <div class="card"><b>2. Run it</b><p>Pick a language and a folder. No administrator needed; shortcuts go on the desktop and in the Start menu.</p></div>
+        <div class="card"><b>1. Download</b><p>Get <code>CorvidSetup.exe</code> with the button above.</p></div>
+        <div class="card"><b>2. Run it</b><p>Pick a language and a folder. No administrator needed; shortcuts go on the desktop and in the Start menu. Already installed? It offers Repair and Uninstall.</p></div>
         <div class="card"><b>3. Play</b><p>Sign in under Accounts and press Launch game.</p></div>
       </div>
     </div>
@@ -305,7 +305,7 @@
 
   <div class="closing">
     <p>All the PvP mods, a smoother game and a launcher that updates itself. Free.</p>
-    <a class="btn red caps dl" href="https://github.com/sebyaka864/corvid-client/releases">Download now</a>
+    <a class="btn red caps dl" href="download/CorvidSetup.exe" download>Download now</a>
   </div>
 </main>
 
@@ -322,8 +322,6 @@
     .then(r => r.ok ? r.json() : [])
     .then(([r]) => {
       if (!r) return;
-      const exe = (r.assets || []).find(a => a.name === "corvid-launcher.exe");
-      if (exe) document.querySelectorAll(".dl").forEach(a => a.href = exe.browser_download_url);
       document.getElementById("version").textContent = "Version " + r.tag_name.replace(/^v/, "") + " · Free and open source";
     })
     .catch(() => {});

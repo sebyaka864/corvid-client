@@ -375,6 +375,10 @@ struct App {
     slim_skin: bool,
     /// The installer's page: welcome, folder, installing.
     step: usize,
+    /// This copy is the installer: it runs from outside the install folder, and only installs, repairs or uninstalls.
+    setup: bool,
+    /// The installer found the launcher already installed: it offers Repair and Uninstall.
+    installed_here: bool,
     folder: String,
     optifine: Option<String>,
     optifine_checked: std::time::Instant,
@@ -671,9 +675,14 @@ impl App {
         });
         let (updates, repaint) = (status.clone(), ctx.clone());
         let auto_update = settings.auto_update_launcher;
+        let setup = cfg!(windows) && installer::dir_of(&settings.install_dir).is_some_and(|d| !installer::running_from(&d));
         // Checked again every ten minutes, so a launcher left open still finds a new release. With automatic updates it is
         // downloaded while this one keeps working, instead of making the player wait for it and a restart.
+        // The installer (any copy outside the install folder) installs the newest launcher itself: it never updates.
         std::thread::spawn(move || loop {
+            if setup {
+                break;
+            }
             if let Ok(Some(release)) = selfupdate::check(&net::agent()) {
                 let version = release.version.clone();
                 match auto_update.then(|| selfupdate::stage(&net::agent(), &release)) {
@@ -692,10 +701,11 @@ impl App {
         });
         let page = if settings.open_settings { Page::Settings } else { Page::Home };
         let folder = installer::dir_of(&settings.install_dir).map(|d| d.display().to_string()).unwrap_or_default();
+        let installed_here = setup && installer::exe_in(&PathBuf::from(&folder)).is_file();
         let optifine = optifine::installed(&home);
         let mut app = App {
             saved: String::new(), status, page, settings_tab: SettingsTab::Game, new_name: String::new(), slim_skin: false,
-            step: 0, folder, optifine, optifine_checked: std::time::Instant::now(), pinged: std::time::Instant::now(), optifine_auto: true,
+            step: 0, folder, setup, installed_here, optifine, optifine_checked: std::time::Instant::now(), pinged: std::time::Instant::now(), optifine_auto: true,
             catalog: Arc::new(Mutex::new(Catalog::default())), source: Source::Modrinth, kind: Kind::Mod,
             query: String::new(), sort: Sort::Popularity, category: None, all_categories: false,
             server_name: String::new(), server_address: String::new(), editing: None, reset_armed: false,
@@ -936,7 +946,32 @@ impl App {
         let lang = i18n::index(&self.settings.language);
         let mut next = false;
         let mut back = false;
+        let mut uninstall = false;
         ui.scope_builder(egui::UiBuilder::new().max_rect(body), |ui| match self.step {
+            0 if self.installed_here => {
+                ui.vertical_centered(|ui| {
+                    ui.add_space(body.height() * 0.18);
+                    let width = (body.width() * 0.5).min(420.0);
+                    ui.add(egui::Image::new(&self.wordmark).fit_to_exact_size(egui::vec2(width, width * 176.0 / 1240.0)));
+                    ui.add_space(18.0);
+                    ui.label(egui::RichText::new(i18n::t(lang, "installed_title")).size(22.0).color(gray(210)));
+                    ui.add_space(6.0);
+                    ui.label(egui::RichText::new(i18n::t(lang, "installed_about")).weak());
+                    ui.add_space(18.0);
+                    ui.horizontal(|ui| {
+                        ui.add_space((ui.available_width() - 260.0).max(0.0) / 2.0);
+                        let repair = egui::Button::new(egui::RichText::new(i18n::t(lang, "repair")).color(on_accent()).size(15.0))
+                            .fill(accent()).min_size(egui::vec2(120.0, 36.0));
+                        if ui.add(repair).clicked() {
+                            self.step = 1;
+                            next = true;
+                        }
+                        ui.add_space(20.0);
+                        uninstall = ui.add(egui::Button::new(egui::RichText::new(i18n::t(lang, "uninstall")).size(15.0))
+                            .min_size(egui::vec2(120.0, 36.0))).clicked();
+                    });
+                });
+            }
             0 => {
                 ui.vertical_centered(|ui| {
                     ui.add_space(body.height() * 0.22);
@@ -984,13 +1019,19 @@ impl App {
                 back = ui.button(i18n::t(lang, "back")).clicked();
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if self.step < 2 {
+                if self.step < 2 && !(self.step == 0 && self.installed_here) {
                     let button = egui::Button::new(egui::RichText::new(i18n::t(lang, "next")).color(on_accent()).size(15.0))
                         .fill(accent()).min_size(egui::vec2(120.0, 36.0));
                     next = ui.add(button).clicked();
                 }
             });
         });
+        if uninstall {
+            // The installed launcher removes itself (it asks first): its folder can only go once it is not running.
+            if std::process::Command::new(installer::exe_in(&PathBuf::from(&self.folder))).arg("--uninstall").spawn().is_ok() {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+        }
         if back {
             self.step -= 1;
         }
@@ -2482,7 +2523,7 @@ impl eframe::App for App {
         for path in dropped {
             self.add_dropped(&path);
         }
-        if self.optifine.is_none() && self.optifine_auto && !running && self.settings.setup_done {
+        if self.optifine.is_none() && self.optifine_auto && !running && self.settings.setup_done && !self.setup {
             if self.optifine_checked.elapsed() >= Duration::from_secs(2) {
                 self.optifine_checked = std::time::Instant::now();
                 if let Some(jar) = optifine::in_downloads() {
@@ -2503,7 +2544,7 @@ impl eframe::App for App {
                 }
             }
         }
-        if !self.settings.setup_done {
+        if !self.settings.setup_done || self.setup {
             egui::CentralPanel::default().show(ui, |ui| self.wizard(ui, ctx));
         } else {
             egui::Panel::left("sidebar").exact_size(200.0).resizable(false)

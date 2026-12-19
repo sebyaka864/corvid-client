@@ -123,7 +123,8 @@ Everything is in `%APPDATA%\corvid` (`CORVID_HOME` picks another folder):
 The installer (above) puts the launcher in its folder. Removing it in Windows Settings → Apps keeps `%APPDATA%\corvid`
 (worlds, settings, accounts).
 
-At every start the launcher looks for a newer `corvid-launcher.exe` in the client's releases and, with automatic
+At every start the launcher looks for a newer launcher on the site (`download/launcher.json`, next to the installer
+`CorvidSetup.exe`; GitHub releases carry only the client mod) and, with automatic
 updates on, puts it in place of the running one and restarts (off: an **Update now** bar). The client mod and
 modern189 update when the game is launched; with game updates off, the installed versions start.
 
