@@ -112,6 +112,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (transformedName.equals("net.minecraft.client.renderer.tileentity.RenderItemFrame")) {
             bytes = frameItems(bytes);
         }
+        if (transformedName.equals("net.minecraft.client.renderer.ViewFrustum")) {
+            bytes = frustumPositions(bytes);
+        }
         if (transformedName.equals("net.minecraft.client.renderer.RenderHelper")) {
             bytes = lightingChanges(bytes);
         }
@@ -1546,6 +1549,41 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             return writer.toByteArray();
         } catch (Throwable t) {
             System.out.println("[corvid] " + name + " left as it was: " + t);
+            return bytes;
+        }
+    }
+
+    /** ViewFrustum.updateChunkPositions goes through corvid.feature.FrustumPositions first. */
+    private static byte[] frustumPositions(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, ClassReader.EXPAND_FRAMES);
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (!m.name.equals("func_178163_a") || !m.desc.equals("(DD)V")) {
+                    continue;
+                }
+                InsnList list = new InsnList();
+                LabelNode go = new LabelNode();
+                list.add(new VarInsnNode(ALOAD, 0));
+                list.add(new VarInsnNode(DLOAD, 1));
+                list.add(new VarInsnNode(DLOAD, 3));
+                list.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/FrustumPositions", "update",
+                        "(Lnet/minecraft/client/renderer/ViewFrustum;DD)Z", false));
+                list.add(new JumpInsnNode(IFEQ, go));
+                list.add(new InsnNode(RETURN));
+                list.add(go);
+                list.add(new FrameNode(F_NEW, 3, new Object[] {node.name, DOUBLE, DOUBLE}, 0, new Object[0]));
+                m.instructions.insert(list);
+                ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+                node.accept(writer);
+                System.out.println("[corvid] section positions: only the columns that moved");
+                return writer.toByteArray();
+            }
+            System.out.println("[corvid] ViewFrustum.updateChunkPositions not found; every section looked at");
+            return bytes;
+        } catch (Throwable t) {
+            System.out.println("[corvid] ViewFrustum left as it was: " + t);
             return bytes;
         }
     }

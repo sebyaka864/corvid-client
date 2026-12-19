@@ -545,7 +545,7 @@ final class SelfTest {
     private int bowTick;
     private boolean bowWas;
     private double bowSpeed;
-    private int skinTick;
+    private int skinTick, walkTick;
     private boolean animWas;
     private String skinOwn, skinOff;
     private net.minecraft.world.WorldSettings.GameType bowMode;
@@ -1452,6 +1452,35 @@ final class SelfTest {
                 }
             } catch (ReflectiveOperationException e) {
                 result("old-sneak", false, e.toString());
+                this.step++;
+            }
+        }
+        if (step == 1611) {
+            walkTick++;
+            this.step--;
+            if (walkTick == 1) {
+                java.util.Arrays.fill(corvid.feature.ChunkSearch.BAILS, 0);
+                corvid.feature.ChunkSearch.layersServed = 0;
+                corvid.feature.ChunkSearch.bulkServed = 0;
+                mc.thePlayer.capabilities.isFlying = true;
+                profile = profileStart();
+            }
+            mc.thePlayer.setPosition(mc.thePlayer.posX + 0.28, Integer.getInteger("corvid.walkY", (int) mc.thePlayer.posY), mc.thePlayer.posZ + 0.1);
+            mc.thePlayer.rotationYaw += 3;
+            if (walkTick == 200) {
+                int misplaced;
+                try {
+                    misplaced = corvid.feature.FrustumPositions.misplaced();
+                } catch (ReflectiveOperationException e) {
+                    misplaced = -2;
+                }
+                result("frustum-positions", misplaced == 0 && corvid.feature.FrustumPositions.columnsSkipped > 0,
+                        misplaced + " sections misplaced; columns skipped " + corvid.feature.FrustumPositions.columnsSkipped
+                        + ", moved " + corvid.feature.FrustumPositions.columnsMoved);
+                profileEnd(profile, "corvid-walk.jfr");
+                result("walk-search", true, "frames by reason (queue, off, elsewhere, seed, version, key, settling, served): "
+                        + java.util.Arrays.toString(corvid.feature.ChunkSearch.BAILS) + ", layers served " + corvid.feature.ChunkSearch.layersServed
+                        + ", bulk " + corvid.feature.ChunkSearch.bulkServed);
                 this.step++;
             }
         }

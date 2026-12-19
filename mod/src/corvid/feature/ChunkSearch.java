@@ -164,6 +164,9 @@ public final class ChunkSearch {
     private ChunkSearch() {
     }
 
+    /** Self-test: frames left to OptiFine by reason (queue, off, seed elsewhere, new seed, version, other key, settling), then served. */
+    public static final long[] BAILS = new long[8];
+
     public static void changed() {
         version++;
     }
@@ -284,6 +287,7 @@ public final class ChunkSearch {
             layerOwner = null;
             entityList = null;
             if (!enabled || queue.size() != 1 || !ready()) {
+                BAILS[queue.size() != 1 ? 0 : 1]++;
                 stable = 0;
                 REBUILT.clear();
                 return;
@@ -293,6 +297,7 @@ public final class ChunkSearch {
             BlockPos at = seed.getPosition();
             if (at.getX() >> 4 != sx || at.getY() >> 4 != sy || at.getZ() >> 4 != sz) {
                 // Seeded from somewhere else (the camera above or below the world): OptiFine's search.
+                BAILS[2]++;
                 stable = 0;
                 cacheValid = false;
                 REBUILT.clear();
@@ -301,6 +306,7 @@ public final class ChunkSearch {
             boolean same = seed == keySeed && viewFrustum == keyFrustum && sx == keySx && sy == keySy && sz == keySz
                     && renderDistanceSq == keyRsq && maxY == keyMaxY && occlusion == keyFlag && fog == keyFog && v == keyVersion;
             if (!same) {
+                BAILS[seed != keySeed ? 3 : v != keyVersion ? 4 : 5]++;
                 keySeed = seed;
                 keyFrustum = viewFrustum;
                 keySx = sx;
@@ -319,6 +325,7 @@ public final class ChunkSearch {
             if (!cacheValid) {
                 REBUILT.clear();
                 if (++stable < STABLE_FRAMES) {
+                    BAILS[6]++;
                     return;
                 }
                 walk(viewFrustum, seed, sx, sz, renderDistanceSq, occlusion, fog, maxY);
@@ -342,6 +349,7 @@ public final class ChunkSearch {
             snapFills[snapshot ? 1 : 0]++;
             fills[way]++;
             filtered++;
+            BAILS[7]++;
             if (layeredFill) {
                 layerOwner = infos;
                 layerSize = infos.size();

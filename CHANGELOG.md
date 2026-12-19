@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.164
+
+- Walking costs less: every 4 blocks, Minecraft checked all ~17,000 chunk sections (at 16 chunks) to move the few that wrap around the view. Now only the columns whose position changed are checked. Same result; this was about 7% of the client thread in a real profile.
+
 ## 0.11.163
 
 - Old Animations is now called Animations, with its settings in this order: Hitbox, No Shaking, Shaking Intensity (0-200, hidden while No Shaking is on), Inventory, Health Animation, Damage Animation, Sneaking, Old Enchant Glint, 1.8 Skins, Item Hold, Item Switch, Block Hit, Eat, Throwing, Fishing Rod, Bow Animation, Always Swing, then a separator and Left Handed. Short tooltips say where each one comes from.
