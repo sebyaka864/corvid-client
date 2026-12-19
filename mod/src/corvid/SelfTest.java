@@ -545,7 +545,15 @@ final class SelfTest {
     private int bowTick;
     private boolean bowWas;
     private double bowSpeed;
-    private int skinTick, walkTick;
+    private int skinTick, walkTick, hudTick, settingTick, f1Tick, fsTick, crowdTick;
+    private final double[] crowdFps = new double[4];
+    private final List<net.minecraft.entity.Entity> crowd = new java.util.ArrayList<>();
+    private boolean fsWas;
+    private final double[] fsFps = new double[4];
+    private final double[] f1Fps = new double[4];
+    private final double[][] costs = new double[10][4];
+    private double hudWas;
+    private final double[] hudFps = new double[4];
     private boolean animWas;
     private String skinOwn, skinOff;
     private net.minecraft.world.WorldSettings.GameType bowMode;
@@ -1150,6 +1158,36 @@ final class SelfTest {
         return (java.lang.management.ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime() - cpuTime) / 1e3 / frames;
     }
 
+    /** Self-test 1613: one setting as the player has it (changed false) or changed. */
+    private void costSet(int i, boolean changed) throws ReflectiveOperationException {
+        net.minecraft.client.settings.GameSettings g = mc.gameSettings;
+        Class<?> c = g.getClass();
+        if (i == 0 && c.getField("ofCustomSky").getBoolean(g) == changed) {
+            g.setOptionValue(net.minecraft.client.settings.GameSettings.Options.valueOf("CUSTOM_SKY"), 1);
+        } else if (i == 1) {
+            c.getField("ofStars").setBoolean(g, !changed);
+        } else if (i == 2) {
+            c.getField("ofFogType").setInt(g, changed ? 3 : 2);
+        } else if (i == 3) {
+            g.renderDistanceChunks = changed ? 8 : 16;
+        } else if (i == 4 && g.fancyGraphics == changed) {
+            g.setOptionValue(net.minecraft.client.settings.GameSettings.Options.GRAPHICS, 1);
+        } else if (i == 5) {
+            g.ambientOcclusion = changed ? 0 : 2;
+            mc.renderGlobal.loadRenderers();
+        } else if (i == 6) {
+            c.getField("ofConnectedTextures").setInt(g, changed ? 3 : 1);
+            mc.renderGlobal.loadRenderers();
+        } else if (i == 7 && c.getField("ofCustomColors").getBoolean(g) == changed) {
+            g.setOptionValue(net.minecraft.client.settings.GameSettings.Options.valueOf("CUSTOM_COLORS"), 1);
+        } else if (i == 8) {
+            c.getField("ofTrees").setInt(g, changed ? 1 : 2);
+            mc.renderGlobal.loadRenderers();
+        } else if (i == 9) {
+            g.hideGUI = changed;
+        }
+    }
+
     private void fpsStart() {
         fpsFrames = frames();
         fpsTime = System.nanoTime();
@@ -1230,7 +1268,7 @@ final class SelfTest {
             return moduleQueue.isEmpty();
         }
         moduleFailures = Failures.count;
-        m.setEnabled(true);
+        m.setEnabled(!m.id.equals("optifinecape"));
         for (Setting s : m.settings) {
             if (moduleVariant == 2) {
                 s.reset();
@@ -1455,6 +1493,196 @@ final class SelfTest {
                 this.step++;
             }
         }
+        if (step == 1616) {
+            crowdTick++;
+            this.step--;
+            net.minecraft.world.WorldServer ws = mc.getIntegratedServer().worldServerForDimension(mc.thePlayer.dimension);
+            if (crowdTick == 1) {
+                mc.gameSettings.limitFramerate = 260;
+                mc.gameSettings.enableVsync = false;
+                org.lwjgl.opengl.Display.setVSyncEnabled(false);
+                mc.displayGuiScreen(null);
+                mc.thePlayer.rotationPitch = 10;
+                for (int i = 0; i < 40; i++) {
+                    net.minecraft.entity.monster.EntityZombie z = new net.minecraft.entity.monster.EntityZombie(ws);
+                    double angle = i * Math.PI / 20, r = 4 + (i % 3) * 2;
+                    z.setLocationAndAngles(mc.thePlayer.posX + Math.cos(angle) * r, mc.thePlayer.posY, mc.thePlayer.posZ + Math.sin(angle) * r, 0, 0);
+                    z.setCurrentItemOrArmor(0, new net.minecraft.item.ItemStack(net.minecraft.init.Items.diamond_sword));
+                    z.setCurrentItemOrArmor(1, new net.minecraft.item.ItemStack(net.minecraft.init.Items.diamond_boots));
+                    z.setCurrentItemOrArmor(2, new net.minecraft.item.ItemStack(net.minecraft.init.Items.diamond_leggings));
+                    z.setCurrentItemOrArmor(3, new net.minecraft.item.ItemStack(net.minecraft.init.Items.diamond_chestplate));
+                    z.setCurrentItemOrArmor(4, new net.minecraft.item.ItemStack(net.minecraft.init.Items.diamond_helmet));
+                    z.getEquipmentInSlot(3).addEnchantment(net.minecraft.enchantment.Enchantment.protection, 1);
+                    z.setNoAI(true);
+                    z.setAlwaysRenderNameTag(true);
+                    z.setCustomNameTag("Player" + i);
+                    ws.spawnEntityInWorld(z);
+                    crowd.add(z);
+                }
+            }
+            if (crowdTick > 100 && crowdTick <= 501 && (crowdTick - 101) % 100 == 0) {
+                int phase = (crowdTick - 101) / 100;
+                if (phase > 0) {
+                    crowdFps[phase - 1] = fpsEnd();
+                }
+                if (phase == 1) {
+                    profileEnd(profile, "corvid-crowd.jfr");
+                }
+                corvid.feature.ArmorTextures.off = phase % 2 == 1;
+                fpsStart();
+                if (phase == 0) {
+                    profile = profileStart();
+                }
+            }
+            if (crowdTick == 501) {
+                corvid.feature.ArmorTextures.off = false;
+                double fps = (crowdFps[0] + crowdFps[2]) / 2;
+                for (net.minecraft.entity.Entity e : crowd) {
+                    e.setDead();
+                }
+                crowd.clear();
+                net.minecraft.item.ItemStack chest = new net.minecraft.item.ItemStack(net.minecraft.init.Items.diamond_chestplate);
+                net.minecraft.item.ItemStack legs = new net.minecraft.item.ItemStack(net.minecraft.init.Items.leather_leggings);
+                Object c1 = corvid.feature.ArmorTextures.cached(chest, 1, null), c2 = corvid.feature.ArmorTextures.cached(legs, 2, "overlay");
+                boolean ok = c1 != null && c1.toString().equals("minecraft:textures/models/armor/diamond_layer_1.png") && c2 == null;
+                result("crowd-fps", ok, String.format("40 armored, named mobs around the player: %.0f fps (armor textures kept %.0f / %.0f, worked out %.0f / %.0f); diamond chest texture kept: %s, unseen leather overlay: %s", fps, crowdFps[0], crowdFps[2], crowdFps[1], crowdFps[3], c1, c2));
+                this.step++;
+            }
+        }
+        if (step == 1615) {
+            fsTick++;
+            this.step--;
+            if (fsTick == 1) {
+                mc.gameSettings.limitFramerate = 260;
+                mc.gameSettings.enableVsync = false;
+                org.lwjgl.opengl.Display.setVSyncEnabled(false);
+            }
+            int phase = (fsTick - 1) / 160, at = (fsTick - 1) % 160;
+            if (at == 0 && phase > 0) {
+                fsFps[phase - 1] = fpsEnd();
+            }
+            try {
+                if (phase >= 4) {
+                    org.lwjgl.opengl.Display.setFullscreen(false);
+                    org.lwjgl.opengl.Display.setFullscreen(true);
+                    result("fullscreen-fps", true, String.format("borderless %.0f, exclusive %.0f, borderless %.0f, exclusive %.0f fps (fullscreen at start: %s)",
+                            fsFps[0], fsFps[1], fsFps[2], fsFps[3], fsWas));
+                    this.step++;
+                } else if (at == 0) {
+                    if (phase == 0) {
+                        fsWas = org.lwjgl.opengl.Display.isFullscreen();
+                        org.lwjgl.opengl.Display.setFullscreen(true);
+                    }
+                    Class<?> glfw = Class.forName("org.lwjgl.glfw.GLFW");
+                    if (phase % 2 == 1) {
+                        long window = (long) org.lwjgl.opengl.Display.class.getMethod("getHandle").invoke(null);
+                        long monitor = (long) glfw.getMethod("glfwGetPrimaryMonitor").invoke(null);
+                        Object vm = glfw.getMethod("glfwGetVideoMode", long.class).invoke(null, monitor);
+                        int w = (int) vm.getClass().getMethod("width").invoke(vm), h = (int) vm.getClass().getMethod("height").invoke(vm);
+                        int hz = (int) vm.getClass().getMethod("refreshRate").invoke(vm);
+                        glfw.getMethod("glfwSetWindowMonitor", long.class, long.class, int.class, int.class, int.class, int.class, int.class)
+                                .invoke(null, window, monitor, 0, 0, w, h, hz);
+                    } else if (phase > 0) {
+                        org.lwjgl.opengl.Display.setFullscreen(false);
+                        org.lwjgl.opengl.Display.setFullscreen(true);
+                    }
+                    glfw.getMethod("glfwSwapInterval", int.class).invoke(null, 0);
+                } else if (at == 60) {
+                    fpsStart();
+                }
+            } catch (Exception | LinkageError e) {
+                result("fullscreen-fps", false, e.toString());
+                this.step++;
+            }
+        }
+        if (step == 1614) {
+            f1Tick++;
+            this.step--;
+            if (f1Tick == 1) {
+                mc.gameSettings.limitFramerate = 260;
+                mc.gameSettings.enableVsync = false;
+                org.lwjgl.opengl.Display.setVSyncEnabled(false);
+            }
+            int phase = (f1Tick - 1) / 120, at = (f1Tick - 1) % 120;
+            if (at == 0 && phase > 0) {
+                f1Fps[phase - 1] = fpsEnd();
+                profileEnd(profile, phase % 2 == 1 ? "corvid-hud.jfr" : "corvid-f1.jfr");
+            }
+            if (phase >= 4) {
+                mc.gameSettings.hideGUI = false;
+                result("f1-fps", true, String.format("HUD shown %.0f, F1 %.0f, shown %.0f, F1 %.0f fps", f1Fps[0], f1Fps[1], f1Fps[2], f1Fps[3]));
+                this.step++;
+            } else if (at == 0) {
+                mc.gameSettings.hideGUI = phase % 2 == 1;
+            } else if (at == 30) {
+                fpsStart();
+                profile = profileStart();
+            }
+        }
+        if (step == 1613) {
+            settingTick++;
+            this.step--;
+            String[] names = {"Custom Sky", "Stars", "Fog", "Render Distance 16 -> 8", "Fancy -> Fast Graphics", "Smooth Lighting",
+                    "Connected Textures", "Custom Colors", "Fancy -> Fast Trees", "HUD hidden (F1)"};
+            int each = 100, toggle = (settingTick - 1) / (4 * each), phase = (settingTick - 1) / each % 4, at = (settingTick - 1) % each;
+            try {
+                if (settingTick == 1) {
+                    mc.gameSettings.limitFramerate = 260;
+                    mc.gameSettings.enableVsync = false;
+                    org.lwjgl.opengl.Display.setVSyncEnabled(false);
+                    mc.thePlayer.rotationPitch = 0;
+                }
+                if (toggle >= names.length) {
+                    StringBuilder sb = new StringBuilder();
+                    for (int i = 0; i < names.length; i++) {
+                        double on = (costs[i][0] + costs[i][2]) / 2, off = (costs[i][1] + costs[i][3]) / 2;
+                        sb.append(String.format("; %s: %.0f -> %.0f fps (%+.1f%%)", names[i], on, off, (off - on) * 100 / on));
+                    }
+                    result("setting-costs", true, "yours -> changed" + sb);
+                    this.step++;
+                } else {
+                if (at == 0) {
+                    if (phase > 0) {
+                        costs[toggle][phase - 1] = fpsEnd();
+                    } else if (toggle > 0) {
+                        costs[toggle - 1][3] = fpsEnd();
+                        costSet(toggle - 1, false);
+                    }
+                    costSet(toggle, phase % 2 == 1);
+                }
+                if (at == 40) {
+                    fpsStart();
+                }
+                }
+            } catch (ReflectiveOperationException e) {
+                result("setting-costs", false, e.toString());
+                this.step++;
+            }
+        }
+        if (step == 1612) {
+            hudTick++;
+            this.step--;
+            if (hudTick == 1) {
+                hudWas = Modules.visuals.hudCache.get();
+                mc.gameSettings.limitFramerate = 260;
+                mc.gameSettings.enableVsync = false;
+                org.lwjgl.opengl.Display.setVSyncEnabled(false);
+            }
+            if (hudTick % 60 == 1 && hudTick <= 241) {
+                int run = hudTick / 60;
+                if (run > 0) {
+                    hudFps[run - 1] = fpsEnd();
+                }
+                if (run < 4) {
+                    Modules.visuals.hudCache.set(run % 2 == 0 ? 1 : 0);
+                    fpsStart();
+                } else {
+                    Modules.visuals.hudCache.set(hudWas);
+                    result("hud-cache-fps", true, String.format("GUI Pre Render on %.0f, off %.0f, on %.0f, off %.0f fps", hudFps[0], hudFps[1], hudFps[2], hudFps[3]));
+                    this.step++;
+                }
+            }
+        }
         if (step == 1611) {
             walkTick++;
             this.step--;
@@ -1480,7 +1708,7 @@ final class SelfTest {
                 profileEnd(profile, "corvid-walk.jfr");
                 result("walk-search", true, "frames by reason (queue, off, elsewhere, seed, version, key, settling, served): "
                         + java.util.Arrays.toString(corvid.feature.ChunkSearch.BAILS) + ", layers served " + corvid.feature.ChunkSearch.layersServed
-                        + ", bulk " + corvid.feature.ChunkSearch.bulkServed);
+                        + ", bulk " + corvid.feature.ChunkSearch.bulkServed + ", max section y " + corvid.feature.OptiFineCalls.maxValue);
                 this.step++;
             }
         }
@@ -1579,7 +1807,7 @@ final class SelfTest {
             case 1:
                 mc.gameSettings.pauseOnLostFocus = false;
                 for (Module module : Modules.all) {
-                    module.setEnabled(true);
+                    module.setEnabled(!module.id.equals("optifinecape"));
                 }
                 for (Setting s : Modules.chat.settings) {
                     if (s.kind == Setting.Kind.BOOLEAN && !s.id.contains(".")) {
@@ -2069,7 +2297,7 @@ final class SelfTest {
                 fps[5] = fpsEnd();
                 profileEnd(profile, "corvid-off.jfr");
                 for (Module module : Modules.all) {
-                    module.setEnabled(true);
+                    module.setEnabled(!module.id.equals("optifinecape"));
                 }
                 Modules.motionBlur.setEnabled(false);
                 System.out.println("[corvid] preset: " + Modules.visuals.applyPreset());

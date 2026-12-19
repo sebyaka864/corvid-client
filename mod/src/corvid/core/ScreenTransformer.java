@@ -115,6 +115,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (transformedName.equals("net.minecraft.client.renderer.ViewFrustum")) {
             bytes = frustumPositions(bytes);
         }
+        if (transformedName.equals("net.minecraft.client.renderer.entity.layers.LayerArmorBase")) {
+            bytes = armorTextures(bytes);
+        }
         if (transformedName.equals("net.minecraft.client.renderer.RenderHelper")) {
             bytes = lightingChanges(bytes);
         }
@@ -1584,6 +1587,66 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             return bytes;
         } catch (Throwable t) {
             System.out.println("[corvid] ViewFrustum left as it was: " + t);
+            return bytes;
+        }
+    }
+
+    /** LayerArmorBase.getArmorResource answers from corvid.feature.ArmorTextures when it can; left alone if OptiFine changed it. */
+    private static byte[] armorTextures(byte[] bytes) {
+        String desc = "(Lnet/minecraft/entity/Entity;Lnet/minecraft/item/ItemStack;ILjava/lang/String;)Lnet/minecraft/util/ResourceLocation;";
+        String call = "(Lnet/minecraft/item/ItemStack;ILjava/lang/String;)Lnet/minecraft/util/ResourceLocation;";
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, ClassReader.EXPAND_FRAMES);
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (!m.name.equals("getArmorResource") || !m.desc.equals(desc)) {
+                    continue;
+                }
+                for (AbstractInsnNode insn : m.instructions.toArray()) {
+                    // OptiFine sends Forge's getArmorTexture hook through Reflector.callString: the same call.
+                    if (insn instanceof MethodInsnNode && !((MethodInsnNode) insn).owner.startsWith("net/minecraft")
+                            && !((MethodInsnNode) insn).owner.startsWith("java/") && !(((MethodInsnNode) insn).owner.equals("net/optifine/reflect/Reflector")
+                            && ((MethodInsnNode) insn).name.equals("callString"))) {
+                        System.out.println("[corvid] armor textures worked out each frame: getArmorResource calls " + ((MethodInsnNode) insn).owner);
+                        return bytes;
+                    }
+                }
+                for (AbstractInsnNode insn : m.instructions.toArray()) {
+                    if (insn.getOpcode() == ARETURN) {
+                        InsnList store = new InsnList();
+                        store.add(new InsnNode(DUP));
+                        store.add(new VarInsnNode(ALOAD, 2));
+                        store.add(new VarInsnNode(ILOAD, 3));
+                        store.add(new VarInsnNode(ALOAD, 4));
+                        store.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/ArmorTextures", "store",
+                                "(Lnet/minecraft/util/ResourceLocation;Lnet/minecraft/item/ItemStack;ILjava/lang/String;)V", false));
+                        m.instructions.insertBefore(insn, store);
+                    }
+                }
+                InsnList list = new InsnList();
+                LabelNode go = new LabelNode();
+                list.add(new VarInsnNode(ALOAD, 2));
+                list.add(new VarInsnNode(ILOAD, 3));
+                list.add(new VarInsnNode(ALOAD, 4));
+                list.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/ArmorTextures", "cached", call, false));
+                list.add(new InsnNode(DUP));
+                list.add(new JumpInsnNode(IFNULL, go));
+                list.add(new InsnNode(ARETURN));
+                list.add(go);
+                list.add(new FrameNode(F_NEW, 5, new Object[] {node.name, "net/minecraft/entity/Entity", "net/minecraft/item/ItemStack", INTEGER,
+                        "java/lang/String"}, 1, new Object[] {"net/minecraft/util/ResourceLocation"}));
+                list.add(new InsnNode(POP));
+                m.instructions.insert(list);
+                ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+                node.accept(writer);
+                System.out.println("[corvid] armor textures: kept per material");
+                return writer.toByteArray();
+            }
+            System.out.println("[corvid] LayerArmorBase.getArmorResource not found; armor textures worked out each frame");
+            return bytes;
+        } catch (Throwable t) {
+            System.out.println("[corvid] LayerArmorBase left as it was: " + t);
             return bytes;
         }
     }

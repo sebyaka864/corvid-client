@@ -509,6 +509,18 @@ public final class NameTags {
 
     /** OptiFine's shaders draw tags in their own passes: those stay vanilla. */
     static boolean shaders() {
+        if (shadersFrame == corvid.Events.renderFrames) {
+            return shadersOn;
+        }
+        shadersFrame = corvid.Events.renderFrames;
+        shadersOn = shadersNow();
+        return shadersOn;
+    }
+
+    private static long shadersFrame = -1;
+    private static boolean shadersOn;
+
+    private static boolean shadersNow() {
         if (!shadersLooked) {
             shadersLooked = true;
             try {

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.165
+
+- Fights with many armored players cost less CPU: each armor piece's texture was worked out again on every frame (about 5% of the client thread with 40 armored players in view). Armor whose mod keeps the normal texture lookup now reuses the first answer; modded armor with its own textures is worked out as before.
+- The check for OptiFine shaders, asked once per model part, is now asked once per frame (about 2% with the same crowd).
+
 ## 0.11.164
 
 - Walking costs less: every 4 blocks, Minecraft checked all ~17,000 chunk sections (at 16 chunks) to move the few that wrap around the view. Now only the columns whose position changed are checked. Same result; this was about 7% of the client thread in a real profile.

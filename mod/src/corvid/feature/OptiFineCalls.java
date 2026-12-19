@@ -529,7 +529,8 @@ public final class OptiFineCalls {
     /** Quarter scans OptiFine made (self-test). */
     public static int maxScans;
     private static Object maxWorld, maxEntity;
-    private static int maxDistance, maxX, maxZ, maxValue;
+    private static int maxDistance, maxX, maxZ;
+    public static int maxValue;
     private static long maxAt;
 
     /**
