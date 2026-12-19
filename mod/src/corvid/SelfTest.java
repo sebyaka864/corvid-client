@@ -1539,7 +1539,63 @@ final class SelfTest {
         }
     }
 
+    private static int lobbyTick;
+    private static long lobbyFrames, lobbyTime;
+    private static final java.util.List<net.minecraft.client.entity.EntityOtherPlayerMP> LOBBY = new java.util.ArrayList<>();
+
+    /** Self-test 1622: 40 players in enchanted diamond armour with swords, swinging and walking in view; FPS and a profile. */
+    private void lobby() {
+        lobbyTick++;
+        this.step--;
+        if (lobbyTick == 1) {
+            mc.gameSettings.limitFramerate = 260;
+            mc.displayGuiScreen(null);
+            mc.thePlayer.rotationYaw = 0;
+            mc.thePlayer.rotationPitch = 10;
+            for (int i = 0; i < 40; i++) {
+                net.minecraft.client.entity.EntityOtherPlayerMP npc = new net.minecraft.client.entity.EntityOtherPlayerMP(mc.theWorld,
+                        new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "Player" + i));
+                npc.setPositionAndRotation(mc.thePlayer.posX - 6 + (i % 8) * 1.7, mc.thePlayer.posY, mc.thePlayer.posZ + 4 + (i / 8) * 2, 180, 0);
+                net.minecraft.item.Item[] armor = {net.minecraft.init.Items.diamond_boots, net.minecraft.init.Items.diamond_leggings,
+                    net.minecraft.init.Items.diamond_chestplate, net.minecraft.init.Items.diamond_helmet};
+                for (int slot = 0; slot < 4; slot++) {
+                    net.minecraft.item.ItemStack piece = new net.minecraft.item.ItemStack(armor[slot]);
+                    piece.addEnchantment(net.minecraft.enchantment.Enchantment.protection, 1);
+                    npc.setCurrentItemOrArmor(slot + 1, piece);
+                }
+                net.minecraft.item.ItemStack sword = new net.minecraft.item.ItemStack(net.minecraft.init.Items.diamond_sword);
+                sword.addEnchantment(net.minecraft.enchantment.Enchantment.sharpness, 1);
+                npc.setCurrentItemOrArmor(0, sword);
+                mc.theWorld.addEntityToWorld(-9100 - i, npc);
+                LOBBY.add(npc);
+            }
+        }
+        for (int i = 0; i < LOBBY.size(); i++) {
+            net.minecraft.client.entity.EntityOtherPlayerMP npc = LOBBY.get(i);
+            if ((lobbyTick + i) % 6 == 0) {
+                npc.swingItem();
+            }
+            npc.setPositionAndRotation2(npc.posX + Math.sin((lobbyTick + i * 7) * 0.1) * 0.2, npc.posY, npc.posZ, 180 + (lobbyTick * 3 + i * 20) % 90 - 45, 0, 3, false);
+        }
+        if (lobbyTick == 60) {
+            lobbyFrames = frames();
+            lobbyTime = System.nanoTime();
+        }
+        if (lobbyTick == 260) {
+            double fps = (frames() - lobbyFrames) * 1e9 / (System.nanoTime() - lobbyTime);
+            for (int i = 0; i < LOBBY.size(); i++) {
+                mc.theWorld.removeEntityFromWorld(-9100 - i);
+            }
+            LOBBY.clear();
+            result("lobby", true, String.format("40 players in enchanted diamond armour swinging swords: %.0f fps", fps));
+            this.step++;
+        }
+    }
+
     private void perfSteps(int step) throws Exception {
+        if (step == 1622) {
+            lobby();
+        }
         if (step == 1621) {
             particleStorm();
         }
