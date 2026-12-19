@@ -129,7 +129,6 @@ public final class CorvidUsers extends Module {
         return (profile.getId() == null ? "" : profile.getId() + " ") + offline(profile.getName());
     }
 
-    /** Your theme's accent colour, as RGB. */
     private static int ownColor() {
         return corvid.Modules.theme.accentColor.argb() & 0xFFFFFF;
     }
@@ -187,7 +186,6 @@ public final class CorvidUsers extends Module {
                 }
                 words(event.get("message").getAsString(), found);
             } catch (RuntimeException e) {
-                // Not a message of ours.
             }
         }
         return found;

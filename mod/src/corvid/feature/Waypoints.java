@@ -109,7 +109,6 @@ public final class Waypoints extends Module {
         tell("Added " + o.get("name").getAsString() + " at " + o.get("x") + ", " + o.get("y") + ", " + o.get("z"));
     }
 
-    /** Removes the waypoint nearest to you. */
     public void removeNearest() {
         if (mc.thePlayer == null || here().size() == 0) {
             return;

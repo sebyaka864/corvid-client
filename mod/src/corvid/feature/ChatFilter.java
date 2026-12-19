@@ -5,7 +5,6 @@ import corvid.Setting;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.IChatComponent;
 
-/** Hides chat messages with words you list, and optionally join and leave messages. */
 public final class ChatFilter extends Module {
     private final Setting words = add(Setting.text("words", "Hide messages with (comma separated)", ""));
     private final Setting joinLeave = add(Setting.bool("joinleave", "Hide join and leave messages", false));

@@ -81,12 +81,10 @@ pub fn latest(agent: &ureq::Agent, repo: &str, wanted: impl Fn(&str) -> bool) ->
     bail!("no release of {repo} to download")
 }
 
-/// The newest modern189 instance zip.
 pub fn latest_base(agent: &ureq::Agent) -> Result<Release> {
     latest(agent, BASE_REPO, |n| n.ends_with("-prism.zip"))
 }
 
-/// The newest client mod.
 pub fn latest_client(agent: &ureq::Agent) -> Result<Release> {
     latest(agent, CLIENT_REPO, |n| n.starts_with(&format!("{CLIENT_MOD}-")) && n.ends_with(".jar"))
 }
@@ -146,7 +144,6 @@ pub fn install_client(home: &Home, jar: &Path) -> Result<()> {
     remove_mod(&mods, CLIENT_MOD, Some(name))
 }
 
-/// The client version in the mods folder.
 pub fn client_installed(home: &Home) -> Option<String> {
     fs::read_dir(home.game().join("mods")).ok()?.flatten()
         .map(|e| e.file_name().to_string_lossy().to_string())

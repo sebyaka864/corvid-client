@@ -8,7 +8,6 @@ import corvid.Render;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GlStateManager;
 
-/** Shapes and text the client's screens share, in the colours of the theme. */
 public final class Draw {
     static final int CARD = 0x2CFFFFFF, CARD_HOVER = 0x40FFFFFF, OFF = 0xFF4A4A52, TEXT = 0xFFFFFFFF, WEAK = 0xFF9A9AA4;
 

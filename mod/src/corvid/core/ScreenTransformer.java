@@ -3505,7 +3505,6 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         }
     }
 
-    /** The next instruction that is code, skipping labels and line numbers. */
     private static AbstractInsnNode next(AbstractInsnNode insn) {
         AbstractInsnNode n = insn == null ? null : insn.getNext();
         while (n != null && n.getOpcode() < 0) {

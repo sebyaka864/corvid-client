@@ -15,7 +15,6 @@ import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.BlockPos;
 import net.minecraft.util.MovingObjectPosition;
 
-/** The outline of the block you look at, in a colour and width of your own. */
 public final class BlockOutline extends Module {
     private final Setting outline = add(Setting.bool("outlineon", "Outline", true));
     private final Setting color = add(Setting.colorArgb("color", "Outline color", 0x99FFFFFF).showIf(() -> outline.on()));

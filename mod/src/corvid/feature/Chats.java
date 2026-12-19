@@ -45,7 +45,6 @@ public final class Chats {
                     }
                 }
             } catch (java.io.IOException e) {
-                // No messages yet.
             }
             int kept = 0;
             for (List<String[]> list : all.values()) {

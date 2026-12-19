@@ -1006,7 +1006,6 @@ final class SelfTest {
         }
     }
 
-    /** The video settings screen and, with OptiFine, its pages. */
     private static java.util.List<net.minecraft.client.gui.GuiScreen> videoPages(net.minecraft.client.gui.GuiScreen video) {
         java.util.List<net.minecraft.client.gui.GuiScreen> pages = new java.util.ArrayList<net.minecraft.client.gui.GuiScreen>();
         pages.add(video);
@@ -4227,7 +4226,6 @@ final class SelfTest {
         return false;
     }
 
-    /** GuiNewChat's private message list, by its runtime or readable name. */
     private static Field chatLines() throws NoSuchFieldException {
         for (String name : new String[] {"field_146252_h", "chatLines"}) {
             try {

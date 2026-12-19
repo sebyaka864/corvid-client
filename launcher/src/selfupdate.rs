@@ -68,7 +68,6 @@ pub fn stage(agent: &ureq::Agent, release: &Release) -> Result<std::path::PathBu
     result
 }
 
-/// An update is downloading now.
 pub fn updating() -> bool {
     UPDATING.load(Ordering::SeqCst)
 }

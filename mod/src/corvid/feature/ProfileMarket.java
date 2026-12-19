@@ -342,7 +342,6 @@ public final class ProfileMarket {
         }
     }
 
-    /** Shares one of your saved profiles. */
     public static void share(String name, java.util.function.Consumer<String> done) {
         JsonObject profile = Config.shareable(name);
         byte[] secret = new byte[16];

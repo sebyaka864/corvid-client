@@ -3,10 +3,6 @@ package corvid;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * A HUD module that shows one line of text, in the common HUD style: brackets around it if wanted, each part in its
- * own colour, and a text size of its own.
- */
 public abstract class TextHud extends HudModule {
     protected final Setting brackets = add(Setting.bool("brackets", "Brackets [ ]", false));
     private final Setting bracketColor = add(Setting.color("bracketcolor", "Bracket color", 9).showIf(() -> brackets.on()));

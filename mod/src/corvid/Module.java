@@ -5,7 +5,6 @@ import java.util.List;
 
 import net.minecraft.client.Minecraft;
 
-/** A feature that can be switched on and off in the menu, with its options. */
 public abstract class Module {
     protected static final Minecraft mc = Minecraft.getMinecraft();
 
@@ -82,7 +81,6 @@ public abstract class Module {
         this.partSwitch = partSwitch;
     }
 
-    /** A part was switched on or off. */
     public void partChanged(boolean on) {
         try {
             if (on) {

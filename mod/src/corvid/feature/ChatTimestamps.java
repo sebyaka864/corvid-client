@@ -8,7 +8,6 @@ import corvid.Setting;
 import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.IChatComponent;
 
-/** Chat lines start with the time they arrived. */
 public final class ChatTimestamps extends Module {
     /** Chat's colour codes in the order of Setting.COLOR_NAMES. */
     static final String CODES = "fc6ea b95d70".replace(" ", "");

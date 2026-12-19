@@ -9,7 +9,6 @@ import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.util.Vec3;
 
-/** Clicks per second, the last hit's reach, and hits landed in a row: what the CPS, reach and combo HUDs show. */
 public final class Combat {
     private static final Minecraft mc = Minecraft.getMinecraft();
     private static final Deque<Long> left = new ArrayDeque<Long>(), right = new ArrayDeque<Long>();
@@ -17,7 +16,6 @@ public final class Combat {
     public static double reach = -1;
     public static long reachTime;
     public static int combo;
-    /** When your last hit landed. */
     public static long lastHit;
     private static EntityLivingBase target;
     private static long attackTime;

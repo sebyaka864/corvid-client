@@ -4,7 +4,6 @@ import corvid.Keys;
 import corvid.Module;
 import corvid.Setting;
 
-/** Keys that send a chat message or a command, like /play bedwars_eight_one. */
 public final class AutoText extends Module {
     private final Setting[] texts = new Setting[Keys.autoText.length];
     private long last;

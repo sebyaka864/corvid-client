@@ -122,7 +122,6 @@ fn title_bar() -> egui::SystemTheme {
     if light() { egui::SystemTheme::Light } else { egui::SystemTheme::Dark }
 }
 
-/// The launcher's look for the current mode and accent.
 fn visuals() -> egui::Visuals {
     let mut visuals = if light() { egui::Visuals::light() } else { egui::Visuals::dark() };
     visuals.selection.bg_fill = accent();
@@ -516,7 +515,6 @@ fn screen_size() -> (f32, f32) {
     (f32::MAX, f32::MAX)
 }
 
-/// A switch in the style of the rest of the launcher.
 fn toggle(ui: &mut egui::Ui, on: &mut bool, text: &str) -> egui::Response {
     ui.horizontal(|ui| {
         let size = egui::vec2(36.0, 20.0);
@@ -955,7 +953,6 @@ impl App {
         self.optifine = optifine::installed(&self.home);
     }
 
-    // ---- The installer ----
 
     fn wizard(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         let full = ui.max_rect();
@@ -1099,7 +1096,6 @@ impl App {
         });
     }
 
-    // ---- The pages ----
 
     fn sidebar(&mut self, ui: &mut egui::Ui) {
         ui.add_space(18.0);

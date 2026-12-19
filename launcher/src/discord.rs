@@ -44,7 +44,6 @@ impl Default for Activity {
     }
 }
 
-/// The values for the placeholders.
 pub struct Context<'a> {
     pub server: Option<&'a str>,
     pub name: &'a str,

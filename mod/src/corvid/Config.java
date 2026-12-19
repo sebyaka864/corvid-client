@@ -324,7 +324,6 @@ public final class Config {
         return write(new File(profiles, clean + ".json"), base) && loadProfile(clean);
     }
 
-    /** Saved setups in config/corvid-profiles, by name. */
     public static List<String> profiles() {
         List<String> names = new ArrayList<String>();
         File[] files = profiles == null ? null : profiles.listFiles();

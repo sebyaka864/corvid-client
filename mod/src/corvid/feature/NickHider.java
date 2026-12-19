@@ -5,7 +5,6 @@ import corvid.Setting;
 import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.IChatComponent;
 
-/** Your name in chat shows as "You", for recordings and screenshots. */
 public final class NickHider extends Module {
     private final Setting alias = add(Setting.choice("alias", "Shown as", 0, "You", "Player", "Me"));
 

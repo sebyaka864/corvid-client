@@ -6,7 +6,6 @@ import corvid.Module;
 import net.minecraft.item.ItemFood;
 import net.minecraft.item.ItemStack;
 
-/** Food shows how much hunger and saturation it gives in its tooltip. */
 public final class FoodTooltip extends Module {
     public FoodTooltip() {
         super("foodtooltip", "Food Tooltip", "Hunger and saturation food gives, in its tooltip", true);

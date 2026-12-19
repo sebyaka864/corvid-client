@@ -86,7 +86,6 @@ public final class P2p {
                     s.setSoTimeout(timeout);
                 }
             } catch (Exception e) {
-                // Try the next server.
             }
         }
         return null;
@@ -379,7 +378,6 @@ public final class P2p {
                         send(FIN, 0, new byte[0], 0, 0, peer);
                     }
                 } catch (Exception e) {
-                    // Closed below.
                 }
                 close();
             }, "Corvid P2P read");
@@ -508,7 +506,6 @@ public final class P2p {
                         out.write(b, 0, n);
                     }
                 } catch (java.io.IOException ex) {
-                    // Done.
                 }
             });
             e.setDaemon(true);

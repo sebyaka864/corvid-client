@@ -11,7 +11,6 @@ import net.minecraft.client.renderer.entity.RenderManager;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import net.minecraft.util.MathHelper;
 
-/** Lines on the edges of the chunk you stand in, and the corners of the chunks around it. */
 public final class ChunkBorders extends Module {
     private final Setting color = add(Setting.colorArgb("color", "Corner color", 0xFFFF2640));
     private final Setting grid = add(Setting.bool("grid", "Grid on the chunk's sides", true));

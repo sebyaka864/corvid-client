@@ -1,6 +1,5 @@
 package corvid;
 
-/** One option of a module: on/off, a number in a range, one of a few choices (colours included), text, or a key. */
 public final class Setting {
     public enum Kind { BOOLEAN, NUMBER, CHOICE, TEXT, COLOR, KEY }
 
@@ -45,7 +44,6 @@ public final class Setting {
         return new Setting(id, name, def);
     }
 
-    /** One of Corvid's keys, set from the module's settings as well as from Controls. */
     public static Setting key(String id, String name, net.minecraft.client.settings.KeyBinding binding) {
         Setting s = new Setting(id, name, Kind.KEY, binding.getKeyCodeDefault(), -100, 255, 1, null);
         s.binding = binding;
@@ -84,7 +82,6 @@ public final class Setting {
         this.text = text == null ? "" : text;
     }
 
-    /** Back to the default value (or text). */
     public void reset() {
         value = defaultValue;
         text = defaultText;
@@ -105,7 +102,6 @@ public final class Setting {
         return new Setting(id, name, Kind.CHOICE, def, 0, choices.length - 1, 1, choices);
     }
 
-    /** The colours a colour setting offers, as ARGB, and their names. */
     public static final int[] COLORS = {0xFFFFFFFF, 0xFFFF5555, 0xFFFFAA00, 0xFFFFFF55, 0xFF55FF55, 0xFF55FFFF, 0xFF5599FF,
         0xFFAA55FF, 0xFFFF55FF, 0xFFAAAAAA, 0xFF000000};
     public static final String[] COLOR_NAMES = {"White", "Red", "Orange", "Yellow", "Green", "Aqua", "Blue", "Purple",
@@ -129,7 +125,6 @@ public final class Setting {
         return new Setting(id, name, Kind.COLOR, COLORS[def] & 0xFFFFFFFFL, 0, EFFECT * 4 * 22 - 1, 1, null);
     }
 
-    /** A colour setting that starts as any ARGB colour. */
     public static Setting colorArgb(String id, String name, int argb) {
         return new Setting(id, name, Kind.COLOR, argb & 0xFFFFFFFFL, 0, EFFECT * 4 * 22 - 1, 1, null);
     }

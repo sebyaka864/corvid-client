@@ -6,7 +6,6 @@ import corvid.Render;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.item.EntityTNTPrimed;
 
-/** Seconds left above every lit TNT. */
 public final class TntTimer extends Module {
     public TntTimer() {
         super("tnttimer", "TNT Timer", "Seconds until lit TNT explodes, above it", true);

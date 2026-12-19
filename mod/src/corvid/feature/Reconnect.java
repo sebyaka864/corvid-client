@@ -11,7 +11,6 @@ import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.multiplayer.GuiConnecting;
 import net.minecraft.client.multiplayer.ServerData;
 
-/** A Reconnect button when a server disconnects you; you still press it yourself. */
 public final class Reconnect extends Module {
     private static final int ID = 0x6d1891;
     private ServerData last;

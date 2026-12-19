@@ -4,7 +4,6 @@ import corvid.Module;
 import corvid.Setting;
 import net.minecraft.init.Items;
 
-/** The field of view stays put: speed, slowness and sprinting no longer stretch it. */
 public final class StaticFov extends Module {
     private final Setting bow = add(Setting.bool("bow", "Keep the bow's zoom", true));
 

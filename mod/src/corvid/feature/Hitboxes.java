@@ -22,7 +22,6 @@ import net.minecraft.entity.projectile.EntitySnowball;
 import net.minecraft.entity.projectile.EntityWitherSkull;
 import net.minecraft.util.AxisAlignedBB;
 
-/** F3 + B hitboxes in colours and line sizes of your own, each kind of entity on its own. */
 public final class Hitboxes extends Module {
     private static final String[][] KINDS = {{"itemframes", "Item frames"}, {"xporbs", "XP orbs"}, {"fireworks", "Fireworks"},
         {"items", "Item drops"}, {"witherskulls", "Wither skulls"}, {"snowballs", "Snowballs"}, {"fireballs", "Fireballs"},

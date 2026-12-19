@@ -271,7 +271,6 @@ public final class Theme extends Module {
         Render.gradientH(Math.round(sx), y1, Math.round(Math.min(x2 - 3, sx + spread)), y1 + 1, Render.withAlpha(0xFFFFFF, Math.round(0xFF * lit)), 0x00FFFFFF);
     }
 
-    /** Whether plain Minecraft buttons are drawn in the theme. */
     public boolean styleButtons() {
         return enabled() && buttons.on();
     }
@@ -280,7 +279,6 @@ public final class Theme extends Module {
         return enabled() && menus.on();
     }
 
-    /** A slider in the theme: the filled part in the accent colour, a light knob. */
     public void slider(FontRenderer font, int x, int y, int w, int h, boolean hover, boolean active, String text, float value) {
         int accent = active ? accent() : 0xFF5A5A62;
         if (glass()) {
@@ -321,7 +319,6 @@ public final class Theme extends Module {
         Render.line(cx - r * 0.85f, cy + r * 0.5f, cx + r * 0.85f, cy + r * 0.5f, c);
     }
 
-    /** A panel: dark gradient, accent frame, glow. */
     public void panel(int x1, int y1, int x2, int y2) {
         if (glass()) {
             glass(x1, y1, x2, y2, 0);
@@ -344,7 +341,6 @@ public final class Theme extends Module {
         Render.outline(x1, y1, x2, y2, Render.alpha(accent(), (float) outline.get() / 200), round());
     }
 
-    /** A button in the theme. */
     public void button(FontRenderer font, int x, int y, int w, int h, boolean hover, boolean active, String text) {
         button(font, x, y, w, h, hover ? 1 : 0, active, text);
     }

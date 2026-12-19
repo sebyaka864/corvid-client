@@ -8,7 +8,6 @@ import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.WorldRenderer;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 
-/** Flat shapes for the HUD and the screens: gradients, outlines, glow, colour maths. */
 public final class Render {
     private Render() {
     }
@@ -16,7 +15,6 @@ public final class Render {
     /** Everything drawn here is this see-through (1 opaque): a whole button fades in with it. */
     public static float fade = 1;
 
-    /** The colour's alpha, times fade. */
     public static int faded(int color) {
         return fade >= 1 ? color >>> 24 : Math.round((color >>> 24) * Math.max(0, fade));
     }
@@ -45,12 +43,10 @@ public final class Render {
         return 0xFF000000 | Color.HSBtoRGB(((hueDegrees % 360) + 360) % 360 / 360f, saturation, brightness);
     }
 
-    /** A vertical gradient, top colour to bottom colour. */
     public static void gradient(int x1, int y1, int x2, int y2, int top, int bottom) {
         quad(x1, y1, x2, y2, top, top, bottom, bottom);
     }
 
-    /** A horizontal gradient, left colour to right colour. */
     public static void gradientH(int x1, int y1, int x2, int y2, int left, int right) {
         quad(x1, y1, x2, y2, left, right, right, left);
     }
@@ -205,7 +201,6 @@ public final class Render {
         GlStateManager.disableBlend();
     }
 
-    /** A soft halo around a box: frames that fade out as they go. */
     public static void glow(int x1, int y1, int x2, int y2, int color, int size, float strength) {
         beginRects();
         try {
@@ -222,12 +217,10 @@ public final class Render {
         }
     }
 
-    /** A filled rectangle with round corners of radius r, as one fan of triangles. */
     public static void roundRect(float x1, float y1, float x2, float y2, float r, int c) {
         roundRect(x1, y1, x2, y2, r, r, c);
     }
 
-    /** As roundRect, with its own radius for the left corners and for the right ones. */
     public static void roundRect(float x1, float y1, float x2, float y2, float left, float right, int c) {
         float most = Math.min(x2 - x1, y2 - y1) / 2;
         left = Math.max(0, Math.min(left, most));
@@ -274,7 +267,6 @@ public final class Render {
         GlStateManager.enableTexture2D();
     }
 
-    /** A box filled with a vertical gradient; `rounded` cuts its corners. */
     public static void box(int x1, int y1, int x2, int y2, int top, int bottom, boolean rounded) {
         if (!rounded) {
             gradient(x1, y1, x2, y2, top, bottom);

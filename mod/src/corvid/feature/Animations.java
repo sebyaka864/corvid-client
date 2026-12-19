@@ -137,7 +137,6 @@ public final class Animations extends Module {
         return true;
     }
 
-    /** After the screen is drawn. */
     public void inventoryDone(GuiScreen screen) {
         if (pushed) {
             pushed = false;

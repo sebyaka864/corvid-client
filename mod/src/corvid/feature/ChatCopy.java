@@ -14,7 +14,6 @@ import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.MathHelper;
 
-/** With chat open, Ctrl + left click copies the line under the mouse. */
 public final class ChatCopy extends Module {
     private Field lines, scroll;
 

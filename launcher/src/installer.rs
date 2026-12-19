@@ -27,7 +27,6 @@ pub fn exe_in(dir: &std::path::Path) -> PathBuf {
     dir.join(EXE)
 }
 
-/// Whether this copy of the launcher is the one installed in `dir`.
 pub fn running_from(dir: &std::path::Path) -> bool {
     let Ok(exe) = std::env::current_exe() else { return false };
     let canonical = |p: PathBuf| fs::canonicalize(&p).unwrap_or(p);

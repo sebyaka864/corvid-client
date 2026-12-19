@@ -18,7 +18,6 @@ public final class AutoGG extends Module {
         category = "Chat";
     }
 
-    /** A chat message arrived. */
     public void chat(String formatted) {
         long now = System.currentTimeMillis();
         if (due < 0 && now - last > 10_000 && ends(EnumChatFormatting.getTextWithoutFormattingCodes(formatted))) {

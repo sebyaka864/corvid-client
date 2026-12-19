@@ -5,7 +5,6 @@ import corvid.Setting;
 import net.minecraft.client.audio.PositionedSoundRecord;
 import net.minecraft.util.ResourceLocation;
 
-/** A sound when you hit a player or mob, so you hear every landed hit. */
 public final class HitSounds extends Module {
     private static final String[] SOUNDS = {"random.orb", "note.hat", "note.pling", "random.click", "random.successful_hit"};
     private final Setting sound = add(Setting.choice("sound", "Sound", 0, "Ding", "Tick", "Pling", "Click", "Arrow hit"));

@@ -5,7 +5,6 @@ import corvid.Setting;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.renderer.GlStateManager;
 
-/** The boss bar at the top of the screen: hide it, make it smaller or move it down. */
 public final class BossBar extends Module {
     private final Setting glass = addGlass();
     private final Setting hide = add(Setting.bool("hide", "Hide the boss bar", false));

@@ -297,7 +297,6 @@ public final class TitleScreen {
         menu.drawString(font, text, x, y, color);
     }
 
-    /** Your head and name in a card, top right. */
     private static void account(Minecraft mc, int width) {
         String name = mc.getSession().getUsername();
         int w = 30 + mc.fontRendererObj.getStringWidth(name), x = width - w - 6, y = 6;

@@ -210,7 +210,6 @@ public final class Menus {
         return on() ? 0x20000000 : minecraft;
     }
 
-    /** Lists and other tiled backgrounds. */
     public static ResourceLocation tile(ResourceLocation minecraft) {
         return on() ? TILE : minecraft;
     }

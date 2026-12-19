@@ -3,7 +3,6 @@ package corvid;
 import java.util.List;
 
 
-/** A HUD module of several lines, in the common HUD style. */
 public abstract class LinesHud extends HudModule {
     protected LinesHud(String id, String name, String description, boolean on, float x, float y) {
         super(id, name, description, on, x, y);

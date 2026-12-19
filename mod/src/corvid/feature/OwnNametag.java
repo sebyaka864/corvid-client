@@ -3,7 +3,6 @@ package corvid.feature;
 import corvid.Labels;
 import corvid.Module;
 
-/** Your own name above your head in third person, as others see it. */
 public final class OwnNametag extends Module {
     public OwnNametag() {
         super("ownnametag", "Own Nametag", "See your name above your head in third person", false);

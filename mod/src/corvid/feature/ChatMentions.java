@@ -9,7 +9,6 @@ import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.IChatComponent;
 import net.minecraft.util.ResourceLocation;
 
-/** A message that names you is marked, with a sound, unless you wrote it. */
 public final class ChatMentions extends Module {
     /** Chat's colours in the order of Setting.COLOR_NAMES. */
     private static final EnumChatFormatting[] FORMATS = {EnumChatFormatting.WHITE, EnumChatFormatting.RED,

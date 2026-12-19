@@ -9,7 +9,6 @@ import net.minecraft.client.renderer.GlStateManager;
 public abstract class HudModule extends Module {
     public float x, y, scale = 1;
     private final float defaultX, defaultY;
-    /** Each HUD module's own look, added after its other settings (see {@link #addStyle}). */
     public Setting textColor, textShadow, background, backgroundColor, rounded, border, borderColor, borderWidth;
 
     public float defaultX() {
@@ -94,7 +93,6 @@ public abstract class HudModule extends Module {
         return backgroundColor.color();
     }
 
-    /** This module's background and border over 0, 0 to w, h, as far as it has them. */
     public void background(int w, int h) {
         if (background.on() && glassy()) {
             Modules.theme.glassTinted(0, 0, w, h, backgroundArgb());
@@ -103,7 +101,6 @@ public abstract class HudModule extends Module {
         box(0, 0, w, h, background.on() ? backgroundArgb() : 0);
     }
 
-    /** A box with this module's corners, filled with argb (nothing for alpha 0), with its border if it has one. */
     public void box(int x1, int y1, int x2, int y2, int argb) {
         float r = rounded.on() ? 3 : 0;
         if (argb >>> 24 == 0) {
@@ -138,12 +135,10 @@ public abstract class HudModule extends Module {
         return true;
     }
 
-    /** The HUD editor's switch-off button. */
     public void switchOff() {
         setEnabled(false);
     }
 
-    /** The module whose settings its settings button opens. */
     public Module settingsModule() {
         return this;
     }

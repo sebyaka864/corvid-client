@@ -6,7 +6,6 @@ import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.IChatComponent;
 
-/** Messages from or about your friends get a coloured mark in chat. */
 public final class Friends extends Module {
     private static final EnumChatFormatting[] FORMATS = {EnumChatFormatting.WHITE, EnumChatFormatting.RED,
         EnumChatFormatting.GOLD, EnumChatFormatting.YELLOW, EnumChatFormatting.GREEN, EnumChatFormatting.AQUA,

@@ -120,7 +120,6 @@ public final class FriendInvites extends Module {
             try (java.io.Reader in = new java.io.InputStreamReader(new java.io.FileInputStream(file()), StandardCharsets.UTF_8)) {
                 store.load(in);
             } catch (java.io.IOException e) {
-                // No friends saved yet.
             }
         }
         return store.getProperty(key, "");
@@ -340,7 +339,6 @@ public final class FriendInvites extends Module {
                     Groups.handle(groups, topic.substring(Groups.TOPIC.length()), message);
                 }
             } catch (RuntimeException ex) {
-                // Not a post of ours.
             }
         }
         roundAt = users ? System.currentTimeMillis() : 0;
@@ -692,7 +690,6 @@ public final class FriendInvites extends Module {
         asks.remove(friend);
     }
 
-    /** Asks a friend to invite you to where they play. */
     public void askToJoin(String friend) {
         String friendCode = friends().get(friend);
         if (friendCode != null) {
@@ -824,7 +821,6 @@ public final class FriendInvites extends Module {
         return -1;
     }
 
-    /** Joins the server a friend is playing on (from their status). */
     public static void joinFriend(String friend) {
         String where = online(friend);
         if (where == null || where.equals("menu") || where.equals("singleplayer") || !ADDRESS.matcher(where).matches()) {

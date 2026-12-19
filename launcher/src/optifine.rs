@@ -15,7 +15,6 @@ fn is_optifine_name(name: &str) -> bool {
     lower.contains("optifine") && lower.ends_with(".jar")
 }
 
-/// The OptiFine jar in the mods folder.
 pub fn installed(home: &Home) -> Option<String> {
     fs::read_dir(home.game().join("mods")).ok()?.flatten()
         .map(|e| e.file_name().to_string_lossy().to_string())

@@ -128,7 +128,6 @@ public final class FriendsScreen extends GuiScreen {
         }
     }
 
-    /** Opens a conversation in the Messages tab. */
     private void open(String key) {
         conv = key;
         tab = 1;

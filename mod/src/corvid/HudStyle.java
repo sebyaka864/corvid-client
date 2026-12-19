@@ -33,7 +33,6 @@ public final class HudStyle extends Module {
         return true;
     }
 
-    /** Puts `setting`'s value on the setting of the same id in every HUD module. */
     public void applyToAll(Setting setting) {
         for (HudModule module : Modules.hud()) {
             for (Setting s : module.settings) {

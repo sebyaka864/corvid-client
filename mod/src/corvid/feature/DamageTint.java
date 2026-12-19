@@ -4,7 +4,6 @@ import corvid.Module;
 import corvid.Render;
 import corvid.Setting;
 
-/** Red screen edges when your health is low, stronger the lower it gets. */
 public final class DamageTint extends Module {
     private final Setting below = add(Setting.number("below", "Starts below (% health)", 50, 10, 100, 5));
     private final Setting strength = add(Setting.number("strength", "Strength (%)", 70, 10, 100, 5));

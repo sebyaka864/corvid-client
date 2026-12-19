@@ -6,7 +6,6 @@ import net.minecraft.client.gui.Gui;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.entity.RenderManager;
 
-/** Text in the world that faces the camera, like a name tag; for RenderWorldLastEvent. */
 public final class Labels {
     private Labels() {
     }

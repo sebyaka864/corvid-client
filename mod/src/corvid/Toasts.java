@@ -21,7 +21,6 @@ public final class Toasts {
         show(title, text, SHOW);
     }
 
-    /** A notice that stays `ms` milliseconds. */
     public static synchronized void show(String title, String text, long ms) {
         if (shown.size() >= 4) {
             shown.remove(0);
@@ -50,7 +49,6 @@ public final class Toasts {
                 continue;
             }
             String title = (String) t[0], text = (String) t[1];
-            // When one above leaves, the rest glide to their new place.
             float at = (Float) t[4];
             at = Float.isNaN(at) ? y : at + (y - at) * Math.min(1, (now - lastDraw) / 90f);
             t[4] = at;
