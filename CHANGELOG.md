@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.154
+
+- 3D Skin settings: the body parts (head, body, arms, legs) are grouped under their own Parts heading.
+
 ## 0.11.153
 
 - Resting the mouse on a setting shows a tooltip: the full name when the row cuts it short, and what the setting does when the name does not say it (mod settings and Corvid Options).

@@ -24,7 +24,7 @@ import net.minecraft.util.MathHelper;
 
 /** One module's options: switches, choices (click, right-click goes back), sliders and text; scrolls when long. */
 public class SettingsScreen extends GuiScreen {
-    private static final int ROW = 22;
+    private static final int ROW = 22, HEADING = 20;
     private final GuiScreen parent;
     private final Module module;
     private final List<Setting> all = new ArrayList<Setting>();
@@ -78,7 +78,7 @@ public class SettingsScreen extends GuiScreen {
         Keyboard.enableRepeatEvents(true);
         refresh();
         panelW = Math.min(width - 20, 340);
-        panelH = Math.min(height - 16, 40 + rows.size() * ROW + 36);
+        panelH = Math.min(height - 16, 40 + rowY(rows.size()) + view - listTop() + 36);
         left = (width - panelW) / 2;
         baseTop = top = (height - panelH) / 2;
         buttonList.clear();
@@ -108,11 +108,15 @@ public class SettingsScreen extends GuiScreen {
     }
 
     private int maxScroll() {
-        return Math.max(0, rows.size() * ROW - listHeight());
+        return Math.max(0, rowY(rows.size()) + view - listTop() - listHeight());
     }
 
     private int rowY(int i) {
-        return listTop() + i * ROW - view;
+        int headings = 0;
+        for (int j = 0; j <= i && j < rows.size(); j++) {
+            headings += rows.get(j).section != null ? 1 : 0;
+        }
+        return listTop() + i * ROW + headings * HEADING - view;
     }
 
     private int controlX() {
@@ -158,8 +162,12 @@ public class SettingsScreen extends GuiScreen {
         for (int i = 0; i < rows.size(); i++) {
             Setting s = rows.get(i);
             int y = rowY(i);
-            if (y + ROW < listTop() || y > listTop() + listHeight()) {
+            if (y + ROW < listTop() || y - HEADING > listTop() + listHeight()) {
                 continue;
+            }
+            if (s.section != null) {
+                Draw.text(s.section, left + 10, y - 13, Draw.WEAK);
+                Draw.rect(left + 12 + Draw.width(s.section), y - 9, left + panelW - 8, y - 8, 0x30FFFFFF);
             }
             boolean hover = mouseY >= y && mouseY < y + ROW - 2 && mouseX >= left && mouseX < left + panelW
                     && mouseY >= listTop() && mouseY < listTop() + listHeight();

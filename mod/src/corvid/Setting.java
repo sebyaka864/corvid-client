@@ -105,6 +105,13 @@ public final class Setting {
 
     /** A colour picked without its alpha: the picker has no transparency bar. */
     public boolean opaque;
+    /** A heading drawn above this setting in its module's settings, starting a group. */
+    public String section;
+
+    public Setting section(String title) {
+        section = title;
+        return this;
+    }
 
     public Setting opaque() {
         opaque = true;

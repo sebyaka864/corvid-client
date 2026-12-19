@@ -541,6 +541,7 @@ final class SelfTest {
      * menu closes, and gone after off is picked. Motion Blur is off meanwhile: it comes before FXAA.
      */
     private int tipTick;
+    private int sectionTick;
 
     /** Fog Customizer's settings with the mouse resting on the row whose name is cut short: its tooltip shows. */
     private void settingTip() {
@@ -1379,6 +1380,18 @@ final class SelfTest {
         }
         if (step == 1605) {
             settingTip();
+        }
+        if (step == 1606) {
+            sectionTick++;
+            this.step--;
+            if (sectionTick == 1) {
+                mc.displayGuiScreen(new corvid.gui.SettingsScreen(null, Modules.skinLayers));
+            } else if (sectionTick == 20) {
+                screenshot("corvid-setting-section.png");
+                result("setting-section", mc.currentScreen instanceof corvid.gui.SettingsScreen, "3D Skin settings with the Parts heading");
+                mc.displayGuiScreen(null);
+                this.step++;
+            }
         }
         if (step >= 3240 && step < 3280) {
             // Each tick the other way, so both see the same turning camera.

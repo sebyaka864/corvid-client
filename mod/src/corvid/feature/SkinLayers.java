@@ -36,7 +36,7 @@ public final class SkinLayers extends Module {
     private final Setting others = add(Setting.bool("others", "Show others", true));
     private final Setting fancy = add(Setting.bool("fancy", "Fancy compiling", false));
     private final Setting distance = add(Setting.number("distance", "Render distance (chunks)", 4, 0.5, 16, 0.1));
-    private final Setting[] parts = {add(Setting.bool("head", "Head", true)), add(Setting.bool("body", "Body", true)),
+    private final Setting[] parts = {add(Setting.bool("head", "Head", true).section("Parts")), add(Setting.bool("body", "Body", true)),
         add(Setting.bool("leftarm", "Left arm", true)), add(Setting.bool("rightarm", "Right arm", true)),
         add(Setting.bool("leftleg", "Left leg", true)), add(Setting.bool("rightleg", "Right leg", true))};
 
