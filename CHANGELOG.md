@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.172
+
+- Animations: Throwing is off by default.
+
 ## 0.11.171
 
 - Resource Packs: the arrows over a hovered pack's icon are drawn in the theme colour.

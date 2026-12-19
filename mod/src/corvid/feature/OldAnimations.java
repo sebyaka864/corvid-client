@@ -59,7 +59,7 @@ public final class OldAnimations extends Module {
     private final Setting itemSwitch = add(Setting.bool("itemswitch", "Item Switch", true));
     private final Setting blockHit = add(Setting.bool("blockhit", "Block Hit", true).about("Swords and bows, as in 1.7"));
     private final Setting eat = add(Setting.bool("eat", "Eat", true).about("Eating and drinking from 1.7"));
-    private final Setting projectiles = add(Setting.bool("projectiles", "Throwing", true));
+    private final Setting projectiles = add(Setting.bool("projectiles", "Throwing", false));
     private final Setting rod = add(Setting.bool("rod", "Fishing Rod", true).about("Holding position from 1.7").showIf(() -> itemPosition.on()));
     private final Setting bow = add(Setting.bool("bow", "Bow Animation", true));
     private final Setting alwaysSwing = add(Setting.bool("alwaysswing", "Always Swing", true).about("No delay on the hit animation"));
