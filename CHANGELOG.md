@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.142
+
+- Faster game start: the table of neighbour states every block state gets (fire alone has 3072 states) is filled by
+  index instead of copying and hashing a property map for every neighbour. Same states in the same order, checked
+  on all 181,839 neighbours; the table building takes well under half the time it did.
+
 ## 0.11.141
 
 - OptiFine's Quality page no longer freezes on every click: options that reload all resources (Connected Textures,

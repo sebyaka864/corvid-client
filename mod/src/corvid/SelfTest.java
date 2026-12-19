@@ -195,6 +195,34 @@ final class SelfTest {
                 + took[1] + " and " + took[3] + " ms");
     }
 
+    /** Every state of every block: withProperty for each other value gives the state whose properties match, found by search. */
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private void blockTablesCheck() {
+        int checked = 0;
+        String wrong = null;
+        for (Object o : net.minecraft.block.Block.blockRegistry) {
+            java.util.List<net.minecraft.block.state.IBlockState> valid = ((net.minecraft.block.Block) o).getBlockState().getValidStates();
+            java.util.Map<java.util.Map, net.minecraft.block.state.IBlockState> byProperties = new java.util.HashMap<>();
+            for (net.minecraft.block.state.IBlockState s : valid) {
+                byProperties.put(new java.util.HashMap(s.getProperties()), s);
+            }
+            for (net.minecraft.block.state.IBlockState s : valid) {
+                for (Object p : s.getPropertyNames()) {
+                    net.minecraft.block.properties.IProperty property = (net.minecraft.block.properties.IProperty) p;
+                    for (Object v : property.getAllowedValues()) {
+                        java.util.Map want = new java.util.HashMap(s.getProperties());
+                        want.put(property, v);
+                        if (s.withProperty(property, (Comparable) v) != byProperties.get(want) && wrong == null) {
+                            wrong = s + " with " + property.getName() + "=" + v;
+                        }
+                        checked++;
+                    }
+                }
+            }
+        }
+        result("block-tables", wrong == null && checked > 10_000, "neighbour states checked: " + checked + ", first wrong: " + wrong);
+    }
+
     private String qualityClicks;
 
     private void qualityCheck() {
@@ -2002,6 +2030,9 @@ final class SelfTest {
                 break;
             case 610:
                 qualityCheck();
+                break;
+            case 611:
+                blockTablesCheck();
                 break;
             case 600:
                 skinLayersSetup();

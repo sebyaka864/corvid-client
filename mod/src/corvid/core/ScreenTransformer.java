@@ -52,6 +52,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (WORLD_LOAD.contains(transformedName)) {
             bytes = worldLoad(transformedName, bytes);
         }
+        if (transformedName.equals("net.minecraft.block.state.BlockState$StateImplementation")) {
+            bytes = blockTables(bytes);
+        }
         if (transformedName.equals("net.minecraft.client.Minecraft") || transformedName.equals("net.minecraftforge.fml.client.FMLClientHandler")
                 || transformedName.equals("net.minecraftforge.client.model.ModelLoader")) {
             bytes = reloads(transformedName, bytes);
@@ -2249,6 +2252,46 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             return writer.toByteArray();
         } catch (Throwable t) {
             System.out.println("[corvid] " + transformedName + " left as it was: " + t);
+            return bytes;
+        }
+    }
+
+    /** buildPropertyValueTable finds each neighbour state through BlockTables.neighbour instead of a map copy and lookup. */
+    private static byte[] blockTables(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, 0);
+            int changes = 0;
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (!m.name.equals("func_177235_a") || !m.desc.equals("(Ljava/util/Map;)V")) {
+                    continue;
+                }
+                for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+                    AbstractInsnNode next = insn.getNext();
+                    if (insn.getOpcode() == INVOKESPECIAL && ((MethodInsnNode) insn).owner.equals(node.name)
+                            && ((MethodInsnNode) insn).desc.equals("(Lnet/minecraft/block/properties/IProperty;Ljava/lang/Comparable;)Ljava/util/Map;")
+                            && next != null && next.getOpcode() == INVOKEINTERFACE && ((MethodInsnNode) next).owner.equals("java/util/Map")
+                            && ((MethodInsnNode) next).name.equals("get")) {
+                        m.instructions.remove(next);
+                        MethodInsnNode hook = new MethodInsnNode(INVOKESTATIC, "corvid/feature/BlockTables", "neighbour", "(Ljava/util/Map;"
+                                + "Lnet/minecraft/block/state/IBlockState;Lnet/minecraft/block/properties/IProperty;Ljava/lang/Comparable;)Ljava/lang/Object;", false);
+                        m.instructions.set(insn, hook);
+                        insn = hook;
+                        changes++;
+                    }
+                }
+            }
+            if (changes != 1) {
+                System.out.println("[corvid] BlockState$StateImplementation not as expected; block state tables built as vanilla");
+                return bytes;
+            }
+            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            node.accept(writer);
+            System.out.println("[corvid] block state tables built by index");
+            return writer.toByteArray();
+        } catch (Throwable t) {
+            System.out.println("[corvid] block state tables left as vanilla: " + t);
             return bytes;
         }
     }
