@@ -1391,7 +1391,69 @@ final class SelfTest {
     }
 
     /** Self-tests 1612-1617: frame rate and culling checks, kept out of run(), whose size ASM has to stay under. */
+    /** Self-test 1619: GPU timestamps at frame start, after the world, at the HUD and at frame end. */
+    static int[] gpuQueries;
+    private static int gpuFrame, gpuNext, gpuTick;
+    private static final int GPU_FRAMES = 400;
+
+    static void gpuMark(int point) {
+        if (gpuFrame >= GPU_FRAMES || point < gpuNext || point > 0 && gpuNext == 0 || point == 3 && gpuNext < 2) {
+            return;
+        }
+        if (point == 3 && gpuNext == 2) {
+            // The cached HUD skips the overlay events on most frames: the HUD part is then empty.
+            org.lwjgl.opengl.GL33.glQueryCounter(gpuQueries[gpuFrame * 4 + 2], org.lwjgl.opengl.GL33.GL_TIMESTAMP);
+        }
+        org.lwjgl.opengl.GL33.glQueryCounter(gpuQueries[gpuFrame * 4 + point], org.lwjgl.opengl.GL33.GL_TIMESTAMP);
+        gpuNext = (point + 1) % 4;
+        if (point == 3) {
+            gpuFrame++;
+        }
+    }
+
     private void perfSteps(int step) throws Exception {
+        if (step == 1619) {
+            gpuTick++;
+            this.step--;
+            if (gpuTick == 40) {
+                java.nio.IntBuffer ids = org.lwjgl.BufferUtils.createIntBuffer(GPU_FRAMES * 4);
+                org.lwjgl.opengl.GL15.glGenQueries(ids);
+                int[] q = new int[GPU_FRAMES * 4];
+                ids.get(q);
+                gpuFrame = 0;
+                gpuNext = 0;
+                gpuQueries = q;
+            }
+            if (gpuQueries != null && gpuFrame >= GPU_FRAMES) {
+                int[] q = gpuQueries;
+                gpuQueries = null;
+                long[][] parts = new long[4][GPU_FRAMES - 1];
+                for (int f = 0; f < GPU_FRAMES - 1; f++) {
+                    long[] t = new long[5];
+                    for (int p = 0; p < 4; p++) {
+                        t[p] = org.lwjgl.opengl.GL33.glGetQueryObjectui64(q[f * 4 + p], org.lwjgl.opengl.GL15.GL_QUERY_RESULT);
+                    }
+                    t[4] = org.lwjgl.opengl.GL33.glGetQueryObjectui64(q[(f + 1) * 4], org.lwjgl.opengl.GL15.GL_QUERY_RESULT);
+                    for (int p = 0; p < 4; p++) {
+                        parts[p][f] = t[p + 1] - t[p];
+                    }
+                }
+                java.nio.IntBuffer ids = org.lwjgl.BufferUtils.createIntBuffer(q.length);
+                ids.put(q).flip();
+                org.lwjgl.opengl.GL15.glDeleteQueries(ids);
+                String[] names = {"world", "hand", "hud+gui", "swap+between"};
+                StringBuilder out = new StringBuilder();
+                long total = 0;
+                for (int p = 0; p < 4; p++) {
+                    long[] s = parts[p].clone();
+                    java.util.Arrays.sort(s);
+                    total += s[s.length / 2];
+                    out.append(String.format(" %s %.3f ms;", names[p], s[s.length / 2] / 1e6));
+                }
+                result("gpu-split", true, "median GPU time per frame part:" + out + String.format(" sum %.3f ms, fps %d", total / 1e6, Minecraft.getDebugFPS()));
+                this.step++;
+            }
+        }
         if (step == 1617) {
             wallTick++;
             this.step--;

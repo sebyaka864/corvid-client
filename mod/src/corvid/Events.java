@@ -44,6 +44,9 @@ public final class Events {
 
     @SubscribeEvent
     public void onOverlayPre(RenderGameOverlayEvent.Pre event) {
+        if (SelfTest.gpuQueries != null && event.type == RenderGameOverlayEvent.ElementType.ALL) {
+            SelfTest.gpuMark(2);
+        }
         // Hearts, hunger, the hotbar and the rest set white with GlStateManager, which skips it when it thinks the colour
         // is white already; on some drivers (NVIDIA) OpenGL is still on a text or glint colour then, and they came out
         // purple. Forgetting the colour first makes every element start from real white.
@@ -141,6 +144,9 @@ public final class Events {
 
     @SubscribeEvent
     public void onWorldLast(RenderWorldLastEvent event) {
+        if (SelfTest.gpuQueries != null) {
+            SelfTest.gpuMark(1);
+        }
         if (mc.theWorld == null || mc.thePlayer == null) {
             return;
         }
@@ -443,9 +449,15 @@ public final class Events {
                 Failures.report(Modules.crosshair, e);
             }
             Modules.backgroundFps.frame();
+            if (SelfTest.gpuQueries != null) {
+                SelfTest.gpuMark(3);
+            }
             return;
         }
         renderFrames++;
+        if (SelfTest.gpuQueries != null) {
+            SelfTest.gpuMark(0);
+        }
         if (SelfTest.frameNanos != null) {
             SelfTest.frame();
         }
