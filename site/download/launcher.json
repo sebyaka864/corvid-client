@@ -1,6 +1,6 @@
 {
-    "version":  "1.0.0",
-    "size":  13002240,
-    "sha256":  "f1996cf0f37786e23c18c1b50894ce32b8b735b23ff456318d89d9540ff8fea3",
-    "notes":  "The launcher is installed from the site with CorvidSetup.exe; run it again to Repair or Uninstall"
+    "version":  "1.0.1",
+    "size":  13096448,
+    "sha256":  "9ef3f5f0ef44ae29de884a2af401b940dda097cf3582deb784acce349e59d7be",
+    "notes":  "The launcher and its installer show the Corvid icon in Explorer, shortcuts, the taskbar and Installed apps"
 }
