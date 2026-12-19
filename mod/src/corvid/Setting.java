@@ -18,7 +18,7 @@ public final class Setting {
 
     private Setting(String id, String name, Kind kind, double def, double min, double max, double step, String[] choices) {
         this.id = id;
-        this.name = name;
+        this.name = shortName(name);
         this.kind = kind;
         this.defaultValue = def;
         this.value = def;
@@ -31,7 +31,7 @@ public final class Setting {
 
     private Setting(String id, String name, String def) {
         this.id = id;
-        this.name = name;
+        this.name = shortName(name);
         this.kind = Kind.TEXT;
         this.defaultValue = this.value = 0;
         this.min = this.max = 0;
@@ -62,7 +62,6 @@ public final class Setting {
     static {
         String[][] about = {
             {"Override vanilla density", "Fog starts and ends nearer as Density goes up, instead of following the render distance. Needs OptiFine's Fog on Fast or Fancy."},
-            {"Override vanilla fog values (ignore additional vanilla fog calculations like night vision)", "The fog keeps its colour and distance without Minecraft's extra changes, such as night vision. Water, lava and blindness keep their own fog."},
             {"Disable Scroll Wheel", "The scroll wheel no longer changes the hotbar slot."},
             {"Raw Mouse Input", "Mouse movement straight from the mouse, without Windows' pointer acceleration."},
             {"Corvid Logo Location", "Where the Corvid logo shows in your inventory."},
@@ -77,7 +76,6 @@ public final class Setting {
             {"GUI Pre Render", "The whole HUD (hotbar, chat, scoreboard, modules) is redrawn only at the HUD Refresh Rate: more frames."},
             {"HUD Refresh Rate (per second)", "How often GUI Pre Render redraws the HUD."},
             {"Lazy Chunk Loading", "New chunks show over a few frames instead of all at once: no stutter when they load."},
-            {"Biome Blend (radius in blocks; 1 is Minecraft's own)", "How far grass, leaves and water colours blend between biomes."},
             {"No close my chat", "A server can no longer close the chat while you are typing."},
             {"Force vanilla font", "Chat is drawn in Minecraft's own font, even with a custom font on."},
             {"Infinite history", "Chat keeps every line instead of the last 100."},
@@ -88,7 +86,6 @@ public final class Setting {
             {"Capes Corvid players shared", "Shows the capes other Corvid players uploaded in the launcher."},
             {"Friend requests by name", "Players can add you by your name; Mojang confirms it is really them."},
             {"Show friends where you play", "Your friends see the server or world you are in."},
-            {"Locked mode (move as one in the editor)", "In the HUD editor the armour pieces move together instead of one by one."},
             {"Use server ping instead of calculating", "Shows the ping the server reports for you (the one in the tab list) instead of measuring it."},
             {"Light follows the mouse", "Liquid Glass catches light where the mouse is."},
         };
@@ -97,8 +94,24 @@ public final class Setting {
         }
     }
 
+    /** A long "(...)" after a setting's name, kept out of the row and shown in its tooltip instead. */
+    private String hint;
+
+    private String shortName(String name) {
+        int open = name.lastIndexOf(" (");
+        if (open < 0 || !name.endsWith(")") || name.substring(open).split(" ").length < 4) {
+            return name;
+        }
+        String inside = name.substring(open + 2, name.length() - 1);
+        hint = Character.toUpperCase(inside.charAt(0)) + inside.substring(1);
+        return name.substring(0, open);
+    }
+
     /** What this setting does, or null when its name says it. */
     public String description() {
+        if (hint != null) {
+            return hint;
+        }
         String about = ABOUT.get(name);
         return about != null || !name.contains(": ") ? about : ABOUT.get(name.substring(name.indexOf(": ") + 2));
     }

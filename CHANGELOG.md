@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.155
+
+- Setting names lose their long brackets: "Override vanilla fog values (ignore additional ...)" is now "Override vanilla fog values", and the bracket text shows only in the tooltip. Short units such as "(seconds)" stay.
+
 ## 0.11.154
 
 - 3D Skin settings: the body parts (head, body, arms, legs) are grouped under their own Parts heading.
