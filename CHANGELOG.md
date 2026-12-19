@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.144
+
+- Shaders: a pack's custom uniforms (dozens of expressions in BSL) were worked out each time OptiFine switched program,
+  many times a frame. A program now keeps its values while nothing they are made from changed for it (the uniforms
+  expressions can name, the matrices, the biome at the camera); about 30% less time in them in a small test world,
+  more where programs switch often. A check that still works them out found no value that keeping would have left
+  out of date.
+
 ## 0.11.143
 
 - Shaders: BSL 10 and other packs that write `flat varying` in GLSL 1.20 shaders now load on AMD graphics instead of

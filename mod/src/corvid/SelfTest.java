@@ -257,6 +257,55 @@ final class SelfTest {
                 + "; sources fixed while loading: " + corvid.feature.ShaderFix.fixed);
     }
 
+    private final double[] uniformFps = new double[4];
+    private final long[] uniformCounts = new long[4];
+    private final double[] uniformMs = new double[4];
+    private long uniformNanos;
+
+    /**
+     * Custom shader uniforms (with a shader pack on, 40 pigs around): 1 s each kept while unchanged, then worked out every time, twice;
+     * then worked out every time while counting the values that keeping them would have left out of date.
+     */
+    private void shaderUniforms(int at) {
+        int phase = at == 832 ? 5 : (at - 742) / 20;
+        if (phase >= 1 && phase <= 4) {
+            uniformFps[phase - 1] = fpsEnd();
+            uniformMs[phase - 1] = (corvid.feature.ShaderUniforms.nanos - uniformNanos) / 1e6 / (uniformFps[phase - 1] * 1.0);
+        }
+        uniformNanos = corvid.feature.ShaderUniforms.nanos;
+        corvid.feature.ShaderUniforms.on = phase % 2 == 0;
+        corvid.feature.ShaderUniforms.check = phase == 4;
+        if (phase == 0) {
+            for (int i = 0; i < 40; i++) {
+                net.minecraft.entity.passive.EntityPig pig = new net.minecraft.entity.passive.EntityPig(mc.theWorld);
+                double angle = i * Math.PI * 2 / 40;
+                pig.setPosition(mc.thePlayer.posX + Math.sin(angle) * 6, mc.thePlayer.posY, mc.thePlayer.posZ + Math.cos(angle) * 6);
+                mc.theWorld.addEntityToWorld(-8400 - i, pig);
+            }
+        }
+        if (phase == 0 || phase == 1) {
+            uniformCounts[phase * 2] = corvid.feature.ShaderUniforms.skipped;
+            uniformCounts[phase * 2 + 1] = corvid.feature.ShaderUniforms.worked;
+        }
+        if (phase == 4) {
+            corvid.feature.ShaderUniforms.stale = 0;
+        }
+        if (phase < 4) {
+            fpsStart();
+        }
+        if (phase == 5) {
+            for (int i = 0; i < 40; i++) {
+                mc.theWorld.removeEntityFromWorld(-8400 - i);
+            }
+            long skipped = uniformCounts[2] - uniformCounts[0], worked = uniformCounts[3] - uniformCounts[1];
+            result("shader-uniforms", skipped > 0 && corvid.feature.ShaderUniforms.stale == 0, String.format("custom uniforms kept %d times,"
+                    + " worked out %d times in the first second; 1 s each, ms a frame in them: kept %.3f, every time %.3f, kept %.3f, every time %.3f"
+                    + " (%.0f/%.0f/%.0f/%.0f fps);"
+                    + " values that would have been out of date: %d %s", skipped, worked, uniformMs[0], uniformMs[1], uniformMs[2],
+                    uniformMs[3], uniformFps[0], uniformFps[1], uniformFps[2], uniformFps[3], corvid.feature.ShaderUniforms.stale, corvid.feature.ShaderUniforms.staleNames));
+        }
+    }
+
     private static boolean compiles(String source) {
         int shader = org.lwjgl.opengl.ARBShaderObjects.glCreateShaderObjectARB(org.lwjgl.opengl.ARBFragmentShader.GL_FRAGMENT_SHADER_ARB);
         org.lwjgl.opengl.ARBShaderObjects.glShaderSourceARB(shader, source);
@@ -2079,6 +2128,14 @@ final class SelfTest {
                 break;
             case 601:
                 naturalAndShaders();
+                break;
+            case 742:
+            case 762:
+            case 782:
+            case 802:
+            case 822:
+            case 832:
+                shaderUniforms(step);
                 break;
             case 600:
                 skinLayersSetup();
