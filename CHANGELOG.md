@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.11.141
+
+- OptiFine's Quality page no longer freezes on every click: options that reload all resources (Connected Textures,
+  Emissive Textures, Custom Items, Custom Entity Models, Mipmap, Anisotropic Filtering, Random Entities, ...) are applied
+  with one reload when you leave the page, instead of one reload (up to 0.8 s) per click. Options that only rebuild
+  chunks still apply at once.
+- Resource reloads are faster: Forge rebuilt its list of allowed characters for every block model's progress text,
+  and remade every model name at each comparison while sorting them; both are now done once.
+
 ## 0.11.140
 
 - Resource packs apply faster again: textures that are 8-bit RGB, RGBA or palette PNGs (what packs are made of) are

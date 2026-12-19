@@ -47,6 +47,7 @@ public final class CorvidMod {
             FMLCommonHandler.instance().bus().register(extra);
         }
         FMLCommonHandler.instance().bus().register(corvid.feature.WorldLoad.EVENTS);
+        FMLCommonHandler.instance().bus().register(corvid.feature.Reloads.EVENTS);
         Display.setTitle("Corvid 1.8.9");
         corvid.theme.Menus.ready = true;
         try {

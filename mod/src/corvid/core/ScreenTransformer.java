@@ -52,6 +52,10 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (WORLD_LOAD.contains(transformedName)) {
             bytes = worldLoad(transformedName, bytes);
         }
+        if (transformedName.equals("net.minecraft.client.Minecraft") || transformedName.equals("net.minecraftforge.fml.client.FMLClientHandler")
+                || transformedName.equals("net.minecraftforge.client.model.ModelLoader")) {
+            bytes = reloads(transformedName, bytes);
+        }
         if (transformedName.equals("net.minecraft.client.renderer.chunk.RenderChunk")
                 || transformedName.equals("net.minecraft.client.multiplayer.ChunkProviderClient")) {
             bytes = emptyChunks(transformedName, bytes);
@@ -2242,6 +2246,61 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
             node.accept(writer);
             System.out.println("[corvid] textures decoded and read directly: " + changes + " call(s) in " + transformedName);
+            return writer.toByteArray();
+        } catch (Throwable t) {
+            System.out.println("[corvid] " + transformedName + " left as it was: " + t);
+            return bytes;
+        }
+    }
+
+    private static final String RELOADS = "corvid/feature/Reloads";
+
+    /**
+     * Minecraft.refreshResources asks Reloads.defer first; FMLClientHandler.stripSpecialChars and ModelLoader's model
+     * sort go through Reloads, which does the same work once instead of per block.
+     */
+    private static byte[] reloads(String transformedName, byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, ClassReader.EXPAND_FRAMES);
+            int changes = 0;
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (node.name.equals("net/minecraft/client/Minecraft")) {
+                    if (m.name.equals("func_110436_a") && m.desc.equals("()V")) {
+                        InsnList list = new InsnList();
+                        LabelNode on = new LabelNode();
+                        list.add(new MethodInsnNode(INVOKESTATIC, RELOADS, "defer", "()Z", false));
+                        list.add(new JumpInsnNode(IFEQ, on));
+                        list.add(new InsnNode(RETURN));
+                        list.add(on);
+                        list.add(new FrameNode(F_NEW, 1, new Object[] {node.name}, 0, new Object[0]));
+                        m.instructions.insert(list);
+                        changes++;
+                    }
+                    continue;
+                }
+                for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+                    if (insn.getOpcode() != INVOKESTATIC) {
+                        continue;
+                    }
+                    MethodInsnNode call = (MethodInsnNode) insn;
+                    if (m.name.equals("stripSpecialChars") && call.owner.equals("com/google/common/base/CharMatcher") && call.name.equals("anyOf")) {
+                        call.owner = RELOADS;
+                        changes++;
+                    } else if (call.owner.equals("java/util/Collections") && call.name.equals("sort") && call.desc.equals("(Ljava/util/List;Ljava/util/Comparator;)V")) {
+                        call.owner = RELOADS;
+                        changes++;
+                    }
+                }
+            }
+            if (changes == 0) {
+                System.out.println("[corvid] " + transformedName + " not as expected; reloads as vanilla there");
+                return bytes;
+            }
+            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            node.accept(writer);
+            System.out.println("[corvid] faster resource reloads: " + changes + " change(s) in " + transformedName);
             return writer.toByteArray();
         } catch (Throwable t) {
             System.out.println("[corvid] " + transformedName + " left as it was: " + t);

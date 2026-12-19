@@ -195,6 +195,45 @@ final class SelfTest {
                 + took[1] + " and " + took[3] + " ms");
     }
 
+    private String qualityClicks;
+
+    private void qualityCheck() {
+        boolean made = !corvid.feature.Reloads.pending;
+        long start = System.nanoTime();
+        mc.refreshResources();
+        result("quality-clicks", qualityClicks.endsWith("closed") && made && Failures.count == 0, qualityClicks + "; reload made after leaving: " + made
+                + "; one more reload takes " + (System.nanoTime() - start) / 1_000_000 + " ms");
+    }
+
+    /** Opens OptiFine's Quality page, clicks every option once, logs how long each click held the game, and leaves it. */
+    private void qualityClicks() {
+        StringBuilder took = new StringBuilder();
+        try {
+            Class<?> page = Class.forName("net.optifine.gui.GuiQualitySettingsOF");
+            mc.displayGuiScreen((net.minecraft.client.gui.GuiScreen) page.getConstructor(net.minecraft.client.gui.GuiScreen.class,
+                    net.minecraft.client.settings.GameSettings.class).newInstance(null, mc.gameSettings));
+            for (java.lang.reflect.Field f : page.getDeclaredFields()) {
+                if (f.getType() != net.minecraft.client.settings.GameSettings.Options[].class) {
+                    continue;
+                }
+                f.setAccessible(true);
+                for (net.minecraft.client.settings.GameSettings.Options option : (net.minecraft.client.settings.GameSettings.Options[]) f.get(null)) {
+                    if (option == null) {
+                        continue;
+                    }
+                    long start = System.nanoTime();
+                    mc.gameSettings.setOptionValue(option, 1);
+                    took.append(option.name()).append(' ').append((System.nanoTime() - start) / 1_000_000).append(" ms, ");
+                }
+            }
+        } catch (ReflectiveOperationException e) {
+            took.append(e);
+        }
+        took.append("reloads put off: ").append(corvid.feature.Reloads.deferred).append(", waiting: ").append(corvid.feature.Reloads.pending);
+        mc.displayGuiScreen(null);
+        qualityClicks = took + ", page closed";
+    }
+
     /** The first image kind where Pixels.argb and getRGB disagree, or null. */
     private static String pixelsMismatch() {
         java.util.Random random = new java.util.Random(189);
@@ -1957,6 +1996,12 @@ final class SelfTest {
                 break;
             case 618:
                 resourceReload();
+                break;
+            case 609:
+                qualityClicks();
+                break;
+            case 610:
+                qualityCheck();
                 break;
             case 600:
                 skinLayersSetup();
