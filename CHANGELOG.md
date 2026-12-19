@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.157
+
+- FPS Text Size no longer changes the background: the box keeps the size set in the HUD editor and the text grows or shrinks about its middle.
+
 ## 0.11.156
 
 - FPS module settings are now only: Rounded Corners, Reversed Order (off "FPS: 999", on "999 FPS"), Background, Background Border and Brackets (each with its colour on the same row while on), Text colour, Border Width (1-10) and Text Size (0.2-1.5, steps of 0.1).

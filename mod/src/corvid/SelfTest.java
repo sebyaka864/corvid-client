@@ -1401,7 +1401,7 @@ final class SelfTest {
                 mc.displayGuiScreen(null);
             } else if (sectionTick == 30) {
                 screenshot("corvid-fps-hud.png");
-                result("fps-settings", ((HudModule) fps).height() == 21, "FPS settings with swatches; height at text size 1.5: " + ((HudModule) fps).height());
+                result("fps-settings", ((HudModule) fps).height() == 16, "FPS box height at text size 1.5 (the editor's size, 16): " + ((HudModule) fps).height());
                 for (int i = 0; i < fpsWas.length; i++) {
                     fps.settings.get(i).set(fpsWas[i]);
                 }

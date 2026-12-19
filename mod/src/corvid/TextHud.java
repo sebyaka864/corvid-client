@@ -85,13 +85,12 @@ public abstract class TextHud extends HudModule {
     @Override
     public int width() {
         List<Part> parts = shown(true);
-        return (int) Math.ceil((parts == null ? 40 : textWidth(parts)) * textScale()) + (hasBackground() ? 8 : 0);
+        return (parts == null ? 40 : textWidth(parts)) + (hasBackground() ? 8 : 0);
     }
 
     @Override
     public int height() {
-        int text = (int) Math.ceil(9 * textScale());
-        return hasBackground() ? text + 7 : text;
+        return hasBackground() ? 16 : 9;
     }
 
     @Override
@@ -103,13 +102,14 @@ public abstract class TextHud extends HudModule {
         if (hasBackground()) {
             background(width(), height());
         }
+        // The text grows or shrinks about the middle of the box; the box keeps the size set in the HUD editor.
         float k = textScale();
         net.minecraft.client.renderer.GlStateManager.pushMatrix();
-        net.minecraft.client.renderer.GlStateManager.translate(hasBackground() ? 4 : 0, hasBackground() ? 4 : 0, 0);
+        net.minecraft.client.renderer.GlStateManager.translate(width() / 2f, height() / 2f, 0);
         net.minecraft.client.renderer.GlStateManager.scale(k, k, 1);
-        float x = 0;
+        float x = -textWidth(parts) / 2f;
         for (Part p : parts) {
-            text(p.text, x, 0, p.color);
+            text(p.text, x, -4, p.color);
             x += mc.fontRendererObj.getStringWidth(p.text);
         }
         net.minecraft.client.renderer.GlStateManager.popMatrix();
