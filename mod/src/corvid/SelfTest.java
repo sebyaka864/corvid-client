@@ -542,6 +542,9 @@ final class SelfTest {
      */
     private int tipTick;
     private int sectionTick;
+    private int sneakTick;
+    private boolean sneakWas;
+    private final StringBuilder sneakEyes = new StringBuilder();
     private double[] fpsWas;
 
     /** Fog Customizer's settings with the mouse resting on the row whose name is cut short: its tooltip shows. */
@@ -1411,6 +1414,36 @@ final class SelfTest {
                 for (int i = 0; i < fpsWas.length; i++) {
                     fps.settings.get(i).set(fpsWas[i]);
                 }
+                this.step++;
+            }
+        }
+        if (step == 1608) {
+            sneakTick++;
+            this.step--;
+            try {
+                java.lang.reflect.Field eye = corvid.feature.OldAnimations.class.getDeclaredField("eye");
+                eye.setAccessible(true);
+                int key = mc.gameSettings.keyBindSneak.getKeyCode();
+                if (sneakTick == 1) {
+                    sneakWas = Modules.oldAnimations.enabled();
+                    Modules.oldAnimations.setEnabled(true);
+                } else if (sneakTick == 5) {
+                    net.minecraft.client.settings.KeyBinding.setKeyBindState(key, true);
+                } else if (sneakTick == 12) {
+                    net.minecraft.client.settings.KeyBinding.setKeyBindState(key, false);
+                } else if (sneakTick > 12 && sneakTick <= 16) {
+                    sneakEyes.append(String.format(java.util.Locale.ROOT, " %.4f", eye.getFloat(null)));
+                } else if (sneakTick == 11) {
+                    sneakEyes.append(String.format(java.util.Locale.ROOT, "%.4f |", eye.getFloat(null)));
+                } else if (sneakTick == 17) {
+                    String[] v = sneakEyes.toString().replace("|", "").trim().split(" +");
+                    float down = Float.parseFloat(v[0]), up1 = Float.parseFloat(v[2]);
+                    result("old-sneak", Math.abs(down - 1.54f) < 0.001f && up1 > 1.58f, "eye while sneaking, then each tick after letting go: " + sneakEyes);
+                    Modules.oldAnimations.setEnabled(sneakWas);
+                    this.step++;
+                }
+            } catch (ReflectiveOperationException e) {
+                result("old-sneak", false, e.toString());
                 this.step++;
             }
         }

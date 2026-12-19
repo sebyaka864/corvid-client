@@ -3402,6 +3402,10 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                             break;
                         }
                     }
+                } else if (is(m, "func_175049_a", "renderItemModelForEntity", "(Lnet/minecraft/item/ItemStack;Lnet/minecraft/entity/EntityLivingBase;"
+                        + "Lnet/minecraft/client/renderer/block/model/ItemCameraTransforms$TransformType;)V")) {
+                    m.instructions.insert(call("holder", "(Lnet/minecraft/entity/EntityLivingBase;)V", new VarInsnNode(ALOAD, 2)));
+                    changes++;
                 } else if (is(m, "func_180451_a", "renderEffect", "(Lnet/minecraft/client/resources/model/IBakedModel;)V")) {
                     for (AbstractInsnNode insn : m.instructions.toArray()) {
                         if (insn instanceof LdcInsnNode && Integer.valueOf(-8372020).equals(((LdcInsnNode) insn).cst)) {

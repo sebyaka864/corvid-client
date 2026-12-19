@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.159
+
+- Border Width counts screen pixels on every HUD module: 1 is a hairline and 10 is ten pixels, whatever the GUI scale and the size set in the HUD editor.
+- Old Animations, checked against Sk1er's and Polyfrost's Old Animations mods:
+  - Smooth sneaking as 1.7: the camera drops at once and rises closing 60% of the gap each tick (it eased both ways at half speed, which felt slow).
+  - Blocking in third person holds the sword flat, as 1.7.
+  - Punching while using an item restarts the swing halfway through it, Haste and Mining Fatigue included.
+
 ## 0.11.158
 
 - FPS Border Width counts screen pixels: 1 is a hairline and 10 is ten pixels, whatever the GUI scale and the size set in the HUD editor. The border sits outside the background.

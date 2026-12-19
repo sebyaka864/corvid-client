@@ -101,11 +101,14 @@ public final class OldAnimations extends Module {
         }
         float target = player.getEyeHeight();
         prevEye = eye < 0 ? target : eye;
-        eye = eye < 0 || !sneak.on() || Math.abs(target - eye) > 0.5f ? target : eye + (target - eye) * 0.5f;
+        // As 1.7 (and Sk1er's and Polyfrost's Old Animations): down at once, up closing 60% of the gap each tick.
+        eye = eye < 0 || !sneak.on() || target <= eye || target - eye > 0.5f ? target : target - (target - eye) * 0.4f;
         boolean attack = mc.gameSettings.keyBindAttack.isKeyDown() && mc.currentScreen == null;
         boolean onBlock = mc.objectMouseOver != null && mc.objectMouseOver.typeOfHit == MovingObjectPosition.MovingObjectType.BLOCK;
         if (alwaysSwing.on() && player.isUsingItem() && attack && (!attackWas || onBlock)) {
-            if (!player.isSwingInProgress || player.swingProgressInt >= 3 || player.swingProgressInt < 0) {
+            int end = player.isPotionActive(net.minecraft.potion.Potion.digSpeed) ? 5 - player.getActivePotionEffect(net.minecraft.potion.Potion.digSpeed).getAmplifier()
+                    : player.isPotionActive(net.minecraft.potion.Potion.digSlowdown) ? 8 + player.getActivePotionEffect(net.minecraft.potion.Potion.digSlowdown).getAmplifier() * 2 : 6;
+            if (!player.isSwingInProgress || player.swingProgressInt >= end / 2 || player.swingProgressInt < 0) {
                 player.swingProgressInt = -1;
                 player.isSwingInProgress = true;
             }
@@ -231,6 +234,12 @@ public final class OldAnimations extends Module {
     }
 
     private static ItemStack rendering;
+    private static net.minecraft.entity.EntityLivingBase holder;
+
+    /** RenderItem.renderItemModelForEntity, first: who holds the item about to be drawn. */
+    public static void holder(net.minecraft.entity.EntityLivingBase entity) {
+        holder = entity;
+    }
 
     /** RenderItem.renderItemModelTransform, first: the stack about to be drawn. */
     public static void stack(ItemStack stack) {
@@ -247,6 +256,18 @@ public final class OldAnimations extends Module {
     public static IBakedModel cameraTransforms(IBakedModel model, ItemCameraTransforms.TransformType type) {
         ItemStack stack = rendering;
         rendering = null;
+        net.minecraft.entity.EntityLivingBase by = holder;
+        holder = null;
+        if (type == ItemCameraTransforms.TransformType.THIRD_PERSON && stack != null && on(m().swordPose)
+                && by instanceof net.minecraft.entity.player.EntityPlayer && ((net.minecraft.entity.player.EntityPlayer) by).getItemInUseCount() > 0
+                && stack.getItemUseAction() == net.minecraft.item.EnumAction.BLOCK) {
+            // 1.7's sword held flat while blocking, as Sk1er's Old Animations puts it.
+            IBakedModel shown = ForgeHooksClient.handleCameraTransforms(model, type);
+            GlStateManager.translate(-0.15f, -0.2f, 0);
+            GlStateManager.rotate(70, 1, 0, 0);
+            GlStateManager.translate(0.119f, 0.2f, -0.024f);
+            return shown;
+        }
         if (type != ItemCameraTransforms.TransformType.FIRST_PERSON || stack == null || stack.getItem() == null
                 || !on(m().itemPosition) || model.isBuiltInRenderer()) {
             return ForgeHooksClient.handleCameraTransforms(model, type);

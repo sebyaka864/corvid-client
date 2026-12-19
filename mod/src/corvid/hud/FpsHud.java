@@ -37,11 +37,6 @@ public final class FpsHud extends TextHud {
     }
 
     @Override
-    protected boolean borderInPixels() {
-        return true;
-    }
-
-    @Override
     public boolean sizeRow() {
         return false;
     }

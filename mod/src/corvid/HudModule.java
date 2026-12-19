@@ -67,11 +67,6 @@ public abstract class HudModule extends Module {
         return true;
     }
 
-    /** True: Border Width counts the screen's own pixels, whatever the GUI scale and the module's size. */
-    protected boolean borderInPixels() {
-        return false;
-    }
-
     protected int borderDefault() {
         return 0xFFE8303A;
     }
@@ -128,7 +123,7 @@ public abstract class HudModule extends Module {
         } else {
             net.minecraft.client.gui.Gui.drawRect(x1, y1, x2, y2, argb);
         }
-        if (border.on() && borderInPixels()) {
+        if (border.on()) {
             float t = (float) (borderWidth.get() / (new net.minecraft.client.gui.ScaledResolution(mc).getScaleFactor() * size()));
             int c = borderColor.color();
             if (r > 0) {
@@ -138,12 +133,6 @@ public abstract class HudModule extends Module {
                 Render.roundRect(x1 - t, y2, x2 + t, y2 + t, 0, c);
                 Render.roundRect(x1 - t, y1, x1, y2, 0, c);
                 Render.roundRect(x2, y1, x2 + t, y2, 0, c);
-            }
-        } else if (border.on() && r > 0) {
-            Render.roundOutline(x1, y1, x2, y2, r, (float) borderWidth.get(), borderColor.color());
-        } else if (border.on()) {
-            for (int i = 0; i < borderWidth.get(); i++) {
-                Render.outline(x1 - i, y1 - i, x2 + i, y2 + i, borderColor.color(), false);
             }
         }
     }
