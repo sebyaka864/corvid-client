@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.148
+
+- The title screen is drawn bigger, as on Badlion: the buttons, the emblem and wordmark, the splash line, your account card, Friends and the "Corvid Client 1.8.9" text bottom left (from 300 GUI pixels high, with themed buttons).
+
 ## 0.11.147
 
 - Shaders: the sky no longer flashes between its day and night look. Since 0.11.144 Corvid skipped working out a shader

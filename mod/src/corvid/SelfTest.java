@@ -797,9 +797,9 @@ final class SelfTest {
             return;
         }
         try {
-            if (!started && ONLY != null && ticks < 59) {
-                // A run of chosen steps goes straight to the world, without the start menu checks.
-                ticks = 59;
+            if (!started && ONLY != null && ticks < 54) {
+                // A run of chosen steps skips the options screens, but still looks at the title screen.
+                ticks = 54;
             }
             if (!started) {
                 ++ticks;

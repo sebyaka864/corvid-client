@@ -26,6 +26,9 @@ public final class TitleScreen {
     public static int pauseTitles;
     private static ResourceLocation skin;
     private static String skinName;
+    /** How much bigger than Minecraft's size the title screen is drawn, as on Badlion: 1.25 from 300 GUI pixels high. */
+    private static float scale = 1;
+    private static final java.util.Set<GuiButton> BIG = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<GuiButton, Boolean>());
 
     private TitleScreen() {
     }
@@ -34,13 +37,26 @@ public final class TitleScreen {
         return Menus.art();
     }
 
+    public static int u(int v) {
+        return Math.round(v * scale);
+    }
+
+    /** The scale a title screen button is drawn at: real size, so the mouse hits what is drawn. */
+    public static float big(GuiButton b) {
+        return BIG.contains(b) && Minecraft.getMinecraft().currentScreen instanceof GuiMainMenu ? scale : 1;
+    }
+
+    public static void enlarge(GuiButton b) {
+        BIG.add(b);
+    }
+
     private static int emblem(int height) {
-        return Math.max(24, Math.min(64, height / 5));
+        return Math.max(24, Math.min(u(64), height / 5));
     }
 
     /** The emblem, the wordmark and the line together. */
     private static int title(int height) {
-        return emblem(height) + 4 + 20 + 4 + 9;
+        return emblem(height) + 4 + u(20) + 4 + u(9);
     }
 
     /** Where the first button goes: the middle, or lower when the title needs the room above. */
@@ -49,36 +65,41 @@ public final class TitleScreen {
     }
 
     public static void layout(GuiMainMenu menu, List<GuiButton> buttons) {
-        int cx = menu.width / 2, y = column(menu.height);
+        // Bigger buttons only in the theme: Minecraft's button picture is 20 high.
+        scale = corvid.Modules.theme.styleButtons() ? Math.max(1, Math.min(1.25f, menu.height / 240f)) : 1;
+        BIG.clear();
+        int cx = menu.width / 2, y = column(menu.height), w = u(200), h = u(20), step = u(24), half = (w - u(4)) / 2;
+        int left = cx - w / 2, right = left + w - half;
         for (GuiButton b : buttons) {
             switch (b.id) {
                 case 1:
-                    place(b, cx - 100, y, 200);
+                    place(b, left, y, w, h);
                     break;
                 case 2:
-                    place(b, cx - 100, y + 24, 200);
+                    place(b, left, y + step, w, h);
                     break;
                 case 6:
-                    place(b, cx + 2, y + 48, 98);
+                    place(b, right, y + 2 * step, half, h);
                     break;
                 case 14:
                     b.visible = false;
                     break;
                 case 0:
-                    place(b, cx - 100, y + 72, 98);
+                    place(b, left, y + 3 * step, half, h);
                     break;
                 case 4:
-                    place(b, cx + 2, y + 72, 98);
+                    place(b, right, y + 3 * step, half, h);
                     break;
                 case 5:
-                    b.xPosition = cx - 124;
-                    b.yPosition = y + 72;
+                    place(b, left - step, y + 3 * step, h, h);
                     break;
                 default:
                     break;
             }
         }
-        buttons.add(new GuiButton(OPTIONS, cx - 100, y + 48, 98, 20, "Corvid Options"));
+        GuiButton options = new GuiButton(OPTIONS, left, y + 2 * step, half, h, "Corvid Options");
+        enlarge(options);
+        buttons.add(options);
     }
 
     /**
@@ -172,12 +193,7 @@ public final class TitleScreen {
         b.yPosition = y;
         try {
             if (width == null) {
-                try {
-                    width = GuiButton.class.getDeclaredField("field_146120_f");
-                } catch (NoSuchFieldException e) {
-                    width = GuiButton.class.getDeclaredField("width");
-                }
-                width.setAccessible(true);
+                width = field("field_146120_f", "width");
             }
             width.setInt(b, w);
         } catch (ReflectiveOperationException e) {
@@ -185,8 +201,32 @@ public final class TitleScreen {
         }
     }
 
-    /** GuiButton.width is protected. */
-    private static java.lang.reflect.Field width;
+    private static void place(GuiButton b, int x, int y, int w, int h) {
+        place(b, x, y, w);
+        enlarge(b);
+        try {
+            if (height == null) {
+                height = field("field_146121_g", "height");
+            }
+            height.setInt(b, h);
+        } catch (ReflectiveOperationException e) {
+            System.out.println("[corvid] title screen button left its height: " + e);
+        }
+    }
+
+    private static java.lang.reflect.Field field(String srg, String name) throws NoSuchFieldException {
+        java.lang.reflect.Field f;
+        try {
+            f = GuiButton.class.getDeclaredField(srg);
+        } catch (NoSuchFieldException e) {
+            f = GuiButton.class.getDeclaredField(name);
+        }
+        f.setAccessible(true);
+        return f;
+    }
+
+    /** GuiButton.width and height are protected. */
+    private static java.lang.reflect.Field width, height;
 
     public static void draw(GuiMainMenu menu) {
         Minecraft mc = Minecraft.getMinecraft();
@@ -205,7 +245,7 @@ public final class TitleScreen {
         Gui.drawModalRectWithCustomSizedTexture(cx - e / 2, y, 0, 0, e, e, e, e);
         GlStateManager.popMatrix();
         y += e + 4;
-        int h = 20, w = h * 274 / 44;
+        int h = u(20), w = h * 274 / 44;
         mc.getTextureManager().bindTexture(Tint.of(LOGO));
         smooth();
         int half = w * 155 / 274;
@@ -215,9 +255,23 @@ public final class TitleScreen {
         GlStateManager.color(1, 1, 1, 1);
         String line = Menus.splash == null ? "Fair-play PvP for Minecraft 1.8.9" : Menus.splash;
         int alpha = Math.max(5, Math.round(in * 255));
-        mc.fontRendererObj.drawString(line, cx - mc.fontRendererObj.getStringWidth(line) / 2, y, alpha << 24 | 0x9A9AA4);
-        mc.fontRendererObj.drawStringWithShadow("Corvid Client 1.8.9", 2, menu.height - 10, 0xFFFFFFFF);
+        GlStateManager.pushMatrix();
+        GlStateManager.translate(cx, y, 0);
+        GlStateManager.scale(scale, scale, 1);
+        mc.fontRendererObj.drawString(line, -mc.fontRendererObj.getStringWidth(line) / 2, 0, alpha << 24 | 0x9A9AA4);
+        GlStateManager.popMatrix();
+        float corner = scale * 1.2f;
+        GlStateManager.pushMatrix();
+        GlStateManager.translate(3, menu.height - 3 - 8 * corner, 0);
+        GlStateManager.scale(corner, corner, 1);
+        mc.fontRendererObj.drawStringWithShadow("Corvid Client 1.8.9", 0, 0, 0xFFFFFFFF);
+        GlStateManager.popMatrix();
+        GlStateManager.pushMatrix();
+        GlStateManager.translate(menu.width - 6, 6, 0);
+        GlStateManager.scale(scale, scale, 1);
+        GlStateManager.translate(-(menu.width - 6), -6, 0);
         account(mc, menu.width);
+        GlStateManager.popMatrix();
     }
 
     /**
