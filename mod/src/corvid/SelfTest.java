@@ -550,6 +550,7 @@ final class SelfTest {
     private int wallTick;
     private int[] wallOrigin;
     private double cullWas;
+    private boolean slimeShadowsWas;
     private boolean wallHidden, wallWhole;
     private final List<net.minecraft.entity.Entity> crowd = new java.util.ArrayList<>();
     private boolean fsWas;
@@ -1373,130 +1374,8 @@ final class SelfTest {
         throw new IllegalStateException(module.id + "." + id);
     }
 
-    private boolean run(int step) throws Exception {
-        boolean chosen = false;
-        if (ONLY != null && step != 1 && step < 3360) {
-            int next = 3360;
-            for (int[] r : ONLY) {
-                if (step >= r[0] && step <= r[1]) {
-                    chosen = true;
-                } else if (r[0] > step) {
-                    next = Math.min(next, r[0]);
-                }
-            }
-            if (!chosen) {
-                if (next == 3360 && mc.currentScreen != null) {
-                    // Save and Quit's race needs the server running, not paused behind a menu a chosen step left open.
-                    mc.displayGuiScreen(null);
-                }
-                this.step = next - 1;
-                return false;
-            }
-        }
-        if (!PERF && !chosen) {
-            for (int[] skip : PERF_STEPS) {
-                if (step == skip[0]) {
-                    this.step = skip[1] - 1;
-                    return false;
-                }
-            }
-        }
-        if (step == 3222) {
-            java.util.Arrays.fill(corvid.feature.ChunkSearch.bitsNanos, 0);
-            java.util.Arrays.fill(corvid.feature.ChunkSearch.bitsFills, 0);
-            java.util.Arrays.fill(corvid.feature.ChunkSearch.markNanos, 0);
-            java.util.Arrays.fill(corvid.feature.ChunkSearch.markFills, 0);
-            java.util.Arrays.fill(corvid.feature.ChunkSearch.hoistNanos, 0);
-            java.util.Arrays.fill(corvid.feature.ChunkSearch.hoistFills, 0);
-            java.util.Arrays.fill(corvid.feature.ChunkSearch.snapNanos, 0);
-            java.util.Arrays.fill(corvid.feature.ChunkSearch.snapFills, 0);
-        }
-        if (step >= 3222 && step < 3240) {
-            corvid.feature.ChunkSearch.keepBits = (step & 1) == 0;
-            corvid.feature.ChunkSearch.markFrames = (step >> 1 & 1) == 0;
-            corvid.feature.ChunkSearch.hoist = (step >> 2 & 1) == 0;
-            corvid.feature.ChunkSearch.snapshot = (step >> 3 & 1) == 0;
-        }
-        if (step >= 1451 && step <= 1541) {
-            filterFps(step);
-        }
-        if (step == 1601) {
-            antialiasing();
-        }
-        if (step == 1602) {
-            costs(true);
-        }
-        if (step == 1604) {
-            applyWithoutRejoin();
-        }
-        if (step == 1603) {
-            costs(false);
-        }
-        if (step == 1605) {
-            settingTip();
-        }
-        if (step == 1607) {
-            sectionTick++;
-            this.step--;
-            Module fps = Modules.get("fps");
-            if (sectionTick == 1) {
-                fpsWas = new double[fps.settings.size()];
-                for (int i = 0; i < fpsWas.length; i++) {
-                    fpsWas[i] = fps.settings.get(i).get();
-                    if (fps.settings.get(i).id.matches("background|border|brackets")) {
-                        fps.settings.get(i).set(1);
-                    }
-                    if (fps.settings.get(i).id.equals("rounded")) {
-                        fps.settings.get(i).set(0);
-                    }
-                }
-                fps.settings.stream().filter(x -> x.id.equals("textsize")).findFirst().get().set(1.5);
-                mc.displayGuiScreen(new corvid.gui.SettingsScreen(null, fps));
-            } else if (sectionTick == 20) {
-                screenshot("corvid-fps-settings.png");
-                mc.displayGuiScreen(null);
-            } else if (sectionTick == 30) {
-                screenshot("corvid-fps-border1.png");
-                fps.settings.stream().filter(x -> x.id.equals("borderwidth")).findFirst().get().set(10);
-            } else if (sectionTick == 35) {
-                screenshot("corvid-fps-hud.png");
-                result("fps-settings", ((HudModule) fps).height() == 16, "FPS box height at text size 1.5 (the editor's size, 16): " + ((HudModule) fps).height());
-                for (int i = 0; i < fpsWas.length; i++) {
-                    fps.settings.get(i).set(fpsWas[i]);
-                }
-                this.step++;
-            }
-        }
-        if (step == 1608) {
-            sneakTick++;
-            this.step--;
-            try {
-                java.lang.reflect.Field eye = corvid.feature.OldAnimations.class.getDeclaredField("eye");
-                eye.setAccessible(true);
-                int key = mc.gameSettings.keyBindSneak.getKeyCode();
-                if (sneakTick == 1) {
-                    sneakWas = Modules.oldAnimations.enabled();
-                    Modules.oldAnimations.setEnabled(true);
-                } else if (sneakTick == 5) {
-                    net.minecraft.client.settings.KeyBinding.setKeyBindState(key, true);
-                } else if (sneakTick == 12) {
-                    net.minecraft.client.settings.KeyBinding.setKeyBindState(key, false);
-                } else if (sneakTick > 12 && sneakTick <= 16) {
-                    sneakEyes.append(String.format(java.util.Locale.ROOT, " %.4f", eye.getFloat(null)));
-                } else if (sneakTick == 11) {
-                    sneakEyes.append(String.format(java.util.Locale.ROOT, "%.4f |", eye.getFloat(null)));
-                } else if (sneakTick == 17) {
-                    String[] v = sneakEyes.toString().replace("|", "").trim().split(" +");
-                    float down = Float.parseFloat(v[0]), up1 = Float.parseFloat(v[2]);
-                    result("old-sneak", Math.abs(down - 1.54f) < 0.001f && up1 > 1.58f, "eye while sneaking, then each tick after letting go: " + sneakEyes);
-                    Modules.oldAnimations.setEnabled(sneakWas);
-                    this.step++;
-                }
-            } catch (ReflectiveOperationException e) {
-                result("old-sneak", false, e.toString());
-                this.step++;
-            }
-        }
+    /** Self-tests 1612-1617: frame rate and culling checks, kept out of run(), whose size ASM has to stay under. */
+    private void perfSteps(int step) throws Exception {
         if (step == 1617) {
             wallTick++;
             this.step--;
@@ -1753,6 +1632,229 @@ final class SelfTest {
                 }
             }
         }
+    }
+
+    /** Self-test 1618-1699: Entity Culling and fast shadows with 60 slimes, then a wall; out of run() to keep its jumps short. */
+    private void slimes(int step) {
+        switch (step) {
+            case 1618: {
+                final int px = (int) Math.floor(mc.thePlayer.posX), py = (int) Math.floor(mc.thePlayer.posY),
+                        pz = (int) Math.floor(mc.thePlayer.posZ);
+                mc.thePlayer.rotationYaw = 0;
+                mc.thePlayer.rotationPitch = 0;
+                slimeShadowsWas = mc.gameSettings.entityShadows;
+                mc.gameSettings.entityShadows = true;
+                final net.minecraft.server.MinecraftServer server = mc.getIntegratedServer();
+                server.addScheduledTask(new Runnable() {
+                    public void run() {
+                        server.setDifficultyForAllWorlds(net.minecraft.world.EnumDifficulty.EASY);
+                        net.minecraft.world.WorldServer w = server.worldServerForDimension(0);
+                        net.minecraft.entity.monster.EntitySlime big = new net.minecraft.entity.monster.EntitySlime(w);
+                        net.minecraft.nbt.NBTTagCompound bigTag = new net.minecraft.nbt.NBTTagCompound();
+                        big.writeToNBT(bigTag);
+                        bigTag.setInteger("Size", 3);
+                        bigTag.setBoolean("NoAI", true);
+                        bigTag.setBoolean("PersistenceRequired", true);
+                        big.readFromNBT(bigTag);
+                        big.setPosition(px + 0.5, py, pz + 4.5);
+                        w.spawnEntityInWorld(big);
+                        for (int i = 0; i < 60; i++) {
+                            net.minecraft.entity.monster.EntitySlime slime = new net.minecraft.entity.monster.EntitySlime(w);
+                            net.minecraft.nbt.NBTTagCompound tag = new net.minecraft.nbt.NBTTagCompound();
+                            slime.writeToNBT(tag);
+                            tag.setInteger("Size", 1);
+                            tag.setBoolean("NoAI", true);
+                            tag.setBoolean("PersistenceRequired", true);
+                            slime.readFromNBT(tag);
+                            slime.setPosition(px - 7 + (i % 10) * 1.5, py, pz + 8 + (i / 10) * 1.5);
+                            w.spawnEntityInWorld(slime);
+                        }
+                    }
+                });
+                break;
+            }
+            case 1630:
+                profile = profileStart();
+                fpsStart();
+                break;
+            case 1650:
+                fps[7] = fpsEnd();
+                profileEnd(profile, "corvid-slimes.jfr");
+                screenshot("corvid-slimes.png");
+                visibleHidden = corvid.feature.Culling.hiddenCount;
+                shadowQuads = corvid.feature.FastShadows.lastQuads;
+                Modules.visuals.fastShadows.set(0);
+                fpsStart();
+                break;
+            case 1670: {
+                fps[10] = fpsEnd();
+                Modules.visuals.fastShadows.set(1);
+                final int px = (int) Math.floor(mc.thePlayer.posX), py = (int) Math.floor(mc.thePlayer.posY),
+                        pz = (int) Math.floor(mc.thePlayer.posZ);
+                final net.minecraft.server.MinecraftServer server = mc.getIntegratedServer();
+                server.addScheduledTask(new Runnable() {
+                    public void run() {
+                        net.minecraft.world.WorldServer w = server.worldServerForDimension(0);
+                        for (int x = px - 14; x <= px + 14; x++) {
+                            for (int y = py; y <= py + 10; y++) {
+                                w.setBlockState(new net.minecraft.util.BlockPos(x, y, pz + 4), net.minecraft.init.Blocks.stone.getDefaultState());
+                            }
+                        }
+                    }
+                });
+                break;
+            }
+            case 1680:
+                mc.thePlayer.rotationYaw = 0;
+                mc.thePlayer.rotationPitch = 0;
+                Modules.visuals.culling.set(0);
+                fpsStart();
+                break;
+            case 1690:
+                fps[8] = fpsEnd();
+                mc.thePlayer.rotationYaw = 0;
+                mc.thePlayer.rotationPitch = 0;
+                Modules.visuals.culling.set(1);
+                fpsStart();
+                break;
+            case 1699:
+                fps[9] = fpsEnd();
+                screenshot("corvid-wall.png");
+                mc.gameSettings.entityShadows = slimeShadowsWas;
+                result("culling", corvid.feature.Culling.hiddenCount >= 60 && visibleHidden < 10 && shadowQuads >= 61 && Failures.count == 0, String.format(
+                        "no slimes %.0f fps, 60 slimes in view %.0f (%d left out, %d shadow squares in one draw; vanilla shadows %.0f), behind a wall %.0f without culling, %.0f with"
+                        + " (%d left out)", fps[4], fps[7], visibleHidden, shadowQuads, fps[10], fps[8], fps[9], corvid.feature.Culling.hiddenCount));
+                break;
+            default:
+                break;
+        }
+    }
+
+    private boolean run(int step) throws Exception {
+        boolean chosen = false;
+        if (ONLY != null && step != 1 && step < 3360) {
+            int next = 3360;
+            for (int[] r : ONLY) {
+                if (step >= r[0] && step <= r[1]) {
+                    chosen = true;
+                } else if (r[0] > step) {
+                    next = Math.min(next, r[0]);
+                }
+            }
+            if (!chosen) {
+                if (next == 3360 && mc.currentScreen != null) {
+                    // Save and Quit's race needs the server running, not paused behind a menu a chosen step left open.
+                    mc.displayGuiScreen(null);
+                }
+                this.step = next - 1;
+                return false;
+            }
+        }
+        if (!PERF && !chosen) {
+            for (int[] skip : PERF_STEPS) {
+                if (step == skip[0]) {
+                    this.step = skip[1] - 1;
+                    return false;
+                }
+            }
+        }
+        if (step == 3222) {
+            java.util.Arrays.fill(corvid.feature.ChunkSearch.bitsNanos, 0);
+            java.util.Arrays.fill(corvid.feature.ChunkSearch.bitsFills, 0);
+            java.util.Arrays.fill(corvid.feature.ChunkSearch.markNanos, 0);
+            java.util.Arrays.fill(corvid.feature.ChunkSearch.markFills, 0);
+            java.util.Arrays.fill(corvid.feature.ChunkSearch.hoistNanos, 0);
+            java.util.Arrays.fill(corvid.feature.ChunkSearch.hoistFills, 0);
+            java.util.Arrays.fill(corvid.feature.ChunkSearch.snapNanos, 0);
+            java.util.Arrays.fill(corvid.feature.ChunkSearch.snapFills, 0);
+        }
+        if (step >= 3222 && step < 3240) {
+            corvid.feature.ChunkSearch.keepBits = (step & 1) == 0;
+            corvid.feature.ChunkSearch.markFrames = (step >> 1 & 1) == 0;
+            corvid.feature.ChunkSearch.hoist = (step >> 2 & 1) == 0;
+            corvid.feature.ChunkSearch.snapshot = (step >> 3 & 1) == 0;
+        }
+        if (step >= 1451 && step <= 1541) {
+            filterFps(step);
+        }
+        if (step == 1601) {
+            antialiasing();
+        }
+        if (step == 1602) {
+            costs(true);
+        }
+        if (step == 1604) {
+            applyWithoutRejoin();
+        }
+        if (step == 1603) {
+            costs(false);
+        }
+        if (step == 1605) {
+            settingTip();
+        }
+        if (step == 1607) {
+            sectionTick++;
+            this.step--;
+            Module fps = Modules.get("fps");
+            if (sectionTick == 1) {
+                fpsWas = new double[fps.settings.size()];
+                for (int i = 0; i < fpsWas.length; i++) {
+                    fpsWas[i] = fps.settings.get(i).get();
+                    if (fps.settings.get(i).id.matches("background|border|brackets")) {
+                        fps.settings.get(i).set(1);
+                    }
+                    if (fps.settings.get(i).id.equals("rounded")) {
+                        fps.settings.get(i).set(0);
+                    }
+                }
+                fps.settings.stream().filter(x -> x.id.equals("textsize")).findFirst().get().set(1.5);
+                mc.displayGuiScreen(new corvid.gui.SettingsScreen(null, fps));
+            } else if (sectionTick == 20) {
+                screenshot("corvid-fps-settings.png");
+                mc.displayGuiScreen(null);
+            } else if (sectionTick == 30) {
+                screenshot("corvid-fps-border1.png");
+                fps.settings.stream().filter(x -> x.id.equals("borderwidth")).findFirst().get().set(10);
+            } else if (sectionTick == 35) {
+                screenshot("corvid-fps-hud.png");
+                result("fps-settings", ((HudModule) fps).height() == 16, "FPS box height at text size 1.5 (the editor's size, 16): " + ((HudModule) fps).height());
+                for (int i = 0; i < fpsWas.length; i++) {
+                    fps.settings.get(i).set(fpsWas[i]);
+                }
+                this.step++;
+            }
+        }
+        if (step == 1608) {
+            sneakTick++;
+            this.step--;
+            try {
+                java.lang.reflect.Field eye = corvid.feature.OldAnimations.class.getDeclaredField("eye");
+                eye.setAccessible(true);
+                int key = mc.gameSettings.keyBindSneak.getKeyCode();
+                if (sneakTick == 1) {
+                    sneakWas = Modules.oldAnimations.enabled();
+                    Modules.oldAnimations.setEnabled(true);
+                } else if (sneakTick == 5) {
+                    net.minecraft.client.settings.KeyBinding.setKeyBindState(key, true);
+                } else if (sneakTick == 12) {
+                    net.minecraft.client.settings.KeyBinding.setKeyBindState(key, false);
+                } else if (sneakTick > 12 && sneakTick <= 16) {
+                    sneakEyes.append(String.format(java.util.Locale.ROOT, " %.4f", eye.getFloat(null)));
+                } else if (sneakTick == 11) {
+                    sneakEyes.append(String.format(java.util.Locale.ROOT, "%.4f |", eye.getFloat(null)));
+                } else if (sneakTick == 17) {
+                    String[] v = sneakEyes.toString().replace("|", "").trim().split(" +");
+                    float down = Float.parseFloat(v[0]), up1 = Float.parseFloat(v[2]);
+                    result("old-sneak", Math.abs(down - 1.54f) < 0.001f && up1 > 1.58f, "eye while sneaking, then each tick after letting go: " + sneakEyes);
+                    Modules.oldAnimations.setEnabled(sneakWas);
+                    this.step++;
+                }
+            } catch (ReflectiveOperationException e) {
+                result("old-sneak", false, e.toString());
+                this.step++;
+            }
+        }
+        perfSteps(step);
         if (step == 1611) {
             walkTick++;
             this.step--;
@@ -2976,86 +3078,14 @@ final class SelfTest {
                         + " times, recoloured " + recoloured + " times");
                 break;
             }
-            case 462: {
-                final int px = (int) Math.floor(mc.thePlayer.posX), py = (int) Math.floor(mc.thePlayer.posY),
-                        pz = (int) Math.floor(mc.thePlayer.posZ);
-                mc.thePlayer.rotationYaw = 0;
-                mc.thePlayer.rotationPitch = 0;
-                final net.minecraft.server.MinecraftServer server = mc.getIntegratedServer();
-                server.addScheduledTask(new Runnable() {
-                    public void run() {
-                        server.setDifficultyForAllWorlds(net.minecraft.world.EnumDifficulty.EASY);
-                        net.minecraft.world.WorldServer w = server.worldServerForDimension(0);
-                        net.minecraft.entity.monster.EntitySlime big = new net.minecraft.entity.monster.EntitySlime(w);
-                        net.minecraft.nbt.NBTTagCompound bigTag = new net.minecraft.nbt.NBTTagCompound();
-                        big.writeToNBT(bigTag);
-                        bigTag.setInteger("Size", 3);
-                        bigTag.setBoolean("NoAI", true);
-                        bigTag.setBoolean("PersistenceRequired", true);
-                        big.readFromNBT(bigTag);
-                        big.setPosition(px + 0.5, py, pz + 4.5);
-                        w.spawnEntityInWorld(big);
-                        for (int i = 0; i < 60; i++) {
-                            net.minecraft.entity.monster.EntitySlime slime = new net.minecraft.entity.monster.EntitySlime(w);
-                            net.minecraft.nbt.NBTTagCompound tag = new net.minecraft.nbt.NBTTagCompound();
-                            slime.writeToNBT(tag);
-                            tag.setInteger("Size", 1);
-                            tag.setBoolean("NoAI", true);
-                            tag.setBoolean("PersistenceRequired", true);
-                            slime.readFromNBT(tag);
-                            slime.setPosition(px - 7 + (i % 10) * 1.5, py, pz + 8 + (i / 10) * 1.5);
-                            w.spawnEntityInWorld(slime);
-                        }
-                    }
-                });
-                break;
-            }
-            case 500:
-                profile = profileStart();
-                fpsStart();
-                break;
-            case 536:
-                fps[7] = fpsEnd();
-                profileEnd(profile, "corvid-slimes.jfr");
-                screenshot("corvid-slimes.png");
-                visibleHidden = corvid.feature.Culling.hiddenCount;
-                shadowQuads = corvid.feature.FastShadows.lastQuads;
-                Modules.visuals.fastShadows.set(0);
-                fpsStart();
-                break;
-            case 572: {
-                fps[10] = fpsEnd();
-                Modules.visuals.fastShadows.set(1);
-                final int px = (int) Math.floor(mc.thePlayer.posX), py = (int) Math.floor(mc.thePlayer.posY),
-                        pz = (int) Math.floor(mc.thePlayer.posZ);
-                final net.minecraft.server.MinecraftServer server = mc.getIntegratedServer();
-                server.addScheduledTask(new Runnable() {
-                    public void run() {
-                        net.minecraft.world.WorldServer w = server.worldServerForDimension(0);
-                        for (int x = px - 14; x <= px + 14; x++) {
-                            for (int y = py; y <= py + 10; y++) {
-                                w.setBlockState(new net.minecraft.util.BlockPos(x, y, pz + 4), net.minecraft.init.Blocks.stone.getDefaultState());
-                            }
-                        }
-                    }
-                });
-                break;
-            }
-            case 620:
-                Modules.visuals.culling.set(0);
-                fpsStart();
-                break;
-            case 656:
-                fps[8] = fpsEnd();
-                Modules.visuals.culling.set(1);
-                fpsStart();
-                break;
-            case 692:
-                fps[9] = fpsEnd();
-                screenshot("corvid-wall.png");
-                result("culling", corvid.feature.Culling.hiddenCount >= 60 && visibleHidden < 10 && shadowQuads >= 61 && Failures.count == 0, String.format(
-                        "no slimes %.0f fps, 60 slimes in view %.0f (%d left out, %d shadow squares in one draw; vanilla shadows %.0f), behind a wall %.0f without culling, %.0f with"
-                        + " (%d left out)", fps[4], fps[7], visibleHidden, shadowQuads, fps[10], fps[8], fps[9], corvid.feature.Culling.hiddenCount));
+            case 1618:
+            case 1630:
+            case 1650:
+            case 1670:
+            case 1680:
+            case 1690:
+            case 1699:
+                slimes(step);
                 break;
             case 700: {
                 final int px = (int) Math.floor(mc.thePlayer.posX), py = (int) Math.floor(mc.thePlayer.posY),
