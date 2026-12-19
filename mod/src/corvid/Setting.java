@@ -118,6 +118,14 @@ public final class Setting {
 
     /** A colour picked without its alpha: the picker has no transparency bar. */
     public boolean opaque;
+    /** A switch's colour, shown as a swatch on the switch's own row while it is on, instead of a row of its own. */
+    public Setting swatch;
+
+    public Setting swatch(Setting color) {
+        swatch = color;
+        return this;
+    }
+
     /** A heading drawn above this setting in its module's settings, starting a group. */
     public String section;
 

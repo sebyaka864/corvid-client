@@ -34,7 +34,7 @@ public abstract class HudModule extends Module {
         backgroundColor = add(Setting.colorArgb("bgcolor", "Background color", 0x66000000).showIf(() -> background.on()));
         addGlass().showIf(() -> background.on());
         border = add(Setting.bool("border", "Border", false));
-        borderColor = add(Setting.colorArgb("bordercolor", "Border color", 0xFFE8303A).showIf(() -> border.on()));
+        borderColor = add(Setting.colorArgb("bordercolor", "Border color", borderDefault()).showIf(() -> border.on()));
         borderWidth = add(Setting.number("borderwidth", "Border width", 1, 1, 10, 1).showIf(() -> border.on()));
         String[] layout = layout();
         if (layout != null) {
@@ -55,6 +55,20 @@ public abstract class HudModule extends Module {
             settings.clear();
             settings.addAll(kept);
         }
+        styled();
+    }
+
+    /** After the look's settings are added: a module renames, links or hides them here. */
+    protected void styled() {
+    }
+
+    /** False leaves out the Size row its settings get: the module has its own size setting. */
+    public boolean sizeRow() {
+        return true;
+    }
+
+    protected int borderDefault() {
+        return 0xFFE8303A;
     }
 
     /** Before 0.11 the look had an opacity apart from the background colour, and a corner radius. */

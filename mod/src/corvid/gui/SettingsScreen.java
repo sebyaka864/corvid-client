@@ -50,7 +50,7 @@ public class SettingsScreen extends GuiScreen {
         this.parent = parent;
         this.module = module;
         all.addAll(module.settings);
-        if (module instanceof HudModule) {
+        if (module instanceof HudModule && ((HudModule) module).sizeRow()) {
             scale.set(((HudModule) module).scale);
             all.add(scale);
         }
@@ -60,8 +60,12 @@ public class SettingsScreen extends GuiScreen {
     /** True when the shown rows changed. */
     private boolean refresh() {
         List<Setting> now = new ArrayList<Setting>();
+        java.util.Set<Setting> swatches = new java.util.HashSet<Setting>();
         for (Setting s : all) {
-            if (s.shown()) {
+            swatches.add(s.swatch);
+        }
+        for (Setting s : all) {
+            if (s.shown() && !swatches.contains(s)) {
                 now.add(s);
             }
         }
@@ -186,6 +190,10 @@ public class SettingsScreen extends GuiScreen {
             switch (s.kind) {
                 case BOOLEAN:
                     Draw.toggle(s, cx + 94, y + 5, s.on());
+                    if (s.swatch != null && s.on()) {
+                        Draw.rect(cx + 70, y + 4, cx + 86, y + 16, s.swatch.color());
+                        Draw.outline(cx + 69, y + 3, cx + 87, y + 17, mouseX >= cx + 66 && mouseX < cx + 90 && hover ? accent : 0xFF000000);
+                    }
                     break;
                 case CHOICE:
                     String value = s.display();
@@ -300,6 +308,9 @@ public class SettingsScreen extends GuiScreen {
                 } else if (s.kind == Setting.Kind.COLOR) {
                     int[] at = ColorPicker.place(controlX() + 115 - ColorPicker.W, y, ROW, width, height);
                     picker = new ColorPicker(s, at[0], at[1], null);
+                } else if (s.swatch != null && s.on() && mouseX >= controlX() + 66 && mouseX < controlX() + 90) {
+                    int[] at = ColorPicker.place(controlX() + 115 - ColorPicker.W, y, ROW, width, height);
+                    picker = new ColorPicker(s.swatch, at[0], at[1], null);
                 } else if (s.kind == Setting.Kind.KEY) {
                     binding = s;
                 } else if (s.kind != Setting.Kind.TEXT) {

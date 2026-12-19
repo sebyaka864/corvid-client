@@ -5,8 +5,21 @@ import java.util.List;
 
 public abstract class TextHud extends HudModule {
     protected final Setting brackets = add(Setting.bool("brackets", "Brackets [ ]", false));
-    private final Setting bracketColor = add(Setting.color("bracketcolor", "Bracket color", 9).showIf(() -> brackets.on()));
-    private final Setting textSize = add(Setting.number("textsize", "Text size", 1, 0.2, 1.5, 0.05));
+    protected final Setting bracketColor = add(Setting.color("bracketcolor", "Bracket color", bracketDefault()).showIf(() -> brackets.on()));
+    protected final Setting textSize = add(Setting.number("textsize", "Text size", 1, 0.2, 1.5, textStep()));
+
+    protected int bracketDefault() {
+        return 9;
+    }
+
+    protected double textStep() {
+        return 0.05;
+    }
+
+    /** True: Text size changes only the text, the background around it keeps its padding. */
+    protected boolean sizesTextOnly() {
+        return false;
+    }
 
     protected TextHud(String id, String name, String description, boolean on, float x, float y) {
         super(id, name, description, on, x, y);
@@ -49,7 +62,11 @@ public abstract class TextHud extends HudModule {
 
     @Override
     protected float sizeFactor() {
-        return (float) textSize.get();
+        return sizesTextOnly() ? 1 : (float) textSize.get();
+    }
+
+    private float textScale() {
+        return sizesTextOnly() ? (float) textSize.get() : 1;
     }
 
     @Override
@@ -68,12 +85,13 @@ public abstract class TextHud extends HudModule {
     @Override
     public int width() {
         List<Part> parts = shown(true);
-        return (parts == null ? 40 : textWidth(parts)) + (hasBackground() ? 8 : 0);
+        return (int) Math.ceil((parts == null ? 40 : textWidth(parts)) * textScale()) + (hasBackground() ? 8 : 0);
     }
 
     @Override
     public int height() {
-        return hasBackground() ? 16 : 9;
+        int text = (int) Math.ceil(9 * textScale());
+        return hasBackground() ? text + 7 : text;
     }
 
     @Override
@@ -82,14 +100,18 @@ public abstract class TextHud extends HudModule {
         if (parts == null) {
             return;
         }
-        float x = 0;
         if (hasBackground()) {
             background(width(), height());
-            x = 4;
         }
+        float k = textScale();
+        net.minecraft.client.renderer.GlStateManager.pushMatrix();
+        net.minecraft.client.renderer.GlStateManager.translate(hasBackground() ? 4 : 0, hasBackground() ? 4 : 0, 0);
+        net.minecraft.client.renderer.GlStateManager.scale(k, k, 1);
+        float x = 0;
         for (Part p : parts) {
-            text(p.text, x, hasBackground() ? 4 : 0, p.color);
+            text(p.text, x, 0, p.color);
             x += mc.fontRendererObj.getStringWidth(p.text);
         }
+        net.minecraft.client.renderer.GlStateManager.popMatrix();
     }
 }

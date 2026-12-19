@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.156
+
+- FPS module settings are now only: Rounded Corners, Reversed Order (off "FPS: 999", on "999 FPS"), Background, Background Border and Brackets (each with its colour on the same row while on), Text colour, Border Width (1-10) and Text Size (0.2-1.5, steps of 0.1).
+- FPS Text Size changes only the text; the background keeps its padding around it.
+- The border and brackets of the FPS module default to white.
+
 ## 0.11.155
 
 - Setting names lose their long brackets: "Override vanilla fog values (ignore additional ...)" is now "Override vanilla fog values", and the bracket text shows only in the tooltip. Short units such as "(seconds)" stay.

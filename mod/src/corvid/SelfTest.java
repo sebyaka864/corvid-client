@@ -542,6 +542,7 @@ final class SelfTest {
      */
     private int tipTick;
     private int sectionTick;
+    private double[] fpsWas;
 
     /** Fog Customizer's settings with the mouse resting on the row whose name is cut short: its tooltip shows. */
     private void settingTip() {
@@ -1380,6 +1381,32 @@ final class SelfTest {
         }
         if (step == 1605) {
             settingTip();
+        }
+        if (step == 1607) {
+            sectionTick++;
+            this.step--;
+            Module fps = Modules.get("fps");
+            if (sectionTick == 1) {
+                fpsWas = new double[fps.settings.size()];
+                for (int i = 0; i < fpsWas.length; i++) {
+                    fpsWas[i] = fps.settings.get(i).get();
+                    if (fps.settings.get(i).id.matches("background|border|brackets")) {
+                        fps.settings.get(i).set(1);
+                    }
+                }
+                fps.settings.stream().filter(x -> x.id.equals("textsize")).findFirst().get().set(1.5);
+                mc.displayGuiScreen(new corvid.gui.SettingsScreen(null, fps));
+            } else if (sectionTick == 20) {
+                screenshot("corvid-fps-settings.png");
+                mc.displayGuiScreen(null);
+            } else if (sectionTick == 30) {
+                screenshot("corvid-fps-hud.png");
+                result("fps-settings", ((HudModule) fps).height() == 21, "FPS settings with swatches; height at text size 1.5: " + ((HudModule) fps).height());
+                for (int i = 0; i < fpsWas.length; i++) {
+                    fps.settings.get(i).set(fpsWas[i]);
+                }
+                this.step++;
+            }
         }
         if (step == 1606) {
             sectionTick++;
