@@ -208,6 +208,75 @@ public final class Draw {
         GlStateManager.popMatrix();
     }
 
+    private static Object tipKey;
+    private static long tipSince;
+    /** Self-test: what the last bubble drawn was for. */
+    public static Object tipDrawn;
+
+    /**
+     * A bubble by the mouse once it rests on `key` (null: nothing hovered): `title` (a name the row cuts short) and, under
+     * it, what the setting does. Kept left of `right`.
+     */
+    static void tip(Object key, String title, String about, int mouseX, int mouseY, int right) {
+        if (key != tipKey) {
+            tipKey = key;
+            tipSince = System.currentTimeMillis();
+        }
+        if (key == null || title == null && about == null) {
+            return;
+        }
+        float in = ease(tipSince + 350, 180);
+        if (in < 0.02f) {
+            return;
+        }
+        java.util.List<String> lines = new java.util.ArrayList<>();
+        int max = 200;
+        if (title != null) {
+            lines.addAll(wrap(title, max));
+        }
+        int firstAbout = lines.size();
+        if (about != null) {
+            lines.addAll(wrap(about, max));
+        }
+        int w = 0;
+        for (String l : lines) {
+            w = Math.max(w, width(l));
+        }
+        int h = lines.size() * 10 - 2;
+        int x = Math.max(4, Math.min(mouseX + 10, right - w - 8)), y = mouseY + 12 + Math.round((1 - in) * 3);
+        tipDrawn = key;
+        GlStateManager.pushMatrix();
+        GlStateManager.translate(0, 0, 300);
+        if (Modules.theme.glass()) {
+            Render.fade = in;
+            Modules.theme.glassTinted(x - 5, y - 5, x + w + 5, y + h + 5, 0xE8141418);
+            Render.fade = 1;
+        } else {
+            Render.box(x - 4, y - 4, x + w + 4, y + h + 4, Render.alpha(0xF0101014, in), Render.alpha(0xF0101014, in), true);
+            Render.outline(x - 4, y - 4, x + w + 4, y + h + 4, Render.alpha(accent(), 0.6f * in), true);
+        }
+        GlStateManager.enableBlend();
+        int alpha = Math.max(5, Math.round(in * 255));
+        for (int i = 0; i < lines.size(); i++) {
+            text(lines.get(i), x, y + i * 10, Render.withAlpha(i < firstAbout ? TEXT : WEAK, alpha));
+        }
+        GlStateManager.popMatrix();
+    }
+
+    private static java.util.List<String> wrap(String s, int max) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        StringBuilder line = new StringBuilder();
+        for (String word : s.split(" ")) {
+            if (line.length() > 0 && width(line + " " + word) > max) {
+                out.add(line.toString());
+                line.setLength(0);
+            }
+            line.append(line.length() > 0 ? " " : "").append(word);
+        }
+        out.add(line.toString());
+        return out;
+    }
+
     static String fit(String s, int width) {
         if (width(s) <= width) {
             return s;

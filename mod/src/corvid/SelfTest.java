@@ -540,6 +540,47 @@ final class SelfTest {
      * the world and with Menu Blur in use while it is picked (as in the menu): FXAA 4x is in place a few ticks after the
      * menu closes, and gone after off is picked. Motion Blur is off meanwhile: it comes before FXAA.
      */
+    private int tipTick;
+
+    /** Fog Customizer's settings with the mouse resting on the row whose name is cut short: its tooltip shows. */
+    private void settingTip() {
+        int t = tipTick++;
+        step--;
+        try {
+            if (t == 0) {
+                mc.displayGuiScreen(new corvid.gui.SettingsScreen(null, Modules.fog));
+            } else if (t == 5) {
+                Object screen = mc.currentScreen;
+                java.lang.reflect.Field rows = screen.getClass().getDeclaredField("rows"), left = screen.getClass().getDeclaredField("left");
+                java.lang.reflect.Method rowY = screen.getClass().getDeclaredMethod("rowY", int.class);
+                rows.setAccessible(true);
+                left.setAccessible(true);
+                rowY.setAccessible(true);
+                java.util.List<?> list = (java.util.List<?>) rows.get(screen);
+                int i = 0;
+                while (i < list.size() && !((Setting) list.get(i)).name.startsWith("Override vanilla fog values")) {
+                    i++;
+                }
+                tipTarget = list.get(i);
+                int scale = new net.minecraft.client.gui.ScaledResolution(mc).getScaleFactor();
+                int x = (left.getInt(screen) + 40) * scale, y = ((Integer) rowY.invoke(screen, i) + 8) * scale;
+                org.lwjgl.input.Mouse.setCursorPosition(x, mc.displayHeight - y);
+            } else if (t == 60) {
+                screenshot("corvid-setting-tip.png");
+                result("setting-tip", corvid.gui.Draw.tipDrawn == tipTarget && ((Setting) tipTarget).description() != null,
+                        "tooltip over \"" + ((Setting) tipTarget).name + "\": " + (corvid.gui.Draw.tipDrawn == tipTarget ? "shown" : "not shown"));
+                mc.displayGuiScreen(null);
+                step++;
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            result("setting-tip", false, e.toString());
+            mc.displayGuiScreen(null);
+            step++;
+        }
+    }
+
+    private Object tipTarget;
+
     private void applyWithoutRejoin() {
         int t = applyTick++;
         step--;
@@ -1335,6 +1376,9 @@ final class SelfTest {
         }
         if (step == 1603) {
             costs(false);
+        }
+        if (step == 1605) {
+            settingTip();
         }
         if (step >= 3240 && step < 3280) {
             // Each tick the other way, so both see the same turning camera.

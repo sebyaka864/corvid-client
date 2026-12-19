@@ -56,6 +56,53 @@ public final class Setting {
         name = label + ": " + name;
     }
 
+    /** What a setting does, for its tooltip, by name: only where the name does not already say it. */
+    private static final java.util.Map<String, String> ABOUT = new java.util.HashMap<>();
+
+    static {
+        String[][] about = {
+            {"Override vanilla density", "Fog starts and ends nearer as Density goes up, instead of following the render distance. Needs OptiFine's Fog on Fast or Fancy."},
+            {"Override vanilla fog values (ignore additional vanilla fog calculations like night vision)", "The fog keeps its colour and distance without Minecraft's extra changes, such as night vision. Water, lava and blindness keep their own fog."},
+            {"Disable Scroll Wheel", "The scroll wheel no longer changes the hotbar slot."},
+            {"Raw Mouse Input", "Mouse movement straight from the mouse, without Windows' pointer acceleration."},
+            {"Corvid Logo Location", "Where the Corvid logo shows in your inventory."},
+            {"Model Bobbing Only", "With View Bobbing on, the hand bobs and the camera stays still."},
+            {"Hide Block Particles", "No particles from breaking, hitting, sprinting or landing on blocks."},
+            {"Fast Entity Shadows", "The same shadows, all drawn at once: more frames."},
+            {"Cached Item Models", "Each item model is built once, then replayed (dropped items, hotbar, inventory): more frames."},
+            {"Single Pass Armor Glint", "The enchantment shine is drawn once instead of twice; a little fainter, more frames."},
+            {"Unstacked Items", "A dropped stack is drawn as one item instead of up to five: more frames near generators."},
+            {"Entity Culling", "Mobs, items and chests behind walls are not drawn: more frames."},
+            {"Batched Name Tags", "Every name tag and hologram is drawn at once: more frames in lobbies."},
+            {"GUI Pre Render", "The whole HUD (hotbar, chat, scoreboard, modules) is redrawn only at the HUD Refresh Rate: more frames."},
+            {"HUD Refresh Rate (per second)", "How often GUI Pre Render redraws the HUD."},
+            {"Lazy Chunk Loading", "New chunks show over a few frames instead of all at once: no stutter when they load."},
+            {"Biome Blend (radius in blocks; 1 is Minecraft's own)", "How far grass, leaves and water colours blend between biomes."},
+            {"No close my chat", "A server can no longer close the chat while you are typing."},
+            {"Force vanilla font", "Chat is drawn in Minecraft's own font, even with a custom font on."},
+            {"Infinite history", "Chat keeps every line instead of the last 100."},
+            {"Spread on hit", "The crosshair's gap opens for a moment when your hit lands."},
+            {"Hit tint on armour", "Armour turns red with the player when hit, as in 1.7."},
+            {"Smooth sneaking", "The camera eases down and up when you sneak and stand."},
+            {"Show others you use Corvid", "Other Corvid players see your badge, in your theme colour."},
+            {"Capes Corvid players shared", "Shows the capes other Corvid players uploaded in the launcher."},
+            {"Friend requests by name", "Players can add you by your name; Mojang confirms it is really them."},
+            {"Show friends where you play", "Your friends see the server or world you are in."},
+            {"Locked mode (move as one in the editor)", "In the HUD editor the armour pieces move together instead of one by one."},
+            {"Use server ping instead of calculating", "Shows the ping the server reports for you (the one in the tab list) instead of measuring it."},
+            {"Light follows the mouse", "Liquid Glass catches light where the mouse is."},
+        };
+        for (String[] a : about) {
+            ABOUT.put(a[0], a[1]);
+        }
+    }
+
+    /** What this setting does, or null when its name says it. */
+    public String description() {
+        String about = ABOUT.get(name);
+        return about != null || !name.contains(": ") ? about : ABOUT.get(name.substring(name.indexOf(": ") + 2));
+    }
+
     /** A colour picked without its alpha: the picker has no transparency bar. */
     public boolean opaque;
 

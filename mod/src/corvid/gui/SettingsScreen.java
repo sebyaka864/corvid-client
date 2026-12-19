@@ -153,6 +153,8 @@ public class SettingsScreen extends GuiScreen {
         GL11.glEnable(GL11.GL_SCISSOR_TEST);
         GL11.glScissor(left * scaleFactor, mc.displayHeight - (listTop() + listHeight()) * scaleFactor,
                 panelW * scaleFactor, listHeight() * scaleFactor);
+        Setting tipped = null;
+        String cut = null;
         for (int i = 0; i < rows.size(); i++) {
             Setting s = rows.get(i);
             int y = rowY(i);
@@ -167,8 +169,12 @@ public class SettingsScreen extends GuiScreen {
                 Render.box(left + 4, y, left + panelW - 4, y + ROW - 2, 0x20FFFFFF, 0x10FFFFFF, true);
             }
             int cx = controlX();
-            Draw.text(Draw.fit(s.name, s.kind == Setting.Kind.TEXT ? cx - 50 - left : cx - 14 - left), left + 10, y + 6,
-                    Draw.TEXT);
+            String label = Draw.fit(s.name, s.kind == Setting.Kind.TEXT ? cx - 50 - left : cx - 14 - left);
+            Draw.text(label, left + 10, y + 6, Draw.TEXT);
+            if (hover && dragging == null) {
+                tipped = s;
+                cut = label.equals(s.name) ? null : s.name;
+            }
             switch (s.kind) {
                 case BOOLEAN:
                     Draw.toggle(s, cx + 94, y + 5, s.on());
@@ -234,6 +240,9 @@ public class SettingsScreen extends GuiScreen {
             Draw.rect(left + panelW - 5, by, left + panelW - 3, by + bar, Render.alpha(accent, 0.7f));
         }
         super.drawScreen(mouseX, mouseY, partialTicks);
+        if (picker == null) {
+            Draw.tip(tipped, cut, tipped == null ? null : tipped.description(), mouseX, mouseY, width);
+        }
     }
 
     private ColorPicker picker;

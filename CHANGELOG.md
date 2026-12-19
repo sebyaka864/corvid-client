@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.153
+
+- Resting the mouse on a setting shows a tooltip: the full name when the row cuts it short, and what the setting does when the name does not say it (mod settings and Corvid Options).
+
 ## 0.11.152
 
 - The multiplayer server list is as wide as the search box above it, with its scroll bar at the box's right end.

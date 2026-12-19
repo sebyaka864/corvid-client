@@ -365,6 +365,7 @@ public class OptionsScreen extends GuiScreen {
         scissor(x - 2, top + animTop(), w + 14, contentH());
         float shown = Draw.ease(pageAt, 180);
         int lift = Math.round((1 - shown) * 8);
+        Row tipped = null;
         for (Row r : rows) {
             if (r.h == 0) {
                 continue;
@@ -372,6 +373,10 @@ public class OptionsScreen extends GuiScreen {
             int y = top + r.y - view + lift;
             if (y + r.h < top || y > top + contentH()) {
                 continue;
+            }
+            if (!r.heading() && (r.setting != null || r.module != null) && mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + r.h
+                    && mouseY >= top && mouseY < top + contentH()) {
+                tipped = r;
             }
             if (r.heading()) {
                 Draw.text(r.label, x, y + r.h - 12, Draw.WEAK);
@@ -425,6 +430,11 @@ public class OptionsScreen extends GuiScreen {
             Draw.text(profiles ? "" : "Nothing matches \"" + search.getText() + "\"", x, top + 4, Draw.WEAK);
         }
         GL11.glDisable(GL11.GL_SCISSOR_TEST);
+        if (picker == null) {
+            String about = tipped == null ? null : tipped.note != null ? tipped.note
+                    : tipped.setting != null ? tipped.setting.description() : tipped.module.description;
+            Draw.tip(tipped, tipped == null ? null : tipped.label, about, mouseX, mouseY, x + w + 10);
+        }
         if (maxScroll() > 0) {
             int track = contentH(), bar = Math.max(16, track * track / (track + maxScroll()));
             int by = top + (track - bar) * view / maxScroll();
