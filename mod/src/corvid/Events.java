@@ -446,6 +446,9 @@ public final class Events {
             return;
         }
         renderFrames++;
+        if (SelfTest.frameNanos != null) {
+            SelfTest.frame();
+        }
         corvid.feature.ModelBatch.depth = 0;
         corvid.GlCache.clientTexture = -1;
         if (Modules.perspective.enabled()) {

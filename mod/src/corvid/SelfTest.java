@@ -545,6 +545,21 @@ final class SelfTest {
     private int bowTick;
     private boolean bowWas;
     private double bowSpeed;
+    /** Self-test 1611: each frame's length and when it ended (wall clock, to find it in the profile). */
+    static long[] frameNanos;
+    private static long[] frameAt;
+    private static int frameCount;
+    private static long lastFrame;
+
+    static void frame() {
+        long now = System.nanoTime();
+        if (lastFrame != 0 && frameCount < frameNanos.length) {
+            frameNanos[frameCount] = now - lastFrame;
+            frameAt[frameCount++] = System.currentTimeMillis();
+        }
+        lastFrame = now;
+    }
+
     private int skinTick, walkTick, hudTick, settingTick, f1Tick, fsTick, crowdTick;
     private final double[] crowdFps = new double[4], wallFps = new double[4];
     private int wallTick;
@@ -1865,6 +1880,10 @@ final class SelfTest {
                 corvid.feature.ChunkSearch.bulkServed = 0;
                 mc.thePlayer.capabilities.isFlying = true;
                 profile = profileStart();
+                frameAt = new long[20000];
+                frameCount = 0;
+                lastFrame = 0;
+                frameNanos = new long[20000];
             }
             mc.thePlayer.setPosition(mc.thePlayer.posX + 0.28, Integer.getInteger("corvid.walkY", (int) mc.thePlayer.posY), mc.thePlayer.posZ + 0.1);
             mc.thePlayer.rotationYaw += 3;
@@ -1879,6 +1898,25 @@ final class SelfTest {
                         misplaced + " sections misplaced; columns skipped " + corvid.feature.FrustumPositions.columnsSkipped
                         + ", moved " + corvid.feature.FrustumPositions.columnsMoved);
                 profileEnd(profile, "corvid-walk.jfr");
+                long[] times = java.util.Arrays.copyOf(frameNanos, frameCount);
+                frameNanos = null;
+                long[] sorted = times.clone();
+                java.util.Arrays.sort(sorted);
+                long median = sorted.length == 0 ? 0 : sorted[sorted.length / 2];
+                StringBuilder slow = new StringBuilder();
+                int over = 0;
+                for (int i = 0; i < times.length; i++) {
+                    if (times[i] > Math.max(4 * median, 5_000_000L)) {
+                        over++;
+                        if (slow.length() < 2000) {
+                            slow.append(String.format(" %tT.%<tL+%.1fms", frameAt[i] - times[i] / 1_000_000, times[i] / 1e6));
+                        }
+                    }
+                }
+                System.out.println("[corvid] long frames:" + slow);
+                result("frame-times", true, String.format("%d frames: median %.2f ms, 99%% %.2f ms, 99.9%% %.2f ms, longest %.1f ms, %d over max(4x median, 5 ms)",
+                        times.length, median / 1e6, sorted.length == 0 ? 0 : sorted[(int) (sorted.length * 0.99)] / 1e6,
+                        sorted.length == 0 ? 0 : sorted[(int) (sorted.length * 0.999)] / 1e6, sorted.length == 0 ? 0 : sorted[sorted.length - 1] / 1e6, over));
                 result("walk-search", true, "frames by reason (queue, off, elsewhere, seed, version, key, settling, served): "
                         + java.util.Arrays.toString(corvid.feature.ChunkSearch.BAILS) + ", layers served " + corvid.feature.ChunkSearch.layersServed
                         + ", bulk " + corvid.feature.ChunkSearch.bulkServed + ", max section y " + corvid.feature.OptiFineCalls.maxValue);
