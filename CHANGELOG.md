@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.170
+
+- Entity Culling: rays read the raw block ids of a chunk section against a table of full opaque blocks made once, instead of looking up and asking each block: a ray costs about a fifth less (56 to 44 ns). From a profile on Hypixel, where culling was 9% of the client thread.
+- Section search: a rebuilt section no longer makes the search read every section's render info again (a section keeps it for life), only the compiled chunks; while a server's world loads that happened every frame.
+
 ## 0.11.169
 
 - Particles: the out-of-view check tests a sphere against the six view planes instead of eight box corners per plane, and dead particles are removed in one pass instead of looking each one up in the whole list. Same particles hidden; about 4% more FPS in a storm of 2000+ particles.

@@ -58,7 +58,7 @@ public final class ChunkSearch {
      */
     private static Object[] infoOf = new Object[0];
     private static CompiledChunk[] compiledNow = new CompiledChunk[0];
-    private static volatile boolean snapshotStale = true;
+    private static volatile boolean snapshotStale = true, compiledStale = true;
     /** Self-test: off reads each section's object on every frame, as before. */
     public static boolean snapshot = true;
     /**
@@ -181,7 +181,8 @@ public final class ChunkSearch {
             return;
         }
         layersStale = true;
-        snapshotStale = true;
+        // A section keeps its render info for life; only the compiled chunks are read again.
+        compiledStale = true;
         if (old == null || next == null) {
             REBUILT.add(c);
             return;
@@ -668,6 +669,12 @@ public final class ChunkSearch {
             }
             for (int k = 0; k < count; k++) {
                 infoOf[k] = H.RENDER_INFO.invokeExact(chunks[k]);
+            }
+            compiledStale = true;
+        }
+        if (snapshot && compiledStale) {
+            compiledStale = false;
+            for (int k = 0; k < count; k++) {
                 compiledNow[k] = chunks[k].compiledChunk;
             }
         }

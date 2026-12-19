@@ -154,9 +154,36 @@ public final class Culling {
 
     /** Walks the blocks the line from (x, y, z) to (tx, ty, tz) passes through; false at the first full opaque one. */
     private static net.minecraft.world.chunk.Chunk chunk;
+    private static net.minecraft.world.chunk.storage.ExtendedBlockStorage[] sections;
     private static int chunkX, chunkZ;
+    /** By block id: a full opaque cube. Blocks are all registered before a world loads, and these answers never change. */
+    private static boolean[] solid;
+    /** Self-test: blocks looked up through the chunk and asked one by one, as before. */
+    public static boolean classic;
+    public static long rays, rayNanos;
+
+    private static boolean[] solid() {
+        if (solid == null) {
+            boolean[] table = new boolean[4096];
+            for (int id = 0; id < table.length; id++) {
+                Block block = Block.getBlockById(id);
+                table[id] = block != null && block.isOpaqueCube() && block.isFullCube();
+            }
+            solid = table;
+        }
+        return solid;
+    }
 
     private static boolean clear(World world, double x, double y, double z, double tx, double ty, double tz) {
+        long start = System.nanoTime();
+        boolean clear = ray(world, x, y, z, tx, ty, tz);
+        rayNanos += System.nanoTime() - start;
+        rays++;
+        return clear;
+    }
+
+    private static boolean ray(World world, double x, double y, double z, double tx, double ty, double tz) {
+        boolean[] solid = classic ? null : solid();
         int bx = floor(x), by = floor(y), bz = floor(z);
         int ex = floor(tx), ey = floor(ty), ez = floor(tz);
         double dx = tx - x, dy = ty - y, dz = tz - z;
@@ -190,6 +217,15 @@ public final class Culling {
                 chunkX = bx >> 4;
                 chunkZ = bz >> 4;
                 chunk = world.getChunkFromChunkCoords(chunkX, chunkZ);
+                sections = chunk.getBlockStorageArray();
+            }
+            if (solid != null) {
+                // The section's raw ids (block id << 4 | meta) instead of a looked-up state per block.
+                net.minecraft.world.chunk.storage.ExtendedBlockStorage section = sections[by >> 4];
+                if (section != null && solid[section.getData()[(by & 15) << 8 | (bz & 15) << 4 | (bx & 15)] >> 4]) {
+                    return false;
+                }
+                continue;
             }
             Block block = chunk.getBlockState(cell.set(bx, by, bz)).getBlock();
             if (block.isOpaqueCube() && block.isFullCube()) {
