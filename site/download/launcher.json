@@ -1,6 +1,6 @@
 {
-    "version":  "1.0.3",
-    "size":  13127168,
-    "sha256":  "7bd6a75e9e189a73d68a590df0a2809c4a56c94bcc051d6281f57ababae510c1",
-    "notes":  "Cleaner cape page; the uploaded cape shows only when there is one"
+    "version":  "1.0.4",
+    "size":  13130240,
+    "sha256":  "6a4db5e62892b62cc90ba53e2ea60bcef8552996767a7ec601f23a86b2a5ccd6",
+    "notes":  "Signs in to Minecraft only when the saved token is running out (no more HTTP 429), and says so when Minecraft limits sign-ins"
 }

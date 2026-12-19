@@ -95,6 +95,10 @@ pub fn finish(agent: &ureq::Agent, client_id: &str, code: &DeviceCode) -> Result
 /// A fresh Minecraft token from the saved refresh token.
 pub fn refresh(agent: &ureq::Agent, client_id: &str, account: &Account) -> Result<Account> {
     let token = account.refresh_token.as_deref().context("not a Microsoft account")?;
+    // Minecraft answers only a few sign-ins an hour (HTTP 429 past that); its tokens last a day, so one with hours left is kept.
+    if seconds_left(&account.access_token) > 6 * 3600 {
+        return Ok(account.clone());
+    }
     let r = post_form(agent, &format!("{MS}/token"), &[
         ("grant_type", "refresh_token"), ("client_id", client_id), ("refresh_token", token), ("scope", SCOPE),
     ])?;
@@ -102,6 +106,31 @@ pub fn refresh(agent: &ureq::Agent, client_id: &str, account: &Account) -> Resul
         bail!("{}", crate::i18n::trf("sign in again: {0}", &[&r["error_description"].as_str().unwrap_or(crate::i18n::tr("Microsoft refused the saved sign-in"))]));
     }
     minecraft(agent, &r)
+}
+
+/// Seconds until a Minecraft token runs out: its "exp", read (not checked) from the JWT; 0 when it is not one.
+fn seconds_left(token: &str) -> i64 {
+    use base64::Engine;
+    let Some(payload) = token.split('.').nth(1) else { return 0 };
+    let Ok(bytes) = base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(payload.trim_end_matches('=')) else { return 0 };
+    let Ok(claims) = serde_json::from_slice::<Value>(&bytes) else { return 0 };
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
+    claims["exp"].as_i64().map_or(0, |exp| exp - now)
+}
+
+#[cfg(test)]
+mod tests {
+    use base64::Engine;
+
+    #[test]
+    fn seconds_left_reads_exp() {
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() as i64;
+        let body = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(format!("{{\"exp\":{}}}", now + 7200));
+        let left = super::seconds_left(&format!("e30.{body}.sig"));
+        assert!((7190..=7200).contains(&left));
+        assert_eq!(super::seconds_left("0"), 0);
+        assert_eq!(super::seconds_left("a.%%%.b"), 0);
+    }
 }
 
 /// Microsoft token → Xbox Live → XSTS → Minecraft token → profile.
@@ -127,6 +156,9 @@ fn minecraft(agent: &ureq::Agent, ms: &Value) -> Result<Account> {
     let uhs = xsts["DisplayClaims"]["xui"][0]["uhs"].as_str().context("Xbox Live sent no user hash")?;
     let (status, mc) = post_json(agent, "https://api.minecraftservices.com/authentication/login_with_xbox",
         &json!({"identityToken": format!("XBL3.0 x={uhs};{xsts_token}")}))?;
+    if status == 429 {
+        bail!("{}", crate::i18n::tr("Minecraft is refusing sign-ins for a while (too many): try again in a few minutes"));
+    }
     let mc_token = mc["access_token"].as_str().with_context(|| format!(
         "Minecraft refused the sign-in (HTTP {status}); the launcher's Azure application must be approved by Mojang"))?;
     let mut response = agent.get("https://api.minecraftservices.com/minecraft/profile")
