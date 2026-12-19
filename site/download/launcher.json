@@ -1,6 +1,6 @@
 {
-    "version":  "1.0.2",
-    "size":  13123584,
-    "sha256":  "e383068f4c63ec61966558d5e094a6f48d6156ce936aca7903e259298a68fa43",
-    "notes":  "Taskbar and shortcut icons follow the launcher theme"
+    "version":  "1.0.3",
+    "size":  13127168,
+    "sha256":  "7bd6a75e9e189a73d68a590df0a2809c4a56c94bcc051d6281f57ababae510c1",
+    "notes":  "Cleaner cape page; the uploaded cape shows only when there is one"
 }

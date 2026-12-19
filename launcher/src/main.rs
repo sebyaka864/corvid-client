@@ -637,12 +637,20 @@ fn tile(ui: &mut egui::Ui, texture: Option<&egui::TextureHandle>, label: &str, s
     let size = egui::vec2(88.0, 122.0);
     let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
     let hover = ui.ctx().animate_bool_responsive(response.id, response.hovered());
+    let chosen = ui.ctx().animate_bool_responsive(response.id.with("chosen"), selected);
     let painter = ui.painter();
-    painter.rect_filled(rect, 10.0, bg().lerp_to_gamma(card_bg(), 0.5 + 0.5 * hover));
-    if selected {
-        painter.rect_stroke(rect, 10.0, egui::Stroke::new(2.0, accent()), egui::StrokeKind::Inside);
-    }
+    let fill = bg().lerp_to_gamma(card_bg(), 0.35 + 0.65 * hover).lerp_to_gamma(accent(), 0.12 * chosen);
+    painter.rect_filled(rect, 12.0, fill);
+    let edge = gray(255).gamma_multiply(0.06 + 0.08 * hover).lerp_to_gamma(accent(), chosen);
+    painter.rect_stroke(rect, 12.0, egui::Stroke::new(1.0 + chosen, edge), egui::StrokeKind::Inside);
     let picture = egui::Rect::from_center_size(egui::pos2(rect.center().x, rect.top() + 48.0), egui::vec2(40.0, 72.0));
+    painter.rect_filled(picture.expand2(egui::vec2(14.0, 6.0)), 8.0, bg().gamma_multiply(0.6));
+    if chosen > 0.0 {
+        let c = egui::pos2(rect.right() - 13.0, rect.top() + 13.0);
+        painter.circle_filled(c, 8.0 * chosen, accent());
+        painter.line(vec![c + egui::vec2(-3.5, 0.0), c + egui::vec2(-1.0, 2.5), c + egui::vec2(3.5, -2.5)],
+            egui::Stroke::new(1.6, on_accent().gamma_multiply(chosen)));
+    }
     match texture {
         Some(texture) => {
             let [w, h] = texture.size().map(|n| n as f32);
@@ -650,7 +658,10 @@ fn tile(ui: &mut egui::Ui, texture: Option<&egui::TextureHandle>, label: &str, s
             painter.image(texture.id(), fit, egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), egui::Color32::WHITE);
         }
         None => {
-            painter.text(picture.center(), egui::Align2::CENTER_CENTER, "—", egui::FontId::proportional(20.0), gray(130));
+            // Nothing to wear: a crossed-out circle.
+            let c = picture.center();
+            painter.circle_stroke(c, 12.0, egui::Stroke::new(2.0, gray(130)));
+            painter.line_segment([c + egui::vec2(-8.5, 8.5), c + egui::vec2(8.5, -8.5)], egui::Stroke::new(2.0, gray(130)));
         }
     }
     let text = if label.chars().count() > 13 { format!("{}…", label.chars().take(12).collect::<String>()) } else { label.to_string() };
@@ -1982,36 +1993,13 @@ impl App {
                     let image = cosmetics::corvid_cape(rgb);
                     Some(image::imageops::crop_imm(&image, 1, 1, 10, 16).to_image())
                 });
-                ui.vertical(|ui| {
-                    if tile(ui, corvid.as_ref(), "Corvid", self.settings.cape == "corvid").clicked() {
-                        chosen = Some("corvid");
-                    }
-                    let mut picked = rgb;
-                    ui.horizontal(|ui| {
-                        ui.label(egui::RichText::new(tr("Colour")).small());
-                        if ui.color_edit_button_srgb(&mut picked).changed() {
-                            color_changed = true;
-                        }
-                    });
-                    if color_changed {
-                        self.settings.cape_color = format!("{:02X}{:02X}{:02X}", picked[0], picked[1], picked[2]);
-                    }
-                });
-                let yours_texture = match &yours {
-                    Some(png) => self.preview(ctx, yours_key.clone(), || cosmetics::cape_front(png)),
-                    None => None,
-                };
-                if tile(ui, yours_texture.as_ref(), if yours.is_some() { tr("Uploaded") } else { tr("Upload...") }, self.settings.cape == "yours").clicked() {
-                    if yours.is_some() {
+                if tile(ui, corvid.as_ref(), "Corvid", self.settings.cape == "corvid").clicked() {
+                    chosen = Some("corvid");
+                }
+                if let Some(png) = &yours {
+                    let texture = self.preview(ctx, yours_key.clone(), || cosmetics::cape_front(png));
+                    if tile(ui, texture.as_ref(), tr("Uploaded"), self.settings.cape == "yours").clicked() {
                         chosen = Some("yours");
-                    } else if let Some(path) = rfd::FileDialog::new().add_filter("PNG", &["png"]).pick_file() {
-                        match cosmetics::read_cape(&path) {
-                            Ok(png) => {
-                                self.cosmetic(ctx, account.clone(), None, Some(Some(png)));
-                                chosen = Some("yours");
-                            }
-                            Err(e) => self.status.lock().unwrap().error = Some(e.to_string()),
-                        }
                     }
                 }
                 if let Some(png) = wardrobe.and_then(|w| w.optifine.as_ref()) {
@@ -2020,22 +2008,17 @@ impl App {
                         chosen = Some("optifine");
                     }
                 }
-                for cape in wardrobe.map(|w| w.capes.as_slice()).unwrap_or_default() {
-                    let texture = match &cape.png {
-                        Some(png) => self.preview(ctx, format!("mojang {}", cape.id), || cosmetics::cape_front(png)),
-                        None => None,
-                    };
-                    if tile(ui, texture.as_ref(), &cape.alias, self.settings.cape == "minecraft" && cape.active).clicked() {
-                        wear = Some(Some(cape.id.clone()));
-                    }
-                }
-                if wardrobe.is_some_and(|w| !w.capes.is_empty())
-                        && tile(ui, None, tr("No Minecraft cape"), self.settings.cape == "minecraft" && !wardrobe.unwrap().capes.iter().any(|c| c.active)).clicked() {
-                    wear = Some(None);
-                }
             });
+            ui.add_space(8.0);
             ui.horizontal(|ui| {
-                if ui.button(tr("Upload another cape...")).clicked() {
+                let mut picked = rgb;
+                ui.label(tr("Colour"));
+                if ui.color_edit_button_srgb(&mut picked).changed() {
+                    color_changed = true;
+                    self.settings.cape_color = format!("{:02X}{:02X}{:02X}", picked[0], picked[1], picked[2]);
+                }
+                ui.add_space(8.0);
+                if ui.button(if yours.is_some() { tr("Upload another cape...") } else { tr("Upload...") }).clicked() {
                     if let Some(path) = rfd::FileDialog::new().add_filter("PNG", &["png"]).pick_file() {
                         match cosmetics::read_cape(&path) {
                             Ok(png) => {
@@ -2046,18 +2029,40 @@ impl App {
                         }
                     }
                 }
-                if ui.button(tr("OptiFine cape editor")).on_hover_text(tr("Change your OptiFine cape on optifine.net (needs a donor account there)")).clicked() {
-                    self.optifine_editor(ctx, account.clone());
-                }
                 if yours.is_some() && ui.button(tr("Remove uploaded cape")).clicked() {
                     self.cosmetic(ctx, account.clone(), None, Some(None));
                     if self.settings.cape == "yours" {
                         chosen = Some("corvid");
                     }
                 }
+                if ui.button(tr("OptiFine cape editor")).on_hover_text(tr("Change your OptiFine cape on optifine.net (needs a donor account there)")).clicked() {
+                    self.optifine_editor(ctx, account.clone());
+                }
+            });
+            ui.label(egui::RichText::new(tr("Uploaded capes show for Corvid players; a cape is any PNG, a cape texture or a picture.")).weak().small());
+            if !wardrobe.is_some_and(|w| !w.capes.is_empty()) {
+                return;
+            }
+            ui.add_space(12.0);
+            ui.label(egui::RichText::new(tr("Minecraft capes")).size(14.0).strong());
+            ui.add_space(4.0);
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = egui::vec2(10.0, 10.0);
+                for cape in wardrobe.map(|w| w.capes.as_slice()).unwrap_or_default() {
+                    let texture = match &cape.png {
+                        Some(png) => self.preview(ctx, format!("mojang {}", cape.id), || cosmetics::cape_front(png)),
+                        None => None,
+                    };
+                    if tile(ui, texture.as_ref(), &cape.alias, self.settings.cape == "minecraft" && cape.active).clicked() {
+                        wear = Some(Some(cape.id.clone()));
+                    }
+                }
+                let none = self.settings.cape == "minecraft" && !wardrobe.unwrap().capes.iter().any(|c| c.active);
+                if tile(ui, None, tr("None"), none).on_hover_text(tr("No Minecraft cape")).clicked() {
+                    wear = Some(None);
+                }
             });
         });
-        ui.label(egui::RichText::new(tr("Uploaded capes show for Corvid players; a cape is any PNG, a cape texture or a picture.")).weak().small());
         if color_changed {
             let picked = u32::from_str_radix(&self.settings.cape_color, 16).unwrap_or(0);
             let _ = cosmetics::color_in_game(&self.home.game(), [(picked >> 16) as u8, (picked >> 8) as u8, picked as u8]);
