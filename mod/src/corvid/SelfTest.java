@@ -165,8 +165,8 @@ final class SelfTest {
     }
 
     /**
-     * Checks Pixels.argb against getRGB on the image kinds PNGs decode to, then applies a 128x pack (made from the
-     * vanilla textures, in the test home) and times reloads with getRGB and with Pixels.argb.
+     * Checks Pixels.argb against getRGB and Png.read against ImageIO, then applies a 128x pack (made from the vanilla
+     * textures, in the test home) and times reloads with and without them.
      */
     private void resourceReload() {
         String wrong = pixelsMismatch();
@@ -182,17 +182,17 @@ final class SelfTest {
         repo.setRepositories(packs);
         long[] took = new long[4];
         for (int i = 0; i < took.length; i++) {
-            corvid.feature.Pixels.fast = i >= 2;
+            corvid.feature.Pixels.fast = corvid.feature.Png.fast = i % 2 == 1;
             long start = System.nanoTime();
             mc.refreshResources();
             took[i] = (System.nanoTime() - start) / 1_000_000;
         }
-        corvid.feature.Pixels.fast = true;
+        corvid.feature.Pixels.fast = corvid.feature.Png.fast = true;
         repo.setRepositories(new java.util.ArrayList<net.minecraft.client.resources.ResourcePackRepository.Entry>());
         mc.refreshResources();
         result("resource-reload", wrong == null && packs.size() == 1 && Failures.count == 0, "Pixels.argb differs from getRGB: " + wrong
-                + "; 128x pack found: " + packs.size() + "; reloads with getRGB " + took[0] + " and " + took[1] + " ms, read directly " + took[2]
-                + " and " + took[3] + " ms");
+                + "; 128x pack found: " + packs.size() + "; reloads with ImageIO and getRGB " + took[0] + " and " + took[2] + " ms, with Png and Pixels "
+                + took[1] + " and " + took[3] + " ms");
     }
 
     /** The first image kind where Pixels.argb and getRGB disagree, or null. */
@@ -213,7 +213,12 @@ final class SelfTest {
             try {
                 java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();
                 javax.imageio.ImageIO.write(image, "png", png);
-                images.add(javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(png.toByteArray())));
+                java.awt.image.BufferedImage read = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(png.toByteArray()));
+                java.awt.image.BufferedImage mine = corvid.feature.Png.read(new java.io.ByteArrayInputStream(png.toByteArray()));
+                if (!java.util.Arrays.equals(read.getRGB(0, 0, 37, 23, null, 0, 37), mine.getRGB(0, 0, 37, 23, null, 0, 37))) {
+                    return "Png.read of " + read;
+                }
+                images.add(read);
             } catch (java.io.IOException e) {
                 return "PNG round trip: " + e;
             }

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.140
+
+- Resource packs apply faster again: textures that are 8-bit RGB, RGBA or palette PNGs (what packs are made of) are
+  decoded by Corvid instead of ImageIO, about 2.7 times faster, with exactly the same pixels (checked on all 1655 PNGs
+  of Minecraft, OptiFine and a test pack). Any other PNG still goes to ImageIO. A reload with a 128x pack went from
+  about 1.2 s to 0.85 s.
+
 ## 0.11.139
 
 - Resource packs apply faster: texture pixels are read straight from the decoded PNG instead of through Java's colour

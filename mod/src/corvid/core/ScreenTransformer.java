@@ -2213,7 +2213,7 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         }
     }
 
-    /** Texture loading reads pixels through Pixels.argb, which gives what BufferedImage.getRGB gives, faster. */
+    /** Texture loading decodes PNGs with Png.read and reads pixels with Pixels.argb: the same images and pixels, faster. */
     private static byte[] fastPixels(String transformedName, byte[] bytes) {
         try {
             ClassNode node = new ClassNode();
@@ -2229,6 +2229,10 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                         call.name = "argb";
                         call.desc = "(Ljava/awt/image/BufferedImage;IIII[III)[I";
                         changes++;
+                    } else if (insn.getOpcode() == INVOKESTATIC && ((MethodInsnNode) insn).owner.equals("javax/imageio/ImageIO")
+                            && ((MethodInsnNode) insn).name.equals("read") && ((MethodInsnNode) insn).desc.equals("(Ljava/io/InputStream;)Ljava/awt/image/BufferedImage;")) {
+                        ((MethodInsnNode) insn).owner = "corvid/feature/Png";
+                        changes++;
                     }
                 }
             }
@@ -2237,7 +2241,7 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             }
             ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
             node.accept(writer);
-            System.out.println("[corvid] texture pixels read directly: " + changes + " call(s) in " + transformedName);
+            System.out.println("[corvid] textures decoded and read directly: " + changes + " call(s) in " + transformedName);
             return writer.toByteArray();
         } catch (Throwable t) {
             System.out.println("[corvid] " + transformedName + " left as it was: " + t);
