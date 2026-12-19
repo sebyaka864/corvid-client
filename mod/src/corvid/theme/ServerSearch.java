@@ -98,6 +98,19 @@ public final class ServerSearch {
         }
     }
 
+    private static boolean shown() {
+        return field != null && Minecraft.getMinecraft().currentScreen == screen;
+    }
+
+    /** ServerSelectionList.getListWidth: the servers as wide as the search box, the scroll bar just inside its right end. */
+    public static int listWidth(int width) {
+        return shown() ? boxW - 14 : width;
+    }
+
+    public static int scrollBar(int x) {
+        return shown() ? boxX + boxW - 6 : x;
+    }
+
     /** Minecraft's two button rows, bigger by the screen's scale, around the middle as before. */
     private static void enlarge(GuiMultiplayer menu) throws ReflectiveOperationException {
         int cx = menu.width / 2, h = Math.round(20 * scale);
@@ -206,7 +219,7 @@ public final class ServerSearch {
         if (mouseX >= boxX && mouseX < boxX + boxW && mouseY >= boxY && mouseY < boxY + boxH) {
             return true;
         }
-        int listLeft = menu.width / 2 - 110;
+        int listLeft = menu.width / 2 - listWidth(305) / 2 + 2;
         return searching() && mouseY >= listTop && mouseY < menu.height - Math.round(64 * scale) && mouseX >= listLeft && mouseX < listLeft + 32;
     }
 

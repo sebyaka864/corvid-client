@@ -246,8 +246,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             boolean tab = transformedName.equals("net.minecraft.client.gui.GuiPlayerTabOverlay");
             boolean lan = transformedName.equals("net.minecraft.client.gui.ServerListEntryLanScan");
             boolean multi = transformedName.equals("net.minecraft.client.gui.GuiMultiplayer");
+            boolean servers = transformedName.equals("net.minecraft.client.gui.ServerSelectionList");
             boolean tiled = contains(bytes, "field_110325_k") || contains(bytes, "optionsBackground");
-            if (!button && !screen && !menu && !pause && !tiled && !ingame && !chat && !font && !tab && !lan && !multi) {
+            if (!button && !screen && !menu && !pause && !tiled && !ingame && !chat && !font && !tab && !lan && !multi && !servers) {
                 return bytes;
             }
             ClassNode node = new ClassNode();
@@ -287,6 +288,17 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                     returnIf(m, test, "net/minecraft/client/gui/GuiPlayerTabOverlay", INTEGER, "net/minecraft/scoreboard/Scoreboard",
                             "net/minecraft/scoreboard/ScoreObjective");
                     changes++;
+                }
+                if (servers && m.desc.equals("()I") && (m.name.equals("func_148139_c") || m.name.equals("getListWidth")
+                        || m.name.equals("func_148137_d") || m.name.equals("getScrollBarX"))) {
+                    boolean width = m.name.equals("func_148139_c") || m.name.equals("getListWidth");
+                    for (AbstractInsnNode insn : m.instructions.toArray()) {
+                        if (insn.getOpcode() == IRETURN) {
+                            m.instructions.insertBefore(insn, new MethodInsnNode(INVOKESTATIC, "corvid/theme/ServerSearch",
+                                    width ? "listWidth" : "scrollBar", "(I)I", false));
+                            changes++;
+                        }
+                    }
                 }
                 if (lan && (m.name.equals("func_180790_a") || m.name.equals("drawEntry")) && m.desc.equals("(IIIIIIIZ)V")) {
                     InsnList test = new InsnList();

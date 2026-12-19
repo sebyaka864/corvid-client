@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.152
+
+- The multiplayer server list is as wide as the search box above it, with its scroll bar at the box's right end.
+
 ## 0.11.151
 
 - More room between the bigger multiplayer screen's title and its search box; the server list starts under the box.
