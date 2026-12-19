@@ -205,7 +205,7 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             return dataWatcher(bytes);
         }
         if (transformedName.equals("net.minecraft.client.renderer.entity.RendererLivingEntity")) {
-            return displayNames(corpseNames(hitColor(bytes)));
+            return culledNames(displayNames(corpseNames(hitColor(bytes))));
         }
         if (transformedName.equals("net.minecraft.world.WorldServer") || transformedName.equals("net.minecraft.world.gen.ChunkProviderServer")) {
             return saveTicks(transformedName, bytes);
@@ -2580,6 +2580,46 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             return writer.toByteArray();
         } catch (Throwable t) {
             System.out.println("[corvid] " + transformedName + " left as it was: " + t);
+            return bytes;
+        }
+    }
+
+    /** RendererLivingEntity.doRender: {@code if (Visuals.nameOnly(entity)) { renderName(entity, x, y, z); return; }} first. */
+    private static byte[] culledNames(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, ClassReader.EXPAND_FRAMES);
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (!m.name.equals("func_76986_a") || !m.desc.equals("(Lnet/minecraft/entity/EntityLivingBase;DDDFF)V")) {
+                    continue;
+                }
+                InsnList list = new InsnList();
+                LabelNode go = new LabelNode();
+                list.add(new VarInsnNode(ALOAD, 1));
+                list.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/Visuals", "nameOnly", "(Lnet/minecraft/entity/Entity;)Z", false));
+                list.add(new JumpInsnNode(IFEQ, go));
+                list.add(new VarInsnNode(ALOAD, 0));
+                list.add(new VarInsnNode(ALOAD, 1));
+                list.add(new VarInsnNode(DLOAD, 2));
+                list.add(new VarInsnNode(DLOAD, 4));
+                list.add(new VarInsnNode(DLOAD, 6));
+                list.add(new MethodInsnNode(INVOKEVIRTUAL, "net/minecraft/client/renderer/entity/Render", "func_177067_a",
+                        "(Lnet/minecraft/entity/Entity;DDD)V", false));
+                list.add(new InsnNode(RETURN));
+                list.add(go);
+                list.add(new FrameNode(F_NEW, 7, new Object[] {node.name, "net/minecraft/entity/EntityLivingBase", DOUBLE, DOUBLE, DOUBLE, FLOAT,
+                        FLOAT}, 0, new Object[0]));
+                m.instructions.insert(list);
+                ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+                node.accept(writer);
+                System.out.println("[corvid] entity culling: players behind blocks drawn as their name tag");
+                return writer.toByteArray();
+            }
+            System.out.println("[corvid] RendererLivingEntity.doRender not found; players are never culled");
+            return bytes;
+        } catch (Throwable t) {
+            System.out.println("[corvid] RendererLivingEntity culled names left out: " + t);
             return bytes;
         }
     }

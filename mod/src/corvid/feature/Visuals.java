@@ -469,6 +469,11 @@ public final class Visuals extends Module {
         return Modules.visuals;
     }
 
+    /** RendererLivingEntity.doRender, first: true draws only the name tag (Entity Culling, for players behind blocks). */
+    public static boolean nameOnly(Entity e) {
+        return ready() && m().culling.on() && Culling.nameOnly(e);
+    }
+
     private static boolean ready() {
         return Menus.ready && m().enabled();
     }

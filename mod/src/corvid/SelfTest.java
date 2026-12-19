@@ -546,7 +546,11 @@ final class SelfTest {
     private boolean bowWas;
     private double bowSpeed;
     private int skinTick, walkTick, hudTick, settingTick, f1Tick, fsTick, crowdTick;
-    private final double[] crowdFps = new double[4];
+    private final double[] crowdFps = new double[4], wallFps = new double[4];
+    private int wallTick;
+    private int[] wallOrigin;
+    private double cullWas;
+    private boolean wallHidden, wallWhole;
     private final List<net.minecraft.entity.Entity> crowd = new java.util.ArrayList<>();
     private boolean fsWas;
     private final double[] fsFps = new double[4];
@@ -1490,6 +1494,72 @@ final class SelfTest {
                 }
             } catch (ReflectiveOperationException e) {
                 result("old-sneak", false, e.toString());
+                this.step++;
+            }
+        }
+        if (step == 1617) {
+            wallTick++;
+            this.step--;
+            net.minecraft.world.WorldServer ws = mc.getIntegratedServer().worldServerForDimension(mc.thePlayer.dimension);
+            int px = net.minecraft.util.MathHelper.floor_double(mc.thePlayer.posX), py = net.minecraft.util.MathHelper.floor_double(mc.thePlayer.posY),
+                    pz = net.minecraft.util.MathHelper.floor_double(mc.thePlayer.posZ);
+            if (wallTick == 1) {
+                mc.gameSettings.limitFramerate = 260;
+                mc.gameSettings.enableVsync = false;
+                org.lwjgl.opengl.Display.setVSyncEnabled(false);
+                mc.displayGuiScreen(null);
+                mc.gameSettings.thirdPersonView = 0;
+                wallOrigin = new int[] {px, py, pz};
+                cullWas = Modules.visuals.culling.get();
+                Modules.visuals.culling.set(1);
+                for (int x = -10; x <= 10; x++) {
+                    for (int y = -1; y <= 5; y++) {
+                        ws.setBlockState(new net.minecraft.util.BlockPos(px + x, py + y, pz + 3), net.minecraft.init.Blocks.stone.getDefaultState());
+                    }
+                }
+                for (int i = 0; i < 40; i++) {
+                    net.minecraft.entity.passive.EntityVillager z = new net.minecraft.entity.passive.EntityVillager(ws);
+                    z.setLocationAndAngles(px + 0.5 + (i % 10) - 5, py, pz + 6.5 + i / 10, 180, 0);
+                    z.setNoAI(true);
+                    z.setAlwaysRenderNameTag(true);
+                    z.setCustomNameTag("Behind" + i);
+                    ws.spawnEntityInWorld(z);
+                    crowd.add(z);
+                }
+            }
+            mc.thePlayer.rotationYaw = 0;
+            mc.thePlayer.rotationPitch = 0;
+            net.minecraft.entity.Entity seen = crowd.isEmpty() ? null : mc.theWorld.getEntityByID(crowd.get(15).getEntityId());
+            if (wallTick == 80) {
+                wallHidden = seen != null && corvid.feature.Visuals.nameOnly(seen);
+                wallWhole = seen != null && corvid.feature.Culling.hidden(seen);
+            }
+            if (wallTick > 80 && wallTick <= 481 && (wallTick - 81) % 100 == 0) {
+                int phase = (wallTick - 81) / 100;
+                if (phase > 0) {
+                    wallFps[phase - 1] = fpsEnd();
+                }
+                Modules.visuals.culling.set(phase % 2 == 0 ? 1 : 0);
+                fpsStart();
+            }
+            if (wallTick == 482) {
+                Modules.visuals.culling.set(1);
+                for (int x = -10; x <= 10; x++) {
+                    for (int y = -1; y <= 5; y++) {
+                        ws.setBlockToAir(new net.minecraft.util.BlockPos(wallOrigin[0] + x, wallOrigin[1] + y, wallOrigin[2] + 3));
+                    }
+                }
+            }
+            if (wallTick == 540) {
+                boolean shown = seen != null && !corvid.feature.Visuals.nameOnly(seen);
+                for (net.minecraft.entity.Entity e : crowd) {
+                    e.setDead();
+                }
+                crowd.clear();
+                Modules.visuals.culling.set(cullWas);
+                result("cull-players", wallHidden && !wallWhole && shown, String.format("named villager behind a wall drawn as its name only: %s (left out whole: %s),"
+                        + " drawn again once the wall is gone: %s; 40 named villagers behind the wall: culling on %.0f / %.0f fps, off %.0f / %.0f",
+                        wallHidden, wallWhole, shown, wallFps[0], wallFps[2], wallFps[1], wallFps[3]));
                 this.step++;
             }
         }

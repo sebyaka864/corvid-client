@@ -20,7 +20,8 @@ import net.minecraft.world.World;
  * checked with rays from the eyes to its box's centre and corners through full opaque blocks, and the answer is kept
  * for 30 ms; something stepping out from behind a wall shows within a frame or two. The checks get at most a fifth of
  * the time: past that, what has no answer from the last 100 ms is drawn, and what has one keeps it. Players and entities whose
- * name shows through walls are never left out, since vanilla shows their name tags there.
+ * name shows through walls are checked again every frame, and when hidden only their name tag is drawn, since vanilla shows
+ * name tags through walls; past the time limit they are drawn whole.
  */
 public final class Culling {
     private static final long KEEP_NANOS = 30_000_000L, TRUST_NANOS = 100_000_000L;
@@ -41,7 +42,21 @@ public final class Culling {
     private Culling() {
     }
 
+    /** Left out whole: never a player or an entity whose name shows through walls. */
     public static boolean hidden(Object o) {
+        return !named(o) && hiddenNow(o);
+    }
+
+    /** RendererLivingEntity.doRender: a player or named entity behind blocks, drawn as its name tag only. */
+    public static boolean nameOnly(Entity e) {
+        return named(e) && hiddenNow(e);
+    }
+
+    private static boolean named(Object o) {
+        return o instanceof EntityPlayer || o instanceof Entity && ((Entity) o).hasCustomName() && ((Entity) o).getAlwaysRenderNameTag();
+    }
+
+    private static boolean hiddenNow(Object o) {
         Entity viewer = mc.getRenderViewEntity();
         World world = mc.theWorld;
         // Third person puts the camera behind the eyes, where the rays do not start.
@@ -53,7 +68,8 @@ public final class Culling {
             purge(world, now);
         }
         State state = states.get(o);
-        if (state != null && now - state.at < KEEP_NANOS) {
+        boolean named = named(o);
+        if (state != null && !named && now - state.at < KEEP_NANOS) {
             return state.hidden;
         }
         if (now - windowStart > WINDOW_NANOS) {
@@ -62,7 +78,7 @@ public final class Culling {
         }
         if (spent > BUDGET_NANOS) {
             // An answer from before the camera turned away can be a second old: drawn rather than trusted.
-            return state != null && state.hidden && now - state.at < TRUST_NANOS;
+            return !named && state != null && state.hidden && now - state.at < TRUST_NANOS;
         }
         if (state == null) {
             state = new State();
@@ -105,8 +121,7 @@ public final class Culling {
         double x = viewer.posX, y = viewer.posY + viewer.getEyeHeight(), z = viewer.posZ;
         if (o instanceof Entity) {
             Entity e = (Entity) o;
-            if (e == viewer || e == viewer.ridingEntity || e.riddenByEntity == viewer || e instanceof EntityPlayer
-                    || e.hasCustomName() && e.getAlwaysRenderNameTag()) {
+            if (e == viewer || e == viewer.ridingEntity || e.riddenByEntity == viewer) {
                 return false;
             }
             return !visible(world, x, y, z, e.getEntityBoundingBox().expand(0.5, 0.5, 0.5));

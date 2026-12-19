@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.166
+
+- Entity Culling now covers players and entities whose name shows through walls. Behind solid blocks only their name tag is drawn, so names still show through walls as in vanilla. They are checked every frame, so someone stepping out from behind a wall shows on the next frame. With 40 named mobs behind a wall: about 10% more FPS.
+
 ## 0.11.165
 
 - Fights with many armored players cost less CPU: each armor piece's texture was worked out again on every frame (about 5% of the client thread with 40 armored players in view). Armor whose mod keeps the normal texture lookup now reuses the first answer; modded armor with its own textures is worked out as before.
