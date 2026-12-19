@@ -81,6 +81,7 @@ public final class TitleScreen {
                 case 6:
                     place(b, right, y + 2 * step, half, h);
                     break;
+                case 5:
                 case 14:
                     b.visible = false;
                     break;
@@ -89,9 +90,6 @@ public final class TitleScreen {
                     break;
                 case 4:
                     place(b, right, y + 3 * step, half, h);
-                    break;
-                case 5:
-                    place(b, left - step, y + 3 * step, h, h);
                     break;
                 default:
                     break;
