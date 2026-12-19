@@ -80,6 +80,45 @@ public final class ShaderFix {
         return names.contains((String) NAME.invokeExact(option));
     }
 
+    private static java.lang.reflect.Field aaLevel, fxaaGroups;
+    private static java.lang.reflect.Method setFxaa;
+    private static boolean aaLooked;
+
+    /**
+     * Each tick: OptiFine puts the shader antialiasing (FXAA, a post-processing shader) in place only when a world is
+     * joined, and not while another post shader is in use. The shaders menu has Menu Blur in use, so a level picked there
+     * did nothing until the world was joined again. It is put in place whenever no post shader is in use, and taken away
+     * when it is switched off; Menu Blur and Motion Blur still come first.
+     */
+    public static void antialiasing() {
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getMinecraft();
+        if (mc.theWorld == null || mc.entityRenderer == null) {
+            return;
+        }
+        try {
+            if (!aaLooked) {
+                aaLooked = true;
+                aaLevel = Class.forName("net.optifine.shaders.Shaders").getField("configAntialiasingLevel");
+                setFxaa = mc.entityRenderer.getClass().getMethod("setFxaaShader", int.class);
+                fxaaGroups = mc.entityRenderer.getClass().getDeclaredField("fxaaShaders");
+                fxaaGroups.setAccessible(true);
+            }
+            if (aaLevel == null) {
+                return;
+            }
+            int level = aaLevel.getInt(null);
+            Object group = mc.entityRenderer.getShaderGroup();
+            boolean fxaa = group != null && java.util.Arrays.asList((Object[]) fxaaGroups.get(mc.entityRenderer)).contains(group);
+            if (level > 0 ? group == null || fxaa && ((Object[]) fxaaGroups.get(mc.entityRenderer))[level] != group : fxaa) {
+                if (!(boolean) setFxaa.invoke(mc.entityRenderer, level)) {
+                    aaLevel.setInt(null, 0);
+                }
+            }
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            aaLevel = null;
+        }
+    }
+
     public static String fix(String text) {
         Matcher version = VERSION.matcher(text);
         if (!version.find() || Integer.parseInt(version.group(1)) >= 130 || !FLAT.matcher(text).find()) {

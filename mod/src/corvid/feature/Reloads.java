@@ -39,6 +39,9 @@ public final class Reloads {
 
     @SubscribeEvent
     public void onTick(TickEvent.ClientTickEvent event) {
+        if (event.phase == TickEvent.Phase.END) {
+            ShaderFix.antialiasing();
+        }
         if (event.phase == TickEvent.Phase.END && pending && !defer()) {
             pending = false;
             Minecraft.getMinecraft().refreshResources();

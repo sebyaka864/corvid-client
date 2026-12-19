@@ -414,6 +414,344 @@ final class SelfTest {
         }
     }
 
+    private final StringBuilder[] turnLight = {new StringBuilder(), new StringBuilder()};
+    private final double[] turnSpike = new double[2];
+    private final java.util.List<Long> turnSeries = new java.util.ArrayList<Long>();
+
+    /**
+     * The sky with a shader pack while the camera turns 9 degrees a tick: its brightness each tick, custom uniforms kept
+     * (1202-1241), then worked out every time (1242-1281) along the same turn; a flicker is a tick far from both neighbours.
+     */
+    private void skyTurning(int at) {
+        if (at == 1201) {
+            mc.gameSettings.hideGUI = true;
+            mc.thePlayer.rotationPitch = -15;
+            mc.thePlayer.rotationYaw = 0;
+            return;
+        }
+        if (at <= 1281) {
+            int mode = at <= 1241 ? 0 : 1;
+            corvid.feature.ShaderUniforms.on = mode == 0;
+            int[] now = pixels();
+            int w = mc.getFramebuffer().framebufferTextureWidth, h = mc.getFramebuffer().framebufferTextureHeight;
+            long sum = 0, n = 0;
+            for (int y = h * 2 / 3; y < h; y += 4) {
+                for (int x = 0; x < w; x += 4) {
+                    int c = now[y * w + x];
+                    sum += (c >> 16 & 255) + (c >> 8 & 255) + (c & 255);
+                    n++;
+                }
+            }
+            turnLight[mode].append(sum / n).append(' ');
+            turnSeries.add(sum / n);
+            int k = turnSeries.size();
+            if (k >= 3 && (at != 1243 && at != 1242)) {
+                long a = turnSeries.get(k - 3), b = turnSeries.get(k - 2), c = turnSeries.get(k - 1);
+                turnSpike[mode] = Math.max(turnSpike[mode], Math.min(Math.abs(b - a), Math.abs(b - c)));
+            }
+            mc.thePlayer.rotationYaw = at == 1241 ? 0 : mc.thePlayer.rotationYaw + 9;
+            mc.thePlayer.prevRotationYaw = mc.thePlayer.rotationYaw;
+            return;
+        }
+        corvid.feature.ShaderUniforms.on = true;
+        mc.thePlayer.rotationPitch = 0;
+        mc.thePlayer.rotationYaw = 0;
+        result("sky-turning", true, String.format("sky brightness each tick while turning, custom uniforms kept: %s(biggest spike %.0f);"
+                + " worked out every time: %s(biggest spike %.0f)", turnLight[0], turnSpike[0], turnLight[1], turnSpike[1]));
+        try {
+            Class<?> shaders = Class.forName("net.optifine.shaders.Shaders");
+            shaders.getMethod("setShaderPack", String.class).invoke(null, "OFF");
+            shaders.getMethod("uninit").invoke(null);
+        } catch (ReflectiveOperationException e) {
+            result("shaders-off", false, e.toString());
+        }
+    }
+
+    private static final String[] FILTER_NAMES = {"as set", "mipmap levels 0", "mipmap type trilinear", "anisotropic 16", "as set again"};
+    private final double[] filterFps = new double[FILTER_NAMES.length];
+    private final String[] filterGl = new String[FILTER_NAMES.length];
+    private int filterTick;
+
+    /**
+     * Without shaders, looking at the horizon: under each texture filtering setting, 3 s to settle after the reload, then
+     * 2 s of frame rate. Holds its step until all are done.
+     */
+    private void filterFps(int at) {
+        if (at != 1451) {
+            return;
+        }
+        int config = filterTick / 100, offset = filterTick % 100;
+        filterTick++;
+        if (config >= FILTER_NAMES.length) {
+            StringBuilder out = new StringBuilder();
+            for (int i = 0; i < FILTER_NAMES.length; i++) {
+                out.append(String.format("%s %.0f fps (%s); ", FILTER_NAMES[i], filterFps[i], filterGl[i]));
+            }
+            mc.gameSettings.hideGUI = false;
+            result("filter-fps", true, out.toString());
+            return;
+        }
+        step = at - 1;
+        try {
+            if (offset == 0) {
+                mc.gameSettings.hideGUI = true;
+                mc.thePlayer.rotationPitch = 0;
+                mc.thePlayer.rotationYaw = 0;
+                Class<?> gs = mc.gameSettings.getClass();
+                int levels = config == 1 ? 0 : 4;
+                gs.getField("ofMipmapType").setInt(mc.gameSettings, config == 2 ? 3 : 0);
+                gs.getField("ofAfLevel").setInt(mc.gameSettings, config == 3 ? 16 : 1);
+                mc.gameSettings.mipmapLevels = levels;
+                mc.getTextureMapBlocks().setMipmapLevels(levels);
+                mc.refreshResources();
+                System.out.println("[corvid] filter window " + FILTER_NAMES[config] + " from " + System.currentTimeMillis());
+            } else if (offset == 60) {
+                fpsStart();
+            } else if (offset == 99) {
+                filterFps[config] = fpsEnd();
+                net.minecraft.client.renderer.GlStateManager.bindTexture(mc.getTextureMapBlocks().getGlTextureId());
+                filterGl[config] = "min filter " + Integer.toHexString(org.lwjgl.opengl.GL11.glGetTexParameteri(3553, 0x2801)) + ", max level "
+                        + org.lwjgl.opengl.GL11.glGetTexParameteri(3553, 0x813D) + ", anisotropy " + org.lwjgl.opengl.GL11.glGetTexParameterf(3553, 0x84FE);
+                System.out.println("[corvid] filter window end " + System.currentTimeMillis());
+            }
+        } catch (ReflectiveOperationException e) {
+            result("filter-fps", false, e.toString());
+        }
+    }
+
+    private int aaTick;
+    private final double[] aaFps = new double[2];
+    private final int[] aaEdge = new int[2];
+    private String aaSamples;
+
+    /**
+     * Antialiasing (OptiFine's AA level, set before the start): the window's samples, how many pixels along a drawn
+     * diagonal come out in between (smoothed), and the frame rate, with Minecraft's framebuffer on (as it plays) and off.
+     */
+    private void antialiasing() {
+        int mode = aaTick / 100, offset = aaTick % 100;
+        aaTick++;
+        if (mode >= 2) {
+            mc.gameSettings.fboEnable = true;
+            mc.gameSettings.hideGUI = false;
+            result("antialiasing", true, String.format("%s; framebuffer on (as played): %d smoothed edge pixels, %.0f fps;"
+                    + " framebuffer off: %d smoothed edge pixels, %.0f fps", aaSamples, aaEdge[0], aaFps[0], aaEdge[1], aaFps[1]));
+            return;
+        }
+        step = 1600;
+        if (offset == 0) {
+            mc.gameSettings.hideGUI = true;
+            mc.thePlayer.rotationPitch = 0;
+            mc.thePlayer.rotationYaw = 0;
+            mc.gameSettings.fboEnable = mode == 0;
+            if (mode == 0) {
+                org.lwjgl.opengl.GL30.glBindFramebuffer(org.lwjgl.opengl.GL30.GL_FRAMEBUFFER, 0);
+                aaSamples = "window samples " + org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL13.GL_SAMPLES) + ", AA level "
+                        + net.minecraft.client.renderer.OpenGlHelper.isFramebufferEnabled();
+                try {
+                    aaSamples = "window samples " + org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL13.GL_SAMPLES) + ", OptiFine AA level "
+                            + mc.gameSettings.getClass().getField("ofAaLevel").getInt(mc.gameSettings);
+                } catch (ReflectiveOperationException e) {
+                    aaSamples += " (" + e + ")";
+                }
+            }
+        } else if (offset == 20) {
+            aaEdge[mode] = edgePixels();
+            fpsStart();
+        } else if (offset == 99) {
+            aaFps[mode] = fpsEnd();
+        }
+    }
+
+    /** Draws a white diagonal on black where the frame is drawn and counts its pixels that are neither (smoothed). */
+    private int edgePixels() {
+        boolean fbo = net.minecraft.client.renderer.OpenGlHelper.isFramebufferEnabled();
+        if (fbo) {
+            mc.getFramebuffer().bindFramebuffer(true);
+        } else {
+            org.lwjgl.opengl.GL30.glBindFramebuffer(org.lwjgl.opengl.GL30.GL_FRAMEBUFFER, 0);
+            org.lwjgl.opengl.GL11.glDrawBuffer(org.lwjgl.opengl.GL11.GL_BACK);
+            org.lwjgl.opengl.GL11.glViewport(0, 0, mc.displayWidth, mc.displayHeight);
+        }
+        org.lwjgl.opengl.GL11.glMatrixMode(org.lwjgl.opengl.GL11.GL_PROJECTION);
+        org.lwjgl.opengl.GL11.glPushMatrix();
+        org.lwjgl.opengl.GL11.glLoadIdentity();
+        org.lwjgl.opengl.GL11.glOrtho(0, mc.displayWidth, 0, mc.displayHeight, -1, 1);
+        org.lwjgl.opengl.GL11.glMatrixMode(org.lwjgl.opengl.GL11.GL_MODELVIEW);
+        org.lwjgl.opengl.GL11.glPushMatrix();
+        org.lwjgl.opengl.GL11.glLoadIdentity();
+        net.minecraft.client.renderer.GlStateManager.disableTexture2D();
+        net.minecraft.client.renderer.GlStateManager.disableDepth();
+        net.minecraft.client.renderer.GlStateManager.disableBlend();
+        net.minecraft.client.renderer.GlStateManager.disableAlpha();
+        net.minecraft.client.renderer.GlStateManager.disableLighting();
+        net.minecraft.client.renderer.GlStateManager.disableFog();
+        net.minecraft.client.renderer.GlStateManager.color(0, 0, 0, 1);
+        org.lwjgl.opengl.GL11.glBegin(org.lwjgl.opengl.GL11.GL_QUADS);
+        org.lwjgl.opengl.GL11.glVertex2f(0, 0);
+        org.lwjgl.opengl.GL11.glVertex2f(64, 0);
+        org.lwjgl.opengl.GL11.glVertex2f(64, 64);
+        org.lwjgl.opengl.GL11.glVertex2f(0, 64);
+        org.lwjgl.opengl.GL11.glEnd();
+        net.minecraft.client.renderer.GlStateManager.color(1, 1, 1, 1);
+        org.lwjgl.opengl.GL11.glBegin(org.lwjgl.opengl.GL11.GL_TRIANGLES);
+        org.lwjgl.opengl.GL11.glVertex2f(0, 0);
+        org.lwjgl.opengl.GL11.glVertex2f(64, 0);
+        org.lwjgl.opengl.GL11.glVertex2f(0, 37);
+        org.lwjgl.opengl.GL11.glEnd();
+        java.nio.ByteBuffer buf = org.lwjgl.BufferUtils.createByteBuffer(64 * 64 * 4);
+        if (!fbo) {
+            org.lwjgl.opengl.GL11.glReadBuffer(org.lwjgl.opengl.GL11.GL_BACK);
+        }
+        org.lwjgl.opengl.GL11.glReadPixels(0, 0, 64, 64, org.lwjgl.opengl.GL11.GL_RGBA, org.lwjgl.opengl.GL11.GL_UNSIGNED_BYTE, buf);
+        org.lwjgl.opengl.GL11.glPopMatrix();
+        org.lwjgl.opengl.GL11.glMatrixMode(org.lwjgl.opengl.GL11.GL_PROJECTION);
+        org.lwjgl.opengl.GL11.glPopMatrix();
+        org.lwjgl.opengl.GL11.glMatrixMode(org.lwjgl.opengl.GL11.GL_MODELVIEW);
+        net.minecraft.client.renderer.GlStateManager.enableTexture2D();
+        net.minecraft.client.renderer.GlStateManager.enableDepth();
+        int between = 0;
+        for (int i = 0; i < 64 * 64; i++) {
+            int r = buf.get(i * 4) & 255;
+            between += r > 20 && r < 235 ? 1 : 0;
+        }
+        return between;
+    }
+
+    private static final String[] SHADER_COSTS = {"shader AA off", "shader AA 4x", "shader AA off again"};
+    private static final String[] MAX_COSTS = {"all at max", "OptiFine multi-texture off (AF 1, AA 0; window still multisampled)",
+        "all at max again", "multi-texture and multisampling off", "all at max a third time"};
+    private int costTick;
+    private final double[] costFps = new double[6];
+    private final StringBuilder costGl = new StringBuilder();
+
+    /**
+     * Frame rate under heavy texture settings, 3 s each after 1 s to settle, looking at the horizon. With a shader pack:
+     * OptiFine's shader antialiasing off, 4x, off. Without, started with everything at its highest: each of anisotropic
+     * filtering, the window's multisampling and the block atlas's mipmaps switched off where OpenGL uses it, then all.
+     */
+    private void costs(boolean shaders) {
+        String[] names = shaders ? SHADER_COSTS : MAX_COSTS;
+        int phase = costTick / 80, offset = costTick % 80;
+        costTick++;
+        if (phase >= names.length) {
+            StringBuilder out = new StringBuilder();
+            for (int i = 0; i < names.length; i++) {
+                out.append(String.format("%s %.0f fps; ", names[i], costFps[i]));
+            }
+            mc.gameSettings.hideGUI = false;
+            for (int i = 0; i < 30 && !shaders; i++) {
+                mc.theWorld.removeEntityFromWorld(-8500 - i);
+                mc.theWorld.removeEntityFromWorld(-8600 - i);
+            }
+            result(shaders ? "shader-aa-cost" : "max-settings-cost", true, out + costGl.toString());
+            return;
+        }
+        step--;
+        if (offset == 0) {
+            mc.gameSettings.hideGUI = true;
+            mc.thePlayer.rotationPitch = 0;
+            mc.thePlayer.rotationYaw = 0;
+            if (shaders) {
+                try {
+                    Class<?> sh = Class.forName("net.optifine.shaders.Shaders");
+                    sh.getField("configAntialiasingLevel").setInt(null, phase == 1 ? 4 : 0);
+                    boolean set = (boolean) mc.entityRenderer.getClass().getMethod("setFxaaShader", int.class).invoke(mc.entityRenderer, phase == 1 ? 4 : 0);
+                    costGl.append(names[phase]).append(": set ").append(set).append(", post shader ").append(mc.entityRenderer.getShaderGroup() != null).append("; ");
+                } catch (ReflectiveOperationException e) {
+                    costGl.append(e);
+                }
+                return;
+            }
+            if (phase == 0) {
+                for (int i = 0; i < 30; i++) {
+                    net.minecraft.entity.item.EntityArmorStand stand = new net.minecraft.entity.item.EntityArmorStand(mc.theWorld);
+                    double angle = i * Math.PI * 2 / 30;
+                    stand.setPosition(mc.thePlayer.posX + Math.sin(angle) * 5, mc.thePlayer.posY, mc.thePlayer.posZ + 4 + Math.cos(angle) * 3);
+                    stand.setCurrentItemOrArmor(0, new net.minecraft.item.ItemStack(net.minecraft.init.Items.diamond_sword));
+                    stand.setCurrentItemOrArmor(1, new net.minecraft.item.ItemStack(net.minecraft.init.Items.diamond_boots));
+                    stand.setCurrentItemOrArmor(2, new net.minecraft.item.ItemStack(net.minecraft.init.Items.diamond_leggings));
+                    stand.setCurrentItemOrArmor(3, new net.minecraft.item.ItemStack(net.minecraft.init.Items.diamond_chestplate));
+                    stand.setCurrentItemOrArmor(4, new net.minecraft.item.ItemStack(net.minecraft.init.Items.diamond_helmet));
+                    mc.theWorld.addEntityToWorld(-8500 - i, stand);
+                    net.minecraft.entity.item.EntityItem item = new net.minecraft.entity.item.EntityItem(mc.theWorld, mc.thePlayer.posX + Math.sin(angle) * 3,
+                            mc.thePlayer.posY + 1, mc.thePlayer.posZ + 4 + Math.cos(angle) * 2, new net.minecraft.item.ItemStack(i % 2 == 0
+                            ? net.minecraft.init.Blocks.wool : net.minecraft.init.Blocks.planks, 1, i % 16));
+                    mc.theWorld.addEntityToWorld(-8600 - i, item);
+                }
+            }
+            try {
+                boolean multi = phase != 1 && phase != 3;
+                mc.gameSettings.getClass().getField("ofAfLevel").setInt(mc.gameSettings, multi ? 16 : 1);
+                mc.gameSettings.getClass().getField("ofAaLevel").setInt(mc.gameSettings, multi ? 16 : 0);
+            } catch (ReflectiveOperationException e) {
+                costGl.append(e);
+            }
+            if (phase == 3) {
+                org.lwjgl.opengl.GL11.glDisable(org.lwjgl.opengl.GL13.GL_MULTISAMPLE);
+            } else {
+                org.lwjgl.opengl.GL11.glEnable(org.lwjgl.opengl.GL13.GL_MULTISAMPLE);
+            }
+            int atlas = mc.getTextureMapBlocks().getGlTextureId();
+            net.minecraft.client.renderer.GlStateManager.bindTexture(atlas);
+            if (phase == 0) {
+                costGl.append(String.format("as loaded: window samples %d, anisotropy %.0f, min filter %x, max level %d",
+                        org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL13.GL_SAMPLES), org.lwjgl.opengl.GL11.glGetTexParameterf(3553, 0x84FE),
+                        org.lwjgl.opengl.GL11.glGetTexParameteri(3553, 0x2801), org.lwjgl.opengl.GL11.glGetTexParameteri(3553, 0x813D)));
+            }
+        } else if (offset == 20) {
+            fpsStart();
+        } else if (offset == 79) {
+            costFps[phase] = fpsEnd();
+        }
+    }
+
+    private int applyTick;
+    private final StringBuilder applied = new StringBuilder();
+    private boolean appliedOk = true, motionWas;
+
+    /**
+     * The shader antialiasing picked the way the shaders menu picks it (level, then the shaders reloaded), without leaving
+     * the world and with Menu Blur in use while it is picked (as in the menu): FXAA 4x is in place a few ticks after the
+     * menu closes, and gone after off is picked. Motion Blur is off meanwhile: it comes before FXAA.
+     */
+    private void applyWithoutRejoin() {
+        int t = applyTick++;
+        step--;
+        try {
+            Class<?> sh = Class.forName("net.optifine.shaders.Shaders");
+            java.lang.reflect.Field groups = mc.entityRenderer.getClass().getDeclaredField("fxaaShaders");
+            groups.setAccessible(true);
+            if (t == 0) {
+                mc.displayGuiScreen(null);
+                motionWas = Modules.motionBlur.enabled();
+                Modules.motionBlur.setEnabled(false);
+            } else if (t == 10 || t == 50) {
+                mc.displayGuiScreen(new net.minecraft.client.gui.GuiScreen() {
+                });
+            } else if (t == 13 || t == 53) {
+                sh.getField("configAntialiasingLevel").setInt(null, t == 13 ? 4 : 0);
+                sh.getMethod("uninit").invoke(null);
+            } else if (t == 15 || t == 55) {
+                mc.displayGuiScreen(null);
+            } else if (t == 40 || t == 80) {
+                Object fxaa4 = ((Object[]) groups.get(mc.entityRenderer))[4];
+                boolean on = fxaa4 != null && mc.entityRenderer.getShaderGroup() == fxaa4;
+                appliedOk &= on == (t == 40);
+                applied.append(t == 40 ? "shader AA 4x picked: FXAA 4x in place " : "shader AA off picked: FXAA 4x in place ").append(on).append(" (post shader ").append(mc.entityRenderer.getShaderGroup() == null ? "none"
+                        : mc.entityRenderer.getShaderGroup().getShaderGroupName()).append(", FXAA groups ")
+                        .append(java.util.Arrays.toString((Object[]) groups.get(mc.entityRenderer))).append("); ");
+            } else if (t > 80) {
+                step++;
+                Modules.motionBlur.setEnabled(motionWas);
+                result("apply-without-rejoin", appliedOk, applied.toString());
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            step++;
+            result("apply-without-rejoin", false, applied + "failed: " + e);
+        }
+    }
+
     private static boolean compiles(String source) {
         int shader = org.lwjgl.opengl.ARBShaderObjects.glCreateShaderObjectARB(org.lwjgl.opengl.ARBFragmentShader.GL_FRAGMENT_SHADER_ARB);
         org.lwjgl.opengl.ARBShaderObjects.glShaderSourceARB(shader, source);
@@ -1158,6 +1496,24 @@ final class SelfTest {
             corvid.feature.ChunkSearch.markFrames = (step >> 1 & 1) == 0;
             corvid.feature.ChunkSearch.hoist = (step >> 2 & 1) == 0;
             corvid.feature.ChunkSearch.snapshot = (step >> 3 & 1) == 0;
+        }
+        if (step >= 1201 && step <= 1282) {
+            skyTurning(step);
+        }
+        if (step >= 1451 && step <= 1541) {
+            filterFps(step);
+        }
+        if (step == 1601) {
+            antialiasing();
+        }
+        if (step == 1602) {
+            costs(true);
+        }
+        if (step == 1604) {
+            applyWithoutRejoin();
+        }
+        if (step == 1603) {
+            costs(false);
         }
         if (step >= 3240 && step < 3280) {
             // Each tick the other way, so both see the same turning camera.

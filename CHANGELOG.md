@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.146
+
+- Shaders: the antialiasing picked in the shaders menu (FXAA 2x/4x) now takes effect when the menu closes. OptiFine
+  put it in place only when a world was joined, and not while Menu Blur was showing, so it needed the world to be
+  left and joined again. Switching it off takes it away at once too; Menu Blur and Motion Blur still come first.
+
 ## 0.11.145
 
 - Shaders load faster: OptiFine ran its #ifdef pattern over every line of a pack once for each of its switches; each
