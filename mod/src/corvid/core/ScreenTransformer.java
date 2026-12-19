@@ -58,9 +58,6 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (transformedName.equals("net.optifine.shaders.config.ShaderPackParser")) {
             bytes = optionScan(bytes);
         }
-        if (transformedName.matches("net\\.optifine\\.shaders\\.uniform\\.ShaderUniform[1-4][fi]")) {
-            bytes = uniformChanges(bytes);
-        }
         if (transformedName.equals("net.minecraft.block.state.BlockState$StateImplementation")) {
             bytes = blockTables(bytes);
         }
@@ -2272,17 +2269,7 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             new ClassReader(bytes).accept(node, 0);
             int changes = 0;
             for (Object o : node.methods) {
-                boolean use = ((MethodNode) o).name.equals("useProgram");
                 for (AbstractInsnNode insn = ((MethodNode) o).instructions.getFirst(); insn != null; insn = insn.getNext()) {
-                    if (use && insn.getOpcode() == INVOKEVIRTUAL && ((MethodInsnNode) insn).owner.equals("net/optifine/shaders/uniform/CustomUniforms")
-                            && ((MethodInsnNode) insn).name.equals("update") && ((MethodInsnNode) insn).desc.equals("()V")) {
-                        MethodInsnNode call = (MethodInsnNode) insn;
-                        call.setOpcode(INVOKESTATIC);
-                        call.owner = "corvid/feature/ShaderUniforms";
-                        call.desc = "(Ljava/lang/Object;)V";
-                        call.itf = false;
-                        changes++;
-                    }
                     if (insn.getOpcode() == INVOKESTATIC && ((MethodInsnNode) insn).owner.equals("org/lwjgl/opengl/ARBShaderObjects")
                             && ((MethodInsnNode) insn).name.equals("glShaderSourceARB") && ((MethodInsnNode) insn).desc.equals("(ILjava/lang/CharSequence;)V")) {
                         ((MethodInsnNode) insn).owner = "corvid/feature/ShaderFix";
@@ -2329,41 +2316,6 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             return writer.toByteArray();
         } catch (Throwable t) {
             System.out.println("[corvid] OptiFine shader options left as they were: " + t);
-            return bytes;
-        }
-    }
-
-    /** A uniform's setValue tells ShaderUniforms when its program's value changed (it reaches getLocation only then). */
-    private static byte[] uniformChanges(byte[] bytes) {
-        try {
-            ClassNode node = new ClassNode();
-            new ClassReader(bytes).accept(node, 0);
-            int changes = 0;
-            for (Object o : node.methods) {
-                MethodNode m = (MethodNode) o;
-                if (!m.name.equals("setValue")) {
-                    continue;
-                }
-                for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
-                    if (insn.getOpcode() == INVOKEVIRTUAL && ((MethodInsnNode) insn).name.equals("getLocation") && ((MethodInsnNode) insn).desc.equals("()I")) {
-                        InsnList tell = new InsnList();
-                        tell.add(new VarInsnNode(ALOAD, 0));
-                        tell.add(new InsnNode(DUP));
-                        tell.add(new MethodInsnNode(INVOKEVIRTUAL, "net/optifine/shaders/uniform/ShaderUniformBase", "getProgram", "()I", false));
-                        tell.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/ShaderUniforms", "changed", "(Ljava/lang/Object;I)V", false));
-                        m.instructions.insertBefore(insn, tell);
-                        changes++;
-                    }
-                }
-            }
-            if (changes == 0) {
-                return bytes;
-            }
-            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
-            node.accept(writer);
-            return writer.toByteArray();
-        } catch (Throwable t) {
-            System.out.println("[corvid] OptiFine uniforms left as they were: " + t);
             return bytes;
         }
     }

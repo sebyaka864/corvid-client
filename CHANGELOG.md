@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.147
+
+- Shaders: the sky no longer flashes between its day and night look. Since 0.11.144 Corvid skipped working out a shader
+  pack's custom uniforms when it judged nothing had changed, but it did not watch everything they depend on (BSL's
+  timeAngle follows the sun), so some frames drew the sky with an out-of-date time of day. That skipping is removed; it
+  saved under 0.02 ms a frame.
+
 ## 0.11.146
 
 - Shaders: the antialiasing picked in the shaders menu (FXAA 2x/4x) now takes effect when the menu closes. OptiFine

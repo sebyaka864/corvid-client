@@ -257,128 +257,6 @@ final class SelfTest {
                 + "; sources fixed while loading: " + corvid.feature.ShaderFix.fixed);
     }
 
-    private final double[] uniformFps = new double[4];
-    private final long[] uniformCounts = new long[4];
-    private final double[] uniformMs = new double[4];
-    private long uniformNanos;
-
-    /**
-     * Custom shader uniforms (with a shader pack on, 40 pigs around): 1 s each kept while unchanged, then worked out every time, twice;
-     * then worked out every time while counting the values that keeping them would have left out of date.
-     */
-    private void shaderUniforms(int at) {
-        int phase = at == 832 ? 5 : (at - 742) / 20;
-        if (phase >= 1 && phase <= 4) {
-            uniformFps[phase - 1] = fpsEnd();
-            uniformMs[phase - 1] = (corvid.feature.ShaderUniforms.nanos - uniformNanos) / 1e6 / (uniformFps[phase - 1] * 1.0);
-        }
-        uniformNanos = corvid.feature.ShaderUniforms.nanos;
-        corvid.feature.ShaderUniforms.on = phase % 2 == 0;
-        corvid.feature.ShaderUniforms.check = phase == 4;
-        if (phase == 0) {
-            for (int i = 0; i < 40; i++) {
-                net.minecraft.entity.passive.EntityPig pig = new net.minecraft.entity.passive.EntityPig(mc.theWorld);
-                double angle = i * Math.PI * 2 / 40;
-                pig.setPosition(mc.thePlayer.posX + Math.sin(angle) * 6, mc.thePlayer.posY, mc.thePlayer.posZ + Math.cos(angle) * 6);
-                mc.theWorld.addEntityToWorld(-8400 - i, pig);
-            }
-        }
-        if (phase == 0 || phase == 1) {
-            uniformCounts[phase * 2] = corvid.feature.ShaderUniforms.skipped;
-            uniformCounts[phase * 2 + 1] = corvid.feature.ShaderUniforms.worked;
-        }
-        if (phase == 4) {
-            corvid.feature.ShaderUniforms.stale = 0;
-        }
-        if (phase < 4) {
-            fpsStart();
-        }
-        if (phase == 5) {
-            for (int i = 0; i < 40; i++) {
-                mc.theWorld.removeEntityFromWorld(-8400 - i);
-            }
-            long skipped = uniformCounts[2] - uniformCounts[0], worked = uniformCounts[3] - uniformCounts[1];
-            result("shader-uniforms", skipped > 0 && corvid.feature.ShaderUniforms.stale == 0, String.format("custom uniforms kept %d times,"
-                    + " worked out %d times in the first second; 1 s each, ms a frame in them: kept %.3f, every time %.3f, kept %.3f, every time %.3f"
-                    + " (%.0f/%.0f/%.0f/%.0f fps);"
-                    + " values that would have been out of date: %d %s", skipped, worked, uniformMs[0], uniformMs[1], uniformMs[2],
-                    uniformMs[3], uniformFps[0], uniformFps[1], uniformFps[2], uniformFps[3], corvid.feature.ShaderUniforms.stale, corvid.feature.ShaderUniforms.staleNames));
-        }
-    }
-
-    private final StringBuilder[] skyLight = {new StringBuilder(), new StringBuilder()};
-    private final double[] skyJump = new double[2], mipFps = new double[2];
-    private int[] skyLast;
-    private long skyStart;
-
-    /**
-     * Looking at the sky with a shader pack: the sky's brightness each tick, custom uniforms kept (842-863) and worked out
-     * every time (864-883), and the biggest change from one tick to the next. Then the frame rate with mipmaps off and at 4.
-     */
-    private void skyFilters(int at) {
-        if (at == 842) {
-            mc.gameSettings.hideGUI = true;
-            mc.thePlayer.rotationPitch = -35;
-            corvid.feature.ShaderUniforms.on = true;
-            skyLast = null;
-            return;
-        }
-        if (at <= 883) {
-            int mode = at <= 863 ? 0 : 1;
-            corvid.feature.ShaderUniforms.on = mode == 0 && at != 863;
-            if (at == 864) {
-                skyLast = null;
-            }
-            int[] now = pixels();
-            int w = mc.getFramebuffer().framebufferTextureWidth, h = mc.getFramebuffer().framebufferTextureHeight;
-            long sum = 0, diff = 0, n = 0;
-            for (int y = h / 2; y < h; y += 4) {
-                for (int x = 0; x < w; x += 4) {
-                    int c = now[y * w + x], l = (c >> 16 & 255) + (c >> 8 & 255) + (c & 255);
-                    sum += l;
-                    if (skyLast != null) {
-                        int o = skyLast[y * w + x];
-                        diff += Math.abs(l - ((o >> 16 & 255) + (o >> 8 & 255) + (o & 255)));
-                    }
-                    n++;
-                }
-            }
-            skyLight[mode].append(sum / n).append(' ');
-            if (skyLast != null) {
-                skyJump[mode] = Math.max(skyJump[mode], diff / (double) n);
-            }
-            skyLast = now;
-            return;
-        }
-        if (at == 884) {
-            corvid.feature.ShaderUniforms.on = true;
-            mc.gameSettings.hideGUI = false;
-            mc.thePlayer.rotationPitch = 0;
-            result("sky-steady", true, String.format("sky brightness each tick, custom uniforms kept: %s(biggest change %.1f);"
-                    + " worked out every time: %s(biggest change %.1f)", skyLight[0], skyJump[0], skyLight[1], skyJump[1]));
-            return;
-        }
-        if (at == 885 || at == 910) {
-            if (at == 910) {
-                mipFps[0] = fpsEnd();
-            }
-            int levels = at == 885 ? 0 : 4;
-            mc.gameSettings.mipmapLevels = levels;
-            mc.getTextureMapBlocks().setMipmapLevels(levels);
-            skyStart = System.nanoTime();
-            mc.refreshResources();
-            skyStart = System.nanoTime() - skyStart;
-            return;
-        }
-        if (at == 890 || at == 915) {
-            fpsStart();
-            return;
-        }
-        mipFps[1] = fpsEnd();
-        result("mipmap-fps", true, String.format("1 s each: mipmaps off %.0f fps, mipmap levels 4 %.0f fps; reload for the change %d ms",
-                mipFps[0], mipFps[1], skyStart / 1000000));
-    }
-
     /** The shader pack's options read by OptiFine's own scan and by ShaderFix's: the same options, and the time each takes. */
     private void shaderOptions() {
         try {
@@ -411,59 +289,6 @@ final class SelfTest {
                     + " read in %d ms, as OptiFine reads them %d ms", seen[0].equals(seen[1]), seen[0].length(), took[0] / 1000000, took[1] / 1000000));
         } catch (ReflectiveOperationException | RuntimeException e) {
             result("shader-options", false, "failed: " + e);
-        }
-    }
-
-    private final StringBuilder[] turnLight = {new StringBuilder(), new StringBuilder()};
-    private final double[] turnSpike = new double[2];
-    private final java.util.List<Long> turnSeries = new java.util.ArrayList<Long>();
-
-    /**
-     * The sky with a shader pack while the camera turns 9 degrees a tick: its brightness each tick, custom uniforms kept
-     * (1202-1241), then worked out every time (1242-1281) along the same turn; a flicker is a tick far from both neighbours.
-     */
-    private void skyTurning(int at) {
-        if (at == 1201) {
-            mc.gameSettings.hideGUI = true;
-            mc.thePlayer.rotationPitch = -15;
-            mc.thePlayer.rotationYaw = 0;
-            return;
-        }
-        if (at <= 1281) {
-            int mode = at <= 1241 ? 0 : 1;
-            corvid.feature.ShaderUniforms.on = mode == 0;
-            int[] now = pixels();
-            int w = mc.getFramebuffer().framebufferTextureWidth, h = mc.getFramebuffer().framebufferTextureHeight;
-            long sum = 0, n = 0;
-            for (int y = h * 2 / 3; y < h; y += 4) {
-                for (int x = 0; x < w; x += 4) {
-                    int c = now[y * w + x];
-                    sum += (c >> 16 & 255) + (c >> 8 & 255) + (c & 255);
-                    n++;
-                }
-            }
-            turnLight[mode].append(sum / n).append(' ');
-            turnSeries.add(sum / n);
-            int k = turnSeries.size();
-            if (k >= 3 && (at != 1243 && at != 1242)) {
-                long a = turnSeries.get(k - 3), b = turnSeries.get(k - 2), c = turnSeries.get(k - 1);
-                turnSpike[mode] = Math.max(turnSpike[mode], Math.min(Math.abs(b - a), Math.abs(b - c)));
-            }
-            mc.thePlayer.rotationYaw = at == 1241 ? 0 : mc.thePlayer.rotationYaw + 9;
-            mc.thePlayer.prevRotationYaw = mc.thePlayer.rotationYaw;
-            return;
-        }
-        corvid.feature.ShaderUniforms.on = true;
-        mc.thePlayer.rotationPitch = 0;
-        mc.thePlayer.rotationYaw = 0;
-        result("sky-turning", true, String.format("sky brightness each tick while turning, custom uniforms kept: %s(biggest spike %.0f);"
-                + " worked out every time: %s(biggest spike %.0f)", turnLight[0], turnSpike[0], turnLight[1], turnSpike[1]));
-        try {
-            Class<?> shaders = Class.forName("net.optifine.shaders.Shaders");
-            shaders.getMethod("setShaderPack", String.class).invoke(null, "OFF");
-            shaders.getMethod("uninit").invoke(null);
-        } catch (ReflectiveOperationException e) {
-            result("shaders-off", false, e.toString());
         }
     }
 
@@ -1496,9 +1321,6 @@ final class SelfTest {
             corvid.feature.ChunkSearch.markFrames = (step >> 1 & 1) == 0;
             corvid.feature.ChunkSearch.hoist = (step >> 2 & 1) == 0;
             corvid.feature.ChunkSearch.snapshot = (step >> 3 & 1) == 0;
-        }
-        if (step >= 1201 && step <= 1282) {
-            skyTurning(step);
         }
         if (step >= 1451 && step <= 1541) {
             filterFps(step);
@@ -2593,66 +2415,8 @@ final class SelfTest {
             case 601:
                 naturalAndShaders();
                 break;
-            case 842:
-            case 843:
-            case 844:
-            case 845:
-            case 846:
-            case 847:
-            case 848:
-            case 849:
-            case 850:
-            case 851:
-            case 852:
-            case 853:
-            case 854:
-            case 855:
-            case 856:
-            case 857:
-            case 858:
-            case 859:
-            case 860:
-            case 861:
-            case 862:
-            case 863:
-            case 864:
-            case 865:
-            case 866:
-            case 867:
-            case 868:
-            case 869:
-            case 870:
-            case 871:
-            case 872:
-            case 873:
-            case 874:
-            case 875:
-            case 876:
-            case 877:
-            case 878:
-            case 879:
-            case 880:
-            case 881:
-            case 882:
-            case 883:
-            case 884:
-            case 885:
-            case 890:
-            case 910:
-            case 915:
-            case 935:
-                skyFilters(step);
-                break;
             case 936:
                 shaderOptions();
-                break;
-            case 742:
-            case 762:
-            case 782:
-            case 802:
-            case 822:
-            case 832:
-                shaderUniforms(step);
                 break;
             case 600:
                 skinLayersSetup();
