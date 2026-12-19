@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.136
+
+- Singleplayer worlds open without waiting for terrain: the spawn area and the new chunks a joining player would see are
+  made in the background between server ticks (30 ms of each), nearest the player first, instead of before you can play.
+  A new world went from 3.6 s to 0.8 s until you play (the rest fills in over about 4 s); the spawn chunks are all loaded
+  in the end as before, and anything that needs a chunk at once still gets it at once. The game also checks whether the
+  world's server is up every 10 ms instead of every 200 ms.
+
 ## 0.11.135
 
 - Forge Mods list: the Disable button no longer flashes when a mod is clicked; it is taken out of the screen's buttons

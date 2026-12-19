@@ -122,6 +122,50 @@ final class SelfTest {
                 + ", Cape in the mod menu: " + Modules.cape.listed);
     }
 
+    /** Leaves the world and loads a new default one (612), then the same one again (615); 613 and 616 wait until it is played. */
+    private void worldLoad(int step) {
+        switch (step) {
+        case 612:
+        case 615:
+            loadStart = System.nanoTime();
+            corvid.theme.Menus.leaveWorld();
+            mc.loadWorld(null);
+            if (step == 612) {
+                delete(new File(mc.mcDataDir, "saves/corvid-loadtest"));
+            }
+            mc.launchIntegratedServer("corvid-loadtest", "corvid-loadtest", new WorldSettings(189L, WorldSettings.GameType.SURVIVAL,
+                    true, false, WorldType.DEFAULT));
+            loadReturned[step == 612 ? 0 : 1] = (System.nanoTime() - loadStart) / 1_000_000;
+            break;
+        case 613:
+        case 616:
+            if (mc.currentScreen != null) {
+                this.step = step - 1;
+                break;
+            }
+            loadPlayed[step == 613 ? 0 : 1] = (System.nanoTime() - loadStart) / 1_000_000;
+            if (step == 616) {
+                result("world-load", loadPlayed[0] < 1500 && corvid.feature.WorldLoad.spawnSkipped >= 2 && corvid.feature.WorldLoad.deferred > 0,
+                        String.format("new world: launch returned after %d ms, playing after %d ms; same world again: %d ms, %d ms (leaving the"
+                        + " first included); every queued chunk made after %d ms; spawn loads queued %d, chunks queued for later %d, still waiting %d", loadReturned[0], loadPlayed[0],
+                        loadReturned[1], loadPlayed[1], loadFilled, corvid.feature.WorldLoad.spawnSkipped, corvid.feature.WorldLoad.deferred,
+                        corvid.feature.WorldLoad.waiting()));
+            }
+            break;
+        case 614:
+            if (corvid.feature.WorldLoad.waiting() > 0 && System.nanoTime() - loadStart < 30_000_000_000L) {
+                this.step = step - 1;
+                break;
+            }
+            loadFilled = (System.nanoTime() - loadStart) / 1_000_000;
+            break;
+        default:
+            break;
+        }
+    }
+
+    private long loadStart, loadFilled;
+    private final long[] loadReturned = new long[2], loadPlayed = new long[2];
     private Object skinInfo;
     private java.lang.reflect.Field skinField;
     private net.minecraft.util.ResourceLocation skinWas;
@@ -1834,6 +1878,13 @@ final class SelfTest {
                 mc.displayGuiScreen(null);
                 break;
             }
+            case 612:
+            case 613:
+            case 614:
+            case 615:
+            case 616:
+                worldLoad(step);
+                break;
             case 600:
                 skinLayersSetup();
                 break;

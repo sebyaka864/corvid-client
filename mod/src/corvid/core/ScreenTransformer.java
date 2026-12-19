@@ -49,6 +49,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                 System.out.println("[corvid] dump " + transformedName + ": " + e);
             }
         }
+        if (WORLD_LOAD.contains(transformedName)) {
+            bytes = worldLoad(transformedName, bytes);
+        }
         if (transformedName.equals("net.minecraft.client.renderer.chunk.RenderChunk")
                 || transformedName.equals("net.minecraft.client.multiplayer.ChunkProviderClient")) {
             bytes = emptyChunks(transformedName, bytes);
@@ -2134,6 +2137,75 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             return writer.toByteArray();
         } catch (Throwable t) {
             System.out.println("[corvid] IntegratedServer left as it was: " + t);
+            return bytes;
+        }
+    }
+
+    private static final java.util.List<String> WORLD_LOAD = java.util.Arrays.asList("net.minecraft.server.management.PlayerManager$PlayerInstance",
+            "net.minecraft.server.MinecraftServer", "net.minecraft.client.Minecraft");
+    private static final String WORLD_LOAD_HOOKS = "corvid/feature/WorldLoad";
+
+    /**
+     * Singleplayer worlds open without waiting for terrain (WorldLoad): new chunks a player is to be sent and the spawn
+     * area are queued (PlayerInstance's constructor and removePlayer, MinecraftServer.initialWorldChunkLoad), and Minecraft.launchIntegratedServer looks whether the server is up every 10 ms, not 200.
+     */
+    private static byte[] worldLoad(String transformedName, byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, ClassReader.EXPAND_FRAMES);
+            int changes = 0;
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                InsnList list = new InsnList();
+                LabelNode on = new LabelNode();
+                if (node.name.equals("net/minecraft/server/management/PlayerManager$PlayerInstance")
+                        && (m.name.equals("<init>") || m.name.equals("func_73252_b"))) {
+                    for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+                        if (insn.getOpcode() != INVOKEVIRTUAL) {
+                            continue;
+                        }
+                        MethodInsnNode call = (MethodInsnNode) insn;
+                        String hook = call.owner.equals("net/minecraft/world/gen/ChunkProviderServer") && call.name.equals("func_73158_c") ? "playerChunk"
+                                : call.owner.equals("net/minecraft/world/WorldServer") && call.name.equals("func_72964_e") ? "leavingChunk" : null;
+                        if (hook != null && call.desc.equals("(II)Lnet/minecraft/world/chunk/Chunk;")) {
+                            MethodInsnNode instead = new MethodInsnNode(INVOKESTATIC, WORLD_LOAD_HOOKS, hook, "(L" + call.owner + ";II)Lnet/minecraft/world/chunk/Chunk;", false);
+                            m.instructions.set(call, instead);
+                            insn = instead;
+                            changes++;
+                        }
+                    }
+                    continue;
+                } else if (m.name.equals("func_71222_d") && m.desc.equals("()V")) {
+                    list.add(new VarInsnNode(ALOAD, 0));
+                    list.add(new MethodInsnNode(INVOKESTATIC, WORLD_LOAD_HOOKS, "skipSpawnLoad", "(Lnet/minecraft/server/MinecraftServer;)Z", false));
+                    list.add(new JumpInsnNode(IFEQ, on));
+                    list.add(new InsnNode(RETURN));
+                    list.add(on);
+                    list.add(new FrameNode(F_NEW, 1, new Object[] {node.name}, 0, new Object[0]));
+                } else if (m.name.equals("func_71371_a")) {
+                    for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+                        if (insn instanceof LdcInsnNode && Long.valueOf(200L).equals(((LdcInsnNode) insn).cst)) {
+                            ((LdcInsnNode) insn).cst = Long.valueOf(10L);
+                            changes++;
+                        }
+                    }
+                    continue;
+                } else {
+                    continue;
+                }
+                m.instructions.insert(list);
+                changes++;
+            }
+            if (changes == 0) {
+                System.out.println("[corvid] " + transformedName + " not as expected; worlds load as vanilla there");
+                return bytes;
+            }
+            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            node.accept(writer);
+            System.out.println("[corvid] worlds open without waiting for terrain: " + changes + " change(s) in " + transformedName);
+            return writer.toByteArray();
+        } catch (Throwable t) {
+            System.out.println("[corvid] " + transformedName + " left as it was: " + t);
             return bytes;
         }
     }

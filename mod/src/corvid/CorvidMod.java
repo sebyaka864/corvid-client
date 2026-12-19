@@ -46,6 +46,7 @@ public final class CorvidMod {
         if (FMLCommonHandler.instance().bus() != MinecraftForge.EVENT_BUS) {
             FMLCommonHandler.instance().bus().register(extra);
         }
+        FMLCommonHandler.instance().bus().register(corvid.feature.WorldLoad.EVENTS);
         Display.setTitle("Corvid 1.8.9");
         corvid.theme.Menus.ready = true;
         try {
