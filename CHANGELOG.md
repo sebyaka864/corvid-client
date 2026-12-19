@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.137
+
+- Fog Customizer: Override vanilla fog values is right from the first frame it is switched on with night vision already
+  active; OptiFine's fog setting is looked up once instead of every frame.
+- Marketplace: whether you can delete a profile is worked out once per entry instead of every frame, and reading the
+  saved keys no longer races the share and delete threads.
+
 ## 0.11.136
 
 - Singleplayer worlds open without waiting for terrain: the spawn area and the new chunks a joining player would see are

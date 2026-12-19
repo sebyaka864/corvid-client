@@ -23,13 +23,18 @@ public final class Fog extends Module {
     /** OptiFine's Fog is Fast or Fancy (or there is no OptiFine, so fog is always on). */
     public static boolean optiFineFogOn() {
         try {
-            java.lang.reflect.Field f = mc.gameSettings.getClass().getDeclaredField("ofFogType");
-            f.setAccessible(true);
-            return f.getInt(mc.gameSettings) != 3;
+            if (fogType == null) {
+                fogType = mc.gameSettings.getClass().getDeclaredField("ofFogType");
+                fogType.setAccessible(true);
+            }
+            return fogType.getInt(mc.gameSettings) != 3;
         } catch (ReflectiveOperationException e) {
             return true;
         }
     }
+
+    /** Looked up once: asked on every frame. */
+    private static java.lang.reflect.Field fogType;
 
     @Override
     public void tick() {
@@ -61,7 +66,8 @@ public final class Fog extends Module {
         if (!plain()) {
             return null;
         }
-        float[] base = overrideValues.on() ? withoutNightVision(r, g, b, partialTicks) : null;
+        // Worked out with the override off too, so the brightness without night vision is known when it is switched on.
+        float[] undone = withoutNightVision(r, g, b, partialTicks), base = overrideValues.on() ? undone : null;
         float k = Math.min(1, base != null ? Math.max(base[0], Math.max(base[1], base[2])) : Math.max(r, Math.max(g, b)));
         int c = color.color();
         return new float[] {(c >> 16 & 0xFF) / 255f * k, (c >> 8 & 0xFF) / 255f * k, (c & 0xFF) / 255f * k};

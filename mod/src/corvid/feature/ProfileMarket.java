@@ -42,6 +42,8 @@ public final class ProfileMarket {
         public final long time;
         /** SHA-256 (hex) of the secret key kept by whoever shared it, needed to delete it; null for older shares. */
         public String owner;
+        /** Whether you can delete it, worked out once: the page asks on every frame. */
+        Boolean yours;
         /** From the market branch, whose posts are checked against the author's account; ntfy posts can name anyone. */
         public boolean verified;
         public JsonObject profile;
@@ -224,8 +226,15 @@ public final class ProfileMarket {
         if (!e.author.equalsIgnoreCase(Minecraft.getMinecraft().getSession().getUsername())) {
             return false;
         }
-        JsonElement key = keys().get(e.name.toLowerCase());
-        return e.owner == null || key != null && e.owner.equals(sha256(key.getAsString()));
+        if (e.yours == null) {
+            JsonElement key;
+            synchronized (ProfileMarket.class) {
+                // keys() is written by the share and delete threads.
+                key = keys().get(e.name.toLowerCase());
+            }
+            e.yours = e.owner == null || key != null && e.owner.equals(sha256(key.getAsString()));
+        }
+        return e.yours;
     }
 
     /** Deletes one of your shared profiles: a delete message on the topic, which the market workflow applies for good. */

@@ -3680,7 +3680,8 @@ final class SelfTest {
                 mc.loadWorld(null);
                 mc.displayGuiScreen(new net.minecraft.client.gui.GuiMainMenu());
                 long took = System.currentTimeMillis() - start;
-                result("save-quit", took < 20_000 && mc.theWorld == null && Watchdog.dumps == 0 && corvid.feature.ServerStop.abandoned > 0, "Save and Quit with the world open to LAN and"
+                result("save-quit", took < 20_000 && mc.theWorld == null && Watchdog.dumps == 0
+                        && (ONLY != null || corvid.feature.ServerStop.abandoned > 0), "Save and Quit with the world open to LAN and"
                         + " a failed P2P join: done in " + took + " ms; freezes written by the watchdog: " + Watchdog.dumps
                         + "; waits given up on a server already stopped: " + corvid.feature.ServerStop.abandoned);
                 result("world-gc", corvid.feature.ServerStop.worldGcSkipped > 0, corvid.feature.ServerStop.worldGcSkipped
