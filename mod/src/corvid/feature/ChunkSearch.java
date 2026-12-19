@@ -1047,7 +1047,15 @@ public final class ChunkSearch {
         }
         @SuppressWarnings("unchecked")
         List<RenderChunk> list = (List<RenderChunk>) B.LIST.get(container);
-        list.addAll(chunks);
+        // ArrayList.addAll copies the added list into a new array first: on every frame, twice.
+        if (list instanceof java.util.ArrayList) {
+            ((java.util.ArrayList<RenderChunk>) list).ensureCapacity(list.size() + chunks.size());
+            for (int i = 0, n = chunks.size(); i < n; i++) {
+                list.add(chunks.get(i));
+            }
+        } else {
+            list.addAll(chunks);
+        }
         if (B.RENDERED != null && SPRITES[l] != null) {
             java.util.BitSet rendered = (java.util.BitSet) B.RENDERED.get(container);
             if (rendered != null) {

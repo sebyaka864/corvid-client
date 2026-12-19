@@ -73,6 +73,8 @@ public final class ItemModelCache {
      * Forge wraps models in a new object for each draw (perspective handling), but the quad lists inside are the same
      * ones, so the lists' identities name the model.
      */
+    private static final EnumFacing[] SIDES = EnumFacing.values();
+
     private static final class Key {
         final Object[] lists = new Object[7];
         final int hash;
@@ -80,7 +82,7 @@ public final class ItemModelCache {
         Key(IBakedModel model) {
             int h = 1;
             lists[0] = model.getGeneralQuads();
-            for (EnumFacing side : EnumFacing.values()) {
+            for (EnumFacing side : SIDES) {
                 lists[side.ordinal() + 1] = model.getFaceQuads(side);
             }
             for (Object list : lists) {

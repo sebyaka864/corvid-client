@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.168
+
+- Less garbage on every frame: handing the found chunk sections to OptiFine no longer copies each list into a new array first (about a fifth of what the client thread allocated while walking), and cached item models no longer make a new side list per item drawn.
+
 ## 0.11.167
 
 - Entity Culling: players hidden behind blocks no longer draw their shadow, and each one is checked once per frame instead of twice.

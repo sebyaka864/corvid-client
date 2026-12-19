@@ -1129,6 +1129,7 @@ final class SelfTest {
                 Object s = recording.getMethod("enable", String.class).invoke(r, event);
                 settings.getMethod("withPeriod", java.time.Duration.class).invoke(s, java.time.Duration.ofMillis(1));
             }
+            recording.getMethod("enable", String.class).invoke(r, "jdk.ObjectAllocationSample");
             recording.getMethod("start").invoke(r);
             return r;
         } catch (ReflectiveOperationException | RuntimeException e) {
