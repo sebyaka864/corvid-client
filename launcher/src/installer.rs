@@ -159,3 +159,96 @@ mod tests {
         assert!(parses(&uninstall_script()));
     }
 }
+
+/// An .ico of PNG images (Windows Vista and later read those), at the sizes Explorer and the taskbar pick from.
+pub fn ico(image: &image::RgbaImage) -> Vec<u8> {
+    let sizes = [256u32, 48, 32, 16];
+    let pngs: Vec<Vec<u8>> = sizes.iter().map(|&s| png(image, s)).collect();
+    let mut out = vec![0, 0, 1, 0, sizes.len() as u8, 0];
+    let mut offset = 6 + 16 * sizes.len() as u32;
+    for (s, p) in sizes.iter().zip(&pngs) {
+        let side = if *s >= 256 { 0 } else { *s as u8 };
+        out.extend_from_slice(&[side, side, 0, 0, 1, 0, 32, 0]);
+        out.extend_from_slice(&(p.len() as u32).to_le_bytes());
+        out.extend_from_slice(&offset.to_le_bytes());
+        offset += p.len() as u32;
+    }
+    pngs.iter().for_each(|p| out.extend_from_slice(p));
+    out
+}
+
+fn png(image: &image::RgbaImage, side: u32) -> Vec<u8> {
+    let small = image::imageops::resize(image, side, side, image::imageops::FilterType::Lanczos3);
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    let _ = small.write_to(&mut bytes, image::ImageFormat::Png);
+    bytes.into_inner()
+}
+
+/// The theme's icon on this launcher's own shortcuts (Start menu, desktop, pinned to the taskbar): only shortcuts to
+/// this very exe, so a second copy never changes the installed one's. Runs PowerShell, so call it off the UI thread.
+pub fn theme_shortcuts(ico: &std::path::Path) -> Result<()> {
+    let exe = plain(fs::canonicalize(std::env::current_exe()?)?);
+    powershell(&format!(
+        "$ws = New-Object -ComObject WScript.Shell; \
+         $pinned = Join-Path $env:APPDATA 'Microsoft\\Internet Explorer\\Quick Launch\\User Pinned\\TaskBar'; \
+         $files = @((Join-Path ([Environment]::GetFolderPath('Programs')) {name}), (Join-Path ([Environment]::GetFolderPath('Desktop')) {name})) \
+           + @(Get-ChildItem -ErrorAction SilentlyContinue -LiteralPath $pinned -Filter *.lnk | ForEach-Object {{ $_.FullName }}); \
+         $changed = $false; \
+         foreach ($f in $files) {{ if (Test-Path -LiteralPath $f) {{ $s = $ws.CreateShortcut($f); \
+           if ($s.TargetPath -eq {t} -and $s.IconLocation -ne {i}) {{ $s.IconLocation = {i}; $s.Save(); $changed = $true }} }} }}; \
+         if ($changed) {{ ie4uinit.exe -show }}",
+        name = quoted(&format!("{NAME}.lnk")), t = quoted(&exe.display().to_string()),
+        i = quoted(&format!("{},0", ico.display()))))
+}
+
+/// The window's big icon, the one the taskbar shows: winit sets only the small one (the title bar's).
+#[cfg(windows)]
+pub fn taskbar_icon(title: &str, image: &image::RgbaImage) -> bool {
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn FindWindowW(class: *const u16, title: *const u16) -> *mut std::ffi::c_void;
+        fn GetWindowThreadProcessId(window: *mut std::ffi::c_void, process: *mut u32) -> u32;
+        fn CreateIconFromResourceEx(bits: *const u8, size: u32, icon: i32, version: u32, cx: i32, cy: i32, flags: u32) -> *mut std::ffi::c_void;
+        fn SendMessageW(window: *mut std::ffi::c_void, message: u32, w: usize, l: isize) -> isize;
+        fn DestroyIcon(icon: *mut std::ffi::c_void) -> i32;
+    }
+    let title: Vec<u16> = title.encode_utf16().chain(Some(0)).collect();
+    let bits = png(image, 64);
+    unsafe {
+        let window = FindWindowW(std::ptr::null(), title.as_ptr());
+        let mut process = 0;
+        if window.is_null() || (GetWindowThreadProcessId(window, &mut process) != 0 && process != std::process::id()) {
+            return false;
+        }
+        let icon = CreateIconFromResourceEx(bits.as_ptr(), bits.len() as u32, 1, 0x0003_0000, 0, 0, 0);
+        if icon.is_null() {
+            return false;
+        }
+        // WM_SETICON, ICON_BIG; the big icon before it was ours, if any (winit sets only the small one).
+        SendMessageW(window, 0x80, 1, icon as isize);
+        let previous = PREVIOUS.swap(icon as usize, std::sync::atomic::Ordering::Relaxed);
+        if previous != 0 {
+            DestroyIcon(previous as *mut std::ffi::c_void);
+        }
+    }
+    true
+}
+
+#[cfg(windows)]
+static PREVIOUS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+#[cfg(not(windows))]
+pub fn taskbar_icon(_title: &str, _image: &image::RgbaImage) -> bool {
+    true
+}
+
+#[cfg(test)]
+mod ico_tests {
+    #[test]
+    fn ico_has_four_png_images() {
+        let ico = super::ico(&image::RgbaImage::new(64, 64));
+        assert_eq!(&ico[..6], &[0, 0, 1, 0, 4, 0]);
+        let offset = u32::from_le_bytes(ico[18..22].try_into().unwrap()) as usize;
+        assert_eq!(&ico[offset..offset + 4], &[0x89, b'P', b'N', b'G']);
+    }
+}

@@ -443,6 +443,27 @@ fn valid_name(name: &str) -> bool {
     (3..=16).contains(&name.len()) && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
+/// The theme's icon on the taskbar and on this launcher's shortcuts, from an .ico in the game folder.
+fn theme_icon(home: &Home, theme: &str) {
+    let image = themed(ICON, theme);
+    installer::taskbar_icon(TITLE, &image);
+    let dir = home.path("launcher-icons");
+    let name: String = theme.chars().filter(|c| c.is_ascii_alphanumeric()).collect();
+    let file = dir.join(format!("icon-{name}.ico"));
+    std::thread::spawn(move || {
+        let bytes = installer::ico(&image);
+        if std::fs::read(&file).ok().as_deref() != Some(&bytes[..])
+            && std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(&file, &bytes)).is_err() {
+            return;
+        }
+        if installer::theme_shortcuts(&file).is_ok() {
+            for old in std::fs::read_dir(&dir).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p != &file) {
+                let _ = std::fs::remove_file(old);
+            }
+        }
+    });
+}
+
 fn themed_texture(ctx: &egui::Context, name: &str, png: &[u8], theme: &str) -> egui::TextureHandle {
     let i = themed(png, theme);
     ctx.load_texture(name, egui::ColorImage::from_rgba_unmultiplied([i.width() as usize, i.height() as usize], i.as_raw()), egui::TextureOptions::LINEAR)
@@ -2269,6 +2290,7 @@ impl App {
                     let i = themed(ICON, &theme);
                     ctx.send_viewport_cmd(egui::ViewportCommand::Icon(Some(Arc::new(egui::IconData {
                         width: i.width(), height: i.height(), rgba: i.into_raw() }))));
+                    theme_icon(&self.home, &theme);
                     let file = self.home.game().join("config/corvid/theme-choice");
                     let _ = std::fs::create_dir_all(file.parent().unwrap()).and_then(|_| std::fs::write(&file, &theme));
                 }
@@ -2502,6 +2524,8 @@ impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = &ui.ctx().clone();
         i18n::set_language(&self.settings.language);
+        static ICON_SET: std::sync::Once = std::sync::Once::new();
+        ICON_SET.call_once(|| theme_icon(&self.home, &self.settings.theme));
         let (busy, running, exit, hide, reveal) = {
             let mut s = self.status.lock().unwrap();
             if let Some(account) = s.account.take() {

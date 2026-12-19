@@ -1,6 +1,6 @@
 {
-    "version":  "1.0.1",
-    "size":  13096448,
-    "sha256":  "9ef3f5f0ef44ae29de884a2af401b940dda097cf3582deb784acce349e59d7be",
-    "notes":  "The launcher and its installer show the Corvid icon in Explorer, shortcuts, the taskbar and Installed apps"
+    "version":  "1.0.2",
+    "size":  13123584,
+    "sha256":  "e383068f4c63ec61966558d5e094a6f48d6156ce936aca7903e259298a68fa43",
+    "notes":  "Taskbar and shortcut icons follow the launcher theme"
 }
