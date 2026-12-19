@@ -136,6 +136,9 @@ public final class ServerSearch {
             return;
         }
         int x = menu.width / 2 - 150, accent = Modules.theme.accent();
+        // The list's hover text (ping, players) ends with item lighting switched on, which darkened the box.
+        net.minecraft.client.renderer.RenderHelper.disableStandardItemLighting();
+        net.minecraft.client.renderer.GlStateManager.color(1, 1, 1, 1);
         if (Modules.theme.glass()) {
             Modules.theme.glassTinted(x, 31, x + 300, 47, field.isFocused() ? 0xC0101014 : 0x90101014);
         } else {

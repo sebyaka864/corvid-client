@@ -138,6 +138,10 @@ public final class ChunkSearch {
     @SuppressWarnings("unchecked")
     private static final java.util.ArrayList<RenderChunk>[] CHUNKS = new java.util.ArrayList[] {new java.util.ArrayList<RenderChunk>(),
         new java.util.ArrayList<RenderChunk>(), new java.util.ArrayList<RenderChunk>(), new java.util.ArrayList<RenderChunk>()};
+    /** The sections of LAYERS, side by side with them, as the fill keeps them. */
+    @SuppressWarnings("unchecked")
+    private static final java.util.ArrayList<RenderChunk>[] LAYER_CHUNKS = new java.util.ArrayList[] {new java.util.ArrayList<RenderChunk>(),
+        new java.util.ArrayList<RenderChunk>(), new java.util.ArrayList<RenderChunk>(), new java.util.ArrayList<RenderChunk>()};
     private static final java.util.BitSet[] SPRITES = new java.util.BitSet[4];
     /**
      * Smart Animations: the animated sprites of each layer's sections, added in keep only when a section shows a compiled
@@ -637,6 +641,9 @@ public final class ChunkSearch {
         for (java.util.ArrayList<Object> l : LAYERS) {
             l.clear();
         }
+        for (java.util.ArrayList<RenderChunk> l : LAYER_CHUNKS) {
+            l.clear();
+        }
         double vx = 0, vy = 0, vz = 0;
         if (p != null) {
             vx = H.X.getDouble(view);
@@ -776,7 +783,7 @@ public final class ChunkSearch {
             // region go together (depth decides what is seen there, not order). Translucent keeps the far-to-near order.
             for (int l = 0; l < LAYERS.length; l++) {
                 if (LAYER_VALUES[l] != net.minecraft.util.EnumWorldBlockLayer.TRANSLUCENT) {
-                    byRegion(LAYERS[l], layerRegion[l]);
+                    byRegion(LAYERS[l], LAYER_CHUNKS[l], layerRegion[l]);
                 }
             }
         }
@@ -873,6 +880,7 @@ public final class ChunkSearch {
                         }
                         layerRegion[l][at] = region;
                         LAYERS[l].add(info);
+                        LAYER_CHUNKS[l].add(c);
                     }
                 }
             }
@@ -893,6 +901,11 @@ public final class ChunkSearch {
      * region in their own order. Gives up (list as it was) past 64 regions.
      */
     static void byRegion(java.util.ArrayList<Object> list, int[] region) {
+        byRegion(list, null, region);
+    }
+
+    /** As above, with `same` (null, or as long as `list`) put in the same order. */
+    static void byRegion(java.util.ArrayList<Object> list, java.util.ArrayList<RenderChunk> same, int[] region) {
         int n = list.size(), groups = 0;
         if (groupTemp.length < n) {
             groupTemp = new Object[Math.max(1024, n * 2)];
@@ -917,16 +930,27 @@ public final class ChunkSearch {
         for (int g = 1; g <= groups; g++) {
             groupStart[g] += groupStart[g - 1];
         }
+        int[] to = new int[n];
         for (int i = 0; i < n; i++) {
             int g = 0;
             while (groupKey[g] != region[i]) {
                 g++;
             }
-            groupTemp[groupStart[g]++] = list.get(i);
+            to[i] = groupStart[g]++;
+            groupTemp[to[i]] = list.get(i);
         }
         for (int i = 0; i < n; i++) {
             list.set(i, groupTemp[i]);
             groupTemp[i] = null;
+        }
+        if (same != null && same.size() == n) {
+            for (int i = 0; i < n; i++) {
+                groupTemp[to[i]] = same.get(i);
+            }
+            for (int i = 0; i < n; i++) {
+                same.set(i, (RenderChunk) groupTemp[i]);
+                groupTemp[i] = null;
+            }
         }
     }
 
@@ -991,7 +1015,11 @@ public final class ChunkSearch {
             chunksVersion[l] = layerVersion;
             chunks.clear();
             java.util.BitSet sprites = null;
-            for (Object info : LAYERS[l]) {
+            if (keepBits && LAYER_CHUNKS[l].size() == LAYERS[l].size()) {
+                // Taken as the fill found them: going through every entry again here was a seventh of a frame with shaders,
+                // whose shadow pass makes a second fill each frame.
+                chunks.addAll(LAYER_CHUNKS[l]);
+            } else for (Object info : LAYERS[l]) {
                 RenderChunk c = (RenderChunk) H.INFO_CHUNK.invokeExact(info);
                 chunks.add(c);
                 if (!keepBits && B.SPRITES != null) {

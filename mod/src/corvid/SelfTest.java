@@ -223,6 +223,49 @@ final class SelfTest {
         result("block-tables", wrong == null && checked > 10_000, "neighbour states checked: " + checked + ", first wrong: " + wrong);
     }
 
+    /**
+     * Natural Textures: OptiFine's own list is loaded and turns gravel's top at some places. Shaders: a GLSL 1.20 shader
+     * with flat compiles after ShaderFix (on a strict driver, such as AMD's, not before).
+     */
+    private void naturalAndShaders() {
+        String natural;
+        try {
+            boolean was = (boolean) mc.gameSettings.getClass().getField("ofNaturalTextures").get(mc.gameSettings);
+            mc.gameSettings.getClass().getField("ofNaturalTextures").set(mc.gameSettings, true);
+            Class<?> nt = Class.forName("net.optifine.NaturalTextures");
+            nt.getMethod("update").invoke(null);
+            java.util.List<net.minecraft.client.renderer.block.model.BakedQuad> quads = mc.getBlockRendererDispatcher().getBlockModelShapes()
+                    .getModelForState(net.minecraft.init.Blocks.gravel.getDefaultState()).getFaceQuads(net.minecraft.util.EnumFacing.UP);
+            java.lang.reflect.Method turn = nt.getMethod("getNaturalTexture", net.minecraft.util.BlockPos.class,
+                    net.minecraft.client.renderer.block.model.BakedQuad.class);
+            int turned = 0;
+            for (int x = 0; x < 8; x++) {
+                for (int z = 0; z < 8; z++) {
+                    turned += turn.invoke(null, new net.minecraft.util.BlockPos(x, 64, z), quads.get(0)) != quads.get(0) ? 1 : 0;
+                }
+            }
+            mc.gameSettings.getClass().getField("ofNaturalTextures").set(mc.gameSettings, was);
+            nt.getMethod("update").invoke(null);
+            natural = "gravel tops turned at " + turned + " of 64 places";
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            natural = "failed: " + e;
+        }
+        String source = "#version 120\nflat varying vec4 color;\nvoid main() { gl_FragColor = color; }\n";
+        boolean raw = compiles(source), fixed = compiles(corvid.feature.ShaderFix.fix(source));
+        result("natural-shaders", natural.startsWith("gravel") && !natural.startsWith("gravel tops turned at 0 ") && fixed,
+                "Natural Textures: " + natural + "; GLSL 1.20 flat shader compiles as written: " + raw + ", fixed: " + fixed
+                + "; sources fixed while loading: " + corvid.feature.ShaderFix.fixed);
+    }
+
+    private static boolean compiles(String source) {
+        int shader = org.lwjgl.opengl.ARBShaderObjects.glCreateShaderObjectARB(org.lwjgl.opengl.ARBFragmentShader.GL_FRAGMENT_SHADER_ARB);
+        org.lwjgl.opengl.ARBShaderObjects.glShaderSourceARB(shader, source);
+        org.lwjgl.opengl.ARBShaderObjects.glCompileShaderARB(shader);
+        boolean ok = org.lwjgl.opengl.ARBShaderObjects.glGetObjectParameteriARB(shader, org.lwjgl.opengl.ARBShaderObjects.GL_OBJECT_COMPILE_STATUS_ARB) != 0;
+        org.lwjgl.opengl.ARBShaderObjects.glDeleteObjectARB(shader);
+        return ok;
+    }
+
     private String qualityClicks;
 
     private void qualityCheck() {
@@ -2033,6 +2076,9 @@ final class SelfTest {
                 break;
             case 611:
                 blockTablesCheck();
+                break;
+            case 601:
+                naturalAndShaders();
                 break;
             case 600:
                 skinLayersSetup();

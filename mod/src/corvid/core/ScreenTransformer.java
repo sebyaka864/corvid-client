@@ -52,6 +52,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (WORLD_LOAD.contains(transformedName)) {
             bytes = worldLoad(transformedName, bytes);
         }
+        if (transformedName.equals("net.optifine.shaders.Shaders")) {
+            bytes = shaderSources(bytes);
+        }
         if (transformedName.equals("net.minecraft.block.state.BlockState$StateImplementation")) {
             bytes = blockTables(bytes);
         }
@@ -2252,6 +2255,35 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             return writer.toByteArray();
         } catch (Throwable t) {
             System.out.println("[corvid] " + transformedName + " left as it was: " + t);
+            return bytes;
+        }
+    }
+
+    /** OptiFine's shader sources reach OpenGL through ShaderFix.source. */
+    private static byte[] shaderSources(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, 0);
+            int changes = 0;
+            for (Object o : node.methods) {
+                for (AbstractInsnNode insn = ((MethodNode) o).instructions.getFirst(); insn != null; insn = insn.getNext()) {
+                    if (insn.getOpcode() == INVOKESTATIC && ((MethodInsnNode) insn).owner.equals("org/lwjgl/opengl/ARBShaderObjects")
+                            && ((MethodInsnNode) insn).name.equals("glShaderSourceARB") && ((MethodInsnNode) insn).desc.equals("(ILjava/lang/CharSequence;)V")) {
+                        ((MethodInsnNode) insn).owner = "corvid/feature/ShaderFix";
+                        ((MethodInsnNode) insn).name = "source";
+                        changes++;
+                    }
+                }
+            }
+            if (changes == 0) {
+                return bytes;
+            }
+            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            node.accept(writer);
+            System.out.println("[corvid] shader sources checked for GLSL 1.20 flat: " + changes + " call(s)");
+            return writer.toByteArray();
+        } catch (Throwable t) {
+            System.out.println("[corvid] OptiFine shaders left as they were: " + t);
             return bytes;
         }
     }

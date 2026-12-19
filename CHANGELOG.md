@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.11.143
+
+- Shaders: BSL 10 and other packs that write `flat varying` in GLSL 1.20 shaders now load on AMD graphics instead of
+  failing with "Invalid program gbuffers_basic". GLSL 1.20 has no `flat` (NVIDIA lets it through, AMD does not, even
+  with GL_EXT_gpu_shader4), so the word is left out of such sources.
+- Shaders: a seventh of each frame went into handing the frame's sections to each block layer again, twice per frame
+  with a shadow pass; the lists the section search already keeps are now handed over as they are.
+- Server list: the search box no longer goes dark while the hover text of a server's ping or players is shown.
+
 ## 0.11.142
 
 - Faster game start: the table of neighbour states every block state gets (fire alone has 3072 states) is filled by
