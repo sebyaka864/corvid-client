@@ -55,6 +55,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (transformedName.equals("net.optifine.shaders.Shaders")) {
             bytes = shaderSources(bytes);
         }
+        if (transformedName.equals("net.optifine.shaders.config.ShaderPackParser")) {
+            bytes = optionScan(bytes);
+        }
         if (transformedName.matches("net\\.optifine\\.shaders\\.uniform\\.ShaderUniform[1-4][fi]")) {
             bytes = uniformChanges(bytes);
         }
@@ -2297,6 +2300,35 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             return writer.toByteArray();
         } catch (Throwable t) {
             System.out.println("[corvid] OptiFine shaders left as they were: " + t);
+            return bytes;
+        }
+    }
+
+    /** ShaderPackParser asks ShaderFix whether a file uses a switch. */
+    private static byte[] optionScan(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, 0);
+            int changes = 0;
+            for (Object o : node.methods) {
+                for (AbstractInsnNode insn = ((MethodNode) o).instructions.getFirst(); insn != null; insn = insn.getNext()) {
+                    if (insn.getOpcode() == INVOKESTATIC && ((MethodInsnNode) insn).owner.equals("net/optifine/shaders/config/ShaderPackParser")
+                            && ((MethodInsnNode) insn).name.equals("isOptionUsed")) {
+                        ((MethodInsnNode) insn).owner = "corvid/feature/ShaderFix";
+                        ((MethodInsnNode) insn).name = "optionUsed";
+                        ((MethodInsnNode) insn).desc = "(Ljava/lang/Object;[Ljava/lang/String;)Z";
+                        changes++;
+                    }
+                }
+            }
+            if (changes == 0) {
+                return bytes;
+            }
+            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            node.accept(writer);
+            return writer.toByteArray();
+        } catch (Throwable t) {
+            System.out.println("[corvid] OptiFine shader options left as they were: " + t);
             return bytes;
         }
     }

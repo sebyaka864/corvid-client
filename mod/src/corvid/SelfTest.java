@@ -306,6 +306,114 @@ final class SelfTest {
         }
     }
 
+    private final StringBuilder[] skyLight = {new StringBuilder(), new StringBuilder()};
+    private final double[] skyJump = new double[2], mipFps = new double[2];
+    private int[] skyLast;
+    private long skyStart;
+
+    /**
+     * Looking at the sky with a shader pack: the sky's brightness each tick, custom uniforms kept (842-863) and worked out
+     * every time (864-883), and the biggest change from one tick to the next. Then the frame rate with mipmaps off and at 4.
+     */
+    private void skyFilters(int at) {
+        if (at == 842) {
+            mc.gameSettings.hideGUI = true;
+            mc.thePlayer.rotationPitch = -35;
+            corvid.feature.ShaderUniforms.on = true;
+            skyLast = null;
+            return;
+        }
+        if (at <= 883) {
+            int mode = at <= 863 ? 0 : 1;
+            corvid.feature.ShaderUniforms.on = mode == 0 && at != 863;
+            if (at == 864) {
+                skyLast = null;
+            }
+            int[] now = pixels();
+            int w = mc.getFramebuffer().framebufferTextureWidth, h = mc.getFramebuffer().framebufferTextureHeight;
+            long sum = 0, diff = 0, n = 0;
+            for (int y = h / 2; y < h; y += 4) {
+                for (int x = 0; x < w; x += 4) {
+                    int c = now[y * w + x], l = (c >> 16 & 255) + (c >> 8 & 255) + (c & 255);
+                    sum += l;
+                    if (skyLast != null) {
+                        int o = skyLast[y * w + x];
+                        diff += Math.abs(l - ((o >> 16 & 255) + (o >> 8 & 255) + (o & 255)));
+                    }
+                    n++;
+                }
+            }
+            skyLight[mode].append(sum / n).append(' ');
+            if (skyLast != null) {
+                skyJump[mode] = Math.max(skyJump[mode], diff / (double) n);
+            }
+            skyLast = now;
+            return;
+        }
+        if (at == 884) {
+            corvid.feature.ShaderUniforms.on = true;
+            mc.gameSettings.hideGUI = false;
+            mc.thePlayer.rotationPitch = 0;
+            result("sky-steady", true, String.format("sky brightness each tick, custom uniforms kept: %s(biggest change %.1f);"
+                    + " worked out every time: %s(biggest change %.1f)", skyLight[0], skyJump[0], skyLight[1], skyJump[1]));
+            return;
+        }
+        if (at == 885 || at == 910) {
+            if (at == 910) {
+                mipFps[0] = fpsEnd();
+            }
+            int levels = at == 885 ? 0 : 4;
+            mc.gameSettings.mipmapLevels = levels;
+            mc.getTextureMapBlocks().setMipmapLevels(levels);
+            skyStart = System.nanoTime();
+            mc.refreshResources();
+            skyStart = System.nanoTime() - skyStart;
+            return;
+        }
+        if (at == 890 || at == 915) {
+            fpsStart();
+            return;
+        }
+        mipFps[1] = fpsEnd();
+        result("mipmap-fps", true, String.format("1 s each: mipmaps off %.0f fps, mipmap levels 4 %.0f fps; reload for the change %d ms",
+                mipFps[0], mipFps[1], skyStart / 1000000));
+    }
+
+    /** The shader pack's options read by OptiFine's own scan and by ShaderFix's: the same options, and the time each takes. */
+    private void shaderOptions() {
+        try {
+            Class<?> shaders = Class.forName("net.optifine.shaders.Shaders");
+            java.lang.reflect.Field pack = shaders.getDeclaredField("shaderPack"), dims = shaders.getDeclaredField("shaderPackDimensions"),
+                    programs = shaders.getDeclaredField("programs");
+            pack.setAccessible(true);
+            dims.setAccessible(true);
+            programs.setAccessible(true);
+            Object p = programs.get(null);
+            String[] names = (String[]) p.getClass().getMethod("getProgramNames").invoke(p);
+            java.lang.reflect.Method parse = Class.forName("net.optifine.shaders.config.ShaderPackParser").getMethod("parseShaderPackOptions",
+                    Class.forName("net.optifine.shaders.IShaderPack"), String[].class, java.util.List.class);
+            String[] seen = new String[2];
+            long[] took = new long[2];
+            for (int pass = 0; pass < 4; pass++) {
+                corvid.feature.ShaderFix.optionSets = pass % 2 == 0;
+                long start = System.nanoTime();
+                Object[] options = (Object[]) parse.invoke(null, pack.get(null), names, dims.get(null));
+                took[pass % 2] = System.nanoTime() - start;
+                StringBuilder all = new StringBuilder();
+                for (Object o : options) {
+                    all.append(o.getClass().getMethod("getName").invoke(o)).append('=').append(o.getClass().getMethod("getValueDefault").invoke(o))
+                            .append(o.getClass().getMethod("isEnabled").invoke(o)).append(java.util.Arrays.toString((Object[]) o.getClass().getMethod("getPaths").invoke(o))).append(';');
+                }
+                seen[pass % 2] = all.toString();
+            }
+            corvid.feature.ShaderFix.optionSets = true;
+            result("shader-options", seen[0].equals(seen[1]) && seen[0].length() > 100, String.format("options the same: %b (%d characters);"
+                    + " read in %d ms, as OptiFine reads them %d ms", seen[0].equals(seen[1]), seen[0].length(), took[0] / 1000000, took[1] / 1000000));
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            result("shader-options", false, "failed: " + e);
+        }
+    }
+
     private static boolean compiles(String source) {
         int shader = org.lwjgl.opengl.ARBShaderObjects.glCreateShaderObjectARB(org.lwjgl.opengl.ARBFragmentShader.GL_FRAGMENT_SHADER_ARB);
         org.lwjgl.opengl.ARBShaderObjects.glShaderSourceARB(shader, source);
@@ -2128,6 +2236,59 @@ final class SelfTest {
                 break;
             case 601:
                 naturalAndShaders();
+                break;
+            case 842:
+            case 843:
+            case 844:
+            case 845:
+            case 846:
+            case 847:
+            case 848:
+            case 849:
+            case 850:
+            case 851:
+            case 852:
+            case 853:
+            case 854:
+            case 855:
+            case 856:
+            case 857:
+            case 858:
+            case 859:
+            case 860:
+            case 861:
+            case 862:
+            case 863:
+            case 864:
+            case 865:
+            case 866:
+            case 867:
+            case 868:
+            case 869:
+            case 870:
+            case 871:
+            case 872:
+            case 873:
+            case 874:
+            case 875:
+            case 876:
+            case 877:
+            case 878:
+            case 879:
+            case 880:
+            case 881:
+            case 882:
+            case 883:
+            case 884:
+            case 885:
+            case 890:
+            case 910:
+            case 915:
+            case 935:
+                skyFilters(step);
+                break;
+            case 936:
+                shaderOptions();
                 break;
             case 742:
             case 762:

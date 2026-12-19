@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.145
+
+- Shaders load faster: OptiFine ran its #ifdef pattern over every line of a pack once for each of its switches; each
+  file is now read once for the names it tests. BSL's options are read in 0.8 s instead of 1.8 s, the same options
+  as before, and OptiFine reads them twice when a pack is picked.
+
 ## 0.11.144
 
 - Shaders: a pack's custom uniforms (dozens of expressions in BSL) were worked out each time OptiFine switched program,
