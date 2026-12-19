@@ -449,6 +449,12 @@ public final class Events {
                 Failures.report(Modules.crosshair, e);
             }
             Modules.backgroundFps.frame();
+            if (SelfTest.probePhase >= 0) {
+                SelfTest.probe();
+            }
+            if (SelfTest.arrowEntry != null) {
+                SelfTest.arrowProbe();
+            }
             if (SelfTest.gpuQueries != null) {
                 SelfTest.gpuMark(3);
             }

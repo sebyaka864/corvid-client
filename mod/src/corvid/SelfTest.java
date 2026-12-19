@@ -1595,7 +1595,141 @@ final class SelfTest {
     private static long wallRays, wallRayNanos;
     private static final double[] wallRayNs = new double[2];
 
+    /** Self-test 1623: the screen's middle, summed over frames, with the vanilla crosshair on and off, GUI Pre Render on and off. */
+    static int probePhase = -1;
+    private static final long[] PROBE_SUM = new long[4];
+    private static final int[] PROBE_FRAMES = new int[4];
+    private static int probeTick;
+    private static boolean probeCacheWas;
+
+    static void probe() {
+        java.nio.ByteBuffer px = org.lwjgl.BufferUtils.createByteBuffer(20 * 20 * 4);
+        org.lwjgl.opengl.GL11.glReadPixels(mc().displayWidth / 2 - 10, mc().displayHeight / 2 - 10, 20, 20, org.lwjgl.opengl.GL11.GL_RGBA,
+                org.lwjgl.opengl.GL11.GL_UNSIGNED_BYTE, px);
+        long sum = 0;
+        for (int i = 0; i < 20 * 20 * 4; i++) {
+            if (i % 4 != 3) {
+                sum += px.get(i) & 0xFF;
+            }
+        }
+        PROBE_SUM[probePhase] += sum;
+        PROBE_FRAMES[probePhase]++;
+    }
+
+    private static Minecraft mc() {
+        return Minecraft.getMinecraft();
+    }
+
+    private void crosshairProbe() throws ReflectiveOperationException {
+        probeTick++;
+        this.step--;
+        Field on = net.minecraftforge.client.GuiIngameForge.class.getDeclaredField("renderCrosshairs");
+        if (probeTick == 1) {
+            mc.displayGuiScreen(null);
+            mc.gameSettings.hideGUI = false;
+            mc.gameSettings.thirdPersonView = 0;
+            mc.thePlayer.rotationPitch = -30;
+            probeCacheWas = Modules.visuals.hudCache.on();
+        }
+        if (probeTick % 30 == 0 && probeTick <= 150) {
+            int phase = probeTick / 30 - 1;
+            if (phase >= 4) {
+                probePhase = -1;
+                on.setBoolean(null, true);
+                Modules.visuals.hudCache.set(probeCacheWas ? 1 : 0);
+                double[] avg = new double[4];
+                for (int i = 0; i < 4; i++) {
+                    avg[i] = PROBE_FRAMES[i] == 0 ? -1 : PROBE_SUM[i] / (double) PROBE_FRAMES[i];
+                }
+                boolean cached = Math.abs(avg[0] - avg[1]) > 500, plain = Math.abs(avg[2] - avg[3]) > 500;
+                result("crosshair", cached && plain, String.format("middle of the screen summed: GUI Pre Render on, crosshair %.0f vs none %.0f (drawn: %s);"
+                        + " off, crosshair %.0f vs none %.0f (drawn: %s)", avg[0], avg[1], cached, avg[2], avg[3], plain));
+                this.step++;
+                return;
+            }
+            Modules.visuals.hudCache.set(phase < 2 ? 1 : 0);
+            on.setBoolean(null, phase % 2 == 0);
+            probePhase = phase;
+        }
+    }
+
+    /** Self-test 1624: a selected pack's entry drawn hovered, its arrows read back with the theme colour and without. */
+    static Object arrowEntry;
+    private static int arrowTick;
+    private static final java.util.List<int[]> ARROWS = new java.util.ArrayList<>();
+
+    static void arrowProbe() {
+        Minecraft mc = mc();
+        mc.entityRenderer.setupOverlayRendering();
+        int scale = new net.minecraft.client.gui.ScaledResolution(mc).getScaleFactor();
+        int[] out;
+        for (int pass = 0; pass < 2 && ARROWS.size() < 2; pass++) {
+            corvid.theme.Tint.arrowsOff = ARROWS.size() == 1;
+            net.minecraft.client.gui.Gui.drawRect(0, 0, 40, 40, 0xFF000000);
+            ((net.minecraft.client.resources.ResourcePackListEntry) arrowEntry).drawEntry(0, 0, 0, 200, 36, 30, 10, true);
+            java.nio.ByteBuffer px = org.lwjgl.BufferUtils.createByteBuffer(32 * scale * 32 * scale * 4);
+            org.lwjgl.opengl.GL11.glReadPixels(0, mc.displayHeight - 32 * scale, 32 * scale, 32 * scale, org.lwjgl.opengl.GL11.GL_RGBA,
+                    org.lwjgl.opengl.GL11.GL_UNSIGNED_BYTE, px);
+            out = new int[32 * scale * 32 * scale];
+            for (int i = 0; i < out.length; i++) {
+                out[i] = (px.get(i * 4) & 0xFF) << 16 | (px.get(i * 4 + 1) & 0xFF) << 8 | px.get(i * 4 + 2) & 0xFF;
+            }
+            ARROWS.add(out);
+        }
+        corvid.theme.Tint.arrowsOff = false;
+    }
+
+    private void arrowCheck() throws ReflectiveOperationException {
+        arrowTick++;
+        this.step--;
+        if (arrowTick == 1) {
+            net.minecraft.client.gui.GuiScreenResourcePacks screen = new net.minecraft.client.gui.GuiScreenResourcePacks(null);
+            mc.displayGuiScreen(screen);
+            java.util.List<?> selected = null;
+            int lists = 0;
+            for (Field f : net.minecraft.client.gui.GuiScreenResourcePacks.class.getDeclaredFields()) {
+                if (f.getType() == java.util.List.class) {
+                    f.setAccessible(true);
+                    if (++lists == 2) {
+                        selected = (java.util.List<?>) f.get(screen);
+                    }
+                }
+            }
+            arrowEntry = selected == null || selected.isEmpty() ? null : selected.get(0);
+            if (arrowEntry == null) {
+                result("pack-arrows", false, "no selected pack entry");
+                this.step++;
+            }
+        }
+        if (arrowTick > 1 && ARROWS.size() >= 2 || arrowTick == 60) {
+            arrowEntry = null;
+            mc.displayGuiScreen(null);
+            int changed = 0, tinted = 0;
+            if (ARROWS.size() >= 2) {
+                int[] a = ARROWS.get(0), b = ARROWS.get(1);
+                for (int i = 0; i < a.length; i++) {
+                    if (a[i] != b[i]) {
+                        changed++;
+                        int r = a[i] >> 16 & 0xFF, g = a[i] >> 8 & 0xFF, bl = a[i] & 0xFF;
+                        if (Math.max(r, Math.max(g, bl)) - Math.min(r, Math.min(g, bl)) > 30) {
+                            tinted++;
+                        }
+                    }
+                }
+            }
+            result("pack-arrows", changed > 20 && tinted > 20, String.format("hovered pack entry: %d pixels differ with the theme colour, %d of them coloured (accent %06X)",
+                    changed, tinted, Modules.theme.accent() & 0xFFFFFF));
+            this.step++;
+        }
+    }
+
     private void perfSteps(int step) throws Exception {
+        if (step == 1624) {
+            arrowCheck();
+        }
+        if (step == 1623) {
+            crosshairProbe();
+        }
         if (step == 1622) {
             lobby();
         }

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.171
+
+- Resource Packs: the arrows over a hovered pack's icon are drawn in the theme colour.
+
 ## 0.11.170
 
 - Entity Culling: rays read the raw block ids of a chunk section against a table of full opaque blocks made once, instead of looking up and asking each block: a ray costs about a fifth less (56 to 44 ns). From a profile on Hypixel, where culling was 9% of the client thread.

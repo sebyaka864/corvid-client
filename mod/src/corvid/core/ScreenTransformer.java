@@ -185,6 +185,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (transformedName.equals("net.minecraft.client.gui.GuiScreenResourcePacks")) {
             bytes = noFolderInfo(bytes);
         }
+        if (transformedName.equals("net.minecraft.client.resources.ResourcePackListEntry")) {
+            bytes = packArrows(bytes);
+        }
         if (transformedName.equals("net.minecraft.client.gui.GuiSlot")) {
             bytes = slotGlass(bytes);
         }
@@ -3334,6 +3337,51 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
      * Every call in m to owner's method (by SRG or MCP name) becomes a call to the static method `to` in `into`, whose
      * arguments are the receiver (unless the call was static) and the call's own; returns how many.
      */
+    /**
+     * ResourcePackListEntry.drawEntry: the arrows over a hovered pack's icon (resource_packs.png, bound and set white just
+     * before) are drawn in the theme's accent; white again before the method returns.
+     */
+    private static byte[] packArrows(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, 0);
+            int changes = 0;
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (!is(m, "func_180790_a", "drawEntry", "(IIIIIIIZ)V")) {
+                    continue;
+                }
+                boolean bound = false;
+                for (AbstractInsnNode insn : m.instructions.toArray()) {
+                    if (insn instanceof MethodInsnNode) {
+                        MethodInsnNode call = (MethodInsnNode) insn;
+                        if ((call.name.equals("func_110577_a") || call.name.equals("bindTexture")) && insn.getPrevious() instanceof FieldInsnNode
+                                && ((FieldInsnNode) insn.getPrevious()).owner.equals(node.name)) {
+                            bound = true;
+                        } else if (bound && call.owner.equals("net/minecraft/client/renderer/GlStateManager") && call.desc.equals("(FFFF)V")) {
+                            m.instructions.insert(insn, new MethodInsnNode(INVOKESTATIC, "corvid/theme/Tint", "packArrows", "()V", false));
+                            bound = false;
+                            changes++;
+                        }
+                    } else if (insn.getOpcode() == RETURN && changes > 0) {
+                        m.instructions.insertBefore(insn, new MethodInsnNode(INVOKESTATIC, "corvid/theme/Tint", "packArrowsDone", "()V", false));
+                    }
+                }
+            }
+            if (changes == 0) {
+                System.out.println("[corvid] ResourcePackListEntry not as expected: pack arrows keep their colour");
+                return bytes;
+            }
+            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            node.accept(writer);
+            System.out.println("[corvid] pack arrows in the theme colour");
+            return writer.toByteArray();
+        } catch (Throwable t) {
+            System.out.println("[corvid] ResourcePackListEntry left as it was: " + t);
+            return bytes;
+        }
+    }
+
     private static int redirect(MethodNode m, int opcode, String owner, String srg, String name, String into, String to, String desc) {
         int n = 0;
         for (AbstractInsnNode insn : m.instructions.toArray()) {

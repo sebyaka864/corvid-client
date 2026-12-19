@@ -219,4 +219,19 @@ public final class Tint {
         }
         return icons.toArray(new ByteBuffer[0]);
     }
+    /** Self-test: the arrows as the pack draws them. */
+    public static boolean arrowsOff;
+
+    /** ResourcePackListEntry.drawEntry, once the arrows' texture is bound: they are drawn in the accent. */
+    public static void packArrows() {
+        if (Menus.ready && Modules.theme.enabled() && !arrowsOff) {
+            int want = Modules.theme.accent();
+            net.minecraft.client.renderer.GlStateManager.color((want >> 16 & 0xFF) / 255f, (want >> 8 & 0xFF) / 255f, (want & 0xFF) / 255f, 1);
+        }
+    }
+
+    /** ResourcePackListEntry.drawEntry, before it returns. */
+    public static void packArrowsDone() {
+        net.minecraft.client.renderer.GlStateManager.color(1, 1, 1, 1);
+    }
 }
