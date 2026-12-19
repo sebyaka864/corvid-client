@@ -1489,7 +1489,60 @@ final class SelfTest {
         }
     }
 
+    private static int fxTick;
+    private static long fxFrames, fxTime;
+    private static final double[] FX_FPS = new double[4];
+    private static final long[] FX_SHOWN = new long[4], FX_HIDDEN = new long[4];
+    private static long fxDrawn, fxCulled;
+
+    /** Self-test 1621: a PvP-like particle storm (crits, magic crits, smoke, hearts), half in view and half behind. */
+    private void particleStorm() {
+        fxTick++;
+        this.step--;
+        if (fxTick == 1) {
+            mc.gameSettings.limitFramerate = 260;
+            mc.gameSettings.particleSetting = 0;
+            mc.displayGuiScreen(null);
+        }
+        net.minecraft.util.EnumParticleTypes[] kinds = {net.minecraft.util.EnumParticleTypes.CRIT, net.minecraft.util.EnumParticleTypes.CRIT_MAGIC,
+                net.minecraft.util.EnumParticleTypes.SMOKE_NORMAL, net.minecraft.util.EnumParticleTypes.HEART, net.minecraft.util.EnumParticleTypes.REDSTONE};
+        double yaw = Math.toRadians(mc.thePlayer.rotationYaw);
+        java.util.Random r = new java.util.Random(fxTick);
+        for (int i = 0; i < 400; i++) {
+            double d = i % 2 == 0 ? 8 : -12;
+            double cx = mc.thePlayer.posX - Math.sin(yaw) * d, cz = mc.thePlayer.posZ + Math.cos(yaw) * d, cy = mc.thePlayer.posY + 1;
+            mc.theWorld.spawnParticle(kinds[i / 2 % kinds.length], cx + r.nextGaussian() * 2, cy + r.nextGaussian(), cz + r.nextGaussian() * 2,
+                    r.nextGaussian() * 0.2, r.nextDouble() * 0.2, r.nextGaussian() * 0.2);
+        }
+        if (fxTick >= 60 && (fxTick - 60) % 80 == 0) {
+            int phase = (fxTick - 60) / 80;
+            if (phase > 0) {
+                FX_FPS[phase - 1] = (frames() - fxFrames) * 1e9 / (System.nanoTime() - fxTime);
+                FX_SHOWN[phase - 1] = corvid.feature.Particles.drawn - fxDrawn;
+                FX_HIDDEN[phase - 1] = corvid.feature.Particles.culled - fxCulled;
+            }
+            if (phase == 4) {
+                corvid.feature.Particles.classic = false;
+                double share0 = FX_HIDDEN[0] / (double) Math.max(1, FX_HIDDEN[0] + FX_SHOWN[0]);
+                double share1 = FX_HIDDEN[1] / (double) Math.max(1, FX_HIDDEN[1] + FX_SHOWN[1]);
+                result("particle-storm", share1 > 0.3 && share1 <= share0 + 0.02, String.format("%s particles: box test %.0f / %.0f fps, sphere test and"
+                        + " one-pass removal %.0f / %.0f fps; hidden (half are behind) box %.0f%%, sphere %.0f%%", mc.effectRenderer.getStatistics(),
+                        FX_FPS[0], FX_FPS[2], FX_FPS[1], FX_FPS[3], share0 * 100, share1 * 100));
+                this.step++;
+                return;
+            }
+            corvid.feature.Particles.classic = phase % 2 == 0;
+            fxDrawn = corvid.feature.Particles.drawn;
+            fxCulled = corvid.feature.Particles.culled;
+            fxFrames = frames();
+            fxTime = System.nanoTime();
+        }
+    }
+
     private void perfSteps(int step) throws Exception {
+        if (step == 1621) {
+            particleStorm();
+        }
         if (step == 1620) {
             ctmCost();
         }

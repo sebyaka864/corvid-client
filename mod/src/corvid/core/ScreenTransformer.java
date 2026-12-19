@@ -2867,6 +2867,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                     hideIf(m, "tileEntity", "(Lnet/minecraft/tileentity/TileEntity;)Z", 1, false, self,
                             "net/minecraft/tileentity/TileEntity", DOUBLE, DOUBLE, DOUBLE, FLOAT, INTEGER);
                     changes++;
+                } else if (is(m, "func_178925_a", "updateEffectAlphaLayer", "(Ljava/util/List;)V")) {
+                    changes += redirect(m, INVOKEINTERFACE, "java/util/List", "removeAll", "removeAll", "corvid/feature/Particles", "removeDead",
+                            "(Ljava/util/List;Ljava/util/Collection;)Z");
                 } else if (is(m, "func_78874_a", "renderParticles", "(Lnet/minecraft/entity/Entity;F)V")
                         || is(m, "func_78872_b", "renderLitParticles", "(Lnet/minecraft/entity/Entity;F)V")) {
                     changes += redirect(m, INVOKEVIRTUAL, "net/minecraft/client/particle/EntityFX", "func_180434_a", "renderParticle",
