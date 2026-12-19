@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.167
+
+- Entity Culling: players hidden behind blocks no longer draw their shadow, and each one is checked once per frame instead of twice.
+
 ## 0.11.166
 
 - Entity Culling now covers players and entities whose name shows through walls. Behind solid blocks only their name tag is drawn, so names still show through walls as in vanilla. They are checked every frame, so someone stepping out from behind a wall shows on the next frame. With 40 named mobs behind a wall: about 10% more FPS.

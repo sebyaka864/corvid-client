@@ -35,7 +35,7 @@ public final class Culling {
     public static int hiddenCount;
 
     private static final class State {
-        long at;
+        long at, frame = -1;
         boolean hidden;
     }
 
@@ -69,7 +69,7 @@ public final class Culling {
         }
         State state = states.get(o);
         boolean named = named(o);
-        if (state != null && !named && now - state.at < KEEP_NANOS) {
+        if (state != null && (named ? state.frame == corvid.Events.renderFrames : now - state.at < KEEP_NANOS)) {
             return state.hidden;
         }
         if (now - windowStart > WINDOW_NANOS) {
@@ -87,6 +87,7 @@ public final class Culling {
         boolean wasHidden = state.hidden;
         state.hidden = check(o, viewer, world);
         state.at = System.nanoTime();
+        state.frame = corvid.Events.renderFrames;
         spent += state.at - now;
         if (state.hidden != wasHidden) {
             hiddenCount += state.hidden ? 1 : -1;

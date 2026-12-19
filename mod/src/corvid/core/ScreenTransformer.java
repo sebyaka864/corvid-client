@@ -207,6 +207,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (transformedName.equals("net.minecraft.client.renderer.entity.RendererLivingEntity")) {
             return culledNames(displayNames(corpseNames(hitColor(bytes))));
         }
+        if (transformedName.equals("net.minecraft.client.renderer.entity.Render")) {
+            bytes = culledShadows(bytes);
+        }
         if (transformedName.equals("net.minecraft.world.WorldServer") || transformedName.equals("net.minecraft.world.gen.ChunkProviderServer")) {
             return saveTicks(transformedName, bytes);
         }
@@ -2580,6 +2583,39 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             return writer.toByteArray();
         } catch (Throwable t) {
             System.out.println("[corvid] " + transformedName + " left as it was: " + t);
+            return bytes;
+        }
+    }
+
+    /** Render.doRenderShadowAndFire: {@code if (Visuals.nameOnly(entity)) return;} first, for players culled behind blocks. */
+    private static byte[] culledShadows(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, ClassReader.EXPAND_FRAMES);
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (!m.name.equals("func_76979_b") || !m.desc.equals("(Lnet/minecraft/entity/Entity;DDDFF)V")) {
+                    continue;
+                }
+                InsnList list = new InsnList();
+                LabelNode go = new LabelNode();
+                list.add(new VarInsnNode(ALOAD, 1));
+                list.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/Visuals", "nameOnly", "(Lnet/minecraft/entity/Entity;)Z", false));
+                list.add(new JumpInsnNode(IFEQ, go));
+                list.add(new InsnNode(RETURN));
+                list.add(go);
+                list.add(new FrameNode(F_NEW, 7, new Object[] {node.name, "net/minecraft/entity/Entity", DOUBLE, DOUBLE, DOUBLE, FLOAT, FLOAT}, 0,
+                        new Object[0]));
+                m.instructions.insert(list);
+                ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+                node.accept(writer);
+                System.out.println("[corvid] entity culling: no shadow under culled players");
+                return writer.toByteArray();
+            }
+            System.out.println("[corvid] Render.doRenderShadowAndFire not found; culled players keep their shadow");
+            return bytes;
+        } catch (Throwable t) {
+            System.out.println("[corvid] Render shadows left as they were: " + t);
             return bytes;
         }
     }
