@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.158
+
+- FPS Border Width counts screen pixels: 1 is a hairline and 10 is ten pixels, whatever the GUI scale and the size set in the HUD editor. The border sits outside the background.
+
 ## 0.11.157
 
 - FPS Text Size no longer changes the background: the box keeps the size set in the HUD editor and the text grows or shrinks about its middle.

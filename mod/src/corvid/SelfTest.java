@@ -1393,6 +1393,9 @@ final class SelfTest {
                     if (fps.settings.get(i).id.matches("background|border|brackets")) {
                         fps.settings.get(i).set(1);
                     }
+                    if (fps.settings.get(i).id.equals("rounded")) {
+                        fps.settings.get(i).set(0);
+                    }
                 }
                 fps.settings.stream().filter(x -> x.id.equals("textsize")).findFirst().get().set(1.5);
                 mc.displayGuiScreen(new corvid.gui.SettingsScreen(null, fps));
@@ -1400,6 +1403,9 @@ final class SelfTest {
                 screenshot("corvid-fps-settings.png");
                 mc.displayGuiScreen(null);
             } else if (sectionTick == 30) {
+                screenshot("corvid-fps-border1.png");
+                fps.settings.stream().filter(x -> x.id.equals("borderwidth")).findFirst().get().set(10);
+            } else if (sectionTick == 35) {
                 screenshot("corvid-fps-hud.png");
                 result("fps-settings", ((HudModule) fps).height() == 16, "FPS box height at text size 1.5 (the editor's size, 16): " + ((HudModule) fps).height());
                 for (int i = 0; i < fpsWas.length; i++) {

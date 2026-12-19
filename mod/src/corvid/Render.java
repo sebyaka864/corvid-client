@@ -174,8 +174,12 @@ public final class Render {
      * width plain outlines would cover), its corners bent the way the box's are. One strip of triangles.
      */
     public static void roundOutline(float x1, float y1, float x2, float y2, float r, float width, int c) {
+        roundOutline(x1, y1, x2, y2, r, 1, width - 1, c);
+    }
+
+    /** A rounded frame reaching `in` inside the edge and `out` outside it. */
+    public static void roundOutline(float x1, float y1, float x2, float y2, float r, float in, float out, int c) {
         r = Math.max(0, Math.min(r, Math.min(x2 - x1, y2 - y1) / 2));
-        float out = width - 1, in = 1;
         GlStateManager.disableTexture2D();
         GlStateManager.enableBlend();
         GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
