@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.160
+
+- Faster chunk building with OptiFine: the three Forge calls it makes through reflection for every block and layer (canRenderInLayer, hasTileEntity, setRenderLayer) are now direct calls. In a recorded profile they took about a quarter of the chunk builder threads' time.
+
 ## 0.11.159
 
 - Border Width counts screen pixels on every HUD module: 1 is a hairline and 10 is ten pixels, whatever the GUI scale and the size set in the HUD editor.

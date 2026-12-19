@@ -56,6 +56,10 @@ public final class OptiFineCalls {
             return null;
         }
     }
+    private static final MethodHandle BLOCK_LAYER = forge(Block.class, "canRenderInLayer",
+            MethodType.methodType(boolean.class, net.minecraft.util.EnumWorldBlockLayer.class));
+    private static final MethodHandle BLOCK_TILE = forge(Block.class, "hasTileEntity",
+            MethodType.methodType(boolean.class, net.minecraft.block.state.IBlockState.class));
     private static MethodHandle voidObj, boolObj, objObj, boolStatic, intStatic, voidStatic;
 
     private OptiFineCalls() {
@@ -630,6 +634,53 @@ public final class OptiFineCalls {
             }
         }
         return callIntStatic(m, a);
+    }
+
+    /** Chunk building asks these for every block and layer. */
+    public static boolean blockInLayer(Object block, Object m, Object[] a) {
+        if (!broken && BLOCK_LAYER != null && block instanceof Block && a != null && a.length == 1
+                && a[0] instanceof net.minecraft.util.EnumWorldBlockLayer) {
+            try {
+                return (boolean) BLOCK_LAYER.invokeExact(block, (net.minecraft.util.EnumWorldBlockLayer) a[0]);
+            } catch (LinkageError e) {
+                broken(e);
+            } catch (RuntimeException e) {
+                throw e;
+            } catch (Throwable e) {
+                e.printStackTrace();
+                return false;
+            }
+        }
+        return callBoolean(block, m, a);
+    }
+
+    public static boolean blockHasTile(Object block, Object m, Object[] a) {
+        if (!broken && BLOCK_TILE != null && block instanceof Block && a != null && a.length == 1
+                && a[0] instanceof net.minecraft.block.state.IBlockState) {
+            try {
+                return (boolean) BLOCK_TILE.invokeExact(block, (net.minecraft.block.state.IBlockState) a[0]);
+            } catch (LinkageError e) {
+                broken(e);
+            } catch (RuntimeException e) {
+                throw e;
+            } catch (Throwable e) {
+                e.printStackTrace();
+                return false;
+            }
+        }
+        return callBoolean(block, m, a);
+    }
+
+    public static void setRenderLayer(Object m, Object[] a) {
+        if (!broken && a != null && a.length == 1 && (a[0] == null || a[0] instanceof net.minecraft.util.EnumWorldBlockLayer)) {
+            try {
+                ForgeHooksClient.setRenderLayer((net.minecraft.util.EnumWorldBlockLayer) a[0]);
+                return;
+            } catch (LinkageError e) {
+                broken(e);
+            }
+        }
+        callVoidStatic(m, a);
     }
 
     public static void setRenderPass(Object m, Object[] a) {

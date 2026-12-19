@@ -494,7 +494,7 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             "net.minecraft.client.renderer.WorldVertexBufferUploader", "net.minecraft.client.renderer.RenderGlobal",
             "net.minecraft.client.renderer.EntityRenderer", "net.minecraft.client.renderer.tileentity.TileEntityRendererDispatcher",
             "net.minecraft.client.renderer.entity.RenderItem", "net.optifine.util.ChunkUtils",
-            "net.optifine.reflect.Reflector"));
+            "net.optifine.reflect.Reflector", "net.minecraft.client.renderer.chunk.RenderChunk", "net.optifine.reflect.ReflectorForge"));
 
     /** Reflector field → the OptiFineCalls method that calls its Forge method directly, and the Reflector call it replaces. */
     private static final String[][] DIRECT = {
@@ -512,6 +512,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             {"ForgeHooksClient_handleCameraTransforms", "cameraTransforms", "call", "(Lnet/optifine/reflect/ReflectorMethod;[Ljava/lang/Object;)Ljava/lang/Object;"},
             {"ForgeHooksClient_onFogRender", "fogRender", "callVoid", "(Lnet/optifine/reflect/ReflectorMethod;[Ljava/lang/Object;)V"},
             {"ForgeHooksClient_getFogDensity", "fogDensity", "callFloat", "(Lnet/optifine/reflect/ReflectorMethod;[Ljava/lang/Object;)F"},
+            {"ForgeBlock_canRenderInLayer", "blockInLayer", "callBoolean", "(Ljava/lang/Object;Lnet/optifine/reflect/ReflectorMethod;[Ljava/lang/Object;)Z"},
+            {"ForgeBlock_hasTileEntity", "blockHasTile", "callBoolean", "(Ljava/lang/Object;Lnet/optifine/reflect/ReflectorMethod;[Ljava/lang/Object;)Z"},
+            {"ForgeHooksClient_setRenderLayer", "setRenderLayer", "callVoid", "(Lnet/optifine/reflect/ReflectorMethod;[Ljava/lang/Object;)V"},
     };
 
     /**
