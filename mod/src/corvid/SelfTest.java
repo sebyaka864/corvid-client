@@ -1995,7 +1995,76 @@ final class SelfTest {
                 + bad + " differing from the plain grouping; " + nanos / 1000 / calls + " us a list, before " + oldNanos / 1000 / calls + " us");
     }
 
+    private int tileTick;
+    private boolean tileBlur;
+    private final double[] tileFps = new double[2];
+
+    /** Self-test 1631: 400 chests, ender chests and skulls, paused, drawn part by part and through the model batch: fps and pixels. */
+    private void tileBatchCheck() throws Exception {
+        tileTick++;
+        this.step--;
+        int px = (int) Math.floor(mc.thePlayer.posX), py = (int) Math.floor(mc.thePlayer.posY), pz = (int) Math.floor(mc.thePlayer.posZ);
+        if (tileTick == 1) {
+            net.minecraft.block.state.IBlockState[] kinds = {net.minecraft.init.Blocks.chest.getDefaultState(),
+                net.minecraft.init.Blocks.ender_chest.getDefaultState(), net.minecraft.init.Blocks.skull.getDefaultState()
+                        .withProperty(net.minecraft.block.BlockSkull.FACING, net.minecraft.util.EnumFacing.UP)};
+            for (int i = 0; i < 400; i++) {
+                net.minecraft.util.BlockPos at = new net.minecraft.util.BlockPos(px - 10 + i % 20 + (i % 20 >= 10 ? 1 : 0), py + i / 200, pz + 3 + i / 20 % 10 * 2);
+                mc.theWorld.setBlockState(at, kinds[i % 3], 0);
+            }
+            mc.thePlayer.rotationYaw = 0;
+            mc.thePlayer.rotationPitch = 25;
+            mc.gameSettings.hideGUI = true;
+            mc.displayGuiScreen(new net.minecraft.client.gui.GuiScreen() {
+                @Override
+                public boolean doesGuiPauseGame() {
+                    return true;
+                }
+            });
+            tileBlur = Modules.menuBlur.enabled();
+            Modules.menuBlur.setEnabled(false);
+            corvid.feature.ModelBatch.tiles = false;
+        } else if (tileTick == 30 || tileTick == 70) {
+            screenshot(tileTick == 30 ? "corvid-tiles-parts.png" : "corvid-tiles-batched.png");
+            fpsStart();
+        } else if (tileTick == 60) {
+            tileFps[0] = fpsEnd();
+            corvid.feature.ModelBatch.tiles = true;
+        } else if (tileTick == 100) {
+            tileFps[1] = fpsEnd();
+            java.io.File dir = new java.io.File(mc.mcDataDir, "screenshots");
+            java.awt.image.BufferedImage a = javax.imageio.ImageIO.read(new java.io.File(dir, "corvid-tiles-parts.png"));
+            java.awt.image.BufferedImage b = javax.imageio.ImageIO.read(new java.io.File(dir, "corvid-tiles-batched.png"));
+            // The middle of the screen only: the HUD around it (fps, clock, glinting hotbar items) changes between the shots.
+            int differ = 0, x0 = a.getWidth() / 4, x1 = a.getWidth() * 3 / 4, y0 = a.getHeight() / 5, y1 = a.getHeight() * 3 / 5;
+            for (int y = y0; y < y1; y++) {
+                for (int x = x0; x < x1; x++) {
+                    int p = a.getRGB(x, y), q = b.getRGB(x, y), most = 0;
+                    for (int shift = 0; shift < 24; shift += 8) {
+                        most = Math.max(most, Math.abs((p >> shift & 255) - (q >> shift & 255)));
+                    }
+                    // One part in 255 is the rounding of a vertex moved on the CPU instead of by the GL matrix.
+                    differ += most > 2 ? 1 : 0;
+                }
+            }
+            for (int i = 0; i < 400; i++) {
+                mc.theWorld.setBlockState(new net.minecraft.util.BlockPos(px - 10 + i % 20 + (i % 20 >= 10 ? 1 : 0), py + i / 200, pz + 3 + i / 20 % 10 * 2),
+                        net.minecraft.init.Blocks.air.getDefaultState(), 0);
+            }
+            mc.displayGuiScreen(null);
+            mc.gameSettings.hideGUI = false;
+            Modules.menuBlur.setEnabled(tileBlur);
+            int total = (x1 - x0) * (y1 - y0);
+            result("tile-batch", Failures.count == 0 && differ == 0 && tileFps[1] > tileFps[0], String.format("400 chests, ender chests and skulls, paused,"
+                    + " 0.5 s each: part by part %.0f fps, through the model batch %.0f fps; %d of %d pixels in the middle differ by more than 2 of 255", tileFps[0], tileFps[1], differ, total));
+            this.step++;
+        }
+    }
+
     private void perfSteps(int step) throws Exception {
+        if (step == 1631) {
+            tileBatchCheck();
+        }
         if (step == 1630) {
             regionCheck();
         }

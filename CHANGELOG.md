@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.184
+
+- Chests, ender chests, skulls, banners and signs now go through the same one-draw model batch as players, instead of one draw per model part: 7-21% more fps with 400 of them in view (same picture, to rounding).
+
 ## 0.11.183
 
 - Faster section lists: grouping each render layer's sections by region looks each section's region up once (trying the last one first) and makes no new array each frame, so less garbage while you turn.

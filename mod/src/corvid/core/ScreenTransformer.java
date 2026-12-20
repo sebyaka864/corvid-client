@@ -1846,7 +1846,7 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
     private static final java.util.List<String> MODEL_BATCH = java.util.Arrays.asList("net.minecraft.client.renderer.GlStateManager",
             "net.minecraft.client.renderer.OpenGlHelper", "net.minecraft.client.renderer.Tessellator",
             "net.minecraft.client.renderer.WorldVertexBufferUploader", "net.minecraft.client.model.ModelRenderer",
-            "net.minecraft.client.renderer.entity.RenderManager");
+            "net.minecraft.client.renderer.entity.RenderManager", "net.minecraft.client.renderer.tileentity.TileEntityRendererDispatcher");
     private static int modelBatchHooks;
 
     /**
@@ -1884,6 +1884,14 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                     }
                     m.instructions.insert(new MethodInsnNode(INVOKESTATIC, batch, "enter", "()V", false));
                     changes++;
+                } else if (at == 6 && is(m, "func_178469_a", "renderTileEntityAt", "(Lnet/minecraft/tileentity/TileEntity;DDDFI)V")) {
+                    for (AbstractInsnNode insn : m.instructions.toArray()) {
+                        if (insn.getOpcode() == RETURN) {
+                            m.instructions.insertBefore(insn, new MethodInsnNode(INVOKESTATIC, batch, "exitTile", "()V", false));
+                        }
+                    }
+                    m.instructions.insert(new MethodInsnNode(INVOKESTATIC, batch, "enterTile", "()V", false));
+                    changes++;
                 }
             }
             if (changes == 0) {
@@ -1891,7 +1899,7 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                 return bytes;
             }
             modelBatchHooks |= 1 << at;
-            if (modelBatchHooks == 63) {
+            if ((modelBatchHooks & 63) == 63) {
                 System.setProperty("corvid.modelBatchHooked", "true");
             }
             ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);

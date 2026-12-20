@@ -62,6 +62,27 @@ public final class ModelBatch {
         }
     }
 
+    /** Off only to measure: chests, skulls, banners and signs drawn part by part. */
+    public static volatile boolean tiles = true;
+    private static boolean tileEntered;
+
+    /** TileEntityRendererDispatcher.renderTileEntityAt, first: its model parts go into the batch as an entity's do. */
+    public static void enterTile() {
+        tileEntered = tiles;
+        if (tileEntered) {
+            depth++;
+        }
+    }
+
+    /** TileEntityRendererDispatcher.renderTileEntityAt, before it returns. */
+    public static void exitTile() {
+        flush();
+        if (tileEntered && depth > 0) {
+            depth--;
+        }
+        tileEntered = false;
+    }
+
     /** ModelRenderer.render, first: true when the part and its children went into the buffer. */
     public static boolean take(ModelRenderer part, float scale) {
         if (depth == 0 || !enabled || !R.OK || NameTags.shaders() || !plain(part)) {
