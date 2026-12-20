@@ -37,7 +37,6 @@ import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemPotion;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.AxisAlignedBB;
-import net.minecraft.util.MovingObjectPosition;
 import net.minecraftforge.client.ForgeHooksClient;
 
 /**
@@ -120,7 +119,6 @@ public final class OldAnimations extends Module {
     }
 
     private static float eye = -1, prevEye;
-    private static boolean attackWas;
 
     @Override
     public void tick() {
@@ -132,18 +130,16 @@ public final class OldAnimations extends Module {
         prevEye = eye < 0 ? target : eye;
         // As 1.7 (and Sk1er's and Polyfrost's Old Animations): down at once, up closing 60% of the gap each tick.
         eye = eye < 0 || !sneak.on() || target <= eye || target - eye > 0.5f ? target : target - (target - eye) * 0.4f;
-        boolean attack = mc.gameSettings.keyBindAttack.isKeyDown() && mc.currentScreen == null;
-        boolean onBlock = mc.objectMouseOver != null && mc.objectMouseOver.typeOfHit == MovingObjectPosition.MovingObjectType.BLOCK;
-        boolean click = attack && !attackWas;
-        if (alwaysSwing.on() && (click || player.isUsingItem() && attack && onBlock)) {
-            int end = player.isPotionActive(net.minecraft.potion.Potion.digSpeed) ? 5 - player.getActivePotionEffect(net.minecraft.potion.Potion.digSpeed).getAmplifier()
-                    : player.isPotionActive(net.minecraft.potion.Potion.digSlowdown) ? 8 + player.getActivePotionEffect(net.minecraft.potion.Potion.digSlowdown).getAmplifier() * 2 : 6;
-            if (click || !player.isSwingInProgress || player.swingProgressInt >= end / 2 || player.swingProgressInt < 0) {
-                player.swingProgressInt = -1;
-                player.isSwingInProgress = true;
-            }
+    }
+
+    /**
+     * EntityLivingBase.swingItem, first: your own swing starts over at once, where Minecraft lets one past its half
+     * finish first. Only the drawn arm: the game swings (and tells the server) exactly as it did.
+     */
+    public static void swingStart(net.minecraft.entity.EntityLivingBase entity) {
+        if (entity == mc.thePlayer && on(m().alwaysSwing)) {
+            entity.swingProgressInt = -1;
         }
-        attackWas = attack;
     }
 
     /** EntityRenderer.orientCamera's eye height: eased when you sneak or stand up. */

@@ -1833,7 +1833,42 @@ final class SelfTest {
         }
     }
 
+    private int swingTick;
+    private final int[] swingSeen = new int[2];
+
+    /** Self-test 1628: a second swing one tick after the first starts over with Always Swing, waits without it. */
+    private void swingCheck() {
+        swingTick++;
+        this.step--;
+        boolean was = Modules.oldAnimations.enabled();
+        Modules.oldAnimations.setEnabled(true);
+        Setting always = null;
+        for (Setting s : Modules.oldAnimations.settings) {
+            if (s.id.equals("alwaysswing")) {
+                always = s;
+            }
+        }
+        if (swingTick == 1 || swingTick == 20) {
+            always.set(swingTick == 1 ? 1 : 0);
+            mc.thePlayer.swingItem();
+        }
+        if (swingTick == 3 || swingTick == 22) {
+            mc.thePlayer.swingItem();
+            swingSeen[swingTick == 3 ? 0 : 1] = mc.thePlayer.swingProgressInt;
+        }
+        if (swingTick == 30) {
+            always.set(1);
+            Modules.oldAnimations.setEnabled(was);
+            result("always-swing", swingSeen[0] == -1 && swingSeen[1] > 0, "swing progress right after a second swing 2 ticks into the first: with Always Swing "
+                    + swingSeen[0] + " (started over), without " + swingSeen[1]);
+            this.step++;
+        }
+    }
+
     private void perfSteps(int step) throws Exception {
+        if (step == 1628) {
+            swingCheck();
+        }
         if (step == 1627) {
             ownSkinCheck();
         }

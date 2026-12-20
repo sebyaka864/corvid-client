@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.179
+
+- Animations: Always Swing only takes the delay out: when the game swings, your arm starts the swing over at once instead of finishing half of the last one. It no longer swings on clicks the game does not swing for, or on its own while you use an item on a block.
+
 ## 0.11.178
 
 - Title screen: the account box shows your own skin's face, asked for by your UUID from Mojang's session server (again each minute until it comes). It asked by name, which needs a running server, and gave up after one try: it showed the default head.
