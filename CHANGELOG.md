@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.188
+
+- Block hitting in the air: with Always Swing, holding attack while you block (or eat, or draw a bow) keeps the arm swinging when you look at the air too, not only at a block. Only your own screen; nothing is sent to the server.
+
 ## 0.11.187
 
 - No more holes in the world in F5 and Perspective: the search for chunks in view starts at your eyes and stopped at walls, so a camera behind or in front of you (in a Bed Wars shop or under a bridge) saw sky where blocks were. In third person it now goes on through walls; first person is as before. Perspective also finds the chunks in view again when only the camera turns.

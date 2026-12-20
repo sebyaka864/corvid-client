@@ -2353,7 +2353,51 @@ final class SelfTest {
         }
     }
 
+    private int airSwingTick;
+    private final int[] airSwingTicks = new int[2];
+
+    /** Self-test 1637: blocking with a sword, looking at the sky, the attack key held: ticks the arm is swinging, Always Swing on, then off. */
+    private void airBlockHitCheck() {
+        airSwingTick++;
+        this.step--;
+        Setting always = null;
+        for (Setting s : Modules.oldAnimations.settings) {
+            if (s.id.equals("alwaysswing")) {
+                always = s;
+            }
+        }
+        int round = airSwingTick <= 60 ? 0 : 1;
+        int t = airSwingTick - round * 60;
+        if (t == 1) {
+            Modules.oldAnimations.setEnabled(true);
+            always.set(round == 0 ? 1 : 0);
+            mc.thePlayer.rotationPitch = -90;
+            net.minecraft.item.ItemStack sword = new net.minecraft.item.ItemStack(net.minecraft.init.Items.diamond_sword);
+            mc.thePlayer.inventory.setInventorySlotContents(mc.thePlayer.inventory.currentItem, sword);
+            net.minecraft.client.settings.KeyBinding.setKeyBindState(mc.gameSettings.keyBindUseItem.getKeyCode(), true);
+            net.minecraft.client.settings.KeyBinding.setKeyBindState(mc.gameSettings.keyBindAttack.getKeyCode(), true);
+            mc.thePlayer.setItemInUse(sword, 72000);
+        } else if (t > 10 && t <= 50 && mc.thePlayer.isUsingItem() && mc.thePlayer.isSwingInProgress
+                && (mc.objectMouseOver == null || mc.objectMouseOver.typeOfHit != net.minecraft.util.MovingObjectPosition.MovingObjectType.BLOCK)) {
+            airSwingTicks[round]++;
+        } else if (t == 55) {
+            net.minecraft.client.settings.KeyBinding.setKeyBindState(mc.gameSettings.keyBindAttack.getKeyCode(), false);
+            net.minecraft.client.settings.KeyBinding.setKeyBindState(mc.gameSettings.keyBindUseItem.getKeyCode(), false);
+            mc.thePlayer.stopUsingItem();
+            if (round == 1) {
+                always.set(1);
+                mc.thePlayer.rotationPitch = 0;
+                result("air-block-hit", airSwingTicks[0] >= 36 && airSwingTicks[1] == 0, "blocking with a sword at the sky, attack held, ticks"
+                        + " of 40 the arm swings: Always Swing " + airSwingTicks[0] + ", off " + airSwingTicks[1]);
+                this.step++;
+            }
+        }
+    }
+
     private void perfSteps(int step) throws Exception {
+        if (step == 1637) {
+            airBlockHitCheck();
+        }
         if (step == 1636) {
             roomSectionsCheck();
         }
