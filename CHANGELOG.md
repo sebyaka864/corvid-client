@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.183
+
+- Faster section lists: grouping each render layer's sections by region looks each section's region up once (trying the last one first) and makes no new array each frame, so less garbage while you turn.
+
 ## 0.11.182
 
 - Name tags show their names again with the custom font on: tags above players and mobs always use Minecraft's font, which servers' tags are made for. Menus, the HUD and chat keep the custom font.

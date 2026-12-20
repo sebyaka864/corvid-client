@@ -1909,7 +1909,96 @@ final class SelfTest {
         }
     }
 
+    /** The order byRegion must give: regions in order of first sight, each region's entries in their own order. */
+    private static java.util.List<Object> regionOrder(java.util.List<Object> list, int[] region) {
+        java.util.LinkedHashMap<Integer, java.util.List<Object>> groups = new java.util.LinkedHashMap<>();
+        for (int i = 0; i < list.size(); i++) {
+            groups.computeIfAbsent(region[i], k -> new java.util.ArrayList<>()).add(list.get(i));
+        }
+        java.util.List<Object> out = new java.util.ArrayList<>();
+        groups.values().forEach(out::addAll);
+        return out;
+    }
+
+    /** byRegion as it was before 0.11.183 (each entry's group searched twice, an array made each call), to time against. */
+    private static void oldByRegion(java.util.ArrayList<Object> list, int[] region) {
+        int n = list.size(), groups = 0;
+        int[] key = new int[64], start = new int[65];
+        Object[] temp = new Object[n];
+        for (int i = 0; i < n; i++) {
+            int g = 0;
+            while (g < groups && key[g] != region[i]) {
+                g++;
+            }
+            if (g == groups) {
+                if (groups == key.length) {
+                    return;
+                }
+                key[groups++] = region[i];
+            }
+            start[g + 1]++;
+        }
+        if (groups < 2) {
+            return;
+        }
+        for (int g = 1; g <= groups; g++) {
+            start[g] += start[g - 1];
+        }
+        int[] to = new int[n];
+        for (int i = 0; i < n; i++) {
+            int g = 0;
+            while (key[g] != region[i]) {
+                g++;
+            }
+            to[i] = start[g]++;
+            temp[to[i]] = list.get(i);
+        }
+        for (int i = 0; i < n; i++) {
+            list.set(i, temp[i]);
+        }
+    }
+
+    /** Self-test 1630: ChunkSearch.byRegion against the plain grouping, on runs of regions as the search makes them, and its time. */
+    private void regionCheck() {
+        java.util.Random rnd = new java.util.Random(7);
+        int bad = 0;
+        long nanos = 0, oldNanos = 0, calls = 0;
+        for (int round = 0; round < 400; round++) {
+            int n = 200 + rnd.nextInt(3000), regions = 1 + rnd.nextInt(round % 5 == 0 ? 70 : 30);
+            int[] region = new int[n];
+            java.util.ArrayList<Object> list = new java.util.ArrayList<>(), same = new java.util.ArrayList<>();
+            int r = rnd.nextInt(regions);
+            for (int i = 0; i < n; i++) {
+                if (rnd.nextInt(12) == 0) {
+                    r = rnd.nextInt(regions);
+                }
+                region[i] = r * 65537;
+                list.add("e" + i);
+                same.add(null);
+            }
+            java.util.List<Object> want = regionOrder(list, region);
+            boolean over = new java.util.HashSet<Integer>(java.util.Arrays.stream(region).boxed().collect(java.util.stream.Collectors.toList())).size() > 64;
+            java.util.List<Object> before = new java.util.ArrayList<>(list);
+            java.util.ArrayList<Object> copy = new java.util.ArrayList<>(list);
+            long o0 = System.nanoTime();
+            oldByRegion(copy, region);
+            oldNanos += System.nanoTime() - o0;
+            long t0 = System.nanoTime();
+            corvid.feature.ChunkSearch.byRegion(list, region);
+            nanos += System.nanoTime() - t0;
+            calls++;
+            if (!list.equals(over ? before : want)) {
+                bad++;
+            }
+        }
+        result("by-region", bad == 0, calls + " lists of 200-3200 sections grouped by region (some past 64 regions, left as they were): "
+                + bad + " differing from the plain grouping; " + nanos / 1000 / calls + " us a list, before " + oldNanos / 1000 / calls + " us");
+    }
+
     private void perfSteps(int step) throws Exception {
+        if (step == 1630) {
+            regionCheck();
+        }
         if (step == 1629) {
             fontTagCheck();
         }

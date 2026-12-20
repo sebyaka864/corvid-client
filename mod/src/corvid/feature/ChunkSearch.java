@@ -151,6 +151,7 @@ public final class ChunkSearch {
     private static final java.util.BitSet[] SEEN = {new java.util.BitSet(), new java.util.BitSet(), new java.util.BitSet(), new java.util.BitSet()};
     private static long seenSince;
     private static Object[] groupTemp = new Object[0];
+    private static int[] groupTo = new int[0];
     private static int[] groupKey = new int[64], groupStart = new int[65];
 
     private static Object indexedFrustum;
@@ -915,7 +916,7 @@ public final class ChunkSearch {
      * The list reordered so entries of one region are together: regions in the order they first come, entries of a
      * region in their own order. Gives up (list as it was) past 64 regions.
      */
-    static void byRegion(java.util.ArrayList<Object> list, int[] region) {
+    public static void byRegion(java.util.ArrayList<Object> list, int[] region) {
         byRegion(list, null, region);
     }
 
@@ -924,19 +925,28 @@ public final class ChunkSearch {
         int n = list.size(), groups = 0;
         if (groupTemp.length < n) {
             groupTemp = new Object[Math.max(1024, n * 2)];
+            groupTo = new int[groupTemp.length];
         }
+        int[] to = groupTo;
         java.util.Arrays.fill(groupStart, 0);
+        // Neighbouring entries are mostly of one region, so the last group is tried first.
+        int last = -1;
         for (int i = 0; i < n; i++) {
-            int g = 0;
-            while (g < groups && groupKey[g] != region[i]) {
-                g++;
-            }
-            if (g == groups) {
-                if (groups == groupKey.length) {
-                    return;
+            int r = region[i], g = last;
+            if (g < 0 || groupKey[g] != r) {
+                g = 0;
+                while (g < groups && groupKey[g] != r) {
+                    g++;
                 }
-                groupKey[groups++] = region[i];
+                if (g == groups) {
+                    if (groups == groupKey.length) {
+                        return;
+                    }
+                    groupKey[groups++] = r;
+                }
+                last = g;
             }
+            to[i] = g;
             groupStart[g + 1]++;
         }
         if (groups < 2) {
@@ -945,13 +955,8 @@ public final class ChunkSearch {
         for (int g = 1; g <= groups; g++) {
             groupStart[g] += groupStart[g - 1];
         }
-        int[] to = new int[n];
         for (int i = 0; i < n; i++) {
-            int g = 0;
-            while (groupKey[g] != region[i]) {
-                g++;
-            }
-            to[i] = groupStart[g]++;
+            to[i] = groupStart[to[i]]++;
             groupTemp[to[i]] = list.get(i);
         }
         for (int i = 0; i < n; i++) {
