@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.178
+
+- Title screen: the account box shows your own skin's face, asked for by your UUID from Mojang's session server (again each minute until it comes). It asked by name, which needs a running server, and gave up after one try: it showed the default head.
+
 ## 0.11.177
 
 - Menus: a button or slider label wider than its button is drawn smaller so it stays inside; "Corvid Client 1.8.9" on the title screen is normal-sized text.

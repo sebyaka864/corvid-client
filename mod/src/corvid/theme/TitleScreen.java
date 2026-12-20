@@ -300,6 +300,9 @@ public final class TitleScreen {
             skin = null;
         }
         if (skin == null) {
+            skin = corvid.feature.SkullProfiles.ownSkin();
+        }
+        if (skin == null) {
             skin = corvid.feature.SkullProfiles.skin(name);
         }
         GlStateManager.color(1, 1, 1, 1);

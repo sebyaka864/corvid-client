@@ -1820,7 +1820,23 @@ final class SelfTest {
         }
     }
 
+    private int ownSkinTick;
+
+    /** Self-test 1627: a skin by UUID from the session server, as the title screen's account box asks for its own. */
+    private void ownSkinCheck() {
+        ownSkinTick++;
+        this.step--;
+        net.minecraft.util.ResourceLocation skin = corvid.feature.SkullProfiles.skinById("069a79f444e94726a5befca90e38aaf5", "Notch");
+        if (skin != null || ownSkinTick == 400) {
+            result("own-skin", skin != null, "skin by UUID from the session server: " + skin + " after " + ownSkinTick + " ticks");
+            this.step++;
+        }
+    }
+
     private void perfSteps(int step) throws Exception {
+        if (step == 1627) {
+            ownSkinCheck();
+        }
         if (step == 1626) {
             videoCheck();
         }

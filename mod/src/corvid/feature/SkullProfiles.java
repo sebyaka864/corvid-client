@@ -100,6 +100,62 @@ public final class SkullProfiles {
         }
     }
 
+    private static volatile Object own;
+    private static volatile long ownAsked;
+    private static String ownFor;
+
+    /**
+     * The signed-in account's skin, by the session's UUID from Mojang's session server: a lookup by name needs a running
+     * server's profile cache, which the title screen has not. Null until it comes (and for offline names); asked again
+     * each minute while it does not.
+     */
+    public static net.minecraft.util.ResourceLocation ownSkin() {
+        net.minecraft.util.Session session = Minecraft.getMinecraft().getSession();
+        return skinById(session.getPlayerID(), session.getUsername());
+    }
+
+    /** ownSkin for any UUID without dashes (the self-test asks for a well-known player's). */
+    public static net.minecraft.util.ResourceLocation skinById(final String id, final String player) {
+        if (id == null || id.length() != 32 || !ready() || !skinsReady()) {
+            return null;
+        }
+        if (!id.equals(ownFor)) {
+            ownFor = id;
+            own = null;
+            ownAsked = 0;
+        }
+        Object profile = own;
+        if (profile == null) {
+            long now = System.currentTimeMillis();
+            if (now - ownAsked > 60_000) {
+                ownAsked = now;
+                lookups.execute(() -> {
+                    try {
+                        java.util.UUID uuid = new java.util.UUID(Long.parseUnsignedLong(id.substring(0, 16), 16), Long.parseUnsignedLong(id.substring(16), 16));
+                        Minecraft mc = Minecraft.getMinecraft();
+                        Object service = method(Minecraft.class, "func_152347_ac", "getSessionService").invoke(mc);
+                        Object asked = newProfile.invoke(uuid, player);
+                        Object filled = service.getClass().getMethod("fillProfileProperties", newProfile.type().returnType(), boolean.class)
+                                .invoke(service, asked, false);
+                        if (filled != null && textured(filled) && id.equals(ownFor)) {
+                            own = filled;
+                        }
+                    } catch (Throwable e) {
+                        System.out.println("[corvid] own skin not found: " + e);
+                    }
+                });
+            }
+            return null;
+        }
+        try {
+            Object skins = Minecraft.getMinecraft().getSkinManager();
+            Object texture = ((Map<?, ?>) fromCache.invoke(skins, profile)).get(skinType);
+            return texture == null ? null : (net.minecraft.util.ResourceLocation) loadSkin.invoke(skins, texture, skinType);
+        } catch (Throwable e) {
+            return null;
+        }
+    }
+
     private static boolean skinsReady() {
         if (!skinsReady) {
             skinsReady = true;
