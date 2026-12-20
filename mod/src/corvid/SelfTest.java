@@ -2155,7 +2155,77 @@ final class SelfTest {
         }
     }
 
+    /**
+     * Self-test 1634: chests in random rubble seen from random places; a chest counts as in sight when a ray reaches any
+     * of 150 points on its faces. Culled while in sight, with the wider box alone and with the chest's own corners too.
+     */
+    private void chestCullCheck() throws Exception {
+        java.lang.reflect.Method check = corvid.feature.Culling.class.getDeclaredMethod("check", Object.class, net.minecraft.entity.Entity.class,
+                net.minecraft.world.World.class);
+        java.lang.reflect.Method clear = corvid.feature.Culling.class.getDeclaredMethod("clear", net.minecraft.world.World.class,
+                double.class, double.class, double.class, double.class, double.class, double.class);
+        check.setAccessible(true);
+        clear.setAccessible(true);
+        java.util.Random rnd = new java.util.Random(11);
+        int ox = (int) Math.floor(mc.thePlayer.posX), oy = 120, oz = (int) Math.floor(mc.thePlayer.posZ);
+        net.minecraft.util.BlockPos chest = new net.minecraft.util.BlockPos(ox, oy, oz);
+        net.minecraft.client.entity.EntityOtherPlayerMP viewer = new net.minecraft.client.entity.EntityOtherPlayerMP(mc.theWorld,
+                new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "Viewer"));
+        int[] wrong = new int[3], hiddenRight = new int[3];
+        int[] grids = {0, 3, 4};
+        int inSight = 0, cases = 0;
+        for (int round = 0; round < 300; round++) {
+            for (int dx = -3; dx <= 3; dx++) {
+                for (int dy = -3; dy <= 3; dy++) {
+                    for (int dz = -3; dz <= 3; dz++) {
+                        boolean stone = (dx != 0 || dy != 0 || dz != 0) && rnd.nextInt(100) < 45;
+                        mc.theWorld.setBlockState(chest.add(dx, dy, dz), stone ? net.minecraft.init.Blocks.stone.getDefaultState()
+                                : net.minecraft.init.Blocks.air.getDefaultState(), 0);
+                    }
+                }
+            }
+            mc.theWorld.setBlockState(chest, net.minecraft.init.Blocks.chest.getDefaultState(), 0);
+            net.minecraft.tileentity.TileEntity tile = mc.theWorld.getTileEntity(chest);
+            for (int view = 0; view < 20; view++) {
+                double a = rnd.nextDouble() * Math.PI * 2, b = (rnd.nextDouble() - 0.5) * Math.PI * 0.8, r = 6 + rnd.nextDouble() * 4;
+                double vx = ox + 0.5 + Math.cos(a) * Math.cos(b) * r, vy = oy + 0.5 + Math.sin(b) * r, vz = oz + 0.5 + Math.sin(a) * Math.cos(b) * r;
+                viewer.setPosition(vx, vy - viewer.getEyeHeight(), vz);
+                boolean seen = false;
+                for (int face = 0; face < 6 && !seen; face++) {
+                    for (int i = 0; i < 25 && !seen; i++) {
+                        double u = 0.02 + 0.96 * (i % 5) / 4, w = 0.02 + 0.96 * (i / 5) / 4, fixed = face % 2 == 0 ? 0.02 : 0.98;
+                        double[] q = face < 2 ? new double[] {fixed, u, w} : face < 4 ? new double[] {u, fixed, w} : new double[] {u, w, fixed};
+                        seen = (boolean) clear.invoke(null, mc.theWorld, vx, vy, vz, ox + q[0], oy + q[1], oz + q[2]);
+                    }
+                }
+                cases++;
+                inSight += seen ? 1 : 0;
+                for (int mode = 0; mode < 3; mode++) {
+                    corvid.feature.Culling.faceGrid = grids[mode];
+                    boolean culled = (boolean) check.invoke(null, tile, viewer, mc.theWorld);
+                    wrong[mode] += seen && culled ? 1 : 0;
+                    hiddenRight[mode] += !seen && culled ? 1 : 0;
+                }
+            }
+        }
+        corvid.feature.Culling.faceGrid = 4;
+        for (int dx = -3; dx <= 3; dx++) {
+            for (int dy = -3; dy <= 3; dy++) {
+                for (int dz = -3; dz <= 3; dz++) {
+                    mc.theWorld.setBlockState(chest.add(dx, dy, dz), net.minecraft.init.Blocks.air.getDefaultState(), 0);
+                }
+            }
+        }
+        result("chest-culling", wrong[2] * 20 <= inSight && hiddenRight[2] > 0, String.format("%d chests in rubble seen from random"
+                + " places, %d in sight: culled while in sight %d with the wider box alone, %d with 3x3 points on the faces turned"
+                + " to the camera, %d with 4x4; culled while out of sight %d, %d and %d", cases, inSight, wrong[0], wrong[1], wrong[2],
+                hiddenRight[0], hiddenRight[1], hiddenRight[2]));
+    }
+
     private void perfSteps(int step) throws Exception {
+        if (step == 1634) {
+            chestCullCheck();
+        }
         if (step == 1633) {
             farColumnsCheck();
         }

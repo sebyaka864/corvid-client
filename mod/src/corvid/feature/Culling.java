@@ -118,6 +118,27 @@ public final class Culling {
         chunk = null;
     }
 
+    /** Points a side on each face of a tile entity's block turned to the camera; 0 only to measure the wider box alone, as before. */
+    public static int faceGrid = 4;
+
+    private static boolean faces(World world, double x, double y, double z, int bx, int by, int bz, int n) {
+        double[] at = {x - bx, y - by, z - bz};
+        for (int axis = 0; axis < 3; axis++) {
+            if (at[axis] > 0 && at[axis] < 1) {
+                continue;
+            }
+            double fixed = at[axis] <= 0 ? 0.02 : 0.98;
+            for (int i = 0; i < n * n; i++) {
+                double u = 0.02 + 0.96 * (i % n) / (n - 1), w = 0.02 + 0.96 * (i / n) / (n - 1);
+                double px = axis == 0 ? fixed : u, py = axis == 1 ? fixed : axis == 0 ? u : w, pz = axis == 2 ? fixed : w;
+                if (clear(world, x, y, z, bx + px, by + py, bz + pz)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     private static boolean check(Object o, Entity viewer, World world) {
         double x = viewer.posX, y = viewer.posY + viewer.getEyeHeight(), z = viewer.posZ;
         if (o instanceof Entity) {
@@ -129,7 +150,10 @@ public final class Culling {
         }
         if (o instanceof TileEntity && !(o instanceof TileEntityBeacon)) {
             BlockPos p = ((TileEntity) o).getPos();
-            return !visible(world, x, y, z, new AxisAlignedBB(p.getX() - 1, p.getY() - 1, p.getZ() - 1, p.getX() + 2, p.getY() + 2, p.getZ() + 2));
+            // Points on the faces turned to the camera too: the wider box's corners sit in the blocks around, so a chest
+            // seen only by an edge or through a gap had every ray stopped.
+            return !(faceGrid > 0 && faces(world, x, y, z, p.getX(), p.getY(), p.getZ(), faceGrid))
+                    && !visible(world, x, y, z, new AxisAlignedBB(p.getX() - 1, p.getY() - 1, p.getZ() - 1, p.getX() + 2, p.getY() + 2, p.getZ() + 2));
         }
         return false;
     }

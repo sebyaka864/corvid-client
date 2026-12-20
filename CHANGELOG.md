@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.186
+
+- Entity Culling no longer hides chests (and other block entities) you see from an angle, by an edge or through a gap: besides the box around the block, rays now also go to points on the faces turned to the camera. In random rubble, chests wrongly hidden went from 615 to 31 of 1093 in sight; hidden ones stay hidden.
+
 ## 0.11.185
 
 - Bed Wars and other servers that send fewer chunks than your render distance: the section search skips whole columns whose chunk the server has not sent (nothing is in them), instead of testing every section of all of them each frame; the entity section list looks such a column up once, not once per section.
