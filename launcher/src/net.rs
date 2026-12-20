@@ -228,3 +228,25 @@ mod tests {
         assert_eq!(remaining(&agent), before);
     }
 }
+
+/// Corvid games open now: the different ids they posted to ntfy.sh in the last six minutes (each posts every five).
+pub fn online_players(agent: &ureq::Agent) -> anyhow::Result<usize> {
+    let mut response = agent.get("https://ntfy.sh/corvid-client-online-v1/json?poll=1&since=6m").call()?;
+    Ok(count_online(&response.body_mut().read_to_string()?))
+}
+
+fn count_online(lines: &str) -> usize {
+    lines.lines().filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
+        .filter(|e| e["event"] == "message")
+        .filter_map(|e| e["message"].as_str().map(str::to_owned))
+        .collect::<std::collections::HashSet<_>>().len()
+}
+
+#[cfg(test)]
+mod online_tests {
+    #[test]
+    fn counts_each_game_once() {
+        let lines = "{\"event\":\"open\"}\n{\"event\":\"message\",\"message\":\"a\"}\n{\"event\":\"message\",\"message\":\"b\"}\n{\"event\":\"message\",\"message\":\"a\"}\nnot json";
+        assert_eq!(super::count_online(lines), 2);
+    }
+}

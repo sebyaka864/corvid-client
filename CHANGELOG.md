@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.174
+
+- Corvid Users: while "Show others you use Corvid" is on, the game posts a random id made for this session (no account) to ntfy.sh every five minutes, so the launcher can show how many players are online.
+
 ## 0.11.173
 
 - The vanilla crosshair shows again with GUI Pre Render on: the cached HUD picture wrote depth over the whole screen and the crosshair, drawn after it further back, was hidden behind it.

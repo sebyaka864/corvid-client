@@ -176,6 +176,8 @@ struct Status {
     /// The installer's download finished.
     setup_finished: bool,
     pings: HashMap<String, Result<servers::Status, String>>,
+    /// Corvid games open now, as they tell ntfy.sh every five minutes.
+    online: Option<usize>,
     /// Seconds played in all.
     played: u64,
     /// The account's capes and skin, once loaded, and whose (UUID).
@@ -705,6 +707,14 @@ impl App {
             news.lock().unwrap().news = Some(result);
             repaint.request_repaint();
         });
+        let (online, repaint) = (status.clone(), ctx.clone());
+        std::thread::spawn(move || loop {
+            if let Ok(count) = net::online_players(&net::agent()) {
+                online.lock().unwrap().online = Some(count);
+                repaint.request_repaint();
+            }
+            std::thread::sleep(Duration::from_secs(60));
+        });
         let (updates, repaint) = (status.clone(), ctx.clone());
         let auto_update = settings.auto_update_launcher;
         let setup = cfg!(windows) && installer::dir_of(&settings.install_dir).is_some_and(|d| !installer::running_from(&d));
@@ -1204,6 +1214,15 @@ impl App {
                         // The picture behind is dark in both modes: the text on it stays light.
                         ui.style_mut().visuals = egui::Visuals { selection: ui.visuals().selection, ..egui::Visuals::dark() };
                         ui.set_width(ui.available_width());
+                        if let Some(count) = self.status.lock().unwrap().online {
+                            let corner = ui.max_rect().right_top();
+                            let text = ui.painter().layout_no_wrap(trf("{0} online", &[&thousands(count as i64)]),
+                                egui::FontId::proportional(13.0), egui::Color32::from_white_alpha(220));
+                            let left = corner.x - text.size().x;
+                            ui.painter().circle_filled(egui::pos2(left - 9.0, corner.y + text.size().y / 2.0), 4.0,
+                                egui::Color32::from_rgb(80, 200, 120));
+                            ui.painter().galley(egui::pos2(left, corner.y), text, egui::Color32::WHITE);
+                        }
                         ui.add_space(26.0);
                         ui.add(egui::Image::new(&self.wordmark).fit_to_exact_size(egui::vec2(300.0, 300.0 * 176.0 / 1240.0)));
                         ui.add_space(16.0);

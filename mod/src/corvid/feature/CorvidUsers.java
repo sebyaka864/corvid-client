@@ -33,6 +33,10 @@ import net.minecraft.util.ResourceLocation;
 public final class CorvidUsers extends Module {
     static final String TOPIC_NAME = "corvid-client-users-v1";
     private static final String TOPIC = "https://ntfy.sh/" + TOPIC_NAME;
+    /** The launcher counts the ids posted here in the last minutes as players online; an id is this game's own, random. */
+    private static final String ONLINE = "https://ntfy.sh/corvid-client-online-v1";
+    private static final String SESSION = UUID.randomUUID().toString();
+    private static final long BEAT_MS = 5 * 60_000L;
     private static final ResourceLocation USER = new ResourceLocation("corvid", "textures/gui/badge_user.png");
     private static final ResourceLocation DEV = new ResourceLocation("corvid", "textures/gui/badge_dev.png");
     /** alonee: Mojang's UUID and the offline one (offline servers give the name's, which anyone named so gets). */
@@ -78,7 +82,7 @@ public final class CorvidUsers extends Module {
     }
 
     private static void run() {
-        long announced = 0, fullRead = 0, quickRead = 0, changedAt = 0;
+        long announced = 0, fullRead = 0, quickRead = 0, changedAt = 0, beat = 0;
         int announcedColor = -1, lastColor = -1;
         boolean logged = false;
         while (true) {
@@ -96,6 +100,10 @@ public final class CorvidUsers extends Module {
                         post(TOPIC, own() + String.format(" #%06x", color));
                         announced = now;
                         announcedColor = color;
+                    }
+                    if (m().announce.on() && now - beat > BEAT_MS) {
+                        beat = now;
+                        post(ONLINE, SESSION);
                     }
                     if (lastId == null || now - fullRead > POLL_MS) {
                         users = read(TOPIC, "12h");
