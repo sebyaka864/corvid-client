@@ -5614,11 +5614,12 @@ final class SelfTest {
                 net.minecraft.client.model.ModelBase model = ((net.minecraft.client.renderer.entity.RenderPlayer) (Object) mc.getRenderManager()
                         .getEntityRenderObject(mc.thePlayer)).getMainModel();
                 net.minecraft.client.model.ModelBiped armor = new net.minecraft.client.model.ModelBiped(1.0F);
-                long[] modelTook = new long[2];
-                float[][] made = new float[2][];
+                long[] modelTook = new long[3];
+                float[][] made = new float[3][];
                 corvid.feature.ModelBatch.enter();
-                for (int pass = 0; pass < 2; pass++) {
-                    corvid.feature.ModelBatch.fast = pass == 1;
+                for (int pass = 0; pass < 3; pass++) {
+                    corvid.feature.ModelBatch.fast = pass > 0;
+                    corvid.feature.ModelBatch.shared = pass == 2;
                     for (int r = 0; r < 5200; r++) {
                         if (r == 200) {
                             org.lwjgl.opengl.GL11.glFinish();
@@ -5648,11 +5649,12 @@ final class SelfTest {
                 }
                 corvid.feature.ModelBatch.exit();
                 corvid.feature.ModelBatch.fast = true;
-                boolean same = made[0].length > 0 && java.util.Arrays.equals(made[0], made[1]);
-                result("model-batch-speed", same && modelTook[1] < modelTook[0], String.format("the player's model and an armour model"
-                        + " 5000 times: as before %.1f us each, mesh by identity and one normal per quad %.1f us (%.2fx); %d vertices, the same: %s",
-                        modelTook[0] / 1e3 / 5000, modelTook[1] / 1e3 / 5000, modelTook[0] / (double) Math.max(1, modelTook[1]),
-                        made[1].length / 8, same));
+                corvid.feature.ModelBatch.shared = true;
+                boolean same = made[0].length > 0 && java.util.Arrays.equals(made[0], made[1]) && java.util.Arrays.equals(made[0], made[2]);
+                result("model-batch-speed", same && modelTook[2] < modelTook[0] && modelTook[2] < modelTook[1], String.format("the player's"
+                        + " model and an armour model 5000 times: as before %.1f us each, mesh by identity and one normal per quad %.1f us,"
+                        + " each box's corners turned once %.1f us (%.2fx the first); %d vertices, the same: %s", modelTook[0] / 1e3 / 5000,
+                        modelTook[1] / 1e3 / 5000, modelTook[2] / 1e3 / 5000, modelTook[0] / (double) Math.max(1, modelTook[2]), made[2].length / 8, same));
                 break;
             }
             case 3298: {

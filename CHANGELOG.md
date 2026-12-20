@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.200
+
+- Entity models: each box's 8 corners are moved and turned once instead of its 24 vertices one by one (each corner is shared by three faces). The player's and an armour model: 7.1 to 5.6 us, the same vertices to the last bit. Model drawing was the largest part of a frame with 40 armoured players around.
+
 ## 0.11.199
 
 - The section search reads whether each column's chunk is loaded once a game tick instead of on every frame (chunks only load and unload in the tick): a fill went from 26.4 to 23.1 us with the camera turning, and drew no fewer sections than OptiFine's own search would.

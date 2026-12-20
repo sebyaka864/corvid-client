@@ -139,8 +139,36 @@ public final class ModelBatch {
         if (n > 0) {
             reserve(n);
             float[] out = scratch(v.length);
+            boolean once = quick && shared;
+            if (once) {
+                float[] c = mesh.corners;
+                float[] turned = cornerScratch(c.length);
+                for (int i = 0; i < c.length; i += 3) {
+                    double x = c[i], y = c[i + 1], z = c[i + 2];
+                    turned[i] = (float) (m[0] * x + m[1] * y + m[2] * z + m[3]);
+                    turned[i + 1] = (float) (m[4] * x + m[5] * y + m[6] * z + m[7]);
+                    turned[i + 2] = (float) (m[8] * x + m[9] * y + m[10] * z + m[11]);
+                }
+                int[] of = mesh.cornerOf;
+                for (int q = 0, vtx = 0; q < v.length; q += FLOATS * 4) {
+                    double nx = v[q + 5], ny = v[q + 6], nz = v[q + 7];
+                    float tx = (float) (m[0] * nx + m[1] * ny + m[2] * nz), ty = (float) (m[4] * nx + m[5] * ny + m[6] * nz),
+                            tz = (float) (m[8] * nx + m[9] * ny + m[10] * nz);
+                    for (int i = q, end = q + FLOATS * 4; i < end; i += FLOATS, vtx++) {
+                        int k = of[vtx] * 3;
+                        out[i] = turned[k];
+                        out[i + 1] = turned[k + 1];
+                        out[i + 2] = turned[k + 2];
+                        out[i + 3] = v[i + 3];
+                        out[i + 4] = v[i + 4];
+                        out[i + 5] = tx;
+                        out[i + 6] = ty;
+                        out[i + 7] = tz;
+                    }
+                }
+            }
             // A quad's four corners share one normal (TexturedQuad's): it is turned once per quad.
-            for (int q = 0; quick && q < v.length; q += FLOATS * 4) {
+            for (int q = 0; quick && !once && q < v.length; q += FLOATS * 4) {
                 double nx = v[q + 5], ny = v[q + 6], nz = v[q + 7];
                 float tx = (float) (m[0] * nx + m[1] * ny + m[2] * nz), ty = (float) (m[4] * nx + m[5] * ny + m[6] * nz),
                         tz = (float) (m[8] * nx + m[9] * ny + m[10] * nz);
@@ -228,7 +256,16 @@ public final class ModelBatch {
         return m;
     }
 
-    private static float[] scratch = new float[1024];
+    private static float[] scratch = new float[1024], cornerScratch = new float[256];
+    /** Self-test: false turns every vertex, as before (each box's corners 3 times). */
+    public static volatile boolean shared = true;
+
+    private static float[] cornerScratch(int n) {
+        if (cornerScratch.length < n) {
+            cornerScratch = new float[n * 2];
+        }
+        return cornerScratch;
+    }
 
     private static float[] scratch(int n) {
         if (scratch.length < n) {
@@ -345,7 +382,29 @@ public final class ModelBatch {
             for (int i = 0; i < data.length; i++) {
                 data[i] = out.get(i);
             }
+            java.util.HashMap<java.util.List<Integer>, Integer> seen = new java.util.HashMap<java.util.List<Integer>, Integer>();
+            cornerOf = new int[data.length / FLOATS];
+            float[] at = new float[data.length / FLOATS * 3];
+            for (int i = 0; i < cornerOf.length; i++) {
+                int o = i * FLOATS;
+                java.util.List<Integer> key = java.util.Arrays.asList(Float.floatToRawIntBits(data[o]), Float.floatToRawIntBits(data[o + 1]),
+                        Float.floatToRawIntBits(data[o + 2]));
+                Integer c = seen.get(key);
+                if (c == null) {
+                    c = seen.size();
+                    seen.put(key, c);
+                    at[c * 3] = data[o];
+                    at[c * 3 + 1] = data[o + 1];
+                    at[c * 3 + 2] = data[o + 2];
+                }
+                cornerOf[i] = c;
+            }
+            corners = java.util.Arrays.copyOf(at, seen.size() * 3);
         }
+
+        /** A box's 24 vertices are its 8 corners: each corner turned once (corners), and the corner of each vertex. */
+        float[] corners = new float[0];
+        int[] cornerOf = new int[0];
     }
 
     /** ModelBox's quads, TexturedQuad's flip and OptiFine's extra part fields. */
