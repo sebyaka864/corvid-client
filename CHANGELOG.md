@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.195
+
+- The boss bar's name (Bed Wars servers show their bar with a wither) is built once a game tick instead of on every frame; Minecraft wrote the whole entity out as text each time. In a test, 44 builds over 4930 frames instead of 4930, and a renamed boss shows at once.
+
 ## 0.11.194
 
 - Entity Culling checks players and named entities once a game tick instead of every frame: the check only reads positions and blocks, which change at ticks. Sooner when you or they are moved between ticks. In a test with 40 named entities behind a wall, rays a frame went from 367 to 4; in a Bed Wars profile these checks took about 7% of each frame.

@@ -95,6 +95,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (transformedName.equals("net.minecraft.client.renderer.chunk.ChunkRenderDispatcher")) {
             bytes = lazyUploads(bytes);
         }
+        if (transformedName.equals("net.minecraft.entity.boss.BossStatus")) {
+            bytes = bossName(bytes);
+        }
         if (transformedName.equals("net.minecraft.network.play.server.S0CPacketSpawnPlayer")) {
             bytes = spawnWithoutMetadata(bytes);
         }
@@ -1059,6 +1062,43 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
     }
 
     /** The method's World.getCombinedLight call goes through corvid.feature.LightCache. */
+    /** BossStatus.setBossStatus: {@code displayData.getDisplayName().getFormattedText()} becomes BossName.text(displayData). */
+    private static byte[] bossName(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, 0);
+            int changed = 0;
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (!m.desc.equals("(Lnet/minecraft/entity/boss/IBossDisplayData;Z)V")) {
+                    continue;
+                }
+                for (AbstractInsnNode insn : m.instructions.toArray()) {
+                    AbstractInsnNode next = real(insn, false);
+                    if (insn.getOpcode() == INVOKEINTERFACE && ((MethodInsnNode) insn).owner.equals("net/minecraft/entity/boss/IBossDisplayData")
+                            && ((MethodInsnNode) insn).desc.equals("()Lnet/minecraft/util/IChatComponent;") && next != null
+                            && next.getOpcode() == INVOKEINTERFACE && ((MethodInsnNode) next).desc.equals("()Ljava/lang/String;")) {
+                        m.instructions.remove(next);
+                        m.instructions.set(insn, new MethodInsnNode(INVOKESTATIC, "corvid/feature/BossName", "text",
+                                "(Lnet/minecraft/entity/boss/IBossDisplayData;)Ljava/lang/String;", false));
+                        changed++;
+                    }
+                }
+            }
+            if (changed != 1) {
+                System.out.println("[corvid] BossStatus.setBossStatus not as expected (" + changed + "); left as it is");
+                return bytes;
+            }
+            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            node.accept(writer);
+            System.out.println("[corvid] boss names built once a tick");
+            return writer.toByteArray();
+        } catch (Throwable t) {
+            System.out.println("[corvid] BossStatus left as it was: " + t);
+            return bytes;
+        }
+    }
+
     /** S0CPacketSpawnPlayer.func_148944_c: its watcher.getAllWatched() becomes Watchers.allWatched(watcher). */
     private static byte[] spawnWithoutMetadata(byte[] bytes) {
         try {

@@ -2486,7 +2486,50 @@ final class SelfTest {
                 + " otherwise than indexOf: %d of 65536 (%d)", wrong, nanos[0] / 120000.0, nanos[1] / 120000.0, fontWrong, sink & 1));
     }
 
+    private int bossTick, bossBuiltBefore;
+    private long bossFramesBefore;
+    private net.minecraft.entity.boss.EntityWither bossServer;
+    private boolean bossFirstRight;
+
+    /** Self-test 1640: a named wither in view: the boss bar's name, how often it is built, and a renamed boss shown within a tick or two. */
+    private void bossNameCheck() {
+        bossTick++;
+        this.step--;
+        if (bossTick == 1) {
+            net.minecraft.world.WorldServer ws = mc.getIntegratedServer().worldServerForDimension(mc.thePlayer.dimension);
+            bossServer = new net.minecraft.entity.boss.EntityWither(ws);
+            bossServer.setLocationAndAngles(mc.thePlayer.posX, mc.thePlayer.posY + 1, mc.thePlayer.posZ + 8, 180, 0);
+            bossServer.setNoAI(true);
+            bossServer.setCustomNameTag("\u00a7aBed Wars \u00a7f05:42");
+            ws.spawnEntityInWorld(bossServer);
+            mc.thePlayer.rotationYaw = 0;
+            mc.thePlayer.rotationPitch = 0;
+            mc.gameSettings.thirdPersonView = 0;
+        } else if (bossTick == 40) {
+            net.minecraft.entity.Entity seen = mc.theWorld.getEntityByID(bossServer.getEntityId());
+            bossFirstRight = seen != null && seen.getDisplayName().getFormattedText().equals(net.minecraft.entity.boss.BossStatus.bossName);
+            bossBuiltBefore = corvid.feature.BossName.built;
+            bossFramesBefore = corvid.Events.renderFrames;
+        } else if (bossTick == 80) {
+            final net.minecraft.entity.boss.EntityWither w = bossServer;
+            mc.getIntegratedServer().addScheduledTask(() -> w.setCustomNameTag("\u00a7cBed Wars \u00a7f05:41"));
+        } else if (bossTick == 84) {
+            int built = corvid.feature.BossName.built - bossBuiltBefore;
+            long frames = corvid.Events.renderFrames - bossFramesBefore;
+            String shown = String.valueOf(net.minecraft.entity.boss.BossStatus.bossName);
+            final net.minecraft.entity.boss.EntityWither w = bossServer;
+            mc.getIntegratedServer().addScheduledTask(w::setDead);
+            boolean renamed = shown.contains("\u00a7c") && shown.contains("05:41");
+            result("boss-name", bossFirstRight && renamed && built > 0 && built <= 50 && frames > built * 5, String.format("named wither in view:"
+                    + " bar name right %b, renamed shown %b (\"%s\"); names built %d over %d frames", bossFirstRight, renamed, shown, built, frames));
+            this.step++;
+        }
+    }
+
     private void perfSteps(int step) throws Exception {
+        if (step == 1640) {
+            bossNameCheck();
+        }
         if (step == 1639) {
             sidebarTextCheck();
         }
