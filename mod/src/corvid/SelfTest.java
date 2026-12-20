@@ -1799,7 +1799,31 @@ final class SelfTest {
         }
     }
 
+    private int videoTick;
+
+    /** Self-test 1626: Video Settings and the title screen, pictures taken; the lines Video Settings left out. */
+    private void videoCheck() {
+        videoTick++;
+        this.step--;
+        if (videoTick == 1) {
+            mc.displayGuiScreen(new net.minecraft.client.gui.GuiVideoSettings(null, mc.gameSettings));
+        }
+        if (videoTick == 40) {
+            screenshot("corvid-video-settings.png");
+            mc.displayGuiScreen(new net.minecraft.client.gui.GuiMainMenu());
+        }
+        if (videoTick == 100) {
+            screenshot("corvid-title-buttons.png");
+            mc.displayGuiScreen(null);
+            result("video-version", corvid.theme.Menus.versionLines.size() == 2, "lines left out of Video Settings: " + corvid.theme.Menus.versionLines);
+            this.step++;
+        }
+    }
+
     private void perfSteps(int step) throws Exception {
+        if (step == 1626) {
+            videoCheck();
+        }
         if (step == 1625) {
             hookCheck();
         }

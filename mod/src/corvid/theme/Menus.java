@@ -292,4 +292,13 @@ public final class Menus {
         tessellator.draw();
         Render.gradient(0, 0, width, height, 0x30000000, 0xA0000000);
     }
+    /** Self-test: the lines Video Settings no longer draws. */
+    public static final java.util.Set<String> versionLines = new java.util.LinkedHashSet<String>();
+
+    /** GuiVideoSettings.drawScreen's drawString: not drawn. */
+    public static void versionLine(net.minecraft.client.gui.Gui gui, net.minecraft.client.gui.FontRenderer font, String text, int x, int y, int color) {
+        if (versionLines.size() < 8) {
+            versionLines.add(text);
+        }
+    }
 }

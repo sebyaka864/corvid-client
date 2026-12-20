@@ -185,6 +185,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (transformedName.equals("net.minecraft.client.gui.GuiScreenResourcePacks")) {
             bytes = noFolderInfo(bytes);
         }
+        if (transformedName.equals("net.minecraft.client.gui.GuiVideoSettings")) {
+            bytes = noVersionLines(bytes);
+        }
         if (transformedName.equals("net.minecraft.client.resources.ResourcePackListEntry")) {
             bytes = packArrows(bytes);
         }
@@ -3378,6 +3381,34 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             return writer.toByteArray();
         } catch (Throwable t) {
             System.out.println("[corvid] ResourcePackListEntry left as it was: " + t);
+            return bytes;
+        }
+    }
+
+    /** GuiVideoSettings.drawScreen: OptiFine's version and "Minecraft 1.8.9" in the bottom corners are left out. */
+    private static byte[] noVersionLines(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, 0);
+            int changes = 0;
+            String desc = "(Lnet/minecraft/client/gui/Gui;Lnet/minecraft/client/gui/FontRenderer;Ljava/lang/String;III)V";
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (is(m, "func_73863_a", "drawScreen", "(IIF)V")) {
+                    for (String owner : new String[] {node.name, "net/minecraft/client/gui/Gui", "net/minecraft/client/gui/GuiScreen"}) {
+                        changes += redirect(m, INVOKEVIRTUAL, owner, "func_73731_b", "drawString", "corvid/theme/Menus", "versionLine", desc);
+                    }
+                }
+            }
+            if (changes == 0) {
+                return bytes;
+            }
+            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            node.accept(writer);
+            System.out.println("[corvid] version lines left out of Video Settings (" + changes + ")");
+            return writer.toByteArray();
+        } catch (Throwable t) {
+            System.out.println("[corvid] GuiVideoSettings left as it was: " + t);
             return bytes;
         }
     }

@@ -290,7 +290,7 @@ public final class Theme extends Module {
             float kw = 2 + 3 * lens, kh = (h - 4) / 2f + 2 * lens, ky = y + h / 2f;
             Render.roundRect(kx - kw, ky - kh, kx + kw, ky + kh, Math.min(kw, kh), Render.mix(0xF0FFFFFF, 0x50FFFFFF, lens));
             Render.roundRect(kx - kw + 1, ky - kh + 0.5f, kx + kw - 1, ky - kh + 2.5f, 1, Render.withAlpha(0xFFFFFF, Math.round(0x50 + 0x90 * lens)));
-            font.drawStringWithShadow(text, x + (w - font.getStringWidth(text)) / 2f, y + (h - 8) / 2f, textFade(!active ? 0xFF8A8A92 : 0xFFFFFFFF));
+            label(font, text, x, y, w, h, textFade(!active ? 0xFF8A8A92 : 0xFFFFFFFF));
             return;
         }
         if (enabled() && glow.on() && active && hover) {
@@ -303,7 +303,7 @@ public final class Theme extends Module {
         int knob = Math.max(x + 1, Math.min(x + w - 3, fill - 1));
         Render.box(knob, y + 1, knob + 2, y + h - 1, Render.mix(0xFFFFFFFF, accent, 0.35f), Render.mix(0xFFFFFFFF, accent, 0.35f), false);
         int color = !active ? 0xFF8A8A92 : 0xFFF2F2F2;
-        font.drawStringWithShadow(text, x + (w - font.getStringWidth(text)) / 2f, y + (h - 8) / 2f, textFade(color));
+        label(font, text, x, y, w, h, textFade(color));
     }
 
     /** The language button: a themed button with a drawn globe. */
@@ -350,7 +350,7 @@ public final class Theme extends Module {
         int accent = active ? accent() : 0xFF5A5A62;
         if (glass()) {
             glass(x, y, x + w, y + h, active ? hover : 0);
-            font.drawStringWithShadow(text, x + (w - font.getStringWidth(text)) / 2f, y + (h - 8) / 2f, textFade(!active ? 0xFF8A8A92 : 0xFFFFFFFF));
+            label(font, text, x, y, w, h, textFade(!active ? 0xFF8A8A92 : 0xFFFFFFFF));
             return;
         }
         int top = backgroundTop(), bottom = backgroundBottom();
@@ -364,7 +364,22 @@ public final class Theme extends Module {
         float edge = (float) (enabled() ? outline.get() / 100 : 0.85);
         Render.outline(x, y, x + w, y + h, Render.alpha(accent, edge + (1 - edge) * hover), round());
         int color = !active ? 0xFF8A8A92 : Render.mix(0xFFF2F2F2, Render.mix(0xFFFFFFFF, accent, 0.25f), lit);
-        font.drawStringWithShadow(text, x + (w - font.getStringWidth(text)) / 2f, y + (h - 8) / 2f, textFade(color));
+        label(font, text, x, y, w, h, textFade(color));
+    }
+
+    /** A label wider than its button (a bigger font, a longer translation) is drawn smaller so it stays inside. */
+    private static void label(FontRenderer font, String text, int x, int y, int w, int h, int color) {
+        int width = font.getStringWidth(text);
+        if (width <= w - 6) {
+            font.drawStringWithShadow(text, x + (w - width) / 2f, y + (h - 8) / 2f, color);
+            return;
+        }
+        float fit = (w - 6f) / width;
+        net.minecraft.client.renderer.GlStateManager.pushMatrix();
+        net.minecraft.client.renderer.GlStateManager.translate(x + w / 2f, y + h / 2f, 0);
+        net.minecraft.client.renderer.GlStateManager.scale(fit, fit, 1);
+        font.drawStringWithShadow(text, -width / 2f, -4, color);
+        net.minecraft.client.renderer.GlStateManager.popMatrix();
     }
 
     /**

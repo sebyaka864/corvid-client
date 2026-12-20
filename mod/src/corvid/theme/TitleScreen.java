@@ -265,12 +265,7 @@ public final class TitleScreen {
         GlStateManager.scale(scale, scale, 1);
         mc.fontRendererObj.drawString(line, -mc.fontRendererObj.getStringWidth(line) / 2, 0, alpha << 24 | 0x9A9AA4);
         GlStateManager.popMatrix();
-        float corner = scale * 1.2f;
-        GlStateManager.pushMatrix();
-        GlStateManager.translate(3, menu.height - 3 - 8 * corner, 0);
-        GlStateManager.scale(corner, corner, 1);
-        mc.fontRendererObj.drawStringWithShadow("Corvid Client 1.8.9", 0, 0, 0xFFFFFFFF);
-        GlStateManager.popMatrix();
+        mc.fontRendererObj.drawStringWithShadow("Corvid Client 1.8.9", 2, menu.height - 10, 0xFFFFFFFF);
         GlStateManager.pushMatrix();
         GlStateManager.translate(menu.width - 6, 6, 0);
         GlStateManager.scale(scale, scale, 1);

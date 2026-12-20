@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.177
+
+- Menus: a button or slider label wider than its button is drawn smaller so it stays inside; "Corvid Client 1.8.9" on the title screen is normal-sized text.
+- Video Settings: OptiFine's version and "Minecraft 1.8.9" in the bottom corners are gone.
+- Players online: the id the game posts is kept in the game folder, so a game started again counts once; self-tests post none.
+
 ## 0.11.176
 
 - Menus: the title screen and the server list no longer make their buttons bigger on big windows; every menu's buttons have the size of the pause menu's and the options'. The title still grows with the window.

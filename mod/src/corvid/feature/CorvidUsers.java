@@ -33,9 +33,11 @@ import net.minecraft.util.ResourceLocation;
 public final class CorvidUsers extends Module {
     static final String TOPIC_NAME = "corvid-client-users-v1";
     private static final String TOPIC = "https://ntfy.sh/" + TOPIC_NAME;
-    /** The launcher counts the ids posted here in the last minutes as players online; an id is this game's own, random. */
+    /**
+     * The launcher counts the ids posted here in the last minutes as players online. An id is random, kept in the game
+     * folder: a game started again in those minutes is still counted once.
+     */
     private static final String ONLINE = "https://ntfy.sh/corvid-client-online-v1";
-    private static final String SESSION = UUID.randomUUID().toString();
     private static final long BEAT_MS = 5 * 60_000L;
     private static final ResourceLocation USER = new ResourceLocation("corvid", "textures/gui/badge_user.png");
     private static final ResourceLocation DEV = new ResourceLocation("corvid", "textures/gui/badge_dev.png");
@@ -101,9 +103,9 @@ public final class CorvidUsers extends Module {
                         announced = now;
                         announcedColor = color;
                     }
-                    if (m().announce.on() && now - beat > BEAT_MS) {
+                    if (m().announce.on() && now - beat > BEAT_MS && !Boolean.getBoolean("corvid.selftest")) {
                         beat = now;
-                        post(ONLINE, SESSION);
+                        post(ONLINE, onlineId());
                     }
                     if (lastId == null || now - fullRead > POLL_MS) {
                         users = read(TOPIC, "12h");
@@ -130,6 +132,19 @@ public final class CorvidUsers extends Module {
                 return;
             }
         }
+    }
+
+    private static String onlineId() throws java.io.IOException {
+        java.nio.file.Path file = new java.io.File(mc.mcDataDir, "config/corvid-online-id").toPath();
+        if (java.nio.file.Files.isRegularFile(file)) {
+            String id = new String(java.nio.file.Files.readAllBytes(file), StandardCharsets.UTF_8).trim();
+            if (!id.isEmpty()) {
+                return id;
+            }
+        }
+        String id = UUID.randomUUID().toString();
+        java.nio.file.Files.write(file, id.getBytes(StandardCharsets.UTF_8));
+        return id;
     }
 
     private static String own() {
