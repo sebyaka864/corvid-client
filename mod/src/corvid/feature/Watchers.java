@@ -14,6 +14,14 @@ public final class Watchers {
                 && Minecraft.getMinecraft().isCallingFromMinecraftThread();
     }
 
+    /**
+     * S0CPacketSpawnPlayer's metadata getter: a packet read from the network with no metadata has neither list nor
+     * watcher, and vanilla's NullPointerException there left the player unspawned. Null is what the spawn handler skips.
+     */
+    public static java.util.List<net.minecraft.entity.DataWatcher.WatchableObject> allWatched(net.minecraft.entity.DataWatcher watcher) {
+        return watcher == null ? null : watcher.getAllWatched();
+    }
+
     /** Self-test: false reads every entry from the map, as before. */
     public static boolean arrays = true;
 

@@ -2393,42 +2393,60 @@ final class SelfTest {
         }
     }
 
-    /** Self-test 1638: every watched object of the player found by id as the original lookup finds it, and the time of 5 million reads each way. */
-    private void watcherIdsCheck() throws Throwable {
-        net.minecraft.entity.DataWatcher w = mc.thePlayer.getDataWatcher();
-        int same = 0, all = 0;
-        for (Object o : w.getAllWatched()) {
-            net.minecraft.entity.DataWatcher.WatchableObject wo = (net.minecraft.entity.DataWatcher.WatchableObject) o;
-            all++;
-            if (corvid.feature.WatcherIds.get(w, wo.getDataValueId()) == wo) {
-                same++;
+    private int posTick, posCountBefore;
+
+    /**
+     * Self-test 1638: a player spawn packet with no metadata, read from bytes as from a server, spawns the player without an error; then
+     * the server moves the player 3 blocks up and the position set is logged.
+     */
+    private void spawnAndLagbackCheck() throws Exception {
+        posTick++;
+        this.step--;
+        if (posTick == 1) {
+            io.netty.buffer.ByteBuf raw = io.netty.buffer.Unpooled.buffer();
+            net.minecraft.network.PacketBuffer buf = new net.minecraft.network.PacketBuffer(raw);
+            java.util.UUID id = mc.thePlayer.getUniqueID();
+            buf.writeVarIntToBuffer(-9100);
+            buf.writeLong(id.getMostSignificantBits());
+            buf.writeLong(id.getLeastSignificantBits());
+            buf.writeInt((int) (mc.thePlayer.posX * 32) + 64);
+            buf.writeInt((int) (mc.thePlayer.posY * 32));
+            buf.writeInt((int) (mc.thePlayer.posZ * 32));
+            buf.writeByte(0);
+            buf.writeByte(0);
+            buf.writeShort(0);
+            buf.writeByte(127);
+            net.minecraft.network.play.server.S0CPacketSpawnPlayer packet = new net.minecraft.network.play.server.S0CPacketSpawnPlayer();
+            packet.readPacketData(buf);
+            String error = "none";
+            try {
+                packet.processPacket(mc.getNetHandler());
+            } catch (RuntimeException e) {
+                error = e.toString();
             }
-        }
-        long[] nanos = new long[2];
-        int sink = 0;
-        for (int round = 0; round < 10; round++) {
-            for (int way = 0; way < 2; way++) {
-                corvid.feature.WatcherIds.on = way == 1;
-                long start = System.nanoTime();
-                for (int i = 0; i < 500000; i++) {
-                    sink += w.getWatchableObjectByte(0) + (int) w.getWatchableObjectFloat(6) + (mc.thePlayer.hasCustomName() ? 1 : 0);
-                }
-                nanos[way] += System.nanoTime() - start;
+            net.minecraft.entity.Entity spawned = mc.theWorld.getEntityByID(-9100);
+            if (spawned != null) {
+                mc.theWorld.removeEntityFromWorld(-9100);
             }
+            result("spawn-no-metadata", spawned != null && "none".equals(error), "player spawn packet with no metadata: spawned "
+                    + (spawned != null) + ", error " + error);
+            posCountBefore = corvid.feature.Lagback.count;
+            final java.util.UUID own = id;
+            mc.getIntegratedServer().addScheduledTask(() -> {
+                net.minecraft.entity.player.EntityPlayerMP p = mc.getIntegratedServer().getConfigurationManager().getPlayerByUUID(own);
+                p.playerNetServerHandler.setPlayerLocation(p.posX, p.posY + 3, p.posZ, p.rotationYaw, p.rotationPitch);
+            });
+        } else if (posTick == 40) {
+            String last = String.valueOf(corvid.feature.Lagback.last);
+            result("lagback-log", corvid.feature.Lagback.count == posCountBefore + 1 && last.startsWith("moved 3.00 blocks"),
+                    "server moved the player 3 blocks up: position sets logged " + (corvid.feature.Lagback.count - posCountBefore) + ", \"" + last + "\"");
+            this.step++;
         }
-        corvid.feature.WatcherIds.on = true;
-        result("watcher-ids", all > 5 && same == all && nanos[1] < nanos[0], String.format("player's %d watched objects, %d found by id as"
-                + " the locked lookup finds them; 5000000 reads of flags, health and custom name: locked map %.1f ns a read, by id %.1f ns (%d)",
-                all, same, nanos[0] / 15e6, nanos[1] / 15e6, sink & 1));
     }
 
     private void perfSteps(int step) throws Exception {
         if (step == 1638) {
-            try {
-                watcherIdsCheck();
-            } catch (Throwable t) {
-                result("watcher-ids", false, t.toString());
-            }
+            spawnAndLagbackCheck();
         }
         if (step == 1637) {
             airBlockHitCheck();

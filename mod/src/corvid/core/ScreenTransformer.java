@@ -95,8 +95,11 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (transformedName.equals("net.minecraft.client.renderer.chunk.ChunkRenderDispatcher")) {
             bytes = lazyUploads(bytes);
         }
-        if (transformedName.equals("net.minecraft.entity.DataWatcher")) {
-            bytes = watcherIds(bytes);
+        if (transformedName.equals("net.minecraft.network.play.server.S0CPacketSpawnPlayer")) {
+            bytes = spawnWithoutMetadata(bytes);
+        }
+        if (transformedName.equals("net.minecraft.client.network.NetHandlerPlayClient")) {
+            bytes = positionSet(bytes);
         }
         if (transformedName.equals("net.minecraft.entity.Entity")) {
             bytes = lightCache(bytes, "func_70070_b", "(F)I");
@@ -1056,42 +1059,63 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
     }
 
     /** The method's World.getCombinedLight call goes through corvid.feature.LightCache. */
-    /**
-     * DataWatcher.getWatchedObject renamed corvid$watched; a new getWatchedObject asks WatcherIds, which keeps what it
-     * found in the added array field corvid$ids.
-     */
-    private static byte[] watcherIds(byte[] bytes) {
+    /** S0CPacketSpawnPlayer.func_148944_c: its watcher.getAllWatched() becomes Watchers.allWatched(watcher). */
+    private static byte[] spawnWithoutMetadata(byte[] bytes) {
         try {
             ClassNode node = new ClassNode();
             new ClassReader(bytes).accept(node, 0);
-            String desc = "(I)Lnet/minecraft/entity/DataWatcher$WatchableObject;";
-            MethodNode original = null;
+            int changed = 0;
             for (Object o : node.methods) {
                 MethodNode m = (MethodNode) o;
-                if ((m.name.equals("func_75691_i") || m.name.equals("getWatchedObject")) && m.desc.equals(desc)) {
-                    original = m;
+                if (!m.name.equals("func_148944_c") || !m.desc.equals("()Ljava/util/List;")) {
+                    continue;
+                }
+                for (AbstractInsnNode insn : m.instructions.toArray()) {
+                    if (insn.getOpcode() == INVOKEVIRTUAL && ((MethodInsnNode) insn).owner.equals("net/minecraft/entity/DataWatcher")
+                            && ((MethodInsnNode) insn).desc.equals("()Ljava/util/List;")) {
+                        m.instructions.set(insn, new MethodInsnNode(INVOKESTATIC, "corvid/feature/Watchers", "allWatched",
+                                "(Lnet/minecraft/entity/DataWatcher;)Ljava/util/List;", false));
+                        changed++;
+                    }
                 }
             }
-            if (original == null) {
-                System.out.println("[corvid] no getWatchedObject in DataWatcher; left as it is");
+            if (changed != 1) {
+                System.out.println("[corvid] S0CPacketSpawnPlayer's metadata getter not as expected (" + changed + "); left as it is");
                 return bytes;
             }
-            MethodNode lookup = new MethodNode(original.access, original.name, desc, null, original.exceptions == null ? null
-                    : (String[]) original.exceptions.toArray(new String[0]));
-            lookup.instructions.add(new VarInsnNode(ALOAD, 0));
-            lookup.instructions.add(new VarInsnNode(ILOAD, 1));
-            lookup.instructions.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/WatcherIds", "get",
-                    "(Lnet/minecraft/entity/DataWatcher;I)Lnet/minecraft/entity/DataWatcher$WatchableObject;", false));
-            lookup.instructions.add(new InsnNode(ARETURN));
-            original.name = "corvid$watched";
-            node.methods.add(lookup);
-            node.fields.add(new org.objectweb.asm.tree.FieldNode(ACC_PRIVATE, "corvid$ids", "[Lnet/minecraft/entity/DataWatcher$WatchableObject;", null, null));
             ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
             node.accept(writer);
-            System.out.println("[corvid] DataWatcher keeps watched objects by id");
+            System.out.println("[corvid] players spawned without metadata");
             return writer.toByteArray();
         } catch (Throwable t) {
-            System.out.println("[corvid] DataWatcher left as it was: " + t);
+            System.out.println("[corvid] S0CPacketSpawnPlayer left as it was: " + t);
+            return bytes;
+        }
+    }
+
+    /** NetHandlerPlayClient.handlePlayerPosLook starts with {@code Lagback.posLook(packet);}. */
+    private static byte[] positionSet(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, 0);
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (m.desc.equals("(Lnet/minecraft/network/play/server/S08PacketPlayerPosLook;)V") && (m.access & ACC_STATIC) == 0) {
+                    InsnList list = new InsnList();
+                    list.add(new VarInsnNode(ALOAD, 1));
+                    list.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/Lagback", "posLook",
+                            "(Lnet/minecraft/network/play/server/S08PacketPlayerPosLook;)V", false));
+                    m.instructions.insert(list);
+                    ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+                    node.accept(writer);
+                    System.out.println("[corvid] position sets by the server logged");
+                    return writer.toByteArray();
+                }
+            }
+            System.out.println("[corvid] no handlePlayerPosLook in NetHandlerPlayClient");
+            return bytes;
+        } catch (Throwable t) {
+            System.out.println("[corvid] NetHandlerPlayClient's position handler left as it was: " + t);
             return bytes;
         }
     }

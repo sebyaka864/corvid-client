@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.192
+
+- Lagback log: each time a server sets your position (a lagback or a teleport), the log gets a line with how far you were moved, your ping, your frame rate and the longest wait between game ticks just before, so a slow connection can be told from a slow game. It only reads; nothing is sent.
+- No more "Error executing task" when a server spawns a player with no data (Minecraft 1.8 threw on it; the player was spawned anyway).
+- Removed the second entity data lookup added in 0.11.191: Corvid already read entity data without a lock, so it did nothing more.
+
 ## 0.11.191
 
 - Faster entity data reads: every read of an entity's data (name tags, sneaking, health, armor stands) took a lock and a map lookup; each entity now keeps what it found by id, which is how Minecraft answers too. Entity Culling reads a name only once per entity a frame, and the cheap check first.
