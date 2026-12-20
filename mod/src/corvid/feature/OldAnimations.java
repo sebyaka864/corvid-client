@@ -130,10 +130,15 @@ public final class OldAnimations extends Module {
         prevEye = eye < 0 ? target : eye;
         // As 1.7 (and Sk1er's and Polyfrost's Old Animations): down at once, up closing 60% of the gap each tick.
         eye = eye < 0 || !sneak.on() || target <= eye || target - eye > 0.5f ? target : target - (target - eye) * 0.4f;
-        // 1.7 kept swinging only while the held click was on a block; in the air too, so a held block hit never stops.
-        if (alwaysSwing.on() && player.isUsingItem() && mc.gameSettings.keyBindAttack.isKeyDown() && mc.currentScreen == null) {
+        if (alwaysSwing.on() && punching(player) && mc.gameSettings.keyBindAttack.isKeyDown() && mc.currentScreen == null) {
             swing(player);
         }
+    }
+
+    /** As 1.7 and Badlion: an item in use swings only when the click lands on a block, never in the air. */
+    private static boolean punching(EntityPlayerSP player) {
+        return player.isUsingItem() && mc.objectMouseOver != null
+                && mc.objectMouseOver.typeOfHit == net.minecraft.util.MovingObjectPosition.MovingObjectType.BLOCK;
     }
 
     /** EntityLivingBase.swingItem's own rule: a swing past its half (or none) starts over, an earlier one finishes. */
@@ -147,12 +152,12 @@ public final class OldAnimations extends Module {
     }
 
     /**
-     * A mouse event: an attack click while you block, eat or draw swings the arm at once, as 1.7 did (1.8 skips the
+     * A mouse event: an attack click on a block while you block, eat or draw swings the arm at once, as 1.7 did (1.8 skips the
      * swing then). From the event, not the tick, so no click is late or lost between ticks.
      */
     public static void mouseClick() {
         EntityPlayerSP player = mc.thePlayer;
-        if (player != null && mc.currentScreen == null && player.isUsingItem() && on(m().alwaysSwing)
+        if (player != null && mc.currentScreen == null && punching(player) && on(m().alwaysSwing)
                 && org.lwjgl.input.Mouse.getEventButtonState() && org.lwjgl.input.Mouse.getEventButton() - 100 == mc.gameSettings.keyBindAttack.getKeyCode()) {
             swing(player);
         }

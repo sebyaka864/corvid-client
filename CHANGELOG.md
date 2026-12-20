@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.189
+
+- Block hitting is on blocks only again, as in 1.7 and Badlion: clicking or holding attack while you block, eat or draw a bow no longer swings the arm when you look at the air. 0.11.188 made the held click swing in the air, and a single click already did; both are gone.
+
 ## 0.11.188
 
 - Block hitting in the air: with Always Swing, holding attack while you block (or eat, or draw a bow) keeps the arm swinging when you look at the air too, not only at a block. Only your own screen; nothing is sent to the server.
