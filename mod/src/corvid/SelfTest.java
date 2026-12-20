@@ -2677,7 +2677,49 @@ final class SelfTest {
         }
     }
 
+    private int loadedTick;
+    private final long[] loadedNanos = new long[2], loadedFills = new long[2], loadedKept = new long[2];
+    private long loadedNanosBefore, loadedFillsBefore;
+
+    /** Self-test 1644: the camera turning, the section search filling with columns' loaded state read every frame and once a tick. */
+    private void loadedColumnsCheck() {
+        loadedTick++;
+        this.step--;
+        if (loadedTick == 1) {
+            mc.displayGuiScreen(null);
+            Events.spin = 3;
+            corvid.feature.ChunkSearch.check = true;
+        }
+        if (loadedTick >= 20 && loadedTick <= 220 && loadedTick % 20 == 0) {
+            int way = corvid.feature.ChunkSearch.loadedPerTick ? 1 : 0;
+            long nanos = corvid.feature.ChunkSearch.fillNanos[0] + corvid.feature.ChunkSearch.fillNanos[1],
+                    fills = corvid.feature.ChunkSearch.fills[0] + corvid.feature.ChunkSearch.fills[1];
+            if (loadedTick > 20) {
+                loadedNanos[way] += nanos - loadedNanosBefore;
+                loadedFills[way] += fills - loadedFillsBefore;
+                loadedKept[way] += corvid.feature.ChunkSearch.missing;
+                corvid.feature.ChunkSearch.missing = 0;
+            }
+            loadedNanosBefore = nanos;
+            loadedFillsBefore = fills;
+            corvid.feature.ChunkSearch.loadedPerTick = (loadedTick / 20) % 2 == 0;
+        }
+        if (loadedTick == 221) {
+            Events.spin = 0;
+            corvid.feature.ChunkSearch.check = false;
+            corvid.feature.ChunkSearch.loadedPerTick = true;
+            double old = loadedNanos[0] / 1e3 / Math.max(1, loadedFills[0]), now = loadedNanos[1] / 1e3 / Math.max(1, loadedFills[1]);
+            result("loaded-columns", now < old && loadedFills[0] > 100 && loadedFills[1] > 100 && loadedKept[1] <= loadedKept[0], String.format("camera turning 10 s: a section"
+                    + " search fill %.1f us reading columns' chunks every frame, %.1f us once a tick (%d / %d fills); sections OptiFine's own"
+                    + " search would draw that were missing %d / %d", old, now, loadedFills[0], loadedFills[1], loadedKept[0], loadedKept[1]));
+            this.step++;
+        }
+    }
+
     private void perfSteps(int step) throws Exception {
+        if (step == 1644) {
+            loadedColumnsCheck();
+        }
         if (step == 1643) {
             toastTextCheck();
         }
@@ -2871,7 +2913,9 @@ final class SelfTest {
             this.step--;
             net.minecraft.world.WorldServer ws = mc.getIntegratedServer().worldServerForDimension(mc.thePlayer.dimension);
             if (crowdTick == 1) {
-                mc.gameSettings.limitFramerate = 260;
+                // A profile like a fight's: -Dcorvid.selftest.fpsCap=260 off (0 = unlimited) and the camera turning.
+                mc.gameSettings.limitFramerate = Integer.getInteger("corvid.selftest.fpsCap", 260);
+                Events.spin = Boolean.getBoolean("corvid.selftest.spin") ? 3 : 0;
                 mc.gameSettings.enableVsync = false;
                 org.lwjgl.opengl.Display.setVSyncEnabled(false);
                 mc.displayGuiScreen(null);
@@ -2908,6 +2952,7 @@ final class SelfTest {
                 }
             }
             if (crowdTick == 501) {
+                Events.spin = 0;
                 corvid.feature.ArmorTextures.off = false;
                 double fps = (crowdFps[0] + crowdFps[2]) / 2;
                 for (net.minecraft.entity.Entity e : crowd) {

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.199
+
+- The section search reads whether each column's chunk is loaded once a game tick instead of on every frame (chunks only load and unload in the tick): a fill went from 26.4 to 23.1 us with the camera turning, and drew no fewer sections than OptiFine's own search would.
+- Self-test crowd scene (1616) can run uncapped with the camera turning, for profiles like a fight's.
+
 ## 0.11.198
 
 - Toasts (friend online, FPS profile, copied from chat) are drawn into the HUD's picture in game, redrawn with it instead of on every frame; over an open screen they are still drawn on top every frame. With HD Font their letters took about a tenth of the frame while one showed: in a test, 63 draws over 2362 frames instead of 2362.

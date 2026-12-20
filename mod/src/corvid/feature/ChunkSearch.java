@@ -62,8 +62,21 @@ public final class ChunkSearch {
     public static volatile boolean skipUnloaded = true;
     public static long unloadedColumns;
 
+    /**
+     * Per column, the tick its loaded state was read and that state: chunks load and unload only in the tick (their
+     * packets run there), and reading isLoaded from each column's chunk on every frame was a cache miss per column.
+     */
+    private static int[] loadedAt = new int[0];
+    private static boolean[] loadedThen = new boolean[0];
+    /** Self-test: false reads each column's chunk on every frame, as before. */
+    public static boolean loadedPerTick = true;
+
     private static boolean loaded(int col, int k) throws Throwable {
         long key = (long) (posX[k] >> 4) << 32 | (posZ[k] >> 4) & 0xFFFFFFFFL;
+        int tick = Culling.ticks;
+        if (loadedPerTick && loadedAt[col] == tick && chunkKey[col] == key && chunkOf[col] != null) {
+            return loadedThen[col];
+        }
         net.minecraft.world.chunk.Chunk chunk = chunkOf[col];
         if (chunk == null || chunkKey[col] != key || !chunk.isLoaded()) {
             chunk = (net.minecraft.world.chunk.Chunk) H.CHUNK.invokeExact(chunks[k]);
@@ -71,7 +84,10 @@ public final class ChunkSearch {
             chunkKey[col] = key;
             chunkLookups++;
         }
-        return chunk.isLoaded();
+        boolean loaded = chunk.isLoaded();
+        loadedAt[col] = tick;
+        loadedThen[col] = loaded;
+        return loaded;
     }
 
     /** Off only to measure: a column whose chunk is not loaded looked up again for each of its sections. */
@@ -408,6 +424,9 @@ public final class ChunkSearch {
             colOut = new boolean[countX * countZ];
             chunkOf = new net.minecraft.world.chunk.Chunk[countX * countZ];
             chunkKey = new long[countX * countZ];
+            loadedAt = new int[countX * countZ];
+            java.util.Arrays.fill(loadedAt, Integer.MIN_VALUE);
+            loadedThen = new boolean[countX * countZ];
             chunkPass = new int[countX * countZ];
         }
         if (seen.length != all.length) {
