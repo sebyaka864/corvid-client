@@ -133,7 +133,21 @@ public final class Scoreboard extends Module {
 
     /** Minecraft writes a score as §c and its digits; a line that only starts red (a team's name) is not one. */
     public static boolean number(String text) {
-        return text != null && text.matches("§c-?\\d+");
+        if (text == null || text.length() < 3 || text.charAt(0) != '\u00a7' || text.charAt(1) != 'c') {
+            return false;
+        }
+        int from = text.charAt(2) == '-' ? 3 : 2;
+        if (from == text.length()) {
+            return false;
+        }
+        for (int i = from; i < text.length(); i++) {
+            char c = text.charAt(i);
+            // String.matches' \d is ASCII digits only.
+            if (c < '0' || c > '9') {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static boolean title(String text) {

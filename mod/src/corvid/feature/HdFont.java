@@ -185,7 +185,7 @@ public final class HdFont extends Module {
                         return false;
                     }
                 }
-            } else if (c != ' ' && (c == 0 || TABLE.indexOf(c) < 0)) {
+            } else if (c != ' ' && (c == 0 || index(c) < 0)) {
                 return false;
             }
         }
@@ -207,11 +207,27 @@ public final class HdFont extends Module {
         if (unicode || c == ' ' || c == '\u00a7' || c == 0 || !applies(renderer)) {
             return FALLBACK;
         }
-        int index = TABLE.indexOf(c);
+        int index = index(c);
         if (index < 0 || !ensure()) {
             return FALLBACK;
         }
         return widths[index];
+    }
+
+    /** TABLE.indexOf(c): printable ASCII sits at its own code there, and those are most of what is drawn. */
+    public static int index(char c) {
+        return c >= 32 && c < 127 ? c : TABLE.indexOf(c);
+    }
+
+    /** Self-test: characters whose index differs from TABLE.indexOf. */
+    public static int indexMismatches() {
+        int wrong = 0;
+        for (int c = 0; c < 65536; c++) {
+            if (index((char) c) != TABLE.indexOf(c)) {
+                wrong++;
+            }
+        }
+        return wrong;
     }
 
     /**
@@ -222,7 +238,7 @@ public final class HdFont extends Module {
         if (text.isEmpty() || !applies(mc.fontRendererObj) || !ensure()) {
             return 0;
         }
-        int first = TABLE.indexOf(text.charAt(0)), last = TABLE.indexOf(text.charAt(text.length() - 1));
+        int first = index(text.charAt(0)), last = index(text.charAt(text.length() - 1));
         return first < 0 || last < 0 ? 0 : (inkShift[first] + inkShift[last]) / 2;
     }
 

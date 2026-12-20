@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.193
+
+- Faster sidebar and HD Font: each sidebar line was checked for being a score with a regular expression compiled every time (274 ns, now 7 ns by hand, same answers), and HD Font looked every character up in a 256-character string; letters, digits and signs now go straight to their slot.
+
 ## 0.11.192
 
 - Lagback log: each time a server sets your position (a lagback or a teleport), the log gets a line with how far you were moved, your ping, your frame rate and the longest wait between game ticks just before, so a slow connection can be told from a slow game. It only reads; nothing is sent.

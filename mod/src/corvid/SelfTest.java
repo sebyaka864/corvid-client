@@ -2444,7 +2444,52 @@ final class SelfTest {
         }
     }
 
+    /** Self-test 1639: sidebar score lines and HD font character lookups answer as the regular expression and indexOf did, and how long each takes. */
+    private void sidebarTextCheck() {
+        String[] lines = {"\u00a7c12", "\u00a7c-3", "\u00a7c", "\u00a7c-", "\u00a7cR \u00a7fRed: \u00a7a\u2714", "\u00a7c1a", "\u00a7a12", "12",
+            "\u00a7c\u0663", "\u00a7c007", "\u00a7c--1", "", "\u00a7", "\u00a7cDiamond II in \u00a7a05:42"};
+        int wrong = 0;
+        for (String line : lines) {
+            if (corvid.feature.Scoreboard.number(line) != line.matches("\u00a7c-?\\d+")) {
+                wrong++;
+            }
+        }
+        java.util.Random r = new java.util.Random(189);
+        for (int n = 0; n < 200000; n++) {
+            StringBuilder b = new StringBuilder();
+            int len = r.nextInt(6);
+            for (int i = 0; i < len; i++) {
+                b.append("\u00a7c-0123456789a\u0663 ".charAt(r.nextInt(16)));
+            }
+            String line = b.toString();
+            if (corvid.feature.Scoreboard.number(line) != line.matches("\u00a7c-?\\d+")) {
+                wrong++;
+            }
+        }
+        long[] nanos = new long[2];
+        int sink = 0;
+        for (int round = 0; round < 6; round++) {
+            long t = System.nanoTime();
+            for (int i = 0; i < 20000; i++) {
+                sink += lines[i % lines.length].matches("\u00a7c-?\\d+") ? 1 : 0;
+            }
+            nanos[0] += System.nanoTime() - t;
+            t = System.nanoTime();
+            for (int i = 0; i < 20000; i++) {
+                sink += corvid.feature.Scoreboard.number(lines[i % lines.length]) ? 1 : 0;
+            }
+            nanos[1] += System.nanoTime() - t;
+        }
+        int fontWrong = corvid.feature.HdFont.indexMismatches();
+        result("sidebar-text", wrong == 0 && fontWrong == 0 && nanos[1] < nanos[0], String.format("score lines answering otherwise than the"
+                + " regular expression: %d of 200014; a line checked by the expression %.0f ns, by hand %.0f ns; HD font characters indexed"
+                + " otherwise than indexOf: %d of 65536 (%d)", wrong, nanos[0] / 120000.0, nanos[1] / 120000.0, fontWrong, sink & 1));
+    }
+
     private void perfSteps(int step) throws Exception {
+        if (step == 1639) {
+            sidebarTextCheck();
+        }
         if (step == 1638) {
             spawnAndLagbackCheck();
         }
