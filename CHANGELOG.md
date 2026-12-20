@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.176
+
+- Menus: the title screen and the server list no longer make their buttons bigger on big windows; every menu's buttons have the size of the pause menu's and the options'. The title still grows with the window.
+
 ## 0.11.175
 
 - The OptiFine Cape module is gone: it only opened OptiFine's cape editor, and the launcher's cape page does that. OptiFine's cape button stays out of Skin Customization.

@@ -70,7 +70,7 @@ public final class ServerSearch {
             fields();
             String text = menu == screen && field != null ? field.getText() : "";
             screen = menu;
-            scale = TitleScreen.scale(menu.height);
+            scale = 1;
             boxW = Math.round(300 * scale);
             boxH = Math.round(16 * scale);
             boxX = menu.width / 2 - boxW / 2;

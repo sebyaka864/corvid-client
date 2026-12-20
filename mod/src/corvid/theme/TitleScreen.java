@@ -52,10 +52,6 @@ public final class TitleScreen {
         return s == null ? 1 : s;
     }
 
-    public static void enlarge(GuiButton b) {
-        BIG.put(b, scale);
-    }
-
     private static int emblem(int height) {
         return Math.max(24, Math.min(u(64), height / 5));
     }
@@ -71,9 +67,9 @@ public final class TitleScreen {
     }
 
     public static void layout(GuiMainMenu menu, List<GuiButton> buttons) {
-        // Bigger buttons only in the theme: Minecraft's button picture is 20 high.
         scale = scale(menu.height);
-        int cx = menu.width / 2, y = column(menu.height), w = u(200), h = u(20), step = u(24), half = (w - u(4)) / 2;
+        // The buttons keep the size they have in the pause menu and the options; only the title grows with the screen.
+        int cx = menu.width / 2, y = column(menu.height), w = 200, h = 20, step = 24, half = 98;
         int left = cx - w / 2, right = left + w - half;
         for (GuiButton b : buttons) {
             switch (b.id) {
@@ -100,9 +96,7 @@ public final class TitleScreen {
                     break;
             }
         }
-        GuiButton options = new GuiButton(OPTIONS, left, y + 2 * step, half, h, "Corvid Options");
-        enlarge(options);
-        buttons.add(options);
+        buttons.add(new GuiButton(OPTIONS, left, y + 2 * step, half, h, "Corvid Options"));
     }
 
     /**
@@ -211,7 +205,7 @@ public final class TitleScreen {
     }
 
     private static void place(GuiButton b, int x, int y, int w, int h) {
-        place(b, x, y, w, h, scale);
+        place(b, x, y, w, h, 1);
     }
 
     private static void setHeight(GuiButton b, int h) {
