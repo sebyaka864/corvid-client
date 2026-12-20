@@ -44,19 +44,19 @@ public final class Culling {
 
     /** Left out whole: never a player or an entity whose name shows through walls. */
     public static boolean hidden(Object o) {
-        return !named(o) && hiddenNow(o);
+        return !named(o) && hiddenNow(o, false);
     }
 
     /** RendererLivingEntity.doRender: a player or named entity behind blocks, drawn as its name tag only. */
     public static boolean nameOnly(Entity e) {
-        return named(e) && hiddenNow(e);
+        return named(e) && hiddenNow(e, true);
     }
 
     private static boolean named(Object o) {
-        return o instanceof EntityPlayer || o instanceof Entity && ((Entity) o).hasCustomName() && ((Entity) o).getAlwaysRenderNameTag();
+        return o instanceof EntityPlayer || o instanceof Entity && ((Entity) o).getAlwaysRenderNameTag() && ((Entity) o).hasCustomName();
     }
 
-    private static boolean hiddenNow(Object o) {
+    private static boolean hiddenNow(Object o, boolean named) {
         Entity viewer = mc.getRenderViewEntity();
         World world = mc.theWorld;
         // Third person puts the camera behind the eyes, where the rays do not start.
@@ -68,7 +68,6 @@ public final class Culling {
             purge(world, now);
         }
         State state = states.get(o);
-        boolean named = named(o);
         if (state != null && (named ? state.frame == corvid.Events.renderFrames : now - state.at < KEEP_NANOS)) {
             return state.hidden;
         }

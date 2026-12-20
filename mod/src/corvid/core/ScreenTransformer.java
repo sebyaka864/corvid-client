@@ -95,6 +95,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (transformedName.equals("net.minecraft.client.renderer.chunk.ChunkRenderDispatcher")) {
             bytes = lazyUploads(bytes);
         }
+        if (transformedName.equals("net.minecraft.entity.DataWatcher")) {
+            bytes = watcherIds(bytes);
+        }
         if (transformedName.equals("net.minecraft.entity.Entity")) {
             bytes = lightCache(bytes, "func_70070_b", "(F)I");
             bytes = lightCache(bytes, "func_70013_c", "(F)F");
@@ -1053,6 +1056,46 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
     }
 
     /** The method's World.getCombinedLight call goes through corvid.feature.LightCache. */
+    /**
+     * DataWatcher.getWatchedObject renamed corvid$watched; a new getWatchedObject asks WatcherIds, which keeps what it
+     * found in the added array field corvid$ids.
+     */
+    private static byte[] watcherIds(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, 0);
+            String desc = "(I)Lnet/minecraft/entity/DataWatcher$WatchableObject;";
+            MethodNode original = null;
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if ((m.name.equals("func_75691_i") || m.name.equals("getWatchedObject")) && m.desc.equals(desc)) {
+                    original = m;
+                }
+            }
+            if (original == null) {
+                System.out.println("[corvid] no getWatchedObject in DataWatcher; left as it is");
+                return bytes;
+            }
+            MethodNode lookup = new MethodNode(original.access, original.name, desc, null, original.exceptions == null ? null
+                    : (String[]) original.exceptions.toArray(new String[0]));
+            lookup.instructions.add(new VarInsnNode(ALOAD, 0));
+            lookup.instructions.add(new VarInsnNode(ILOAD, 1));
+            lookup.instructions.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/WatcherIds", "get",
+                    "(Lnet/minecraft/entity/DataWatcher;I)Lnet/minecraft/entity/DataWatcher$WatchableObject;", false));
+            lookup.instructions.add(new InsnNode(ARETURN));
+            original.name = "corvid$watched";
+            node.methods.add(lookup);
+            node.fields.add(new org.objectweb.asm.tree.FieldNode(ACC_PRIVATE, "corvid$ids", "[Lnet/minecraft/entity/DataWatcher$WatchableObject;", null, null));
+            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            node.accept(writer);
+            System.out.println("[corvid] DataWatcher keeps watched objects by id");
+            return writer.toByteArray();
+        } catch (Throwable t) {
+            System.out.println("[corvid] DataWatcher left as it was: " + t);
+            return bytes;
+        }
+    }
+
     private static byte[] lightCache(byte[] bytes, String name, String desc) {
         try {
             ClassNode node = new ClassNode();

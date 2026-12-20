@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.191
+
+- Faster entity data reads: every read of an entity's data (name tags, sneaking, health, armor stands) took a lock and a map lookup; each entity now keeps what it found by id, which is how Minecraft answers too. Entity Culling reads a name only once per entity a frame, and the cheap check first.
+
 ## 0.11.190
 
 - 3D Skins: the outer layer stands half a pixel off the skin instead of a whole one, so hats, sleeves and jackets look less blocky.

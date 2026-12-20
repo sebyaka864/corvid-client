@@ -2393,7 +2393,43 @@ final class SelfTest {
         }
     }
 
+    /** Self-test 1638: every watched object of the player found by id as the original lookup finds it, and the time of 5 million reads each way. */
+    private void watcherIdsCheck() throws Throwable {
+        net.minecraft.entity.DataWatcher w = mc.thePlayer.getDataWatcher();
+        int same = 0, all = 0;
+        for (Object o : w.getAllWatched()) {
+            net.minecraft.entity.DataWatcher.WatchableObject wo = (net.minecraft.entity.DataWatcher.WatchableObject) o;
+            all++;
+            if (corvid.feature.WatcherIds.get(w, wo.getDataValueId()) == wo) {
+                same++;
+            }
+        }
+        long[] nanos = new long[2];
+        int sink = 0;
+        for (int round = 0; round < 10; round++) {
+            for (int way = 0; way < 2; way++) {
+                corvid.feature.WatcherIds.on = way == 1;
+                long start = System.nanoTime();
+                for (int i = 0; i < 500000; i++) {
+                    sink += w.getWatchableObjectByte(0) + (int) w.getWatchableObjectFloat(6) + (mc.thePlayer.hasCustomName() ? 1 : 0);
+                }
+                nanos[way] += System.nanoTime() - start;
+            }
+        }
+        corvid.feature.WatcherIds.on = true;
+        result("watcher-ids", all > 5 && same == all && nanos[1] < nanos[0], String.format("player's %d watched objects, %d found by id as"
+                + " the locked lookup finds them; 5000000 reads of flags, health and custom name: locked map %.1f ns a read, by id %.1f ns (%d)",
+                all, same, nanos[0] / 15e6, nanos[1] / 15e6, sink & 1));
+    }
+
     private void perfSteps(int step) throws Exception {
+        if (step == 1638) {
+            try {
+                watcherIdsCheck();
+            } catch (Throwable t) {
+                result("watcher-ids", false, t.toString());
+            }
+        }
         if (step == 1637) {
             airBlockHitCheck();
         }
