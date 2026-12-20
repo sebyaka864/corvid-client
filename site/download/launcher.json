@@ -1,6 +1,6 @@
 {
-    "version":  "1.0.5",
-    "size":  13130240,
-    "sha256":  "1b35aa4511c39ba0828a583afbe83c29dcf1bb83b9e101b8305ba3048f4e0ba8",
-    "notes":  "Launcher 1.0.5: no lag on the Advanced settings page"
+    "version":  "1.0.6",
+    "size":  13139968,
+    "sha256":  "e21328596db0a486f2a9a37896f7b657e9c78071dd9fd6d4ad557ad03546cdf9",
+    "notes":  "Players online on the home page"
 }
