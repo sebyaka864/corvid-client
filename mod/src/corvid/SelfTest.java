@@ -2526,7 +2526,56 @@ final class SelfTest {
         }
     }
 
+    private int entityListTick;
+    private final java.util.List<Integer> entityListIds = new java.util.ArrayList<Integer>();
+
+    /**
+     * Self-test 1641: 80 armour stands around, the camera turning for 4 s, OptiFine's entity list made both ways each
+     * time (from the kept sections, from the world's entities): lists that differ and the time of each.
+     */
+    private void entityListCheck() {
+        entityListTick++;
+        this.step--;
+        if (entityListTick == 1) {
+            java.util.Random r = new java.util.Random(189);
+            for (int i = 0; i < 80; i++) {
+                net.minecraft.entity.item.EntityArmorStand stand = new net.minecraft.entity.item.EntityArmorStand(mc.theWorld);
+                stand.setPosition(mc.thePlayer.posX + r.nextInt(121) - 60, mc.thePlayer.posY + r.nextInt(30) - 4, mc.thePlayer.posZ + r.nextInt(121) - 60);
+                mc.theWorld.addEntityToWorld(-8400 - i, stand);
+                entityListIds.add(-8400 - i);
+            }
+            Events.spin = 3;
+            corvid.feature.ChunkSearch.verifyPasses = 0;
+            corvid.feature.ChunkSearch.verifyMismatches = 0;
+            java.util.Arrays.fill(corvid.feature.ChunkSearch.verifyNanos, 0);
+            corvid.feature.ChunkSearch.verify = true;
+        } else if (entityListTick == 30) {
+            // A stand moved into another section mid-test, then one removed: the lists must still agree.
+            net.minecraft.entity.Entity e = mc.theWorld.getEntityByID(entityListIds.get(0));
+            if (e != null) {
+                e.setPosition(e.posX + 20, e.posY, e.posZ);
+            }
+            mc.theWorld.removeEntityFromWorld(entityListIds.remove(1));
+        } else if (entityListTick == 80) {
+            corvid.feature.ChunkSearch.verify = false;
+            Events.spin = 0;
+            for (int id : entityListIds) {
+                mc.theWorld.removeEntityFromWorld(id);
+            }
+            entityListIds.clear();
+            long passes = corvid.feature.ChunkSearch.verifyPasses, wrong = corvid.feature.ChunkSearch.verifyMismatches;
+            long[] n = corvid.feature.ChunkSearch.verifyNanos;
+            result("entity-list", passes > 500 && wrong == 0 && n[1] < n[0], String.format("80 armour stands, camera turning 4 s: %d"
+                    + " entity lists made both ways, %d differing; from the kept sections %.1f us, from the world's entities %.1f us; %d sections in the last",
+                    passes, wrong, n[0] / 1e3 / Math.max(1, passes), n[1] / 1e3 / Math.max(1, passes), corvid.feature.ChunkSearch.entitySections));
+            this.step++;
+        }
+    }
+
     private void perfSteps(int step) throws Exception {
+        if (step == 1641) {
+            entityListCheck();
+        }
         if (step == 1640) {
             bossNameCheck();
         }

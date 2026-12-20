@@ -429,6 +429,7 @@ public final class ChunkSearch {
         int cx = sx * 16 + 8, cz = sz * 16 + 8;
         count = 0;
         sorted = false;
+        layout++;
         int seedIndex = indexOf(all, seed);
         if (seedIndex < 0) {
             throw new IllegalStateException("camera section not in the view frustum");
@@ -627,6 +628,7 @@ public final class ChunkSearch {
         colOf[count] = Math.floorMod(p.getX() >> 4, countX) + Math.floorMod(p.getZ() >> 4, countZ) * countX;
         count++;
         sorted = false;
+        layout++;
         snapshotStale = true;
     }
 
@@ -687,6 +689,7 @@ public final class ChunkSearch {
         }
         int bx = camera.getX(), bz = camera.getZ(), now = ++stamp;
         keptCount = 0;
+        keptStamp = now;
         if (snapshot && (snapshotStale || infoOf.length < count)) {
             snapshotStale = false;
             if (infoOf.length < chunks.length) {
@@ -853,6 +856,112 @@ public final class ChunkSearch {
         }
         try {
             list.clear();
+            if (byEntities && net.minecraft.client.Minecraft.getMinecraft().theWorld != null) {
+                long start = verify ? System.nanoTime() : 0;
+                fromEntities(list);
+                if (verify) {
+                    long mid = System.nanoTime();
+                    java.util.ArrayList<Object> mine = new java.util.ArrayList<Object>(list);
+                    list.clear();
+                    fromSections(list);
+                    verifyNanos[1] += mid - start;
+                    verifyNanos[0] += System.nanoTime() - mid;
+                    verifyPasses++;
+                    if (!mine.equals(list)) {
+                        verifyMismatches++;
+                    }
+                }
+            } else {
+                fromSections(list);
+            }
+            entityListSize = list.size();
+            entitySections = entityListSize;
+        } catch (Throwable t) {
+            entityList = null;
+            failed = true;
+            System.out.println("[corvid] entity sections left to OptiFine: " + t);
+        }
+    }
+
+    /**
+     * Self-test: false asks every kept section's chunk whether it holds entities, as before. True starts from the world's
+     * entities: a few hundred against thousands of kept sections, each of whose entity list was a cache miss.
+     */
+    public static boolean byEntities = true;
+    /** Self-test: both ways each pass, timed (0 sections, 1 entities) and compared. */
+    public static boolean verify;
+    public static long verifyPasses, verifyMismatches;
+    public static final long[] verifyNanos = new long[2];
+    private static int[] keptPosOf = new int[0], keptStampOf = new int[0];
+    private static int keptStamp, layout, tableLayout = -1, tableMask;
+    private static long[] tableKeys = new long[0];
+    private static int[] tableValues = new int[0], picked = new int[64];
+
+    private static long sectionKey(int cx, int cy, int cz) {
+        return (long) (cx & 0x3FFFFFF) << 38 | (long) (cz & 0x3FFFFFF) << 12 | cy & 0xFFF;
+    }
+
+    /** The kept sections holding an entity, in kept order, as fromSections finds them. */
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private static void fromEntities(List list) {
+        if (tableLayout != layout) {
+            tableLayout = layout;
+            int size = Integer.highestOneBit(Math.max(16, count * 2)) * 2;
+            if (tableKeys.length != size) {
+                tableKeys = new long[size];
+                tableValues = new int[size];
+            }
+            java.util.Arrays.fill(tableValues, -1);
+            tableMask = size - 1;
+            for (int k = 0; k < count; k++) {
+                long key = sectionKey(posX[k] >> 4, posY[k] >> 4, posZ[k] >> 4);
+                int h = (int) (key ^ key >>> 29) * 0x9E3779B1 & tableMask;
+                while (tableValues[h] >= 0) {
+                    h = h + 1 & tableMask;
+                }
+                tableKeys[h] = key;
+                tableValues[h] = k;
+            }
+        }
+        net.minecraft.client.multiplayer.WorldClient world = net.minecraft.client.Minecraft.getMinecraft().theWorld;
+        int found = 0, mark = keptStamp ^ 0x40000000;
+        for (Object o : world.loadedEntityList) {
+            net.minecraft.entity.Entity e = (net.minecraft.entity.Entity) o;
+            if (!e.addedToChunk) {
+                continue;
+            }
+            long key = sectionKey(e.chunkCoordX, e.chunkCoordY, e.chunkCoordZ);
+            int h = (int) (key ^ key >>> 29) * 0x9E3779B1 & tableMask, k = -1;
+            for (int v; (v = tableValues[h]) >= 0; h = h + 1 & tableMask) {
+                if (tableKeys[h] == key) {
+                    k = v;
+                    break;
+                }
+            }
+            // Kept by the last fill, and not picked yet in this pass (the stamp's high bit marks it picked).
+            if (k < 0 || k >= keptStampOf.length || keptStampOf[k] != keptStamp) {
+                continue;
+            }
+            int pos = keptPosOf[k];
+            if (pos >= keptCount || kept[pos] != k) {
+                continue;
+            }
+            keptStampOf[k] = mark;
+            if (found == picked.length) {
+                picked = java.util.Arrays.copyOf(picked, found * 2);
+            }
+            picked[found++] = pos;
+        }
+        java.util.Arrays.sort(picked, 0, found);
+        for (int i = 0; i < found; i++) {
+            keptStampOf[kept[picked[i]]] = keptStamp;
+            list.add(keptInfo[picked[i]]);
+        }
+    }
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private static void fromSections(List list) throws Throwable {
+        {
             int now = ++entityPass;
             boolean once = onePerColumn;
             for (int i = 0; i < keptCount; i++) {
@@ -873,12 +982,6 @@ public final class ChunkSearch {
                     list.add(keptInfo[i]);
                 }
             }
-            entityListSize = list.size();
-            entitySections = entityListSize;
-        } catch (Throwable t) {
-            entityList = null;
-            failed = true;
-            System.out.println("[corvid] entity sections left to OptiFine: " + t);
         }
     }
 
@@ -938,6 +1041,12 @@ public final class ChunkSearch {
             kept = java.util.Arrays.copyOf(kept, Math.max(1024, keptCount * 2));
             keptInfo = java.util.Arrays.copyOf(keptInfo, kept.length);
         }
+        if (keptPosOf.length < chunks.length) {
+            keptPosOf = new int[chunks.length];
+            keptStampOf = new int[chunks.length];
+        }
+        keptPosOf[k] = keptCount;
+        keptStampOf[k] = keptStamp;
         kept[keptCount] = k;
         keptInfo[keptCount++] = info;
         if ((bits & 2) != 0) {
