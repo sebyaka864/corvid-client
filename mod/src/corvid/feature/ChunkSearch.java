@@ -52,6 +52,30 @@ public final class ChunkSearch {
     private static net.minecraft.world.chunk.Chunk[] chunkOf = new net.minecraft.world.chunk.Chunk[0];
     /** Per column: which chunk (x, z) chunkOf holds. */
     private static long[] chunkKey = new long[0];
+    /** Per column: the entities() pass that last looked its chunk up, so a column not loaded is looked up once a pass, not per section. */
+    private static int[] chunkPass = new int[0];
+    private static int entityPass;
+    /**
+     * Columns whose chunk the server has not sent (Bed Wars at render distance 16 against a smaller server view) are
+     * skipped whole: nothing is in them to draw, and their sections come back once the chunk does. Off only to measure.
+     */
+    public static volatile boolean skipUnloaded = true;
+    public static long unloadedColumns;
+
+    private static boolean loaded(int col, int k) throws Throwable {
+        long key = (long) (posX[k] >> 4) << 32 | (posZ[k] >> 4) & 0xFFFFFFFFL;
+        net.minecraft.world.chunk.Chunk chunk = chunkOf[col];
+        if (chunk == null || chunkKey[col] != key || !chunk.isLoaded()) {
+            chunk = (net.minecraft.world.chunk.Chunk) H.CHUNK.invokeExact(chunks[k]);
+            chunkOf[col] = chunk;
+            chunkKey[col] = key;
+            chunkLookups++;
+        }
+        return chunk.isLoaded();
+    }
+
+    /** Off only to measure: a column whose chunk is not loaded looked up again for each of its sections. */
+    public static volatile boolean onePerColumn = true;
     /**
      * Per found section: its render info and compiled chunk, read again only after a rebuild or a new walk. Reading them
      * from each section's own object on every frame was a cache miss per section, a twentieth of the frame.
@@ -384,6 +408,7 @@ public final class ChunkSearch {
             colOut = new boolean[countX * countZ];
             chunkOf = new net.minecraft.world.chunk.Chunk[countX * countZ];
             chunkKey = new long[countX * countZ];
+            chunkPass = new int[countX * countZ];
         }
         if (seen.length != all.length) {
             seen = new byte[all.length];
@@ -714,6 +739,10 @@ public final class ChunkSearch {
                 if (p != null && outside(p, posX[k0] - vx, -vy, posZ[k0] - vz, 256)) {
                     continue;
                 }
+                if (skipUnloaded && !loaded(col, k0)) {
+                    unloadedColumns++;
+                    continue;
+                }
                 if (whole && p != null && whollyIn(p, posX[k0] - vx, colLow[col] - vy, posZ[k0] - vz, colHigh[col] - colLow[col])) {
                     for (int i = from; i < to; i++) {
                         int k = colKs[i];
@@ -824,11 +853,15 @@ public final class ChunkSearch {
         }
         try {
             list.clear();
+            int now = ++entityPass;
+            boolean once = onePerColumn;
             for (int i = 0; i < keptCount; i++) {
                 int k = kept[i], col = colOf[k];
                 long key = (long) (posX[k] >> 4) << 32 | (posZ[k] >> 4) & 0xFFFFFFFFL;
                 net.minecraft.world.chunk.Chunk chunk = chunkOf[col];
-                if (chunk == null || chunkKey[col] != key || !chunk.isLoaded()) {
+                // Past the server's view distance (Bed Wars' 16 chunks against a smaller one) most columns are not loaded.
+                if (chunk == null || chunkKey[col] != key || !chunk.isLoaded() && !(once && chunkPass[col] == now)) {
+                    chunkPass[col] = now;
                     chunk = (net.minecraft.world.chunk.Chunk) H.CHUNK.invokeExact(chunks[k]);
                     chunkOf[col] = chunk;
                     chunkKey[col] = key;
@@ -1290,7 +1323,9 @@ public final class ChunkSearch {
             EnumFacing entered = (EnumFacing) at[1];
             int facings = (Integer) at[2];
             CompiledChunk compiled = c.compiledChunk;
-            if ((!compiled.isEmpty() || c.isNeedsUpdate()) && !drawn.contains((Object) H.RENDER_INFO.invokeExact(c))) {
+            // A section of a chunk not loaded holds nothing; the search here leaves those out.
+            if ((!compiled.isEmpty() || c.isNeedsUpdate()) && !drawn.contains((Object) H.RENDER_INFO.invokeExact(c))
+                    && !(skipUnloaded && !((net.minecraft.world.chunk.Chunk) H.CHUNK.invokeExact(c)).isLoaded())) {
                 missing++;
             }
             EnumFacing[] sides = occlusion ? (EnumFacing[]) H.NOT_OPPOSITE.invokeExact(facings) : FACINGS;

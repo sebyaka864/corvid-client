@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.185
+
+- Bed Wars and other servers that send fewer chunks than your render distance: the section search skips whole columns whose chunk the server has not sent (nothing is in them), instead of testing every section of all of them each frame; the entity section list looks such a column up once, not once per section.
+
 ## 0.11.184
 
 - Chests, ender chests, skulls, banners and signs now go through the same one-draw model batch as players, instead of one draw per model part: 7-21% more fps with 400 of them in view (same picture, to rounding).

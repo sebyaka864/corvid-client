@@ -2061,7 +2061,107 @@ final class SelfTest {
         }
     }
 
+    private int chestTick;
+    private final StringBuilder chestOpened = new StringBuilder();
+
+    /** Self-test 1632: right-click on a chest with a sword, a block, an ender pearl and an empty hand, each must open it. */
+    private void chestOpenCheck() throws Exception {
+        chestTick++;
+        this.step--;
+        net.minecraft.item.ItemStack[] held = {new net.minecraft.item.ItemStack(net.minecraft.init.Items.diamond_sword),
+            new net.minecraft.item.ItemStack(net.minecraft.init.Blocks.wool, 64), new net.minecraft.item.ItemStack(net.minecraft.init.Items.ender_pearl, 16), null};
+        int at = chestTick / 20, phase = chestTick % 20;
+        if (chestTick == 1) {
+            Config.load(new File(mc.mcDataDir, "config"));
+            net.minecraft.server.MinecraftServer server = mc.getIntegratedServer();
+            net.minecraft.entity.player.EntityPlayerMP sp = server.getConfigurationManager().getPlayerByUUID(mc.thePlayer.getUniqueID());
+            net.minecraft.util.BlockPos pos = new net.minecraft.util.BlockPos(sp.posX, sp.posY, sp.posZ + 2);
+            sp.worldObj.setBlockState(pos, net.minecraft.init.Blocks.chest.getDefaultState());
+            sp.worldObj.setBlockState(pos.up(), net.minecraft.init.Blocks.air.getDefaultState());
+            mc.thePlayer.rotationYaw = 0;
+            mc.thePlayer.rotationPitch = 35;
+            mc.displayGuiScreen(null);
+        } else if (at < held.length && phase == 5) {
+            mc.displayGuiScreen(null);
+            mc.thePlayer.inventory.currentItem = 0;
+            net.minecraft.entity.player.EntityPlayerMP sp = mc.getIntegratedServer().getConfigurationManager().getPlayerByUUID(mc.thePlayer.getUniqueID());
+            sp.inventory.setInventorySlotContents(0, held[at] == null ? null : held[at].copy());
+        } else if (at < held.length && phase == 12) {
+            java.lang.reflect.Method click = net.minecraft.client.Minecraft.class.getDeclaredMethod(
+                    net.minecraft.launchwrapper.Launch.blackboard.get("fml.deobfuscatedEnvironment") == Boolean.TRUE ? "rightClickMouse" : "func_147121_ag");
+            click.setAccessible(true);
+            System.out.println("[corvid] chest test: holding " + mc.thePlayer.getHeldItem() + ", looking at " + mc.objectMouseOver);
+            click.invoke(mc);
+        } else if (at < held.length && phase == 19) {
+            boolean open = mc.currentScreen instanceof net.minecraft.client.gui.inventory.GuiChest;
+            chestOpened.append(held[at] == null ? "empty hand" : held[at].getItem().getUnlocalizedName()).append(open ? " opens, " : " DOES NOT open, ");
+        } else if (at == held.length) {
+            mc.displayGuiScreen(null);
+            result("chest-open", !chestOpened.toString().contains("NOT"), "right-click on a chest: " + chestOpened);
+            this.step++;
+        }
+    }
+
+    private int farTick, farView;
+    private final double[] farFps = new double[2];
+
+    /**
+     * Self-test 1633: as on Bed Wars, render distance 16 and the server sending 5 chunks around; the section search with
+     * columns of chunks not loaded searched and skipped, 1.5 s each, and the entity list made both ways.
+     */
+    private void farColumnsCheck() throws Exception {
+        farTick++;
+        this.step--;
+        if (farTick == 1) {
+            farView = mc.gameSettings.renderDistanceChunks;
+            mc.gameSettings.renderDistanceChunks = 16;
+            mc.renderGlobal.loadRenderers();
+            mc.thePlayer.rotationYaw = 0;
+            mc.thePlayer.rotationPitch = 0;
+        } else if (farTick == 150) {
+            // What a server with view distance 5 does past it: the chunks are unloaded on the client.
+            for (int dx = -16; dx <= 16; dx++) {
+                for (int dz = -16; dz <= 16; dz++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) > 5) {
+                        mc.theWorld.doPreChunk(mc.thePlayer.chunkCoordX + dx, mc.thePlayer.chunkCoordZ + dz, false);
+                    }
+                }
+            }
+        } else if (farTick == 160) {
+            corvid.feature.ChunkSearch.skipUnloaded = false;
+            Events.spin = 3;
+        } else if (farTick == 170 || farTick == 270) {
+            corvid.feature.ChunkSearch.unloadedColumns = 0;
+            fpsStart();
+        } else if (farTick == 260) {
+            farFps[0] = fpsEnd();
+            corvid.feature.ChunkSearch.skipUnloaded = true;
+        } else if (farTick == 360) {
+            farFps[1] = fpsEnd();
+            Events.spin = 0;
+            long skipped = corvid.feature.ChunkSearch.unloadedColumns / Math.max(1, (long) (farFps[1] * 1.5));
+            int unloaded = 0;
+            for (int dx = -16; dx <= 16; dx++) {
+                for (int dz = -16; dz <= 16; dz++) {
+                    unloaded += mc.theWorld.getChunkFromChunkCoords(mc.thePlayer.chunkCoordX + dx, mc.thePlayer.chunkCoordZ + dz).isLoaded() ? 0 : 1;
+                }
+            }
+            result("far-columns", Failures.count == 0 && skipped > 0 && farFps[1] > farFps[0], String.format("render distance 16, server"
+                    + " sending 5 (%d of 1089 columns not loaded), camera turning: every column searched %.0f fps, columns not loaded skipped %.0f fps"
+                    + " (%d skipped a frame)", unloaded, farFps[0], farFps[1], skipped));
+            mc.gameSettings.renderDistanceChunks = farView;
+            mc.renderGlobal.loadRenderers();
+            this.step++;
+        }
+    }
+
     private void perfSteps(int step) throws Exception {
+        if (step == 1633) {
+            farColumnsCheck();
+        }
+        if (step == 1632) {
+            chestOpenCheck();
+        }
         if (step == 1631) {
             tileBatchCheck();
         }
