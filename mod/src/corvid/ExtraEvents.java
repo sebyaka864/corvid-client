@@ -111,7 +111,9 @@ public final class ExtraEvents {
     public void onRenderTickEnd(TickEvent.RenderTickEvent event) {
         if (event.phase == TickEvent.Phase.END) {
             try {
-                Toasts.draw();
+                if (HudOverlay.cachedFrame != Events.renderFrames || net.minecraft.client.Minecraft.getMinecraft().currentScreen != null) {
+                    Toasts.draw();
+                }
             } catch (RuntimeException e) {
                 System.out.println("[corvid] toasts: " + e);
             }

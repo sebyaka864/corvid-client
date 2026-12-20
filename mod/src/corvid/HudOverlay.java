@@ -46,6 +46,9 @@ public final class HudOverlay {
             try {
                 crosshairSwitch.setBoolean(null, false);
                 gui.renderGameOverlay(partialTicks);
+                if (mc.currentScreen == null) {
+                    corvid.Toasts.draw();
+                }
             } catch (IllegalAccessException e) {
                 failed = true;
             } finally {
@@ -72,6 +75,7 @@ public final class HudOverlay {
             gui.renderGameOverlay(partialTicks);
             return;
         }
+        cachedFrame = corvid.Events.renderFrames;
         if (crosshairs) {
             ScaledResolution res = new ScaledResolution(mc);
             try {
@@ -81,6 +85,12 @@ public final class HudOverlay {
             }
         }
     }
+
+    /**
+     * The frame the HUD came from its picture: toasts went into that picture too (redrawn with it, not every frame:
+     * with HD Font their letters were a tenth of the frame while one showed). Over a screen they are still drawn after it.
+     */
+    public static long cachedFrame = -1;
 
     private static boolean ready() {
         if (vignette != null) {

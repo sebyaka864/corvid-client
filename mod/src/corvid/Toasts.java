@@ -29,10 +29,13 @@ public final class Toasts {
     }
 
     /** After each frame. */
+    public static long draws;
+
     public static synchronized void draw() {
         if (shown.isEmpty()) {
             return;
         }
+        draws++;
         Minecraft mc = Minecraft.getMinecraft();
         FontRenderer font = mc.fontRendererObj;
         ScaledResolution res = new ScaledResolution(mc);

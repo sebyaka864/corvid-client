@@ -2641,7 +2641,46 @@ final class SelfTest {
         }
     }
 
+    private int toastTick;
+    private long toastDraws, toastFrames;
+    private final long[] toastRate = new long[4];
+
+    /**
+     * Self-test 1643: a toast on screen: drawn into the HUD's picture (as often as the HUD) in game, and on every frame
+     * over an open screen.
+     */
+    private void toastTextCheck() {
+        toastTick++;
+        this.step--;
+        if (toastTick == 1) {
+            mc.displayGuiScreen(null);
+            corvid.Toasts.show("Recording 20 seconds", "keep playing", 8000);
+        } else if (toastTick == 20 || toastTick == 60) {
+            toastDraws = corvid.Toasts.draws;
+            toastFrames = corvid.Events.renderFrames;
+        } else if (toastTick == 40 || toastTick == 80) {
+            if (toastTick == 40) {
+                screenshot("toast-hud");
+            }
+            int i = toastTick == 40 ? 0 : 2;
+            toastRate[i] = corvid.Toasts.draws - toastDraws;
+            toastRate[i + 1] = corvid.Events.renderFrames - toastFrames;
+            if (toastTick == 40) {
+                mc.displayGuiScreen(new net.minecraft.client.gui.GuiChat());
+            } else {
+                mc.displayGuiScreen(null);
+                result("toast-hud", toastRate[0] < toastRate[1] / 3 && toastRate[0] > 20 && toastRate[2] >= toastRate[3] - 2, String.format(
+                        "toast in game: drawn %d times in %d frames (with the HUD's picture); over the chat screen %d in %d", toastRate[0],
+                        toastRate[1], toastRate[2], toastRate[3]));
+                this.step++;
+            }
+        }
+    }
+
     private void perfSteps(int step) throws Exception {
+        if (step == 1643) {
+            toastTextCheck();
+        }
         if (step == 1642) {
             plainCullCheck();
         }

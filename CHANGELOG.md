@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.198
+
+- Toasts (friend online, FPS profile, copied from chat) are drawn into the HUD's picture in game, redrawn with it instead of on every frame; over an open screen they are still drawn on top every frame. With HD Font their letters took about a tenth of the frame while one showed: in a test, 63 draws over 2362 frames instead of 2362.
+
 ## 0.11.197
 
 - Entity Culling keeps the answer for chests and unnamed entities until the next game tick, or until they or the camera move, instead of 30 ms: rays a frame 1.03 to 0.59 in a test. A mob stepping out from behind a wall is checked again as soon as it moves, where before it could wait up to 30 ms.
