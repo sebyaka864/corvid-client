@@ -20,8 +20,8 @@ import net.minecraft.world.World;
  * checked with rays from the eyes to its box's centre and corners through full opaque blocks, and the answer is kept
  * for 30 ms; something stepping out from behind a wall shows within a frame or two. The checks get at most a fifth of
  * the time: past that, what has no answer from the last 100 ms is drawn, and what has one keeps it. Players and entities whose
- * name shows through walls are checked again every frame, and when hidden only their name tag is drawn, since vanilla shows
- * name tags through walls; past the time limit they are drawn whole.
+ * name shows through walls are checked again each tick, or sooner when they or the camera moved, and when hidden only their
+ * name tag is drawn, since vanilla shows name tags through walls; past the time limit they are drawn whole.
  */
 public final class Culling {
     private static final long KEEP_NANOS = 30_000_000L, TRUST_NANOS = 100_000_000L;
@@ -36,6 +36,8 @@ public final class Culling {
 
     private static final class State {
         long at, frame = -1;
+        int tick = -1;
+        double x, y, z, ex, ey, ez;
         boolean hidden;
     }
 
@@ -68,7 +70,7 @@ public final class Culling {
             purge(world, now);
         }
         State state = states.get(o);
-        if (state != null && (named ? state.frame == corvid.Events.renderFrames : now - state.at < KEEP_NANOS)) {
+        if (state != null && (named ? sameView(state, o, viewer) : now - state.at < KEEP_NANOS)) {
             return state.hidden;
         }
         if (now - windowStart > WINDOW_NANOS) {
@@ -87,11 +89,45 @@ public final class Culling {
         state.hidden = check(o, viewer, world);
         state.at = System.nanoTime();
         state.frame = corvid.Events.renderFrames;
+        state.tick = ticks;
+        state.x = viewer.posX;
+        state.y = viewer.posY + viewer.getEyeHeight();
+        state.z = viewer.posZ;
+        if (o instanceof Entity) {
+            AxisAlignedBB box = ((Entity) o).getEntityBoundingBox();
+            state.ex = box.minX;
+            state.ey = box.minY;
+            state.ez = box.minZ;
+        }
         spent += state.at - now;
         if (state.hidden != wasHidden) {
             hiddenCount += state.hidden ? 1 : -1;
         }
         return state.hidden;
+    }
+
+    /** Client ticks, counted by ExtraEvents. */
+    public static int ticks;
+    /** Self-test: false checks players and named entities on every frame, as before. */
+    public static boolean perTick = true;
+
+    /**
+     * The rays only read tick positions (posX, the bounding box) and blocks, so between ticks a named entity gets the same
+     * answer frame after frame; a teleport or a new box between ticks is still checked at once. A block changed between
+     * ticks shows at the next one.
+     */
+    private static boolean sameView(State state, Object o, Entity viewer) {
+        if (!perTick) {
+            return state.frame == corvid.Events.renderFrames;
+        }
+        if (state.tick != ticks || state.x != viewer.posX || state.y != viewer.posY + viewer.getEyeHeight() || state.z != viewer.posZ) {
+            return false;
+        }
+        if (o instanceof Entity) {
+            AxisAlignedBB box = ((Entity) o).getEntityBoundingBox();
+            return state.ex == box.minX && state.ey == box.minY && state.ez == box.minZ;
+        }
+        return true;
     }
 
     /** Forgets what is gone (or everything, in a new world), so the map holds only what is drawn now. */

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.194
+
+- Entity Culling checks players and named entities once a game tick instead of every frame: the check only reads positions and blocks, which change at ticks. Sooner when you or they are moved between ticks. In a test with 40 named entities behind a wall, rays a frame went from 367 to 4; in a Bed Wars profile these checks took about 7% of each frame.
+
 ## 0.11.193
 
 - Faster sidebar and HD Font: each sidebar line was checked for being a score with a regular expression compiled every time (274 ns, now 7 ns by hand, same answers), and HD Font looked every character up in a 256-character string; letters, digits and signs now go straight to their slot.

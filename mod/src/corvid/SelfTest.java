@@ -2631,18 +2631,17 @@ final class SelfTest {
                 if (phase > 0) {
                     wallFps[phase - 1] = fpsEnd();
                     if (phase % 2 == 1) {
-                        long n = corvid.feature.Culling.rays - wallRays;
-                        wallRayNs[phase / 2] = n == 0 ? -1 : (corvid.feature.Culling.rayNanos - wallRayNanos) / (double) n;
+                        wallRayNs[phase / 2] = (corvid.feature.Culling.rays - wallRays) / Math.max(1.0, wallFps[phase - 1] * 5);
                     }
                 }
                 Modules.visuals.culling.set(phase % 2 == 0 ? 1 : 0);
-                corvid.feature.Culling.classic = phase == 0;
+                corvid.feature.Culling.perTick = phase != 0;
                 wallRays = corvid.feature.Culling.rays;
                 wallRayNanos = corvid.feature.Culling.rayNanos;
                 fpsStart();
             }
             if (wallTick == 482) {
-                corvid.feature.Culling.classic = false;
+                corvid.feature.Culling.perTick = true;
                 Modules.visuals.culling.set(1);
                 for (int x = -10; x <= 10; x++) {
                     for (int y = -1; y <= 5; y++) {
@@ -2658,8 +2657,8 @@ final class SelfTest {
                 crowd.clear();
                 Modules.visuals.culling.set(cullWas);
                 result("cull-players", wallHidden && !wallWhole && shown, String.format("named villager behind a wall drawn as its name only: %s (left out whole: %s),"
-                        + " drawn again once the wall is gone: %s; 40 named villagers behind the wall: culling on (blocks asked one by one) %.0f fps,"
-                        + " on (raw ids) %.0f fps, off %.0f / %.0f; a ray took %.0f ns asking blocks, %.0f ns with raw ids",
+                        + " drawn again once the wall is gone: %s; 40 named villagers behind the wall: culling on, checked every frame %.0f fps,"
+                        + " checked once a tick %.0f fps, off %.0f / %.0f; rays a frame: every frame %.0f, once a tick %.0f",
                         wallHidden, wallWhole, shown, wallFps[0], wallFps[2], wallFps[1], wallFps[3], wallRayNs[0], wallRayNs[1]));
                 this.step++;
             }

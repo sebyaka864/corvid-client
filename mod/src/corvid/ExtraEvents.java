@@ -87,6 +87,7 @@ public final class ExtraEvents {
         if (event.phase == TickEvent.Phase.END) {
             corvid.feature.ChunkSearch.entities(false);
             corvid.feature.Lagback.tick();
+            corvid.feature.Culling.ticks++;
         }
         if (event.phase == TickEvent.Phase.END && Modules.reconnect.enabled()) {
             Modules.reconnect.remember();
