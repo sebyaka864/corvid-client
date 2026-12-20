@@ -381,6 +381,8 @@ struct App {
     folder: String,
     optifine: Option<String>,
     optifine_checked: std::time::Instant,
+    /// The Java the game would use, as the Advanced page's hint: finding it starts `java -version`, too slow for every frame.
+    java_hint: std::cell::OnceCell<String>,
     /// When the servers were last pinged; they are pinged again each minute while shown.
     pinged: std::time::Instant,
     /// Off after Remove, so a jar still in Downloads does not come straight back.
@@ -735,7 +737,7 @@ impl App {
         let optifine = optifine::installed(&home);
         let mut app = App {
             saved: String::new(), status, page, settings_tab: SettingsTab::Game, new_name: String::new(), slim_skin: false,
-            step: 0, folder, setup, installed_here, optifine, optifine_checked: std::time::Instant::now(), pinged: std::time::Instant::now(), optifine_auto: true,
+            step: 0, folder, setup, installed_here, optifine, optifine_checked: std::time::Instant::now(), java_hint: Default::default(), pinged: std::time::Instant::now(), optifine_auto: true,
             catalog: Arc::new(Mutex::new(Catalog::default())), source: Source::Modrinth, kind: Kind::Mod,
             query: String::new(), sort: Sort::Popularity, category: None, all_categories: false,
             server_name: String::new(), server_address: String::new(), editing: None, reset_armed: false,
@@ -2458,8 +2460,8 @@ impl App {
         card(ui, |ui| {
             egui::Grid::new("advanced").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
                 ui.label("Java");
-                let found = java::found(&self.home).map(|(path, major)| format!("Java {major}: {}", path.display()))
-                    .unwrap_or_else(|| tr("downloaded on first launch").into());
+                let found = self.java_hint.get_or_init(|| java::found(&self.home).map(|(path, major)| format!("Java {major}: {}", path.display()))
+                    .unwrap_or_else(|| tr("downloaded on first launch").into())).clone();
                 ui.add(egui::TextEdit::singleline(&mut self.settings.java_path).hint_text(found).desired_width(300.0));
                 ui.end_row();
             });

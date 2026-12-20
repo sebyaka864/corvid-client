@@ -1,6 +1,6 @@
 {
-    "version":  "1.0.4",
+    "version":  "1.0.5",
     "size":  13130240,
-    "sha256":  "6a4db5e62892b62cc90ba53e2ea60bcef8552996767a7ec601f23a86b2a5ccd6",
-    "notes":  "Signs in to Minecraft only when the saved token is running out (no more HTTP 429), and says so when Minecraft limits sign-ins"
+    "sha256":  "1b35aa4511c39ba0828a583afbe83c29dcf1bb83b9e101b8305ba3048f4e0ba8",
+    "notes":  "Launcher 1.0.5: no lag on the Advanced settings page"
 }
