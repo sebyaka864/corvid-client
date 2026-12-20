@@ -148,8 +148,9 @@ public class OptionsScreen extends GuiScreen {
                         setting("Disable Scroll Wheel", "hotbar keeps its slot", "graphics", "noscroll"),
                         setting("Raw Mouse Input", "graphics", "rawinput"),
                         setting("Corvid Logo Location", "in your inventory", "graphics", "logo"));
-                add(list, heading("Mods"), setting("Mod Text Shadow", "hud", "textshadow"), setting("Font", "hdfont", "font"),
-                        setting("Bold Font", "hdfont", "bold"), setting("Font Size", "hdfont", "size"));
+                add(list, heading("Mods"), setting("Mod Text Shadow", "hud", "textshadow"), module("Custom Font", "hdfont"),
+                        setting("Font", "hdfont", "font"), setting("Custom Font File", "hdfont", "custom"), setting("Bold Font", "hdfont", "bold"),
+                        setting("Font Size", "hdfont", "size"));
                 break;
             case 1:
                 add(list, heading("Render Options"), setting("Model Bobbing Only", "the hand bobs, the camera stays still", "graphics", "modelbobbing"),

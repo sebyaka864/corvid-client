@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.182
+
+- Name tags show their names again with the custom font on: tags above players and mobs always use Minecraft's font, which servers' tags are made for. Menus, the HUD and chat keep the custom font.
+- Custom Font is no longer in the mods list: turn it on and pick the font, bold and size in Settings > General > Mods.
+
 ## 0.11.181
 
 - Animations: Always Swing no longer cuts your swing short on fast clicks. Every swing, including the ones while you block or eat, follows Minecraft's own rule: one past its half starts over, an earlier one finishes.

@@ -435,9 +435,16 @@ public final class NameTags {
     /** Time spent drawing entities (RenderGlobal.renderEntities, tags included), for the self-test. */
     public static long entityNanos, entityFrames;
     private static long entitiesStarted;
+    private static long entitiesFrame = -1;
 
     public static void entitiesStart() {
         entitiesStarted = System.nanoTime();
+        entitiesFrame = Events.renderFrames;
+    }
+
+    /** True while the world's entities draw: their name tags keep Minecraft's font, which every server's tags are made for. */
+    static boolean inEntities() {
+        return entitiesFrame == Events.renderFrames;
     }
 
     /** RenderGlobal.renderEntities, before it returns: draws what was collected, as vanilla's tags would have been. */
@@ -447,6 +454,7 @@ public final class NameTags {
         } finally {
             entityNanos += System.nanoTime() - entitiesStarted;
             entityFrames++;
+            entitiesFrame = -1;
         }
     }
 

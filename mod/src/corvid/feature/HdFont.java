@@ -68,7 +68,7 @@ public final class HdFont extends Module {
     public static int override;
 
     private static boolean applies(FontRenderer renderer) {
-        return Menus.ready && !failed && (Modules.hdFont.enabled() || override == 1) && override != 2 && renderer == mc.fontRendererObj
+        return Menus.ready && !failed && (Modules.hdFont.enabled() || override == 1) && override != 2 && renderer == mc.fontRendererObj && !NameTags.inEntities()
                 && !corvid.feature.Chat.vanillaFont();
     }
 

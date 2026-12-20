@@ -1865,7 +1865,54 @@ final class SelfTest {
         }
     }
 
+    private int fontTagTick;
+
+    /** Self-test 1629: a player with a team prefix and a below-name score, with the user's config and Custom Font on, then off. */
+    private void fontTagCheck() throws Exception {
+        fontTagTick++;
+        this.step--;
+        if (fontTagTick == 1) {
+            Config.load(new File(mc.mcDataDir, "config"));
+            net.minecraft.client.entity.EntityOtherPlayerMP npc = new net.minecraft.client.entity.EntityOtherPlayerMP(mc.theWorld,
+                    new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "falkon"));
+            npc.setPositionAndRotation(mc.thePlayer.posX, mc.thePlayer.posY, mc.thePlayer.posZ + 4, 180, 0);
+            mc.theWorld.addEntityToWorld(-9002, npc);
+            mc.thePlayer.rotationYaw = 0;
+            mc.thePlayer.rotationPitch = 0;
+            net.minecraft.scoreboard.Scoreboard board = mc.theWorld.getScoreboard();
+            net.minecraft.scoreboard.ScorePlayerTeam team = board.createTeam("tagtest");
+            team.setNamePrefix("\u00a79\u25cf \u00a79");
+            board.addPlayerToTeam("falkon", "tagtest");
+            net.minecraft.scoreboard.ScoreObjective hp = board.addScoreObjective("taghp", net.minecraft.scoreboard.IScoreObjectiveCriteria.DUMMY);
+            hp.setDisplayName("\u00a7c\u2764");
+            board.setObjectiveInDisplaySlot(2, hp);
+            board.getValueFromObjective("falkon", hp).setScorePoints(20);
+            Modules.hdFont.setEnabled(true);
+            System.out.println("[corvid] tag test: nametags " + Modules.nametags.enabled() + ", fast tags " + Modules.visuals.fastTags.get() + ", hd font " + Modules.hdFont.enabled());
+        }
+        if (fontTagTick % 40 == 30) {
+            mc.displayGuiScreen(null);
+        }
+        if (fontTagTick == 40) {
+            screenshot("corvid-tag-hdfont.png");
+            Modules.nametags.setEnabled(true);
+        }
+        if (fontTagTick == 80) {
+            screenshot("corvid-tag-hdfont-nametags.png");
+            Modules.nametags.setEnabled(false);
+            Modules.hdFont.setEnabled(false);
+        }
+        if (fontTagTick == 120) {
+            screenshot("corvid-tag-vanilla.png");
+            result("font-tags", true, "screenshots taken");
+            this.step++;
+        }
+    }
+
     private void perfSteps(int step) throws Exception {
+        if (step == 1629) {
+            fontTagCheck();
+        }
         if (step == 1628) {
             swingCheck();
         }
