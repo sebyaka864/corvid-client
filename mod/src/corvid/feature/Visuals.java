@@ -198,11 +198,23 @@ public final class Visuals extends Module {
         return java.util.Arrays.asList(MOVED).contains(name);
     }
 
+    /** Skin Customization: OptiFine's cape button leaves; the launcher's cape page does the same. */
+    private static void skinScreen(java.util.List<net.minecraft.client.gui.GuiButton> buttons) {
+        String label = net.minecraft.client.resources.I18n.format("of.options.skinCustomisation.ofCape").replace("...", "").trim();
+        java.util.Iterator<net.minecraft.client.gui.GuiButton> it = buttons.iterator();
+        while (it.hasNext()) {
+            String text = net.minecraft.util.EnumChatFormatting.getTextWithoutFormattingCodes(it.next().displayString);
+            if (text != null && (text.startsWith(label) || text.contains("OptiFine Cape"))) {
+                it.remove();
+            }
+        }
+    }
+
     /** InitGuiEvent: the kept options leave the video settings pages; Weather joins Details, beside Rain & Snow. */
     public static void arrange(net.minecraft.client.gui.GuiScreen gui, java.util.List<net.minecraft.client.gui.GuiButton> buttons) {
         hidePreset(buttons);
         if (gui instanceof net.minecraft.client.gui.GuiCustomizeSkin) {
-            OptiFineCape.skinScreen(buttons);
+            skinScreen(buttons);
         }
         if (gui instanceof net.minecraft.client.gui.GuiVideoSettings && hasOptiFine(buttons)) {
             layoutMain(buttons);

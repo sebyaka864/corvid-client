@@ -1289,7 +1289,7 @@ final class SelfTest {
             return moduleQueue.isEmpty();
         }
         moduleFailures = Failures.count;
-        m.setEnabled(!m.id.equals("optifinecape"));
+        m.setEnabled(true);
         for (Setting s : m.settings) {
             if (moduleVariant == 2) {
                 s.reset();
@@ -2495,7 +2495,7 @@ final class SelfTest {
             case 1:
                 mc.gameSettings.pauseOnLostFocus = false;
                 for (Module module : Modules.all) {
-                    module.setEnabled(!module.id.equals("optifinecape"));
+                    module.setEnabled(true);
                 }
                 for (Setting s : Modules.chat.settings) {
                     if (s.kind == Setting.Kind.BOOLEAN && !s.id.contains(".")) {
@@ -2985,7 +2985,7 @@ final class SelfTest {
                 fps[5] = fpsEnd();
                 profileEnd(profile, "corvid-off.jfr");
                 for (Module module : Modules.all) {
-                    module.setEnabled(!module.id.equals("optifinecape"));
+                    module.setEnabled(true);
                 }
                 Modules.motionBlur.setEnabled(false);
                 System.out.println("[corvid] preset: " + Modules.visuals.applyPreset());
@@ -3269,9 +3269,9 @@ final class SelfTest {
                     Runtime rt = Runtime.getRuntime();
                     boolean ink = corvid.feature.NametagStyle.ink(0xFFFFFFFF) == 0xFF000000 && corvid.feature.NametagStyle.ink(0x40000000) == -1
                             && corvid.feature.NametagStyle.ink(0xFF202020) == -1;
-                    result("menus-cleanup", ink && capeButtons == 0 && Modules.optiFineCape.listed && gl.equals("OpenGL 4.6.0, AMD Radeon RX 9060 XT")
+                    result("menus-cleanup", ink && capeButtons == 0 && gl.equals("OpenGL 4.6.0, AMD Radeon RX 9060 XT")
                             && memoryMb + 64 >= (rt.totalMemory() - rt.freeMemory()) >> 20 && corvid.hud.MemoryHud.fromWindows,
-                            "nametag text black on an opaque white background, white otherwise: " + ink + "; OptiFine Cape buttons in Skin Customization " + capeButtons + ", module listed " + Modules.optiFineCape.listed
+                            "nametag text black on an opaque white background, white otherwise: " + ink + "; OptiFine Cape buttons in Skin Customization " + capeButtons
                             + "; shader screen line \"" + gl + "\"; Memory HUD " + memory + (corvid.hud.MemoryHud.fromWindows ? " from Windows" : " NOT from Windows") + " (heap in use " + ((rt.totalMemory() - rt.freeMemory()) >> 20) + " MB)");
                     result("preset-kept", switchedOff && kept && shown > 0 && overlaps == 0 && left.length() == 0, "VBOs switched off by hand: back on within a second " + kept
                             + "; " + pageCount + " video settings pages with " + shown + " option buttons, the kept ones still there: [" + left.toString().trim() + "], buttons on top of each other: " + overlaps);

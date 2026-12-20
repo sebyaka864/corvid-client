@@ -6,7 +6,6 @@ import java.util.List;
 
 import corvid.feature.BossBar;
 import corvid.feature.Cape;
-import corvid.feature.OptiFineCape;
 import corvid.feature.HdFont;
 import corvid.feature.OldAnimations;
 import corvid.feature.RoundedChat;
@@ -137,7 +136,6 @@ public final class Modules {
     public static final corvid.feature.GlintColour glintColour = new corvid.feature.GlintColour();
     public static final corvid.feature.ItemSize itemSize = new corvid.feature.ItemSize();
     public static final Cape cape = new Cape();
-    public static final OptiFineCape optiFineCape = new OptiFineCape();
     public static final corvid.feature.NametagStyle nametags = new corvid.feature.NametagStyle();
     public static final corvid.feature.KillEffects killEffects = new corvid.feature.KillEffects();
     public static final corvid.hud.PickupHud pickups = new corvid.hud.PickupHud();
@@ -152,7 +150,7 @@ public final class Modules {
             new CustomTextHud(), cooldowns, autoGG, autoText,
             chunkBorders, shinyPots, glintColour, itemSize, killEffects, pickups, nametags, new corvid.hud.MouseStrokesHud(), friendInvites, hitSounds, fog, skinLayers, ownNametag,
             soundFilter, friends, reconnect, new DurabilityWarning(), foodTooltip, scoreboard, tabList, corvidUsers, bossBar,
-            cape, optiFineCape,
+            cape,
             toggleSprint, oldAnimations, hdFont, zoom, staticFov, crosshair, outline, particles, hitColor, hitboxes, itemPhysics, perspective, animations, debugMenu, theme, menuBlur, backgroundFps, motionBlur, fullbright, dynamicLights,
             cleanScreen, damageTint, tntTimer, time, chat,
             shareCoordinates, nickHider, waypoints, durability, visuals, nineFix)));

@@ -16,7 +16,7 @@ final class Icons {
 
     static {
         String[] pairs = {
-            "backgroundfps", "redstone_torch", "outline", "glass", "bossbar", "nether_star", "cape", "banner:1", "optifinecape", "banner:14",
+            "backgroundfps", "redstone_torch", "outline", "glass", "bossbar", "nether_star", "cape", "banner:1",
             "chat", "writable_book", "chatanimations", "feather", "chatcopy", "paper", "chatfilter", "hopper",
             "mentions", "name_tag", "timestamps", "clock", "chattoggle", "iron_door", "cleanscreen", "glass_pane",
             "compactchat", "book", "crosshair", "arrow", "damagetint", "fermented_spider_eye", 

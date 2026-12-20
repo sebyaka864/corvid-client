@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.175
+
+- The OptiFine Cape module is gone: it only opened OptiFine's cape editor, and the launcher's cape page does that. OptiFine's cape button stays out of Skin Customization.
+
 ## 0.11.174
 
 - Corvid Users: while "Show others you use Corvid" is on, the game posts a random id made for this session (no account) to ntfy.sh every five minutes, so the launcher can show how many players are online.
