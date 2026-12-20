@@ -139,7 +139,17 @@ public final class Perspective extends Module {
         float follow = smooth.on() ? 1 - (float) Math.pow(0.75, seconds * 60) : 1;
         yaw += (targetYaw - yaw) * follow;
         pitch += (targetPitch - pitch) * follow;
+        // Minecraft finds the sections in view again only when the player turns; the camera turning alone left holes.
+        if (refreshTerrain && on(mc.getRenderViewEntity()) && (yaw != searchedYaw || pitch != searchedPitch) && mc.renderGlobal != null) {
+            searchedYaw = yaw;
+            searchedPitch = pitch;
+            mc.renderGlobal.setDisplayListEntitiesDirty();
+        }
     }
+
+    /** Off only to measure: the sections in view left as found for the player's own facing. */
+    public static boolean refreshTerrain = true;
+    private float searchedYaw = Float.NaN, searchedPitch = Float.NaN;
 
     /** EntityRenderer.orientCamera's reads of the entity's yaw and pitch (and their previous values). */
     public static float yaw(Entity entity) {

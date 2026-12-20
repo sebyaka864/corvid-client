@@ -2222,7 +2222,144 @@ final class SelfTest {
                 hiddenRight[0], hiddenRight[1], hiddenRight[2]));
     }
 
+    private int holeTick;
+    private float holeYaw;
+    private boolean holeWas;
+
+    /**
+     * Self-test 1635: Perspective turned half round, against F5 with the player itself turned that way: pixels apart
+     * (the middle, where the player stands, left out) with the sections in view found again and left as they were.
+     */
+    private void perspectiveHolesCheck() throws Exception {
+        holeTick++;
+        this.step--;
+        corvid.feature.Perspective p = Modules.perspective;
+        if (holeTick == 1) {
+            holeWas = p.enabled();
+            p.setEnabled(true);
+            holeYaw = mc.thePlayer.rotationYaw;
+            mc.thePlayer.rotationPitch = mc.thePlayer.prevRotationPitch = 10;
+            mc.gameSettings.hideGUI = true;
+            mc.gameSettings.thirdPersonView = 1;
+            mc.thePlayer.rotationYaw = mc.thePlayer.prevRotationYaw = holeYaw + 180;
+        } else if (holeTick == 40) {
+            screenshot("corvid-holes-f5.png");
+            mc.thePlayer.rotationYaw = mc.thePlayer.prevRotationYaw = holeYaw;
+        } else if (holeTick == 60 || holeTick == 120) {
+            corvid.feature.Perspective.refreshTerrain = holeTick == 120;
+            p.press(true);
+        } else if (holeTick == 80 || holeTick == 140) {
+            corvid.feature.Perspective.turn(mc.thePlayer, 1200, 0);
+        } else if (holeTick == 100 || holeTick == 160) {
+            screenshot(holeTick == 100 ? "corvid-holes-old.png" : "corvid-holes-new.png");
+            p.press(false);
+            mc.gameSettings.thirdPersonView = 1;
+        } else if (holeTick == 170) {
+            java.io.File dir = new java.io.File(mc.mcDataDir, "screenshots");
+            java.awt.image.BufferedImage f5 = javax.imageio.ImageIO.read(new java.io.File(dir, "corvid-holes-f5.png"));
+            int[] apart = new int[2];
+            String[] names = {"corvid-holes-old.png", "corvid-holes-new.png"};
+            int total = 0;
+            for (int n = 0; n < 2; n++) {
+                java.awt.image.BufferedImage img = javax.imageio.ImageIO.read(new java.io.File(dir, names[n]));
+                total = 0;
+                for (int y = 0; y < f5.getHeight(); y++) {
+                    for (int x = 0; x < f5.getWidth(); x++) {
+                        if (Math.abs(x - f5.getWidth() / 2) < f5.getWidth() / 6 && Math.abs(y - f5.getHeight() / 2) < f5.getHeight() / 4) {
+                            continue;
+                        }
+                        total++;
+                        int a = f5.getRGB(x, y), b = img.getRGB(x, y), most = 0;
+                        for (int shift = 0; shift < 24; shift += 8) {
+                            most = Math.max(most, Math.abs((a >> shift & 255) - (b >> shift & 255)));
+                        }
+                        apart[n] += most > 24 ? 1 : 0;
+                    }
+                }
+            }
+            corvid.feature.Perspective.refreshTerrain = true;
+            mc.gameSettings.thirdPersonView = 0;
+            mc.gameSettings.hideGUI = false;
+            p.setEnabled(holeWas);
+            result("perspective-holes", apart[1] * 50 < total && apart[1] <= apart[0], String.format("Perspective turned half round against F5"
+                    + " facing that way, %d pixels outside the player: %d apart with the sections in view left as they were, %d found again",
+                    total, apart[0], apart[1]));
+            this.step++;
+        }
+    }
+
+    private int roomTick;
+    private final int[] roomSections = new int[3];
+
+    /**
+     * Self-test 1636: the player shut in a stone room. Sections in OptiFine's list in first person (walls stop the search),
+     * in F5 with the search stopping at walls, and in F5 going on through them.
+     */
+    private void roomSectionsCheck() throws Exception {
+        roomTick++;
+        this.step--;
+        net.minecraft.util.BlockPos feet = new net.minecraft.util.BlockPos(mc.thePlayer.posX, mc.thePlayer.posY, mc.thePlayer.posZ);
+        int x0 = (feet.getX() >> 4 << 4) - 1, y0 = (feet.getY() >> 4 << 4) - 1, z0 = (feet.getZ() >> 4 << 4) - 1;
+        java.lang.reflect.Field infos = net.minecraft.client.renderer.RenderGlobal.class.getDeclaredField(
+                net.minecraft.launchwrapper.Launch.blackboard.get("fml.deobfuscatedEnvironment") == Boolean.TRUE ? "renderInfos" : "field_72755_R");
+        infos.setAccessible(true);
+        if (roomTick == 160 || roomTick == 210 || roomTick == 250 || roomTick == 290) {
+            // A walk made afresh for each way, not one kept from before the walls were built.
+            corvid.feature.ChunkSearch.changed();
+            mc.renderGlobal.setDisplayListEntitiesDirty();
+        }
+        if (roomTick == 1) {
+            // A wall of stone on every side of the eyes' section, just outside it: the search cannot leave it.
+            net.minecraft.world.World w = mc.getIntegratedServer().worldServers[0];
+            for (int a = 0; a < 18; a++) {
+                for (int b = 0; b < 18; b++) {
+                    for (net.minecraft.util.BlockPos at : new net.minecraft.util.BlockPos[] {new net.minecraft.util.BlockPos(x0, y0 + a, z0 + b),
+                        new net.minecraft.util.BlockPos(x0 + 17, y0 + a, z0 + b), new net.minecraft.util.BlockPos(x0 + a, y0 + 17, z0 + b),
+                        new net.minecraft.util.BlockPos(x0 + a, y0, z0 + b), new net.minecraft.util.BlockPos(x0 + a, y0 + b, z0),
+                        new net.minecraft.util.BlockPos(x0 + a, y0 + b, z0 + 17)}) {
+                        if (at.getY() >= 0) {
+                            w.setBlockState(at, net.minecraft.init.Blocks.stone.getDefaultState());
+                        }
+                    }
+                }
+            }
+            mc.gameSettings.thirdPersonView = 0;
+        } else if (roomTick == 200) {
+            roomSections[0] = ((java.util.List<?>) infos.get(mc.renderGlobal)).size();
+            Events.thirdPersonThroughWalls = false;
+            mc.gameSettings.thirdPersonView = 1;
+        } else if (roomTick == 240) {
+            roomSections[1] = ((java.util.List<?>) infos.get(mc.renderGlobal)).size();
+            Events.thirdPersonThroughWalls = true;
+        } else if (roomTick == 280) {
+            roomSections[2] = ((java.util.List<?>) infos.get(mc.renderGlobal)).size();
+            mc.gameSettings.thirdPersonView = 0;
+        } else if (roomTick == 320) {
+            int back = ((java.util.List<?>) infos.get(mc.renderGlobal)).size();
+            net.minecraft.world.World w = mc.getIntegratedServer().worldServers[0];
+            for (int x = x0; x <= x0 + 17; x++) {
+                for (int y = Math.max(0, y0); y <= y0 + 17; y++) {
+                    for (int z = z0; z <= z0 + 17; z++) {
+                        if (x == x0 || x == x0 + 17 || y == y0 || y == y0 + 17 || z == z0 || z == z0 + 17) {
+                            w.setBlockState(new net.minecraft.util.BlockPos(x, y, z), w.getBlockState(new net.minecraft.util.BlockPos(x, y, z + 64)));
+                        }
+                    }
+                }
+            }
+            result("third-person-room", roomSections[2] > roomSections[1] * 2 && back * 2 < roomSections[2], String.format("player shut in a stone"
+                    + " room, sections in the list: first person %d, F5 stopping at walls %d, F5 through walls %d, first person again %d",
+                    roomSections[0], roomSections[1], roomSections[2], back));
+            this.step++;
+        }
+    }
+
     private void perfSteps(int step) throws Exception {
+        if (step == 1636) {
+            roomSectionsCheck();
+        }
+        if (step == 1635) {
+            perspectiveHolesCheck();
+        }
         if (step == 1634) {
             chestCullCheck();
         }

@@ -440,6 +440,8 @@ public final class Events {
     public static long renderFrames;
     /** Degrees the camera turns every frame (self-test: the view changes on every frame, as in a fight). */
     public static float spin;
+    /** Off only to measure: the third person camera's sections searched from the eyes with walls stopping the search. */
+    public static boolean thirdPersonThroughWalls = true;
 
     @SubscribeEvent
     public void onJoin(net.minecraftforge.event.entity.EntityJoinWorldEvent event) {
@@ -487,6 +489,15 @@ public final class Events {
         corvid.GlCache.clientTexture = -1;
         if (Modules.perspective.enabled()) {
             Modules.perspective.frame();
+        }
+        // The search for sections in view starts at the eyes and stops at walls; a camera behind (F5, Perspective)
+        // sees past them, where nothing was drawn. There it goes on through walls, as when occlusion is off.
+        boolean many = mc.gameSettings.thirdPersonView == 0 || !thirdPersonThroughWalls;
+        if (mc.renderChunksMany != many) {
+            mc.renderChunksMany = many;
+            if (mc.renderGlobal != null) {
+                mc.renderGlobal.setDisplayListEntitiesDirty();
+            }
         }
         if (spin != 0 && mc.thePlayer != null) {
             mc.thePlayer.rotationYaw += spin;

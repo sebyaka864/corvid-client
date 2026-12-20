@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.187
+
+- No more holes in the world in F5 and Perspective: the search for chunks in view starts at your eyes and stopped at walls, so a camera behind or in front of you (in a Bed Wars shop or under a bridge) saw sky where blocks were. In third person it now goes on through walls; first person is as before. Perspective also finds the chunks in view again when only the camera turns.
+
 ## 0.11.186
 
 - Entity Culling no longer hides chests (and other block entities) you see from an angle, by an edge or through a gap: besides the box around the block, rays now also go to points on the faces turned to the camera. In random rubble, chests wrongly hidden went from 615 to 31 of 1093 in sight; hidden ones stay hidden.
