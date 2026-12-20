@@ -1836,7 +1836,7 @@ final class SelfTest {
     private int swingTick;
     private final int[] swingSeen = new int[2];
 
-    /** Self-test 1628: a second swing one tick after the first starts over with Always Swing, waits without it. */
+    /** Self-test 1628: a second swing 2 ticks into the first does not cut it short, with Always Swing or without. */
     private void swingCheck() {
         swingTick++;
         this.step--;
@@ -1859,8 +1859,8 @@ final class SelfTest {
         if (swingTick == 30) {
             always.set(1);
             Modules.oldAnimations.setEnabled(was);
-            result("always-swing", swingSeen[0] == -1 && swingSeen[1] > 0, "swing progress right after a second swing 2 ticks into the first: with Always Swing "
-                    + swingSeen[0] + " (started over), without " + swingSeen[1]);
+            result("always-swing", swingSeen[0] > 0 && swingSeen[1] > 0, "swing progress right after a second swing 2 ticks into the first: with Always Swing "
+                    + swingSeen[0] + ", without " + swingSeen[1] + " (both finish, none cut short)");
             this.step++;
         }
     }

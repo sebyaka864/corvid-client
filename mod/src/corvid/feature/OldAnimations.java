@@ -133,12 +133,17 @@ public final class OldAnimations extends Module {
         boolean attack = mc.gameSettings.keyBindAttack.isKeyDown() && mc.currentScreen == null;
         boolean onBlock = mc.objectMouseOver != null && mc.objectMouseOver.typeOfHit == net.minecraft.util.MovingObjectPosition.MovingObjectType.BLOCK;
         if (alwaysSwing.on() && player.isUsingItem() && attack && onBlock) {
-            int end = player.isPotionActive(net.minecraft.potion.Potion.digSpeed) ? 5 - player.getActivePotionEffect(net.minecraft.potion.Potion.digSpeed).getAmplifier()
-                    : player.isPotionActive(net.minecraft.potion.Potion.digSlowdown) ? 8 + player.getActivePotionEffect(net.minecraft.potion.Potion.digSlowdown).getAmplifier() * 2 : 6;
-            if (!player.isSwingInProgress || player.swingProgressInt >= end / 2 || player.swingProgressInt < 0) {
-                player.swingProgressInt = -1;
-                player.isSwingInProgress = true;
-            }
+            swing(player);
+        }
+    }
+
+    /** EntityLivingBase.swingItem's own rule: a swing past its half (or none) starts over, an earlier one finishes. */
+    private static void swing(EntityPlayerSP player) {
+        int end = player.isPotionActive(net.minecraft.potion.Potion.digSpeed) ? 5 - player.getActivePotionEffect(net.minecraft.potion.Potion.digSpeed).getAmplifier()
+                : player.isPotionActive(net.minecraft.potion.Potion.digSlowdown) ? 8 + player.getActivePotionEffect(net.minecraft.potion.Potion.digSlowdown).getAmplifier() * 2 : 6;
+        if (!player.isSwingInProgress || player.swingProgressInt >= end / 2 || player.swingProgressInt < 0) {
+            player.swingProgressInt = -1;
+            player.isSwingInProgress = true;
         }
     }
 
@@ -150,18 +155,7 @@ public final class OldAnimations extends Module {
         EntityPlayerSP player = mc.thePlayer;
         if (player != null && mc.currentScreen == null && player.isUsingItem() && on(m().alwaysSwing)
                 && org.lwjgl.input.Mouse.getEventButtonState() && org.lwjgl.input.Mouse.getEventButton() - 100 == mc.gameSettings.keyBindAttack.getKeyCode()) {
-            player.swingProgressInt = -1;
-            player.isSwingInProgress = true;
-        }
-    }
-
-    /**
-     * EntityLivingBase.swingItem, first: your own swing starts over at once, where Minecraft lets one past its half
-     * finish first. Only the drawn arm: the game swings (and tells the server) exactly as it did.
-     */
-    public static void swingStart(net.minecraft.entity.EntityLivingBase entity) {
-        if (entity == mc.thePlayer && on(m().alwaysSwing)) {
-            entity.swingProgressInt = -1;
+            swing(player);
         }
     }
 

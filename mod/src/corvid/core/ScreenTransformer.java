@@ -144,7 +144,6 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         }
         if (transformedName.equals("net.minecraft.entity.EntityLivingBase")) {
             bytes = hologramTicks(bytes, "func_70094_T", "isEntityInsideOpaqueBlock", "inWall");
-            bytes = swingStart(bytes);
         }
         if (transformedName.equals("net.minecraft.client.renderer.EntityRenderer")) {
             String p = "corvid/feature/Perspective", d = "(Lnet/minecraft/entity/Entity;)F";
@@ -3382,35 +3381,6 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             return writer.toByteArray();
         } catch (Throwable t) {
             System.out.println("[corvid] ResourcePackListEntry left as it was: " + t);
-            return bytes;
-        }
-    }
-
-    /** EntityLivingBase.swingItem starts with OldAnimations.swingStart(this). */
-    private static byte[] swingStart(byte[] bytes) {
-        try {
-            ClassNode node = new ClassNode();
-            new ClassReader(bytes).accept(node, 0);
-            int changes = 0;
-            for (Object o : node.methods) {
-                MethodNode m = (MethodNode) o;
-                if (is(m, "func_71038_i", "swingItem", "()V")) {
-                    InsnList start = new InsnList();
-                    start.add(new VarInsnNode(ALOAD, 0));
-                    start.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/OldAnimations", "swingStart", "(Lnet/minecraft/entity/EntityLivingBase;)V", false));
-                    m.instructions.insert(start);
-                    changes++;
-                }
-            }
-            if (changes == 0) {
-                System.out.println("[corvid] swingItem not found: Always Swing off");
-                return bytes;
-            }
-            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
-            node.accept(writer);
-            return writer.toByteArray();
-        } catch (Throwable t) {
-            System.out.println("[corvid] EntityLivingBase swing left as it was: " + t);
             return bytes;
         }
     }

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.181
+
+- Animations: Always Swing no longer cuts your swing short on fast clicks. Every swing, including the ones while you block or eat, follows Minecraft's own rule: one past its half starts over, an earlier one finishes.
+
 ## 0.11.180
 
 - Animations: Always Swing swings your arm again when you click while blocking, eating or drawing a bow, and while you hold attack on a block with an item in use. The click swing now comes from the click itself, not the next game tick: none is late, and quick clicks between ticks are no longer missed.
