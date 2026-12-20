@@ -130,6 +130,29 @@ public final class OldAnimations extends Module {
         prevEye = eye < 0 ? target : eye;
         // As 1.7 (and Sk1er's and Polyfrost's Old Animations): down at once, up closing 60% of the gap each tick.
         eye = eye < 0 || !sneak.on() || target <= eye || target - eye > 0.5f ? target : target - (target - eye) * 0.4f;
+        boolean attack = mc.gameSettings.keyBindAttack.isKeyDown() && mc.currentScreen == null;
+        boolean onBlock = mc.objectMouseOver != null && mc.objectMouseOver.typeOfHit == net.minecraft.util.MovingObjectPosition.MovingObjectType.BLOCK;
+        if (alwaysSwing.on() && player.isUsingItem() && attack && onBlock) {
+            int end = player.isPotionActive(net.minecraft.potion.Potion.digSpeed) ? 5 - player.getActivePotionEffect(net.minecraft.potion.Potion.digSpeed).getAmplifier()
+                    : player.isPotionActive(net.minecraft.potion.Potion.digSlowdown) ? 8 + player.getActivePotionEffect(net.minecraft.potion.Potion.digSlowdown).getAmplifier() * 2 : 6;
+            if (!player.isSwingInProgress || player.swingProgressInt >= end / 2 || player.swingProgressInt < 0) {
+                player.swingProgressInt = -1;
+                player.isSwingInProgress = true;
+            }
+        }
+    }
+
+    /**
+     * A mouse event: an attack click while you block, eat or draw swings the arm at once, as 1.7 did (1.8 skips the
+     * swing then). From the event, not the tick, so no click is late or lost between ticks.
+     */
+    public static void mouseClick() {
+        EntityPlayerSP player = mc.thePlayer;
+        if (player != null && mc.currentScreen == null && player.isUsingItem() && on(m().alwaysSwing)
+                && org.lwjgl.input.Mouse.getEventButtonState() && org.lwjgl.input.Mouse.getEventButton() - 100 == mc.gameSettings.keyBindAttack.getKeyCode()) {
+            player.swingProgressInt = -1;
+            player.isSwingInProgress = true;
+        }
     }
 
     /**

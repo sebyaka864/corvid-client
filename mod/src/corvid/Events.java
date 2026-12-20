@@ -390,6 +390,7 @@ public final class Events {
     @SubscribeEvent
     public void onMouseInput(InputEvent.MouseInputEvent event) {
         Modules.toggleSprint.apply();
+        corvid.feature.OldAnimations.mouseClick();
     }
 
     private net.minecraft.world.World lastWorld;

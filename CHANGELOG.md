@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.180
+
+- Animations: Always Swing swings your arm again when you click while blocking, eating or drawing a bow, and while you hold attack on a block with an item in use. The click swing now comes from the click itself, not the next game tick: none is late, and quick clicks between ticks are no longer missed.
+
 ## 0.11.179
 
 - Animations: Always Swing only takes the delay out: when the game swings, your arm starts the swing over at once instead of finishing half of the last one. It no longer swings on clicks the game does not swing for, or on its own while you use an item on a block.
