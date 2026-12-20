@@ -2572,7 +2572,79 @@ final class SelfTest {
         }
     }
 
+    private int plainTick;
+    private double plainWas;
+    private long plainRays, plainFrames;
+    private final double[] plainRate = new double[2];
+    private boolean plainHidden, plainChestHidden;
+    private net.minecraft.entity.passive.EntityVillager plainMob;
+
+    /**
+     * Self-test 1642: an unnamed villager and a chest behind a wall: left out, rays a frame with the answer kept 30 ms
+     * and kept until the next tick, and both drawn again within two ticks of the wall going.
+     */
+    private void plainCullCheck() {
+        plainTick++;
+        this.step--;
+        net.minecraft.world.WorldServer ws = mc.getIntegratedServer().worldServerForDimension(mc.thePlayer.dimension);
+        int px = net.minecraft.util.MathHelper.floor_double(mc.thePlayer.posX), py = net.minecraft.util.MathHelper.floor_double(mc.thePlayer.posY),
+                pz = net.minecraft.util.MathHelper.floor_double(mc.thePlayer.posZ);
+        net.minecraft.util.BlockPos chest = new net.minecraft.util.BlockPos(px + 2, py, pz + 6);
+        if (plainTick == 1) {
+            plainWas = Modules.visuals.culling.get();
+            Modules.visuals.culling.set(1);
+            mc.gameSettings.thirdPersonView = 0;
+            for (int x = -6; x <= 6; x++) {
+                for (int y = -1; y <= 4; y++) {
+                    ws.setBlockState(new net.minecraft.util.BlockPos(px + x, py + y, pz + 3), net.minecraft.init.Blocks.stone.getDefaultState());
+                }
+            }
+            ws.setBlockState(chest, net.minecraft.init.Blocks.chest.getDefaultState());
+            plainMob = new net.minecraft.entity.passive.EntityVillager(ws);
+            plainMob.setLocationAndAngles(px - 1.5, py, pz + 6.5, 180, 0);
+            plainMob.setNoAI(true);
+            ws.spawnEntityInWorld(plainMob);
+        }
+        mc.thePlayer.rotationYaw = 0;
+        mc.thePlayer.rotationPitch = 10;
+        net.minecraft.entity.Entity mob = mc.theWorld.getEntityByID(plainMob.getEntityId());
+        net.minecraft.tileentity.TileEntity tile = mc.theWorld.getTileEntity(chest);
+        if (plainTick == 60 || plainTick == 120) {
+            int mode = plainTick / 60 - 1;
+            if (mode == 1) {
+                plainRate[0] = (corvid.feature.Culling.rays - plainRays) / (double) Math.max(1, corvid.Events.renderFrames - plainFrames);
+            }
+            corvid.feature.Culling.perTick = mode == 1;
+            plainRays = corvid.feature.Culling.rays;
+            plainFrames = corvid.Events.renderFrames;
+        }
+        if (plainTick == 175) {
+            plainRate[1] = (corvid.feature.Culling.rays - plainRays) / (double) Math.max(1, corvid.Events.renderFrames - plainFrames);
+            plainHidden = mob != null && corvid.feature.Culling.hidden(mob);
+            plainChestHidden = tile != null && corvid.feature.Culling.hidden(tile);
+            for (int x = -6; x <= 6; x++) {
+                for (int y = -1; y <= 4; y++) {
+                    ws.setBlockToAir(new net.minecraft.util.BlockPos(px + x, py + y, pz + 3));
+                }
+            }
+        }
+        if (plainTick == 180) {
+            boolean shown = mob != null && !corvid.feature.Culling.hidden(mob), chestShown = tile != null && !corvid.feature.Culling.hidden(tile);
+            ws.setBlockToAir(chest);
+            plainMob.setDead();
+            Modules.visuals.culling.set(plainWas);
+            corvid.feature.Culling.perTick = true;
+            result("cull-plain", plainHidden && plainChestHidden && shown && chestShown && plainRate[1] < plainRate[0], String.format(
+                    "villager and chest behind a wall left out: %b, %b; drawn again after the wall went: %b, %b; rays a frame: answer kept"
+                    + " 30 ms %.2f, kept until the next tick %.2f", plainHidden, plainChestHidden, shown, chestShown, plainRate[0], plainRate[1]));
+            this.step++;
+        }
+    }
+
     private void perfSteps(int step) throws Exception {
+        if (step == 1642) {
+            plainCullCheck();
+        }
         if (step == 1641) {
             entityListCheck();
         }

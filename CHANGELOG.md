@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.197
+
+- Entity Culling keeps the answer for chests and unnamed entities until the next game tick, or until they or the camera move, instead of 30 ms: rays a frame 1.03 to 0.59 in a test. A mob stepping out from behind a wall is checked again as soon as it moves, where before it could wait up to 30 ms.
+
 ## 0.11.196
 
 - The list of sections in view that hold entities is made from the world's entities (a few hundred) instead of asking every section in view (thousands), in the same order as before. 8821 lists compared in a test, none different; 7.2 to 6.0 us in a flat world, more where many sections are in view.
