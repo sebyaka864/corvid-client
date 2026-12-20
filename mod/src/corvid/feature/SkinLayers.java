@@ -244,9 +244,12 @@ public final class SkinLayers extends Module {
 
     /**
      * Puts a part's cubes into wr (when not null) and gives the number of faces. Each pixel of the part's outer layer is a
-     * cube one pixel deep standing on the face of the part's box it is drawn on, found the way vanilla's ModelBox maps
+     * cube half a pixel deep standing on the face of the part's box it is drawn on, found the way vanilla's ModelBox maps
      * that face. Fast leaves out the face against the skin and the sides between two cubes; fancy draws every face.
      */
+    /** Pixels the outer layer stands off the skin; a whole pixel looked blocky. */
+    private static final float DEPTH = 0.5f;
+
     public static int mesh(int[] pixels, int h, int[] part, boolean transparent, boolean fancy, WorldRenderer wr) {
         int u = part[0], v = part[1];
         float x = part[2], y = part[3], z = part[4], x2 = x + part[5], y2 = y + part[6], z2 = z + part[7];
@@ -273,7 +276,7 @@ public final class SkinLayers extends Module {
                     for (int k = 0; k < 4; k++) {
                         // A hair off the skin, so the cube's inner face does not flicker against it.
                         low[k] = plus(square[k], n, 0.02f);
-                        high[k] = plus(square[k], n, 1);
+                        high[k] = plus(square[k], n, DEPTH);
                     }
                     quads += quad(wr, high[0], high[1], high[2], high[3], n, tu, tv);
                     if (fancy) {

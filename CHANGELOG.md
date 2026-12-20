@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.190
+
+- 3D Skins: the outer layer stands half a pixel off the skin instead of a whole one, so hats, sleeves and jackets look less blocky.
+
 ## 0.11.189
 
 - Block hitting is on blocks only again, as in 1.7 and Badlion: clicking or holding attack while you block, eat or draw a bow no longer swings the arm when you look at the air. 0.11.188 made the held click swing in the air, and a single click already did; both are gone.
