@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.211
+
+- The panorama turns on one clock in every menu: the title screen's own timer started over with each new title screen, so the panorama jumped when a menu opened or closed. It now carries on where it was.
+
 ## 0.11.210
 
 - A switch that cannot be turned on (Override vanilla density with OptiFine's Fog off) is dimmed in its own rounded shape, instead of under a grey box larger than the switch.

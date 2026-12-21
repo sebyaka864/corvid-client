@@ -5832,6 +5832,7 @@ final class SelfTest {
             case 3335:
             case 3343:
             case 3345:
+            case 3347:
                 menuSteps(step);
                 break;
             case 3328: {
@@ -6481,6 +6482,31 @@ final class SelfTest {
                 result("fog-icon-sliders", fogLocked && fogFree && icon && slider, String.format(
                         "Override density with OptiFine fog off stays off %s, on Fancy turns on %s; window icon at start in %06X (accent %06X); sliders show %s",
                         fogLocked, fogFree, corvid.theme.Tint.startIcon & 0xFFFFFF, accent, shown));
+                break;
+            }
+            case 3347: {
+                // A new title screen, as after closing a menu: its panorama must carry on where the menus left it.
+                float before = corvid.theme.Menus.skyTime;
+                net.minecraft.client.gui.GuiMainMenu title = new net.minecraft.client.gui.GuiMainMenu();
+                corvid.theme.Menus.sameSky(title, 0.4f);
+                int timer = -1;
+                try {
+                    java.lang.reflect.Field f = null;
+                    for (String n : new String[] {"field_73979_m", "panoramaTimer"}) {
+                        try {
+                            f = net.minecraft.client.gui.GuiMainMenu.class.getDeclaredField(n);
+                        } catch (NoSuchFieldException e) {
+                            continue;
+                        }
+                    }
+                    f.setAccessible(true);
+                    timer = f.getInt(title);
+                } catch (ReflectiveOperationException | RuntimeException e) {
+                    System.out.println("[corvid] title timer: " + e);
+                }
+                float turned = timer + 0.4f;
+                result("panorama-one-clock", timer > 0 && Math.abs(turned - corvid.theme.Menus.skyTime) <= 0.5f, String.format(
+                        "new title screen's panorama at %.1f ticks, the menus' clock at %.1f (it was %.1f before)", turned, corvid.theme.Menus.skyTime, before));
                 break;
             }
             case 3343:
