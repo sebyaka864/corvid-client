@@ -69,9 +69,40 @@ public final class Menus {
         return corvid.Modules.theme.glassInventories() && corvid.Modules.theme.menuArt();
     }
 
-    /** The grey of a chest's or the inventory's labels; light on glass. */
+    /** The grey of a container's labels; light on glass, or when the resource pack's containers are dark. */
     public static int label(int color) {
-        return containerGlass() ? 0xE6E6EE : color;
+        return containerGlass() || darkPack() ? 0xE6E6EE : color;
+    }
+
+    private static Boolean darkPack;
+
+    /** Cleared when resource packs change. */
+    public static void packChanged() {
+        darkPack = null;
+    }
+
+    /** The resource pack's inventory picture, as seen over the game's dimmed world: dark enough that grey text is lost on it. */
+    private static boolean darkPack() {
+        if (darkPack == null) {
+            darkPack = false;
+            try (java.io.InputStream in = Minecraft.getMinecraft().getResourceManager()
+                    .getResource(new ResourceLocation("textures/gui/container/inventory.png")).getInputStream()) {
+                java.awt.image.BufferedImage im = javax.imageio.ImageIO.read(in);
+                int w = im.getWidth() * 176 / 256, h = im.getHeight() * 166 / 256;
+                double sum = 0;
+                for (int y = 0; y < h; y++) {
+                    for (int x = 0; x < w; x++) {
+                        int c = im.getRGB(x, y);
+                        double a = (c >>> 24) / 255.0;
+                        sum += a * ((c >> 16 & 255) + (c >> 8 & 255) + (c & 255)) / 3 + (1 - a) * 20;
+                    }
+                }
+                darkPack = sum / (w * h) < 90;
+            } catch (java.io.IOException | RuntimeException e) {
+                System.out.println("[corvid] inventory picture: " + e);
+            }
+        }
+        return darkPack;
     }
 
     private static java.lang.reflect.Field guiLeft, guiTop, slots;

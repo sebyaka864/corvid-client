@@ -5833,6 +5833,9 @@ final class SelfTest {
             case 3343:
             case 3345:
             case 3347:
+            case 3353:
+            case 3354:
+            case 3355:
                 menuSteps(step);
                 break;
             case 3328: {
@@ -6520,6 +6523,41 @@ final class SelfTest {
                 }
                 mc.displayGuiScreen(new corvid.gui.SettingsScreen(null, Modules.fog));
                 break;
+            case 3353:
+                try {
+                    java.lang.reflect.Field f = corvid.theme.Menus.class.getDeclaredField("darkPack");
+                    f.setAccessible(true);
+                    f.set(null, Boolean.TRUE);
+                } catch (ReflectiveOperationException e) {
+                    System.out.println("[corvid] dark pack: " + e);
+                }
+                mc.displayGuiScreen(new net.minecraft.client.gui.inventory.GuiCrafting(mc.thePlayer.inventory, mc.theWorld, new net.minecraft.util.BlockPos(mc.thePlayer)));
+                break;
+            case 3354:
+                screenshot("corvid-crafting-dark-pack.png");
+                break;
+            case 3355: {
+                int brightest = 0;
+                try {
+                    java.awt.image.BufferedImage im = javax.imageio.ImageIO.read(new File(mc.mcDataDir, "screenshots/corvid-crafting-dark-pack.png"));
+                    net.minecraft.client.gui.inventory.GuiContainer gui = (net.minecraft.client.gui.inventory.GuiContainer) mc.currentScreen;
+                    int scale = new net.minecraft.client.gui.ScaledResolution(mc).getScaleFactor();
+                    int left = (gui.width - 176) / 2 + 28, top = (gui.height - 166) / 2 + 6;
+                    for (int y = top * scale; y < (top + 8) * scale; y++) {
+                        for (int x = left * scale; x < (left + 48) * scale; x++) {
+                            int c = im.getRGB(x, y);
+                            brightest = Math.max(brightest, ((c >> 16 & 255) + (c >> 8 & 255) + (c & 255)) / 3);
+                        }
+                    }
+                } catch (java.io.IOException | RuntimeException e) {
+                    System.out.println("[corvid] crafting label: " + e);
+                }
+                corvid.theme.Menus.packChanged();
+                mc.displayGuiScreen(null);
+                result("dark-pack-labels", brightest >= 220, "brightest pixel of the crafting table's \"Crafting\" label with a dark pack: " + brightest
+                        + "; label colour with the test home's own pack: " + Integer.toHexString(corvid.theme.Menus.label(0x404040)));
+                break;
+            }
             case 3345:
                 screenshot("corvid-fog-locked.png");
                 try {

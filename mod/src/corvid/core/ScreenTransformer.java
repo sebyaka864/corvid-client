@@ -206,9 +206,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (transformedName.equals("net.minecraft.client.gui.GuiSlot")) {
             bytes = slotGlass(bytes);
         }
-        if (transformedName.equals("net.minecraft.client.gui.inventory.GuiChest")
-                || transformedName.equals("net.minecraft.client.gui.inventory.GuiInventory")) {
-            bytes = containerGlass(bytes);
+        if (transformedName.startsWith("net.minecraft.client.gui.")) {
+            bytes = containerGlass(bytes, transformedName.equals("net.minecraft.client.gui.inventory.GuiChest")
+                    || transformedName.equals("net.minecraft.client.gui.inventory.GuiInventory"));
         }
         if (CHAT_LIMITS.contains(transformedName)) {
             bytes = chatLimits(transformedName, bytes);
@@ -2294,16 +2294,17 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
 
     /**
      * The chest's and the inventory's picture and grey labels: in Liquid Glass the picture's parts become glass panes
-     * with slot frames (theme/Menus.containerPart) and the labels light (Menus.label).
+     * with slot frames (theme/Menus.containerPart). The grey labels of every vanilla container go through Menus.label,
+     * which lights them on glass or on a resource pack's dark containers.
      */
-    private static byte[] containerGlass(byte[] bytes) {
+    private static byte[] containerGlass(byte[] bytes, boolean panes) {
         try {
             ClassNode node = new ClassNode();
             new ClassReader(bytes).accept(node, 0);
             int changes = 0;
             for (Object o : node.methods) {
                 MethodNode m = (MethodNode) o;
-                boolean back = is(m, "func_146976_a", "drawGuiContainerBackgroundLayer", "(FII)V");
+                boolean back = panes && is(m, "func_146976_a", "drawGuiContainerBackgroundLayer", "(FII)V");
                 boolean front = is(m, "func_146979_b", "drawGuiContainerForegroundLayer", "(II)V");
                 if (!back && !front) {
                     continue;
@@ -2321,7 +2322,6 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                     }
                 }
             }
-            System.out.println("[corvid] container glass hooks: " + changes);
             if (changes == 0) {
                 return bytes;
             }

@@ -1,3 +1,7 @@
+## 0.11.212
+
+- Container labels (Crafting, Inventory, Furnace...) turn light when the resource pack's inventory is dark, so they stay readable; vanilla-light packs keep the grey.
+
 # Changelog
 
 ## 0.11.211
