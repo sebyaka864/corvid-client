@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.208
+
+- FPS: the background is black (#000000) at 50% alpha by default; Background and Reversed Order stay on by default. Settings already saved keep their values (Reset applies the new defaults).
+- FPS settings: the Text colour row shows only its swatch, without the #RRGGBB code beside it.
+
 ## 0.11.207
 
 - Fixed: a green pixel under the vanilla crosshair in a window with an odd width or height (for example after leaving fullscreen). The centring from 0.11.201 could move the crosshair by half a screen pixel, which picked up the green pixel under it in icons.png; it now moves by whole screen pixels only.

@@ -26,12 +26,16 @@ public abstract class HudModule extends Module {
         this.y = this.defaultY = y;
     }
 
+    protected int backgroundDefault() {
+        return 0x66000000;
+    }
+
     void addStyle() {
         textColor = add(Setting.color("textcolor", "Text color", 0));
         textShadow = add(Setting.bool("textshadow", "Text shadow", true));
         rounded = add(Setting.bool("rounded", "Rounded corners", true));
         background = add(Setting.bool("background", "Background", true));
-        backgroundColor = add(Setting.colorArgb("bgcolor", "Background color", 0x66000000).showIf(() -> background.on()));
+        backgroundColor = add(Setting.colorArgb("bgcolor", "Background color", backgroundDefault()).showIf(() -> background.on()));
         addGlass().showIf(() -> background.on());
         border = add(Setting.bool("border", "Border", false));
         borderColor = add(Setting.colorArgb("bordercolor", "Border color", borderDefault()).showIf(() -> border.on()));

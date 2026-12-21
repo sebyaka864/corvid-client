@@ -23,6 +23,7 @@ public final class FpsHud extends TextHud {
         border.name = "Background Border";
         brackets.name = "Brackets";
         textColor.name = "Text";
+        textColor.hideCode = true;
         borderWidth.name = "Border Width";
         textSize.name = "Text Size";
         background.swatch(backgroundColor);
@@ -62,6 +63,11 @@ public final class FpsHud extends TextHud {
     @Override
     protected int borderDefault() {
         return 0xFFFFFFFF;
+    }
+
+    @Override
+    protected int backgroundDefault() {
+        return 0x80000000;
     }
 
     @Override

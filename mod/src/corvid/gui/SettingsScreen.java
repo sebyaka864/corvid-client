@@ -209,7 +209,7 @@ public class SettingsScreen extends GuiScreen {
                 case COLOR:
                     Draw.rect(cx + 98, y + 4, cx + 114, y + 16, s.color());
                     Draw.outline(cx + 97, y + 3, cx + 115, y + 17, hover ? accent : 0xFF000000);
-                    String hex = s.effect() == 0 ? s.display() : Setting.EFFECTS[s.effect()];
+                    String hex = s.effect() != 0 ? Setting.EFFECTS[s.effect()] : s.hideCode ? "" : s.display();
                     Draw.text(hex, cx + 94 - Draw.width(hex), y + 6, Draw.WEAK);
                     break;
                 case KEY:

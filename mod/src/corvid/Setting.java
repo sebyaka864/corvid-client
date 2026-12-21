@@ -9,6 +9,8 @@ public final class Setting {
     public final double min, max, step;
     public final String[] choices;
     public final double defaultValue;
+    /** A colour row that shows only its swatch, without the #RRGGBB code beside it. */
+    public boolean hideCode;
     private double value;
     private final String defaultText;
     private String text;

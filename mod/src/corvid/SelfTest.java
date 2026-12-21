@@ -5827,6 +5827,8 @@ final class SelfTest {
             case 3319:
             case 3321:
             case 3323:
+            case 3331:
+            case 3333:
                 menuSteps(step);
                 break;
             case 3328: {
@@ -6438,6 +6440,23 @@ final class SelfTest {
             case 3323:
                 screenshot("corvid-presets.png");
                 break;
+            case 3331:
+                mc.displayGuiScreen(new corvid.gui.SettingsScreen(null, Modules.get("fps")));
+                break;
+            case 3333: {
+                screenshot("corvid-fps-settings.png");
+                Module fps = Modules.get("fps");
+                java.util.Map<String, Setting> by = new java.util.HashMap<String, Setting>();
+                for (Setting x : fps.settings) {
+                    by.put(x.id, x);
+                }
+                boolean ok = by.get("background").defaultValue == 1 && by.get("reversed").defaultValue == 1
+                        && (long) by.get("bgcolor").defaultValue == 0x80000000L && by.get("textcolor").hideCode;
+                result("fps-defaults", ok, String.format("FPS defaults: background %s, reversed %s, background colour %08X, text colour code hidden %s",
+                        by.get("background").defaultValue, by.get("reversed").defaultValue, (long) by.get("bgcolor").defaultValue, by.get("textcolor").hideCode));
+                mc.displayGuiScreen(null);
+                break;
+            }
             case 3316: {
                 net.minecraft.client.gui.GuiCreateWorld create = new net.minecraft.client.gui.GuiCreateWorld(null);
                 mc.displayGuiScreen(create);
