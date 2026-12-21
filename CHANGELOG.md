@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.214
+
+- Menus opened from the title screen (Options, Singleplayer, Multiplayer...) no longer look darker than the title screen. They drew a dark shade the title screen does not have with NineFix, and left out the light one it does.
+- The panorama is drawn and blurred in a buffer of its own, cleared each time, the same way on the title screen and in every menu: Minecraft's blurred over leftovers of earlier frames.
+
 ## 0.11.213
 
 - Controls' Reset Keys no longer resets Corvid's own keys (menu, zoom...), which are set in Corvid's settings and hidden from Controls.

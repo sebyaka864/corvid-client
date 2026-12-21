@@ -920,7 +920,21 @@ final class SelfTest {
                             "main menu, options and controls drawn without a world, " + corvid.theme.ThemedButtons.drawn
                             + " themed buttons and sliders");
                 }
-                if (ticks == 60) {
+                if (Boolean.getBoolean("corvid.selftest.menus")) {
+                    if (ticks == 56) {
+                        menu = mc.currentScreen;
+                        mc.displayGuiScreen(new net.minecraft.client.gui.GuiOptions(menu, mc.gameSettings));
+                    } else if (ticks == 66) {
+                        screenshot("corvid-options-after-title.png");
+                    } else if (ticks == 68) {
+                        mc.displayGuiScreen(menu);
+                        double[] title = strip("corvid-mainmenu.png"), options = strip("corvid-options-after-title.png");
+                        result("panorama-same-in-menus", Math.abs(title[0] - options[0]) <= 3 && Math.abs(title[1] - options[1]) <= 3, String.format(
+                                "mean brightness left of the buttons, top and bottom half: title %.1f / %.1f, options %.1f / %.1f",
+                                title[0], title[1], options[0], options[1]));
+                    }
+                }
+                if (ticks == (Boolean.getBoolean("corvid.selftest.menus") ? 70 : 60)) {
                     ticks = 0;
                     started = true;
                     // The run switches modules off and on; the setup it started with is put back when it ends.
@@ -6356,6 +6370,27 @@ final class SelfTest {
 
     /** Menu backgrounds, Controls without Corvid's keys, the centred crosshair: out of run, which is at the size limit of one method. */
     private int fogTypeWas;
+
+    /** Mean brightness of a screenshot's left strip (x below 150, from y 60 to 40 above the bottom), top half and bottom half. */
+    private double[] strip(String name) {
+        try {
+            java.awt.image.BufferedImage im = javax.imageio.ImageIO.read(new File(mc.mcDataDir, "screenshots/" + name));
+            double[] sum = new double[2];
+            int[] n = new int[2];
+            int bottom = im.getHeight() - 40;
+            for (int y = 60; y < bottom; y++) {
+                int half = y < (60 + bottom) / 2 ? 0 : 1;
+                for (int x = 0; x < 150; x++) {
+                    int c = im.getRGB(x, y);
+                    sum[half] += ((c >> 16 & 255) + (c >> 8 & 255) + (c & 255)) / 3.0;
+                    n[half]++;
+                }
+            }
+            return new double[] {sum[0] / n[0], sum[1] / n[1]};
+        } catch (java.io.IOException | RuntimeException e) {
+            return new double[] {-100, -100};
+        }
+    }
 
     private void menuSteps(int step) {
         switch (step) {

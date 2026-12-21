@@ -331,10 +331,94 @@ public final class Menus {
     }
 
     private static java.lang.reflect.Field titleTimer;
+    private static java.lang.reflect.Method cube, blur;
+    private static ResourceLocation skyPicture;
+    private static net.minecraft.client.shader.Framebuffer skyBuffer;
+    private static Boolean titleBare;
+
+    /**
+     * GuiMainMenu.renderSkybox, drawn and blurred in a buffer of its own cleared to black each time: Minecraft's draws in
+     * the corner of the window's buffer over what earlier frames left there, so the title screen's came out lighter than
+     * the menus' and the picture changed when a menu opened.
+     */
+    private static void ownSkybox(Minecraft mc, int width, int height, float partialTicks) throws ReflectiveOperationException {
+        if (skyBuffer == null) {
+            skyBuffer = new net.minecraft.client.shader.Framebuffer(256, 256, false);
+            skyBuffer.setFramebufferColor(0, 0, 0, 1);
+        }
+        skyBuffer.framebufferClear();
+        skyBuffer.bindFramebuffer(true);
+        cube.invoke(sky, 0, 0, partialTicks);
+        for (int i = 0; i < 7; i++) {
+            blur.invoke(sky, partialTicks);
+        }
+        mc.getFramebuffer().bindFramebuffer(true);
+        float f = width > height ? 120f / width : 120f / height, v = height * f / 256f, u = width * f / 256f;
+        mc.getTextureManager().bindTexture(skyPicture);
+        GlStateManager.disableBlend();
+        GlStateManager.enableTexture2D();
+        GlStateManager.color(1, 1, 1, 1);
+        Tessellator t = Tessellator.getInstance();
+        WorldRenderer w = t.getWorldRenderer();
+        w.begin(7, DefaultVertexFormats.POSITION_TEX);
+        w.pos(0, height, 0).tex(0.5f - v, 0.5f + u).endVertex();
+        w.pos(width, height, 0).tex(0.5f - v, 0.5f - u).endVertex();
+        w.pos(width, 0, 0).tex(0.5f + v, 0.5f - u).endVertex();
+        w.pos(0, 0, 0).tex(0.5f + v, 0.5f + u).endVertex();
+        t.draw();
+        GlStateManager.enableBlend();
+    }
+
+    /** NineFix's No Panorama Overlay: the title screen's dark shade is taken away (its white one is Corvid's wash either way). */
+    private static boolean titleBare() {
+        if (titleBare == null) {
+            try {
+                java.lang.reflect.Field f = Class.forName("ninefix.Config").getDeclaredField("NO_PANORAMA_OVERLAY");
+                f.setAccessible(true);
+                titleBare = f.getBoolean(null);
+            } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+                titleBare = false;
+            }
+        }
+        return titleBare;
+    }
+
+    /** GuiMainMenu.drawScreen's renderSkybox: the menus' panorama, so the title screen's looks and turns the same. */
+    public static void titleSky(net.minecraft.client.gui.GuiMainMenu menu, int mouseX, int mouseY, float partialTicks) {
+        if (skyFailed || !panorama(menu, false)) {
+            try {
+                method(net.minecraft.client.gui.GuiMainMenu.class, float.class, "func_73971_c", "renderSkybox", int.class, int.class)
+                        .invoke(menu, mouseX, mouseY, partialTicks);
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                System.out.println("[corvid] title panorama: " + e);
+            }
+        }
+    }
+
+    /** A declared method by its SRG or MCP name; extra are the parameters before the last. */
+    private static java.lang.reflect.Method method(Class<?> c, Class<?> last, String srg, String mcp, Class<?>... extra) throws NoSuchMethodException {
+        Class<?>[] params = java.util.Arrays.copyOf(extra, extra.length + 1);
+        params[extra.length] = last;
+        for (String n : new String[] {srg, mcp}) {
+            try {
+                java.lang.reflect.Method m = c.getDeclaredMethod(n, params);
+                m.setAccessible(true);
+                return m;
+            } catch (NoSuchMethodException e) {
+                continue;
+            }
+        }
+        throw new NoSuchMethodException(mcp);
+    }
     private static boolean titleTimerFailed;
 
     /** The title screen's own panorama code, on a title screen that is never opened (its menu, Realms check and buttons never made). */
     private static boolean panorama(GuiScreen screen) {
+        return panorama(screen, true);
+    }
+
+    /** shades: the white and dark shades over it; the title screen draws its own after its panorama. */
+    private static boolean panorama(GuiScreen screen, boolean shades) {
         clipped(false);
         try {
             Minecraft mc = Minecraft.getMinecraft();
@@ -358,6 +442,9 @@ public final class Menus {
                 field(c, "field_110351_G", "backgroundTexture").set(menu, mc.getTextureManager().getDynamicTextureLocation("background", viewport));
                 skyTimer = field(c, "field_73979_m", "panoramaTimer");
                 skybox = java.lang.invoke.MethodHandles.lookup().unreflect(m);
+                cube = method(c, float.class, "func_73970_b", "drawPanorama", int.class, int.class);
+                blur = method(c, float.class, "func_73968_a", "rotateAndBlur");
+                skyPicture = (ResourceLocation) field(c, "field_110351_G", "backgroundTexture").get(menu);
                 field(GuiScreen.class, "field_146297_k", "mc").set(menu, mc);
                 sky = menu;
             }
@@ -369,10 +456,19 @@ public final class Menus {
             skyTimer.setInt(sky, (int) (ms / 50));
             skyTime = ms / 50f;
             GlStateManager.disableAlpha();
-            skybox.invoke(sky, 0, 0, (ms % 50) / 50f);
+            if (net.minecraft.client.renderer.OpenGlHelper.isFramebufferEnabled()) {
+                ownSkybox(mc, screen.width, screen.height, (ms % 50) / 50f);
+            } else {
+                skybox.invoke(sky, 0, 0, (ms % 50) / 50f);
+            }
             GlStateManager.enableAlpha();
-            Render.gradient(0, 0, screen.width, screen.height, wash(0x80FFFFFF), 0x00FFFFFF);
-            Render.gradient(0, 0, screen.width, screen.height, 0, 0x80000000);
+            if (shades) {
+                // As GuiMainMenu.drawScreen draws them over its panorama, where NineFix may take the dark one away.
+                Render.gradient(0, 0, screen.width, screen.height, wash(0x80FFFFFF), 0x00FFFFFF);
+                if (!titleBare()) {
+                    Render.gradient(0, 0, screen.width, screen.height, 0, 0x80000000);
+                }
+            }
             lastBackground = "panorama";
             return true;
         } catch (Throwable e) {

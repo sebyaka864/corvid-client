@@ -425,6 +425,13 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                     changes += redirect(m, new String[] {"field_110352_y", "minecraftTitleTextures"}, RL, "logo");
                     if (m.name.equals("func_73863_a") || m.name.equals("drawScreen")) {
                         for (AbstractInsnNode insn : m.instructions.toArray()) {
+                            if (insn.getOpcode() == INVOKESPECIAL && (((MethodInsnNode) insn).name.equals("func_73971_c")
+                                    || ((MethodInsnNode) insn).name.equals("renderSkybox")) && ((MethodInsnNode) insn).desc.equals("(IIF)V")) {
+                                m.instructions.set(insn, new MethodInsnNode(INVOKESTATIC, MENUS, "titleSky",
+                                        "(Lnet/minecraft/client/gui/GuiMainMenu;IIF)V", false));
+                                changes++;
+                                continue;
+                            }
                             if (insn instanceof MethodInsnNode && insn.getOpcode() == INVOKEVIRTUAL
                                     && (((MethodInsnNode) insn).name.equals("func_73731_b") || ((MethodInsnNode) insn).name.equals("drawString"))
                                     && ((MethodInsnNode) insn).desc.equals("(L" + FONT + ";Ljava/lang/String;III)V")) {
