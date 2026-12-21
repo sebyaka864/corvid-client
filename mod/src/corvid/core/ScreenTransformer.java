@@ -52,6 +52,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (WORLD_LOAD.contains(transformedName)) {
             bytes = worldLoad(transformedName, bytes);
         }
+        if (transformedName.equals("net.minecraft.client.entity.EntityPlayerSP")) {
+            bytes = playerWaits(bytes);
+        }
         if (transformedName.equals("net.optifine.shaders.Shaders")) {
             bytes = shaderSources(bytes);
         }
@@ -1204,6 +1207,39 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
 
     /** TileEntitySkullRenderer.renderSkull's SkinManager.loadSkin(texture, type) becomes SkullSkins.loadSkin. */
     /** GuiConnecting's constructors start with {@code Menus.leaveWorld();}. */
+    /**
+     * EntityPlayerSP.onUpdate skips the tick while the player's chunk is not loaded, but asks World.isBlockLoaded, which
+     * on the client is always true: the player fell through chunks not sent yet (with worlds that open before their
+     * terrain, into the void). It asks WorldLoad.clientLoaded instead.
+     */
+    private static byte[] playerWaits(byte[] bytes) {
+        ClassNode node = new ClassNode();
+        new ClassReader(bytes).accept(node, 0);
+        int changes = 0;
+        for (Object o : node.methods) {
+            MethodNode m = (MethodNode) o;
+            if (!is(m, "func_70071_h_", "onUpdate", "()V")) {
+                continue;
+            }
+            for (AbstractInsnNode insn : m.instructions.toArray()) {
+                if (insn.getOpcode() == INVOKEVIRTUAL && ((MethodInsnNode) insn).desc.equals("(Lnet/minecraft/util/BlockPos;)Z")
+                        && (((MethodInsnNode) insn).name.equals("func_175667_e") || ((MethodInsnNode) insn).name.equals("isBlockLoaded"))) {
+                    m.instructions.set(insn, new MethodInsnNode(INVOKESTATIC, "corvid/feature/WorldLoad", "clientLoaded",
+                            "(Lnet/minecraft/world/World;Lnet/minecraft/util/BlockPos;)Z", false));
+                    changes++;
+                    break;
+                }
+            }
+        }
+        if (changes == 0) {
+            return bytes;
+        }
+        ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+        node.accept(writer);
+        System.out.println("[corvid] the player waits for its chunk (" + changes + ")");
+        return writer.toByteArray();
+    }
+
     private static byte[] connecting(byte[] bytes) {
         ClassNode node = new ClassNode();
         new ClassReader(bytes).accept(node, 0);

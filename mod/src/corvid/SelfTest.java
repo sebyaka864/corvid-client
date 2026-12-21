@@ -5822,6 +5822,9 @@ final class SelfTest {
             case 3310:
             case 3312:
             case 3314:
+            case 3316:
+            case 3318:
+            case 3319:
                 menuSteps(step);
                 break;
             case 3328: {
@@ -6413,6 +6416,38 @@ final class SelfTest {
                 result("crosshair-centre", Events.crosshairDx == dx && Events.crosshairDy == dy && (dx != 0 || dy != 0), String.format(
                         "window %dx%d, GUI scale %d: vanilla crosshair moved by %.2f, %.2f GUI pixels to the middle", mc.displayWidth, mc.displayHeight,
                         res.getScaleFactor(), Events.crosshairDx, Events.crosshairDy));
+                break;
+            }
+            case 3316: {
+                net.minecraft.client.gui.GuiCreateWorld create = new net.minecraft.client.gui.GuiCreateWorld(null);
+                mc.displayGuiScreen(create);
+                break;
+            }
+            case 3318:
+                screenshot("corvid-create-world.png");
+                try {
+                    java.lang.reflect.Method more = net.minecraft.client.gui.GuiCreateWorld.class.getDeclaredMethod("func_146316_a", boolean.class);
+                    more.setAccessible(true);
+                    more.invoke(mc.currentScreen, true);
+                } catch (ReflectiveOperationException | RuntimeException e) {
+                    System.out.println("[corvid] more world options: " + e);
+                }
+                break;
+            case 3319: {
+                screenshot("corvid-create-world-more.png");
+                mc.displayGuiScreen(null);
+                // The player's chunk taken away for a moment: the player stays put instead of falling, then goes on.
+                int before = corvid.feature.WorldLoad.heldTicks;
+                net.minecraft.client.multiplayer.WorldClient w = mc.theWorld;
+                double y = mc.thePlayer.posY;
+                int cx = net.minecraft.util.MathHelper.floor_double(mc.thePlayer.posX) >> 4, cz = net.minecraft.util.MathHelper.floor_double(mc.thePlayer.posZ) >> 4;
+                w.doPreChunk(cx, cz, false);
+                for (int i = 0; i < 5; i++) {
+                    mc.thePlayer.onUpdate();
+                }
+                boolean stayed = Math.abs(mc.thePlayer.posY - y) < 1e-6;
+                result("player-waits-for-chunk", stayed && corvid.feature.WorldLoad.heldTicks - before == 5, String.format(
+                        "player's chunk not there: held %d of 5 ticks, moved %.3f blocks down", corvid.feature.WorldLoad.heldTicks - before, y - mc.thePlayer.posY));
                 break;
             }
             case 3314: {

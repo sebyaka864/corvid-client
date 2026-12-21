@@ -201,6 +201,32 @@ public final class WorldLoad {
         }
     }
 
+    private static int held;
+    private static World heldWorld;
+    /** Ticks the player was held for its chunk, for the self-test. */
+    public static int heldTicks;
+
+    /**
+     * EntityPlayerSP.onUpdate: false (the player stays where it is, as the game meant) while the chunk under it has not
+     * come from the server. At most 10 s in a row, for a server that never sends one.
+     */
+    public static boolean clientLoaded(World world, net.minecraft.util.BlockPos pos) {
+        if (world != heldWorld) {
+            heldWorld = world;
+            held = 0;
+        }
+        boolean arrived = !world.getChunkFromBlockCoords(pos).isEmpty();
+        if (arrived) {
+            held = 0;
+        }
+        if (!world.isRemote || arrived || held >= 200) {
+            return world.isBlockLoaded(pos);
+        }
+        held++;
+        heldTicks++;
+        return false;
+    }
+
     public static int waiting() {
         return QUEUE.size();
     }

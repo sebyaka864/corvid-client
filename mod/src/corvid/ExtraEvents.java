@@ -149,6 +149,37 @@ public final class ExtraEvents {
         Keys.backAfterControls();
     }
 
+    /**
+     * Create New World: the lines under Game Mode, Generate Structures and Allow Cheats sat a pixel or two from the
+     * buttons around them in Corvid's taller font. The buttons move away from the lines, which Minecraft draws at fixed heights.
+     */
+    @SubscribeEvent
+    public void onCreateWorld(GuiScreenEvent.InitGuiEvent.Post event) {
+        if (!(event.gui instanceof net.minecraft.client.gui.GuiCreateWorld)) {
+            return;
+        }
+        for (GuiButton b : event.buttonList) {
+            switch (b.id) {
+                case 2:
+                    b.yPosition -= 4;
+                    break;
+                case 3:
+                    b.yPosition += 6;
+                    break;
+                case 4:
+                case 5:
+                    b.yPosition -= 3;
+                    break;
+                case 6:
+                case 7:
+                    b.yPosition -= 5;
+                    break;
+                default:
+                    break;
+            }
+        }
+    }
+
     private static String friendsLabel() {
         int n = corvid.feature.FriendInvites.news();
         return n == 0 ? "Friends" : "Friends \u00a7c(" + n + ")";

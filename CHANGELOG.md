@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.205
+
+- Fixed: on a new singleplayer world you could fall into the void and die before the ground appeared. Minecraft meant to hold the player still until its chunk arrives, but on the client it asked a check that is always true; with worlds that open before their terrain (0.11.136) the player fell through. The player now waits in place until its chunk is there (at most 10 s, for a server that never sends one).
+- Create New World: more room between the buttons and the lines under them (Game Mode, Generate Structures, Allow Cheats, More World Options and Done).
+
 ## 0.11.204
 
 - The theme colour no longer flashes back to the default red when the game starts or a world loads. Corvid's pictures (panorama, background, emblem, logo) are drawn in red and recoloured in the background; until that was done the red one showed. Now the panorama and background are recoloured as the game starts, and a picture that has never been recoloured is waited for (once) instead of shown in red.
