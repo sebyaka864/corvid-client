@@ -102,13 +102,14 @@ public final class ThemedButtons {
         }
     }
 
+    /** A padlock in fractions of a GUI pixel: round shackle (raised and swung aside when open), rounded body, keyhole. */
     private static void padlock(int cx, int cy, boolean locked, int color) {
-        corvid.Render.rect(cx - 4, cy - 1, cx + 4, cy + 5, color);
-        corvid.Render.rect(cx - 1, cy + 1, cx + 1, cy + 3, 0xFF202026);
-        int sx = locked ? cx - 3 : cx + 1, top = cy - 6;
-        corvid.Render.rect(sx, top, sx + 1, cy - 1, color);
-        corvid.Render.rect(sx + 5, top, sx + 6, locked ? cy - 1 : cy - 3, color);
-        corvid.Render.rect(sx, top - 1, sx + 6, top, color);
+        float sx = locked ? cx : cx + 3.4f, top = locked ? cy - 6.6f : cy - 8.6f;
+        corvid.Render.roundOutline(sx - 3.1f, top, sx + 3.1f, cy + 1, 3.1f, 1.4f, color);
+        corvid.Render.roundRect(cx - 4.6f, cy - 1.2f, cx + 4.6f, cy + 5.6f, 1.6f, color);
+        corvid.Render.roundRect(cx - 3.6f, cy - 0.7f, cx + 3.6f, cy - 0.1f, 0.3f, 0x50FFFFFF);
+        corvid.Render.radial(cx, cy + 1.6f, 1.2f, 1.2f, 0xFF202026, 0xFF202026);
+        corvid.Render.roundRect(cx - 0.5f, cy + 1.8f, cx + 0.5f, cy + 4.1f, 0.4f, 0xFF202026);
     }
 
     private static final Map<Object, Long> OPENED = new java.util.WeakHashMap<Object, Long>();

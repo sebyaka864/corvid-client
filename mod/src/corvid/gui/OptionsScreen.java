@@ -30,7 +30,7 @@ import net.minecraft.util.ResourceLocation;
  */
 public class OptionsScreen extends GuiScreen {
     private static final ResourceLocation EMBLEM = new ResourceLocation("corvid", "textures/gui/emblem.png");
-    private static final String[] PAGES = {"General", "Graphics", "Menus", "Theme"};
+    private static final String[] PAGES = {"General", "Graphics", "Menus", "Controls", "Theme"};
     private static final String[] PROFILE_PAGES = {"Profiles", "Marketplace", "New Profile", "Profile Settings", "Open Folder"};
     private static final int MARKET_ROW = 28;
     private static final int SIDE = 84, HEADER = 50;
@@ -79,7 +79,7 @@ public class OptionsScreen extends GuiScreen {
 
     /** Settings, open at the Theme page. */
     static OptionsScreen theme(GuiScreen parent) {
-        page = 3;
+        page = 4;
         return new OptionsScreen(parent, false);
     }
 
@@ -197,6 +197,14 @@ public class OptionsScreen extends GuiScreen {
                 if (Modules.nineFix.available()) {
                     add(list, heading("NineFix (after a restart)"));
                     add(list, all("ninefix"));
+                }
+                break;
+            case 3:
+                add(list, heading("Controls"));
+                for (KeyBinding key : Keys.all) {
+                    String d = key.getKeyDescription();
+                    int bracket = d.indexOf(" (");
+                    list.add(new Row(bracket < 0 ? d : d.substring(0, bracket), bracket < 0 ? null : d.substring(bracket + 2, d.length() - 1), null, null, key));
                 }
                 break;
             default:

@@ -88,7 +88,8 @@ public class MenuScreen extends GuiScreen {
         }
         boolean byState = Modules.theme.sorting.on();
         java.util.Collections.sort(shown, (a, b) -> a.favourite != b.favourite ? Boolean.compare(b.favourite, a.favourite)
-                : byState ? Boolean.compare(b.enabled(), a.enabled()) : 0);
+                : byState && a.enabled() != b.enabled() ? Boolean.compare(b.enabled(), a.enabled())
+                : String.CASE_INSENSITIVE_ORDER.compare(a.name, b.name));
         scroll = MathHelper.clamp_int(scroll, 0, maxScroll());
     }
 

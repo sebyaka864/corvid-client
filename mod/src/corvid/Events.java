@@ -42,6 +42,41 @@ public final class Events {
         }
     }
 
+    private boolean crosshairMoved;
+    /** Self-test: how far the last vanilla crosshair was moved, in GUI pixels. */
+    public static float crosshairDx, crosshairDy;
+
+    /**
+     * Minecraft places its 9-pixel cross as if it were 16 wide (half a GUI pixel right of and below the middle) and
+     * rounds odd scaled sizes: moved to the screen's exact middle. Undone first thing after, so other mods' drawing
+     * after the crosshair is not moved.
+     */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void onCrosshair(RenderGameOverlayEvent.Pre event) {
+        if (crosshairMoved) {
+            crosshairMoved = false;
+            GlStateManager.popMatrix();
+        }
+        if (event.type != RenderGameOverlayEvent.ElementType.CROSSHAIRS) {
+            return;
+        }
+        Minecraft mc = Minecraft.getMinecraft();
+        int scale = event.resolution.getScaleFactor();
+        crosshairDx = mc.displayWidth / (2f * scale) - (event.resolution.getScaledWidth() / 2 + 0.5f);
+        crosshairDy = mc.displayHeight / (2f * scale) - (event.resolution.getScaledHeight() / 2 + 0.5f);
+        GlStateManager.pushMatrix();
+        GlStateManager.translate(crosshairDx, crosshairDy, 0);
+        crosshairMoved = true;
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public void onCrosshairDrawn(RenderGameOverlayEvent.Post event) {
+        if (crosshairMoved && event.type == RenderGameOverlayEvent.ElementType.CROSSHAIRS) {
+            crosshairMoved = false;
+            GlStateManager.popMatrix();
+        }
+    }
+
     @SubscribeEvent
     public void onOverlayPre(RenderGameOverlayEvent.Pre event) {
         if (SelfTest.gpuQueries != null && event.type == RenderGameOverlayEvent.ElementType.ALL) {

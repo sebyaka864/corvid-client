@@ -137,6 +137,18 @@ public final class ExtraEvents {
         }
     }
 
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public void onControlsInit(GuiScreenEvent.InitGuiEvent.Pre event) {
+        if (event.gui instanceof GuiControls) {
+            Keys.hideFromControls();
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public void onControlsMade(GuiScreenEvent.InitGuiEvent.Post event) {
+        Keys.backAfterControls();
+    }
+
     private static String friendsLabel() {
         int n = corvid.feature.FriendInvites.news();
         return n == 0 ? "Friends" : "Friends \u00a7c(" + n + ")";

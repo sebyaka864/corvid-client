@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.11.201
+
+- Pause menu, Options, Skin Customization, Music & Sounds, Video Settings (with OptiFine's pages) and Chat Settings no longer darken the game behind them.
+- Language, Controls and Resource Packs show the title screen's panorama, in and out of a world; their lists leave it showing and cut rows off at the list's edges.
+- A more detailed padlock on the difficulty lock: round shackle (raised and swung aside when unlocked), rounded body and keyhole.
+- Corvid's keys are no longer in Minecraft's Controls; they have their own Controls page in Corvid Options. They are still saved with the game's keys.
+- The vanilla crosshair sits in the exact middle of the screen: Minecraft drew it half a GUI pixel right of and below the middle.
+- Mods are listed in alphabetical order: favourites first, then (with Enhanced Mod Sorting) the switched-on ones.
+
 ## 0.11.200
 
 - Entity models: each box's 8 corners are moved and turned once instead of its 24 vertices one by one (each corner is shared by three faces). The player's and an armour model: 7.1 to 5.6 us, the same vertices to the last bit. Model drawing was the largest part of a frame with 40 armoured players around.

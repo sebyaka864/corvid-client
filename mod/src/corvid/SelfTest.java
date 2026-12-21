@@ -985,6 +985,8 @@ final class SelfTest {
     private boolean spritesCovered;
     private final double[] npcFps = new double[3], borderFps = new double[2], namesFps = new double[2], namesCpu = new double[2];
     private double mapBuiltFps, mapBuiltCpu;
+    private String menuBackgrounds = "";
+    private boolean customCrosshair;
     private int namesLimit;
     private boolean frostWas;
     private boolean namesVsync;
@@ -2795,6 +2797,10 @@ final class SelfTest {
         if (step == 1619) {
             gpuTick++;
             this.step--;
+            if (gpuTick == 1 && Boolean.getBoolean("corvid.selftest.gpuNoFbo")) {
+                mc.gameSettings.fboEnable = false;
+                mc.getFramebuffer().createBindFramebuffer(mc.displayWidth, mc.displayHeight);
+            }
             if (gpuTick == 40) {
                 java.nio.IntBuffer ids = org.lwjgl.BufferUtils.createIntBuffer(GPU_FRAMES * 4);
                 org.lwjgl.opengl.GL15.glGenQueries(ids);
@@ -5791,6 +5797,15 @@ final class SelfTest {
                 Modules.glintColour.setEnabled(false);
                 Modules.itemSize.setEnabled(false);
                 break;
+            case 3300:
+            case 3302:
+            case 3304:
+            case 3306:
+            case 3308:
+            case 3310:
+            case 3312:
+                menuSteps(step);
+                break;
             case 3328: {
                 mc.playerController.setGameType(WorldSettings.GameType.SURVIVAL);
                 Modules.pickups.setEnabled(true);
@@ -6304,5 +6319,85 @@ final class SelfTest {
             }
         }
         file.delete();
+    }
+
+    /** Menu backgrounds, Controls without Corvid's keys, the centred crosshair: out of run, which is at the size limit of one method. */
+    private void menuSteps(int step) {
+        switch (step) {
+            case 3300:
+                corvid.theme.Menus.lastBackground = "";
+                mc.displayGuiScreen(new net.minecraft.client.gui.GuiIngameMenu());
+                break;
+            case 3302:
+                screenshot("corvid-pause-clear.png");
+                menuBackgrounds = "pause " + corvid.theme.Menus.lastBackground;
+                corvid.theme.Menus.lastBackground = "";
+                mc.displayGuiScreen(new net.minecraft.client.gui.GuiOptions(new net.minecraft.client.gui.GuiIngameMenu(), mc.gameSettings));
+                break;
+            case 3304:
+                screenshot("corvid-options-lock.png");
+                menuBackgrounds += ", options " + corvid.theme.Menus.lastBackground;
+                corvid.theme.Menus.lastBackground = "";
+                mc.displayGuiScreen(new net.minecraft.client.gui.GuiControls(null, mc.gameSettings));
+                break;
+            case 3306: {
+                screenshot("corvid-controls-panorama.png");
+                menuBackgrounds += ", controls " + corvid.theme.Menus.lastBackground;
+                int rows = -1, expected = 0;
+                java.util.Set<String> categories = new java.util.HashSet<String>();
+                for (net.minecraft.client.settings.KeyBinding k : mc.gameSettings.keyBindings) {
+                    if (!"Corvid".equals(k.getKeyCategory())) {
+                        expected++;
+                        categories.add(k.getKeyCategory());
+                    }
+                }
+                expected += categories.size();
+                try {
+                    for (java.lang.reflect.Field f : net.minecraft.client.gui.GuiControls.class.getDeclaredFields()) {
+                        if (f.getType() == net.minecraft.client.gui.GuiKeyBindingList.class) {
+                            f.setAccessible(true);
+                            Object list = f.get(mc.currentScreen);
+                            for (java.lang.reflect.Field e : net.minecraft.client.gui.GuiKeyBindingList.class.getDeclaredFields()) {
+                                if (e.getType().isArray()) {
+                                    e.setAccessible(true);
+                                    rows = java.lang.reflect.Array.getLength(e.get(list));
+                                }
+                            }
+                        }
+                    }
+                } catch (ReflectiveOperationException | RuntimeException e) {
+                    rows = -2;
+                }
+                boolean kept = java.util.Arrays.asList(mc.gameSettings.keyBindings).contains(Keys.menu)
+                        && net.minecraft.client.settings.KeyBinding.getKeybinds().contains("Corvid");
+                result("controls-keys", rows == expected && kept, String.format("Controls rows %d, expected without Corvid's keys %d; Corvid's keys still saved: %s",
+                        rows, expected, kept));
+                corvid.theme.Menus.lastBackground = "";
+                mc.displayGuiScreen(new net.minecraft.client.gui.GuiScreenResourcePacks(null));
+                break;
+            }
+            case 3308:
+                menuBackgrounds += ", resource packs " + corvid.theme.Menus.lastBackground;
+                mc.displayGuiScreen(null);
+                customCrosshair = Modules.crosshair.enabled();
+                Modules.crosshair.setEnabled(false);
+                result("menu-backgrounds", menuBackgrounds.equals("pause clear, options clear, controls panorama, resource packs panorama"), menuBackgrounds);
+                break;
+            case 3310:
+                screenshot("corvid-crosshair.png");
+                break;
+            case 3312: {
+                Modules.crosshair.setEnabled(customCrosshair);
+                net.minecraft.client.gui.ScaledResolution res = new net.minecraft.client.gui.ScaledResolution(mc);
+                float dx = mc.displayWidth / (2f * res.getScaleFactor()) - (res.getScaledWidth() / 2 + 0.5f);
+                float dy = mc.displayHeight / (2f * res.getScaleFactor()) - (res.getScaledHeight() / 2 + 0.5f);
+                result("crosshair-centre", Events.crosshairDx == dx && Events.crosshairDy == dy && (dx != 0 || dy != 0), String.format(
+                        "window %dx%d, GUI scale %d: vanilla crosshair moved by %.2f, %.2f GUI pixels to the middle", mc.displayWidth, mc.displayHeight,
+                        res.getScaleFactor(), Events.crosshairDx, Events.crosshairDy));
+                break;
+            }
+            default:
+                break;
+        }
     }
 }

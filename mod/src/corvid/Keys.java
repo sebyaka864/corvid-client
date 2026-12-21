@@ -38,10 +38,11 @@ public final class Keys {
     /** Keys whose saved choice was put back at start (they were still at their default), for the self-test. */
     public static int restored;
 
+    public static final KeyBinding[] all = {menu, zoom, hudEditor, stopwatch, addWaypoint, removeWaypoint, toggleChat, shareCoordinates, fullbright,
+        profile, debugMenu, perspective, toggleSprint, toggleSneak, flyBoost, chunkBorders, friends, autoText[0], autoText[1], autoText[2], autoText[3],
+        autoText[4]};
+
     static void register() {
-        KeyBinding[] all = {menu, zoom, hudEditor, stopwatch, addWaypoint, removeWaypoint, toggleChat, shareCoordinates, fullbright, profile,
-            debugMenu, perspective, toggleSprint, toggleSneak, flyBoost, chunkBorders, friends, autoText[0], autoText[1], autoText[2], autoText[3],
-            autoText[4]};
         for (KeyBinding key : all) {
             ClientRegistry.registerKeyBinding(key);
         }
@@ -80,6 +81,36 @@ public final class Keys {
      * Controls makes one row per key and per category: a category with no keys left (a mod removed them) is an
      * empty row that crashes the screen. Runs when Controls opens.
      */
+    private static KeyBinding[] beforeControls;
+
+    /**
+     * Controls without Corvid's keys (they are in Corvid Options, Controls): out of the game's key list while Controls
+     * makes its rows, back right after, so options.txt still saves them.
+     */
+    public static void hideFromControls() {
+        net.minecraft.client.settings.GameSettings settings = Minecraft.getMinecraft().gameSettings;
+        if (beforeControls != null) {
+            return;
+        }
+        java.util.List<KeyBinding> kept = new java.util.ArrayList<KeyBinding>();
+        for (KeyBinding key : settings.keyBindings) {
+            if (!CATEGORY.equals(key.getKeyCategory())) {
+                kept.add(key);
+            }
+        }
+        beforeControls = settings.keyBindings;
+        settings.keyBindings = kept.toArray(new KeyBinding[0]);
+        KeyBinding.getKeybinds().remove(CATEGORY);
+    }
+
+    public static void backAfterControls() {
+        if (beforeControls != null) {
+            Minecraft.getMinecraft().gameSettings.keyBindings = beforeControls;
+            beforeControls = null;
+            KeyBinding.getKeybinds().add(CATEGORY);
+        }
+    }
+
     public static void dropEmptyCategories() {
         Set<String> used = new HashSet<String>();
         for (KeyBinding key : Minecraft.getMinecraft().gameSettings.keyBindings) {

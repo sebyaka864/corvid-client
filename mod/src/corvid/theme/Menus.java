@@ -120,11 +120,13 @@ public final class Menus {
 
     /** GuiSlot.overlayBackground (the dirt above and below a list): a dark glass bar in Liquid Glass. */
     public static boolean slotBand(int y1, int y2) {
-        if (!corvid.Modules.theme.glassInventories() || !corvid.Modules.theme.menuArt()) {
+        clipped(false);
+        boolean sky = panoramaShown();
+        if (!sky && (!corvid.Modules.theme.glassInventories() || !corvid.Modules.theme.menuArt())) {
             return false;
         }
         int w = new net.minecraft.client.gui.ScaledResolution(net.minecraft.client.Minecraft.getMinecraft()).getScaledWidth();
-        corvid.Render.rect(0, y1, w, y2, 0x90101014);
+        corvid.Render.rect(0, y1, w, y2, sky ? 0x50101014 : 0x90101014);
         // The rim where the bar meets the list: lit on top of the bottom bar, a faint line under the top one.
         corvid.Render.rect(0, y1 == 0 ? y2 - 1 : y1, w, y1 == 0 ? y2 : y1 + 1, y1 == 0 ? 0x30FFFFFF : 0x70FFFFFF);
         return true;
@@ -134,13 +136,22 @@ public final class Menus {
 
     /** GuiSlot.drawContainerBackground (the dirt behind a list): a light dimming in Liquid Glass, so the menu shows through. */
     public static boolean slotBack(Object slot) {
-        if (!corvid.Modules.theme.glassInventories() || !corvid.Modules.theme.menuArt()) {
+        boolean sky = panoramaShown();
+        if (!sky && (!corvid.Modules.theme.glassInventories() || !corvid.Modules.theme.menuArt())) {
             return false;
         }
         try {
             if (slotTop == null) {
                 slotTop = field(net.minecraft.client.gui.GuiSlot.class, "field_148153_b", "top");
                 slotBottom = field(net.minecraft.client.gui.GuiSlot.class, "field_148154_c", "bottom");
+            }
+            if (sky) {
+                // The bars above and below are see-through here, so rows past the list's edges are cut off instead of covered.
+                Minecraft mc = Minecraft.getMinecraft();
+                int scale = new net.minecraft.client.gui.ScaledResolution(mc).getScaleFactor(), top = slotTop.getInt(slot), bottom = slotBottom.getInt(slot);
+                org.lwjgl.opengl.GL11.glScissor(0, mc.displayHeight - bottom * scale, mc.displayWidth, (bottom - top) * scale);
+                clipped(true);
+                return true;
             }
             int w = new net.minecraft.client.gui.ScaledResolution(net.minecraft.client.Minecraft.getMinecraft()).getScaledWidth();
             corvid.Render.gradient(0, slotTop.getInt(slot), w, slotBottom.getInt(slot), 0x80000000, 0x98000000);
@@ -214,10 +225,109 @@ public final class Menus {
         return on() ? TILE : minecraft;
     }
 
+    /** Self-test: what the last menu background was ("clear", "panorama"). */
+    public static String lastBackground = "";
+
+    /**
+     * Pause menu, Options and its plain pages over the game: no dark layer, the game shows as it is. Language, Controls
+     * and Resource Packs (lists): the title screen's panorama, in and out of a world. True when handled here.
+     */
+    public static boolean screenBackground(GuiScreen screen) {
+        if (!ready || screen == null) {
+            return false;
+        }
+        String name = screen.getClass().getName();
+        if (screen instanceof net.minecraft.client.gui.GuiLanguage || screen instanceof net.minecraft.client.gui.GuiControls
+                || screen instanceof net.minecraft.client.gui.GuiScreenResourcePacks) {
+            return !skyFailed && panorama(screen);
+        }
+        boolean clear = screen instanceof net.minecraft.client.gui.GuiIngameMenu || screen instanceof net.minecraft.client.gui.GuiOptions
+                || screen instanceof net.minecraft.client.gui.GuiCustomizeSkin || screen instanceof net.minecraft.client.gui.GuiScreenOptionsSounds
+                || screen instanceof net.minecraft.client.gui.GuiVideoSettings || screen instanceof net.minecraft.client.gui.ScreenChatOptions
+                || name.startsWith("net.optifine.gui.Gui") && name.endsWith("SettingsOF");
+        if (clear && Minecraft.getMinecraft().theWorld != null) {
+            lastBackground = "clear";
+            return true;
+        }
+        return false;
+    }
+
+    /** Lists over the panorama (Language, Controls, Resource Packs) leave it showing: no dimming behind them, light bars. */
+    private static boolean panoramaShown() {
+        GuiScreen s = Minecraft.getMinecraft().currentScreen;
+        return ready && !skyFailed && (s instanceof net.minecraft.client.gui.GuiLanguage || s instanceof net.minecraft.client.gui.GuiControls
+                || s instanceof net.minecraft.client.gui.GuiScreenResourcePacks);
+    }
+
+    private static boolean clipping;
+
+    private static void clipped(boolean on) {
+        if (on) {
+            org.lwjgl.opengl.GL11.glEnable(org.lwjgl.opengl.GL11.GL_SCISSOR_TEST);
+        } else if (clipping) {
+            org.lwjgl.opengl.GL11.glDisable(org.lwjgl.opengl.GL11.GL_SCISSOR_TEST);
+        }
+        clipping = on;
+    }
+
+    private static net.minecraft.client.gui.GuiMainMenu sky;
+    private static boolean skyFailed;
+    private static java.lang.invoke.MethodHandle skybox;
+    private static java.lang.reflect.Field skyTimer;
+
+    /** The title screen's own panorama code, on a title screen that is never opened (its menu, Realms check and buttons never made). */
+    private static boolean panorama(GuiScreen screen) {
+        clipped(false);
+        try {
+            Minecraft mc = Minecraft.getMinecraft();
+            if (sky == null) {
+                Class<?> c = net.minecraft.client.gui.GuiMainMenu.class;
+                java.lang.reflect.Method m = null;
+                for (String n : new String[] {"func_73971_c", "renderSkybox"}) {
+                    try {
+                        m = c.getDeclaredMethod(n, int.class, int.class, float.class);
+                    } catch (NoSuchMethodException e) {
+                        continue;
+                    }
+                }
+                if (m == null) {
+                    throw new NoSuchMethodException("renderSkybox");
+                }
+                m.setAccessible(true);
+                net.minecraft.client.gui.GuiMainMenu menu = new net.minecraft.client.gui.GuiMainMenu();
+                net.minecraft.client.renderer.texture.DynamicTexture viewport = new net.minecraft.client.renderer.texture.DynamicTexture(256, 256);
+                field(c, "field_73977_n", "viewportTexture").set(menu, viewport);
+                field(c, "field_110351_G", "backgroundTexture").set(menu, mc.getTextureManager().getDynamicTextureLocation("background", viewport));
+                skyTimer = field(c, "field_73979_m", "panoramaTimer");
+                skybox = java.lang.invoke.MethodHandles.lookup().unreflect(m);
+                field(GuiScreen.class, "field_146297_k", "mc").set(menu, mc);
+                sky = menu;
+            }
+            sky.width = screen.width;
+            sky.height = screen.height;
+            long ticks = System.currentTimeMillis() / 50;
+            skyTimer.setInt(sky, (int) ticks);
+            GlStateManager.disableAlpha();
+            skybox.invoke(sky, 0, 0, (System.currentTimeMillis() % 50) / 50f);
+            GlStateManager.enableAlpha();
+            Render.gradient(0, 0, screen.width, screen.height, wash(0x80FFFFFF), 0x00FFFFFF);
+            Render.gradient(0, 0, screen.width, screen.height, 0, 0x80000000);
+            lastBackground = "panorama";
+            return true;
+        } catch (Throwable e) {
+            skyFailed = true;
+            System.out.println("[corvid] menu panorama off: " + e);
+            return false;
+        }
+    }
+
     /** GuiScreen.drawBackground: true when drawn here, instead of dirt. */
     public static boolean background(GuiScreen screen, int tint) {
         if (!on()) {
             return false;
+        }
+        if (screenBackground(screen)) {
+            return true;
         }
         try {
             draw(screen.width, screen.height);

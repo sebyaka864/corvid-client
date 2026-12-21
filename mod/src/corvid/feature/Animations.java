@@ -124,6 +124,9 @@ public final class Animations extends Module {
     public static int faded;
 
     public static boolean worldBackground(GuiScreen screen) {
+        if (corvid.theme.Menus.screenBackground(screen)) {
+            return true;
+        }
         Animations m = Modules.animations;
         if (!corvid.theme.Menus.ready || net.minecraft.client.Minecraft.getMinecraft().theWorld == null || !m.backgroundFade.on()) {
             return false;
