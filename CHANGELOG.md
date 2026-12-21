@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.206
+
+- Select a Preset (superflat worlds): more room between the text box and the lines above and below it, and the list of presets starts lower, away from "Alternatively, here's some we made earlier!".
+
 ## 0.11.205
 
 - Fixed: on a new singleplayer world you could fall into the void and die before the ground appeared. Minecraft meant to hold the player still until its chunk arrives, but on the client it asked a check that is always true; with worlds that open before their terrain (0.11.136) the player fell through. The player now waits in place until its chunk is there (at most 10 s, for a server that never sends one).

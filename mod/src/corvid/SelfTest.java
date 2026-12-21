@@ -5825,6 +5825,8 @@ final class SelfTest {
             case 3316:
             case 3318:
             case 3319:
+            case 3321:
+            case 3323:
                 menuSteps(step);
                 break;
             case 3328: {
@@ -6418,6 +6420,13 @@ final class SelfTest {
                         res.getScaleFactor(), Events.crosshairDx, Events.crosshairDy));
                 break;
             }
+            case 3321:
+                mc.displayGuiScreen(new net.minecraft.client.gui.GuiFlatPresets(new net.minecraft.client.gui.GuiCreateFlatWorld(
+                        new net.minecraft.client.gui.GuiCreateWorld(null), "")));
+                break;
+            case 3323:
+                screenshot("corvid-presets.png");
+                break;
             case 3316: {
                 net.minecraft.client.gui.GuiCreateWorld create = new net.minecraft.client.gui.GuiCreateWorld(null);
                 mc.displayGuiScreen(create);

@@ -180,6 +180,41 @@ public final class ExtraEvents {
         }
     }
 
+    /**
+     * Select a Preset (superflat): the text box sat under its label with no gap and the list began right under the
+     * second label. Both move down; the labels are drawn at fixed heights.
+     */
+    @SubscribeEvent
+    public void onPresets(GuiScreenEvent.InitGuiEvent.Post event) {
+        if (!(event.gui instanceof net.minecraft.client.gui.GuiFlatPresets)) {
+            return;
+        }
+        try {
+            for (java.lang.reflect.Field f : net.minecraft.client.gui.GuiFlatPresets.class.getDeclaredFields()) {
+                f.setAccessible(true);
+                Object v = f.get(event.gui);
+                if (v instanceof net.minecraft.client.gui.GuiTextField) {
+                    ((net.minecraft.client.gui.GuiTextField) v).yPosition = 43;
+                } else if (v instanceof net.minecraft.client.gui.GuiSlot) {
+                    java.lang.reflect.Field top = null;
+                    for (String n : new String[] {"field_148153_b", "top"}) {
+                        try {
+                            top = net.minecraft.client.gui.GuiSlot.class.getDeclaredField(n);
+                        } catch (NoSuchFieldException e) {
+                            continue;
+                        }
+                    }
+                    if (top != null) {
+                        top.setAccessible(true);
+                        top.setInt(v, 90);
+                    }
+                }
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            System.out.println("[corvid] presets layout: " + e);
+        }
+    }
+
     private static String friendsLabel() {
         int n = corvid.feature.FriendInvites.news();
         return n == 0 ? "Friends" : "Friends \u00a7c(" + n + ")";
