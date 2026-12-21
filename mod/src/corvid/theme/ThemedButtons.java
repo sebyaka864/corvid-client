@@ -115,9 +115,13 @@ public final class ThemedButtons {
     private static void padlock(int cx, int cy, boolean locked, int color) {
         String[] art = locked ? LOCKED : OPEN;
         int lit = corvid.Render.mix(color, 0xFFFFFFFF, 0.5f);
+        // Each pixel of the picture a whole number of screen pixels, on the screen's grid: at half a GUI pixel, GUI scale 3
+        // made some 1 pixel wide and some 2, so the shackle's sides differed.
+        int gui = new net.minecraft.client.gui.ScaledResolution(Minecraft.getMinecraft()).getScaleFactor(), px = Math.max(1, gui / 2);
+        float left = Math.round(cx * gui - art[0].length() * px / 2f), top = Math.round(cy * gui - art.length * px / 2f);
         GlStateManager.pushMatrix();
-        GlStateManager.translate(cx - art[0].length() / 4f, cy - art.length / 4f, 0);
-        GlStateManager.scale(0.5f, 0.5f, 1);
+        GlStateManager.translate(left / gui, top / gui, 0);
+        GlStateManager.scale((float) px / gui, (float) px / gui, 1);
         for (int y = 0; y < art.length; y++) {
             for (int x = 0; x < art[y].length(); x++) {
                 char c = art[y].charAt(x);

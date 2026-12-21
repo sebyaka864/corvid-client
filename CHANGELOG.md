@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.215
+
+- The Difficulty padlock in Options is drawn on whole screen pixels at every GUI scale: at scale 3 its pixels came out 1 and 2 wide, so the shackle looked uneven.
+
 ## 0.11.214
 
 - Menus opened from the title screen (Options, Singleplayer, Multiplayer...) no longer look darker than the title screen. They drew a dark shade the title screen does not have with NineFix, and left out the light one it does.
