@@ -5836,6 +5836,7 @@ final class SelfTest {
             case 3353:
             case 3354:
             case 3355:
+            case 3356:
                 menuSteps(step);
                 break;
             case 3328: {
@@ -6556,6 +6557,56 @@ final class SelfTest {
                 mc.displayGuiScreen(null);
                 result("dark-pack-labels", brightest >= 220, "brightest pixel of the crafting table's \"Crafting\" label with a dark pack: " + brightest
                         + "; label colour with the test home's own pack: " + Integer.toHexString(corvid.theme.Menus.label(0x404040)));
+                break;
+            }
+            case 3356: {
+                KeyBinding corvidKey = Keys.menu;
+                int corvidWas = corvidKey.getKeyCode();
+                corvidKey.setKeyCode(org.lwjgl.input.Keyboard.KEY_F7);
+                mc.gameSettings.keyBindJump.setKeyCode(org.lwjgl.input.Keyboard.KEY_F8);
+                net.minecraft.client.gui.GuiControls controls = new net.minecraft.client.gui.GuiControls(null, mc.gameSettings);
+                mc.displayGuiScreen(controls);
+                try {
+                    java.lang.reflect.Field listField = null;
+                    for (String n : new String[] {"field_146292_n", "buttonList"}) {
+                        try {
+                            listField = net.minecraft.client.gui.GuiScreen.class.getDeclaredField(n);
+                        } catch (NoSuchFieldException e) {
+                            continue;
+                        }
+                    }
+                    listField.setAccessible(true);
+                    @SuppressWarnings("unchecked")
+                    java.util.List<net.minecraft.client.gui.GuiButton> buttons = (java.util.List<net.minecraft.client.gui.GuiButton>) listField.get(controls);
+                    net.minecraft.client.gui.GuiButton reset = null;
+                    for (net.minecraft.client.gui.GuiButton b : buttons) {
+                        if (b.id == 201) {
+                            reset = b;
+                        }
+                    }
+                    java.lang.reflect.Method click = null;
+                    for (String n : new String[] {"func_146284_a", "actionPerformed"}) {
+                        try {
+                            click = net.minecraft.client.gui.GuiScreen.class.getDeclaredMethod(n, net.minecraft.client.gui.GuiButton.class);
+                        } catch (NoSuchMethodException e) {
+                            continue;
+                        }
+                    }
+                    click.setAccessible(true);
+                    if (!net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new net.minecraftforge.client.event.GuiScreenEvent.ActionPerformedEvent.Pre(controls, reset, buttons))) {
+                        click.invoke(controls, reset);
+                        net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new net.minecraftforge.client.event.GuiScreenEvent.ActionPerformedEvent.Post(controls, reset, buttons));
+                    }
+                } catch (ReflectiveOperationException | RuntimeException e) {
+                    System.out.println("[corvid] reset keys: " + e);
+                }
+                boolean kept = corvidKey.getKeyCode() == org.lwjgl.input.Keyboard.KEY_F7, jumpReset = mc.gameSettings.keyBindJump.getKeyCode() == mc.gameSettings.keyBindJump.getKeyCodeDefault();
+                boolean back = java.util.Arrays.asList(mc.gameSettings.keyBindings).contains(corvidKey);
+                corvidKey.setKeyCode(corvidWas);
+                KeyBinding.resetKeyBindingArrayAndHash();
+                mc.displayGuiScreen(null);
+                result("reset-keys-skips-corvid", kept && jumpReset && back, "Corvid's " + corvidKey.getKeyDescription() + " kept: " + kept
+                        + ", jump reset: " + jumpReset + ", Corvid keys back in the list: " + back);
                 break;
             }
             case 3345:

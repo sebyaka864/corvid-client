@@ -149,6 +149,21 @@ public final class ExtraEvents {
         Keys.backAfterControls();
     }
 
+    /** Controls' Reset Keys (201) went through every key, Corvid's own too, which are set in Corvid's settings instead. */
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public void onControlsReset(GuiScreenEvent.ActionPerformedEvent.Pre event) {
+        if (event.gui instanceof GuiControls && event.button.id == 201) {
+            Keys.hideFromControls();
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public void onControlsResetDone(GuiScreenEvent.ActionPerformedEvent.Post event) {
+        if (event.gui instanceof GuiControls) {
+            Keys.backAfterControls();
+        }
+    }
+
     /**
      * Create New World: the lines under Game Mode, Generate Structures and Allow Cheats sat a pixel or two from the
      * buttons around them in Corvid's taller font. The buttons move away from the lines, which Minecraft draws at fixed heights.

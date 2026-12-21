@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.213
+
+- Controls' Reset Keys no longer resets Corvid's own keys (menu, zoom...), which are set in Corvid's settings and hidden from Controls.
+- If the title screen's panorama clock cannot be reached (another mod's title screen), it is left alone instead of logging an error every frame.
+
 ## 0.11.212
 
 - Container labels (Crafting, Inventory, Furnace...) turn light when the resource pack's inventory is dark, so they stay readable; vanilla-light packs keep the grey.
