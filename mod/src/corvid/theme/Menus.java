@@ -229,16 +229,17 @@ public final class Menus {
     public static String lastBackground = "";
 
     /**
-     * Pause menu, Options and its plain pages over the game: no dark layer, the game shows as it is. Language, Controls
-     * and Resource Packs (lists): the title screen's panorama, in and out of a world. True when handled here.
+     * Out of a world every menu has the title screen's panorama. In a world: pause menu, Options and its plain pages
+     * leave the game showing as it is (no dark layer); Language, Controls and Resource Packs (lists) have the panorama.
+     * True when handled here.
      */
     public static boolean screenBackground(GuiScreen screen) {
         if (!ready || screen == null) {
             return false;
         }
         String name = screen.getClass().getName();
-        if (screen instanceof net.minecraft.client.gui.GuiLanguage || screen instanceof net.minecraft.client.gui.GuiControls
-                || screen instanceof net.minecraft.client.gui.GuiScreenResourcePacks) {
+        if (Minecraft.getMinecraft().theWorld == null || screen instanceof net.minecraft.client.gui.GuiLanguage
+                || screen instanceof net.minecraft.client.gui.GuiControls || screen instanceof net.minecraft.client.gui.GuiScreenResourcePacks) {
             return !skyFailed && panorama(screen);
         }
         boolean clear = screen instanceof net.minecraft.client.gui.GuiIngameMenu || screen instanceof net.minecraft.client.gui.GuiOptions
@@ -254,9 +255,10 @@ public final class Menus {
 
     /** Lists over the panorama (Language, Controls, Resource Packs) leave it showing: no dimming behind them, light bars. */
     private static boolean panoramaShown() {
-        GuiScreen s = Minecraft.getMinecraft().currentScreen;
-        return ready && !skyFailed && (s instanceof net.minecraft.client.gui.GuiLanguage || s instanceof net.minecraft.client.gui.GuiControls
-                || s instanceof net.minecraft.client.gui.GuiScreenResourcePacks);
+        Minecraft mc = Minecraft.getMinecraft();
+        GuiScreen s = mc.currentScreen;
+        return ready && !skyFailed && s != null && (mc.theWorld == null || s instanceof net.minecraft.client.gui.GuiLanguage
+                || s instanceof net.minecraft.client.gui.GuiControls || s instanceof net.minecraft.client.gui.GuiScreenResourcePacks);
     }
 
     private static boolean clipping;
@@ -272,6 +274,9 @@ public final class Menus {
 
     private static net.minecraft.client.gui.GuiMainMenu sky;
     private static boolean skyFailed;
+    private static final long skyStart = System.currentTimeMillis();
+    /** Self-test: the panorama's last time, in ticks. */
+    public static float skyTime;
     private static java.lang.invoke.MethodHandle skybox;
     private static java.lang.reflect.Field skyTimer;
 
@@ -305,10 +310,13 @@ public final class Menus {
             }
             sky.width = screen.width;
             sky.height = screen.height;
-            long ticks = System.currentTimeMillis() / 50;
-            skyTimer.setInt(sky, (int) ticks);
+            // Ticks since the first panorama, not since 1970: the panorama turns by timer + partial tick as a float, which
+            // only moves every few seconds at hundreds of millions.
+            long ms = System.currentTimeMillis() - skyStart;
+            skyTimer.setInt(sky, (int) (ms / 50));
+            skyTime = ms / 50f;
             GlStateManager.disableAlpha();
-            skybox.invoke(sky, 0, 0, (System.currentTimeMillis() % 50) / 50f);
+            skybox.invoke(sky, 0, 0, (ms % 50) / 50f);
             GlStateManager.enableAlpha();
             Render.gradient(0, 0, screen.width, screen.height, wash(0x80FFFFFF), 0x00FFFFFF);
             Render.gradient(0, 0, screen.width, screen.height, 0, 0x80000000);

@@ -879,7 +879,7 @@ final class SelfTest {
             return;
         }
         try {
-            if (!started && ONLY != null && ticks < 54) {
+            if (!started && ONLY != null && ticks < 54 && !Boolean.getBoolean("corvid.selftest.menus")) {
                 // A run of chosen steps skips the options screens, but still looks at the title screen.
                 ticks = 54;
             }
@@ -890,10 +890,26 @@ final class SelfTest {
                     mc.displayGuiScreen(new net.minecraft.client.gui.GuiOptions(menu, mc.gameSettings));
                 } else if (ticks == 30) {
                     screenshot("corvid-options.png");
+                    outBackgrounds = "options " + corvid.theme.Menus.lastBackground;
+                    skyAt = corvid.theme.Menus.skyTime;
                     mc.displayGuiScreen(new net.minecraft.client.gui.GuiControls(mc.currentScreen, mc.gameSettings));
                 } else if (ticks == 40) {
                     screenshot("corvid-controls.png");
+                    outBackgrounds += ", controls " + corvid.theme.Menus.lastBackground;
+                    corvid.theme.Menus.lastBackground = "";
                     controls();
+                    mc.displayGuiScreen(new net.minecraft.client.gui.GuiMultiplayer(menu));
+                } else if (ticks == 46) {
+                    screenshot("corvid-multiplayer.png");
+                    outBackgrounds += ", multiplayer " + corvid.theme.Menus.lastBackground;
+                    corvid.theme.Menus.lastBackground = "";
+                    mc.displayGuiScreen(new net.minecraft.client.gui.GuiSelectWorld(menu));
+                } else if (ticks == 52) {
+                    screenshot("corvid-singleplayer.png");
+                    outBackgrounds += ", singleplayer " + corvid.theme.Menus.lastBackground;
+                    float turned = corvid.theme.Menus.skyTime - skyAt;
+                    result("menu-panorama", outBackgrounds.equals("options panorama, controls panorama, multiplayer panorama, singleplayer panorama")
+                            && turned > 10, outBackgrounds + String.format("; panorama time went on %.1f ticks in 22 ticks", turned));
                     mc.displayGuiScreen(menu);
                 } else if (ticks == 55) {
                     screenshot("corvid-mainmenu.png");
@@ -985,7 +1001,8 @@ final class SelfTest {
     private boolean spritesCovered;
     private final double[] npcFps = new double[3], borderFps = new double[2], namesFps = new double[2], namesCpu = new double[2];
     private double mapBuiltFps, mapBuiltCpu;
-    private String menuBackgrounds = "";
+    private String menuBackgrounds = "", outBackgrounds = "";
+    private float skyAt;
     private boolean customCrosshair;
     private int namesLimit;
     private boolean frostWas;

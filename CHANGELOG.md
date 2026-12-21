@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.202
+
+- From the main menu every menu (Options and its pages, Multiplayer, Singleplayer, Controls and the rest) shows the title screen's panorama, with lists over it see-through and cut off at their edges. In a world it stays as in 0.11.201.
+- The panorama behind menus turns smoothly: its time was counted from 1970, too large a number for the turning to move more than every few seconds.
+- The difficulty padlock is drawn as crisp pixel art (one screen pixel per dot at GUI scale 2), with an open shackle when unlocked.
+
 ## 0.11.201
 
 - Pause menu, Options, Skin Customization, Music & Sounds, Video Settings (with OptiFine's pages) and Chat Settings no longer darken the game behind them.

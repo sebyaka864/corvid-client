@@ -102,14 +102,31 @@ public final class ThemedButtons {
         }
     }
 
-    /** A padlock in fractions of a GUI pixel: round shackle (raised and swung aside when open), rounded body, keyhole. */
+    /** Pixel art in half GUI pixels (one screen pixel at GUI scale 2): # lock, k keyhole, h the body's lit top edge. */
+    private static final String[] LOCKED = {
+        "....######....", "...########...", "..###....###..", "..##......##..", "..##......##..", "..##......##..",
+        "..##......##..", "..##......##..", "hhhhhhhhhhhhhh", "##############", "######kk######", "#####kkkk#####",
+        "#####kkkk#####", "######kk######", "######kk######", "######kk######", "##############", ".############."};
+    private static final String[] OPEN = {
+        "....######....", "...########...", "..###....###..", "..##......##..", "..##......##..", "..##......##..",
+        "..........##..", "..........##..", "hhhhhhhhhhhhhh", "##############", "######kk######", "#####kkkk#####",
+        "#####kkkk#####", "######kk######", "######kk######", "######kk######", "##############", ".############."};
+
     private static void padlock(int cx, int cy, boolean locked, int color) {
-        float sx = locked ? cx : cx + 3.4f, top = locked ? cy - 6.6f : cy - 8.6f;
-        corvid.Render.roundOutline(sx - 3.1f, top, sx + 3.1f, cy + 1, 3.1f, 1.4f, color);
-        corvid.Render.roundRect(cx - 4.6f, cy - 1.2f, cx + 4.6f, cy + 5.6f, 1.6f, color);
-        corvid.Render.roundRect(cx - 3.6f, cy - 0.7f, cx + 3.6f, cy - 0.1f, 0.3f, 0x50FFFFFF);
-        corvid.Render.radial(cx, cy + 1.6f, 1.2f, 1.2f, 0xFF202026, 0xFF202026);
-        corvid.Render.roundRect(cx - 0.5f, cy + 1.8f, cx + 0.5f, cy + 4.1f, 0.4f, 0xFF202026);
+        String[] art = locked ? LOCKED : OPEN;
+        int lit = corvid.Render.mix(color, 0xFFFFFFFF, 0.5f);
+        GlStateManager.pushMatrix();
+        GlStateManager.translate(cx - art[0].length() / 4f, cy - art.length / 4f, 0);
+        GlStateManager.scale(0.5f, 0.5f, 1);
+        for (int y = 0; y < art.length; y++) {
+            for (int x = 0; x < art[y].length(); x++) {
+                char c = art[y].charAt(x);
+                if (c != '.') {
+                    corvid.Render.rect(x, y, x + 1, y + 1, c == 'k' ? 0xFF202026 : c == 'h' ? lit : color);
+                }
+            }
+        }
+        GlStateManager.popMatrix();
     }
 
     private static final Map<Object, Long> OPENED = new java.util.WeakHashMap<Object, Long>();
