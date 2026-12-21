@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.209
+
+- Fog Customizer: Override vanilla density can only be turned on while OptiFine's Fog is Fast or Fancy; with Fog off its switch is dimmed and does not turn on, in the menu too (before, it was only turned back off once in a world).
+- The window icon starts in the theme's accent instead of the default red: it was recoloured on the art worker after the menu pictures, which took seconds.
+- Sliders show as many decimals as their step: 1, 2, 3 for a step of 1; 0.9, 0.8 for a step of 0.1 (not 0.90); 0.25 for a step of 0.05.
+
 ## 0.11.208
 
 - FPS: the background is black (#000000) at 50% alpha by default; Background and Reversed Order stay on by default. Settings already saved keep their values (Reset applies the new defaults).

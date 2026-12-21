@@ -180,10 +180,7 @@ public final class Menus {
     /** The window's title and the crow icon (Tint.tick recolours it to the accent later). */
     public static void window() {
         org.lwjgl.opengl.Display.setTitle("Corvid Client 1.8.9");
-        java.nio.ByteBuffer[] icons = Tint.icons(-1);
-        if (icons.length > 0) {
-            org.lwjgl.opengl.Display.setIcon(icons);
-        }
+        Tint.windowIcon();
     }
 
     private static boolean on() {

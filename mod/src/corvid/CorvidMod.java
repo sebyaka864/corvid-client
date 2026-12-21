@@ -73,8 +73,8 @@ public final class CorvidMod {
         Display.setTitle("Corvid 1.8.9");
         corvid.theme.Menus.ready = true;
         try {
-            corvid.theme.Menus.warmArt();
             corvid.theme.Menus.window();
+            corvid.theme.Menus.warmArt();
         } catch (RuntimeException | LinkageError e) {
             System.out.println("[corvid] window title and icon: " + e);
         }

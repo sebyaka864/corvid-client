@@ -152,6 +152,18 @@ public final class Setting {
         return this;
     }
 
+    private java.util.function.BooleanSupplier allowedWhen;
+
+    /** A switch that can only be turned on while `when` holds; the menu shows it dimmed otherwise. */
+    public Setting allowIf(java.util.function.BooleanSupplier when) {
+        allowedWhen = when;
+        return this;
+    }
+
+    public boolean allowed() {
+        return allowedWhen == null || allowedWhen.getAsBoolean();
+    }
+
     public boolean shown() {
         return shownWhen == null || shownWhen.getAsBoolean();
     }
@@ -290,7 +302,7 @@ public final class Setting {
 
     /** Next value for a click: on/off flips, a choice moves to the next one. */
     public void cycle(boolean back) {
-        if (kind == Kind.TEXT || kind == Kind.COLOR || kind == Kind.KEY) {
+        if (kind == Kind.TEXT || kind == Kind.COLOR || kind == Kind.KEY || kind == Kind.BOOLEAN && !on() && !allowed()) {
             return;
         }
         if (kind == Kind.BOOLEAN) {
@@ -314,7 +326,9 @@ public final class Setting {
             case KEY:
                 return binding.getKeyCode() == 0 ? "None" : net.minecraft.client.settings.GameSettings.getKeyDisplayString(binding.getKeyCode());
             default:
-                return step >= 1 ? String.valueOf((long) value) : String.format("%.2f", value);
+                // As many decimals as the step has: 1, 2, 3 for a step of 1; 0.9, 0.8 for 0.1; 0.25 for 0.05.
+                return step >= 1 ? String.valueOf((long) value)
+                        : String.format("%." + Math.max(1, java.math.BigDecimal.valueOf(step).stripTrailingZeros().scale()) + "f", value);
         }
     }
 }

@@ -5829,6 +5829,7 @@ final class SelfTest {
             case 3323:
             case 3331:
             case 3333:
+            case 3335:
                 menuSteps(step);
                 break;
             case 3328: {
@@ -6440,6 +6441,44 @@ final class SelfTest {
             case 3323:
                 screenshot("corvid-presets.png");
                 break;
+            case 3335: {
+                Setting override = null;
+                for (Setting x : Modules.fog.settings) {
+                    if (x.id.equals("override")) {
+                        override = x;
+                    }
+                }
+                boolean fogLocked = false, fogFree = false;
+                try {
+                    java.lang.reflect.Field type = mc.gameSettings.getClass().getDeclaredField("ofFogType");
+                    type.setAccessible(true);
+                    int was = type.getInt(mc.gameSettings);
+                    double before = override.get();
+                    override.set(0);
+                    type.setInt(mc.gameSettings, 3);
+                    override.cycle(false);
+                    fogLocked = !override.on();
+                    type.setInt(mc.gameSettings, 2);
+                    override.cycle(false);
+                    fogFree = override.on();
+                    type.setInt(mc.gameSettings, was);
+                    override.set(before);
+                } catch (ReflectiveOperationException e) {
+                    System.out.println("[corvid] fog type: " + e);
+                }
+                // The accent may pulse: the icon only has to start in it rather than in the red art.
+                int accent = Modules.theme.accentColor.color() & 0xFFFFFF;
+                boolean defaultAccent = accent == ((int) (long) Modules.theme.accentColor.defaultValue & 0xFFFFFF);
+                boolean icon = defaultAccent || !Modules.theme.enabled() ? corvid.theme.Tint.startIcon == -1 : corvid.theme.Tint.startIcon >= 0;
+                Setting one = Setting.number("t1", "t1", 3, 0, 10, 1), tenth = Setting.number("t2", "t2", 0.9, 0, 2, 0.1),
+                        twentieth = Setting.number("t3", "t3", 0.25, 0, 1, 0.05);
+                String shown = one.display() + " " + tenth.display() + " " + twentieth.display();
+                boolean slider = shown.replace(',', '.').equals("3 0.9 0.25");
+                result("fog-icon-sliders", fogLocked && fogFree && icon && slider, String.format(
+                        "Override density with OptiFine fog off stays off %s, on Fancy turns on %s; window icon at start in %06X (accent %06X); sliders show %s",
+                        fogLocked, fogFree, corvid.theme.Tint.startIcon & 0xFFFFFF, accent, shown));
+                break;
+            }
             case 3331:
                 mc.displayGuiScreen(new corvid.gui.SettingsScreen(null, Modules.get("fps")));
                 break;

@@ -190,6 +190,9 @@ public class SettingsScreen extends GuiScreen {
             switch (s.kind) {
                 case BOOLEAN:
                     Draw.toggle(s, cx + 94, y + 5, s.on());
+                    if (!s.on() && !s.allowed()) {
+                        Draw.rect(cx + 93, y + 4, cx + 115, y + 16, 0xA0101014);
+                    }
                     if (s.swatch != null && s.on()) {
                         Draw.rect(cx + 70, y + 4, cx + 86, y + 16, s.swatch.color());
                         Draw.outline(cx + 69, y + 3, cx + 87, y + 17, mouseX >= cx + 66 && mouseX < cx + 90 && hover ? accent : 0xFF000000);

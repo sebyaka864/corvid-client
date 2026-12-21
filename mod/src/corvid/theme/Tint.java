@@ -230,6 +230,20 @@ public final class Tint {
         }
     }
 
+    /** At start, in the accent at once: made on the worker after the menu art, the red crow showed for seconds. */
+    public static void windowIcon() {
+        int want = target();
+        ByteBuffer[] icons = icons(want);
+        if (icons.length > 0) {
+            org.lwjgl.opengl.Display.setIcon(icons);
+        }
+        iconsFor = iconJobFor = want;
+        startIcon = want;
+    }
+
+    /** Self-test: the accent the window icon was set in at start (-1: as drawn). */
+    public static int startIcon = -2;
+
     /** The window icons (16, 32 and 64 pixels) in the accent `rgb`, or as drawn for -1, as LWJGL wants them. */
     static ByteBuffer[] icons(int rgb) {
         java.util.List<ByteBuffer> icons = new java.util.ArrayList<ByteBuffer>();

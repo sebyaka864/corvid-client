@@ -8,7 +8,7 @@ import net.minecraft.potion.Potion;
 
 /** Fog density, color, and fog without vanilla's extra calculations; water, lava and blindness keep their own fog. */
 public final class Fog extends Module {
-    private final Setting overrideDensity = add(Setting.bool("override", "Override vanilla density", false));
+    private final Setting overrideDensity = add(Setting.bool("override", "Override vanilla density", false).allowIf(Fog::optiFineFogOn));
     private final Setting density = add(Setting.number("density", "Density", 50, 0, 100, 1).showIf(() -> this.overrideDensity.on()));
     private final Setting color = add(Setting.colorArgb("color", "Color", 0xFFC0D8FF).opaque());
     private final Setting overrideValues = add(Setting.bool("values", "Override vanilla fog values (ignore additional vanilla fog calculations like night vision)", false));
