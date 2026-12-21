@@ -94,6 +94,59 @@ public final class Frost {
         return true;
     }
 
+    private static int menuTexture = -1, menuWidth, menuHeight;
+    private static boolean menuFailed;
+    /** Self-test: frames a menu was drawn over the blurred game. */
+    public static int menuBlurred;
+
+    /**
+     * The game behind a see-through menu, lightly blurred: the frame so far copied with mipmaps and drawn over itself
+     * from a level between full size and half size, stretched with linear filtering.
+     */
+    public static boolean menu(int guiWidth, int guiHeight) {
+        if (menuFailed) {
+            return false;
+        }
+        Minecraft mc = Minecraft.getMinecraft();
+        try {
+            if (menuTexture < 0) {
+                menuTexture = GL11.glGenTextures();
+            }
+            GlStateManager.bindTexture(menuTexture);
+            if (menuWidth != mc.displayWidth || menuHeight != mc.displayHeight) {
+                menuWidth = mc.displayWidth;
+                menuHeight = mc.displayHeight;
+                GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGB8, menuWidth, menuHeight, 0, GL11.GL_RGB, GL11.GL_UNSIGNED_BYTE, (ByteBuffer) null);
+                GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR_MIPMAP_LINEAR);
+                GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
+                GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
+                GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
+                GL11.glTexParameterf(GL11.GL_TEXTURE_2D, org.lwjgl.opengl.GL14.GL_TEXTURE_LOD_BIAS, 1.6f);
+            }
+            GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, menuWidth, menuHeight);
+            GL30.glGenerateMipmap(GL11.GL_TEXTURE_2D);
+            GlStateManager.disableBlend();
+            GlStateManager.enableTexture2D();
+            GlStateManager.resetColor();
+            GlStateManager.color(1, 1, 1, 1);
+            Tessellator t = Tessellator.getInstance();
+            WorldRenderer wr = t.getWorldRenderer();
+            wr.begin(7, DefaultVertexFormats.POSITION_TEX);
+            wr.pos(0, guiHeight, 0).tex(0, 0).endVertex();
+            wr.pos(guiWidth, guiHeight, 0).tex(1, 0).endVertex();
+            wr.pos(guiWidth, 0, 0).tex(1, 1).endVertex();
+            wr.pos(0, 0, 0).tex(0, 1).endVertex();
+            t.draw();
+            GlStateManager.enableBlend();
+            menuBlurred++;
+            return true;
+        } catch (RuntimeException | LinkageError e) {
+            menuFailed = true;
+            System.out.println("[corvid] menu blur off: " + e);
+            return false;
+        }
+    }
+
     private static void quad(WorldRenderer wr, float x1, float y1, float x2, float y2, float sx, float sy, float tx, float ty) {
         float u1 = (x1 * sx + tx) / guiWidth, u2 = (x2 * sx + tx) / guiWidth;
         float v1 = 1 - (y1 * sy + ty) / guiHeight, v2 = 1 - (y2 * sy + ty) / guiHeight;

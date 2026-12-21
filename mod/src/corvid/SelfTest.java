@@ -6398,7 +6398,8 @@ final class SelfTest {
                 mc.displayGuiScreen(null);
                 customCrosshair = Modules.crosshair.enabled();
                 Modules.crosshair.setEnabled(false);
-                result("menu-backgrounds", menuBackgrounds.equals("pause clear, options clear, controls panorama, resource packs panorama"), menuBackgrounds);
+                result("menu-backgrounds", menuBackgrounds.equals("pause clear, options clear, controls panorama, resource packs panorama")
+                        && corvid.theme.Frost.menuBlurred > 0, menuBackgrounds + "; frames over the blurred game: " + corvid.theme.Frost.menuBlurred);
                 break;
             case 3310:
                 screenshot("corvid-crosshair.png");

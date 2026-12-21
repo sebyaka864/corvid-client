@@ -247,6 +247,7 @@ public final class Menus {
                 || screen instanceof net.minecraft.client.gui.GuiVideoSettings || screen instanceof net.minecraft.client.gui.ScreenChatOptions
                 || name.startsWith("net.optifine.gui.Gui") && name.endsWith("SettingsOF");
         if (clear && Minecraft.getMinecraft().theWorld != null) {
+            Frost.menu(screen.width, screen.height);
             lastBackground = "clear";
             return true;
         }

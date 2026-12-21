@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.203
+
+- The game behind the see-through menus (pause menu, Options, Skin Customization, Music & Sounds, Video Settings, Chat Settings) is lightly blurred.
+
 ## 0.11.202
 
 - From the main menu every menu (Options and its pages, Multiplayer, Singleplayer, Controls and the rest) shows the title screen's panorama, with lists over it see-through and cut off at their edges. In a world it stays as in 0.11.201.
