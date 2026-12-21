@@ -62,11 +62,16 @@ public final class Events {
         }
         Minecraft mc = Minecraft.getMinecraft();
         int scale = event.resolution.getScaleFactor();
-        crosshairDx = mc.displayWidth / (2f * scale) - (event.resolution.getScaledWidth() / 2 + 0.5f);
-        crosshairDy = mc.displayHeight / (2f * scale) - (event.resolution.getScaledHeight() / 2 + 0.5f);
+        crosshairDx = centreShift(mc.displayWidth, event.resolution.getScaledWidth(), scale);
+        crosshairDy = centreShift(mc.displayHeight, event.resolution.getScaledHeight(), scale);
         GlStateManager.pushMatrix();
         GlStateManager.translate(crosshairDx, crosshairDy, 0);
         crosshairMoved = true;
+    }
+
+    /** GUI pixels that move the vanilla crosshair to the window's middle, in whole screen pixels: half a pixel off, it picked up the green pixel under it in icons.png. */
+    public static float centreShift(int display, int scaled, int scale) {
+        return Math.round((display / (2f * scale) - (scaled / 2 + 0.5f)) * scale) / (float) scale;
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)

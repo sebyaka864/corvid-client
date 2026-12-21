@@ -6413,11 +6413,22 @@ final class SelfTest {
             case 3312: {
                 Modules.crosshair.setEnabled(customCrosshair);
                 net.minecraft.client.gui.ScaledResolution res = new net.minecraft.client.gui.ScaledResolution(mc);
-                float dx = mc.displayWidth / (2f * res.getScaleFactor()) - (res.getScaledWidth() / 2 + 0.5f);
-                float dy = mc.displayHeight / (2f * res.getScaleFactor()) - (res.getScaledHeight() / 2 + 0.5f);
-                result("crosshair-centre", Events.crosshairDx == dx && Events.crosshairDy == dy && (dx != 0 || dy != 0), String.format(
-                        "window %dx%d, GUI scale %d: vanilla crosshair moved by %.2f, %.2f GUI pixels to the middle", mc.displayWidth, mc.displayHeight,
-                        res.getScaleFactor(), Events.crosshairDx, Events.crosshairDy));
+                int scale = res.getScaleFactor();
+                float dx = mc.displayWidth / (2f * scale) - (res.getScaledWidth() / 2 + 0.5f);
+                float dy = mc.displayHeight / (2f * scale) - (res.getScaledHeight() / 2 + 0.5f);
+                // Odd windows, as after leaving fullscreen: the middle falls between two screen pixels.
+                StringBuilder odd = new StringBuilder();
+                boolean whole = true;
+                for (int[] w : new int[][] {{1023, 765, 2}, {1017, 1017, 3}, {853, 479, 2}, {1001, 1009, 4}}) {
+                    int scaled = (w[0] + w[2] - 1) / w[2];
+                    float got = Events.centreShift(w[0], scaled, w[2]) * w[2];
+                    float exact = (w[0] / (2f * w[2]) - (scaled / 2 + 0.5f)) * w[2];
+                    whole &= got == Math.round(got) && Math.abs(got - exact) <= 0.5f;
+                    odd.append(String.format(" %d/%d: %.2f (exact %.2f)", w[0], w[2], got, exact));
+                }
+                result("crosshair-centre", Events.crosshairDx == dx && Events.crosshairDy == dy && whole, String.format(
+                        "window %dx%d, GUI scale %d: moved %.2f, %.2f GUI pixels; odd sizes, screen pixels:%s", mc.displayWidth, mc.displayHeight,
+                        scale, Events.crosshairDx, Events.crosshairDy, odd));
                 break;
             }
             case 3321:
