@@ -191,7 +191,7 @@ public class SettingsScreen extends GuiScreen {
                 case BOOLEAN:
                     Draw.toggle(s, cx + 94, y + 5, s.on());
                     if (!s.on() && !s.allowed()) {
-                        Draw.rect(cx + 93, y + 4, cx + 115, y + 16, 0xA0101014);
+                        Render.box(cx + 94, y + 5, cx + 114, y + 15, 0xA0101014, 0xA0101014, true);
                     }
                     if (s.swatch != null && s.on()) {
                         Draw.rect(cx + 70, y + 4, cx + 86, y + 16, s.swatch.color());

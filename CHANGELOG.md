@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.210
+
+- A switch that cannot be turned on (Override vanilla density with OptiFine's Fog off) is dimmed in its own rounded shape, instead of under a grey box larger than the switch.
+
 ## 0.11.209
 
 - Fog Customizer: Override vanilla density can only be turned on while OptiFine's Fog is Fast or Fancy; with Fog off its switch is dimmed and does not turn on, in the menu too (before, it was only turned back off once in a world).

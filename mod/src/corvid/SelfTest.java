@@ -5830,6 +5830,8 @@ final class SelfTest {
             case 3331:
             case 3333:
             case 3335:
+            case 3343:
+            case 3345:
                 menuSteps(step);
                 break;
             case 3328: {
@@ -6348,6 +6350,8 @@ final class SelfTest {
     }
 
     /** Menu backgrounds, Controls without Corvid's keys, the centred crosshair: out of run, which is at the size limit of one method. */
+    private int fogTypeWas;
+
     private void menuSteps(int step) {
         switch (step) {
             case 3300:
@@ -6479,6 +6483,28 @@ final class SelfTest {
                         fogLocked, fogFree, corvid.theme.Tint.startIcon & 0xFFFFFF, accent, shown));
                 break;
             }
+            case 3343:
+                try {
+                    java.lang.reflect.Field type = mc.gameSettings.getClass().getDeclaredField("ofFogType");
+                    type.setAccessible(true);
+                    fogTypeWas = type.getInt(mc.gameSettings);
+                    type.setInt(mc.gameSettings, 3);
+                } catch (ReflectiveOperationException e) {
+                    System.out.println("[corvid] fog type: " + e);
+                }
+                mc.displayGuiScreen(new corvid.gui.SettingsScreen(null, Modules.fog));
+                break;
+            case 3345:
+                screenshot("corvid-fog-locked.png");
+                try {
+                    java.lang.reflect.Field type = mc.gameSettings.getClass().getDeclaredField("ofFogType");
+                    type.setAccessible(true);
+                    type.setInt(mc.gameSettings, fogTypeWas);
+                } catch (ReflectiveOperationException e) {
+                    System.out.println("[corvid] fog type: " + e);
+                }
+                mc.displayGuiScreen(null);
+                break;
             case 3331:
                 mc.displayGuiScreen(new corvid.gui.SettingsScreen(null, Modules.get("fps")));
                 break;
