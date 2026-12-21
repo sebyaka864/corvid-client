@@ -355,6 +355,13 @@ public final class Menus {
      */
     public static int worldsLeft;
 
+    /** At start, once the theme is read: the panorama and background picture recoloured ahead. */
+    public static void warmArt() {
+        ResourceLocation[] all = java.util.Arrays.copyOf(PANORAMA, PANORAMA.length + 1);
+        all[PANORAMA.length] = BACKGROUND;
+        Tint.warm(all);
+    }
+
     public static void leaveWorld() {
         net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getMinecraft();
         if (mc.theWorld != null) {

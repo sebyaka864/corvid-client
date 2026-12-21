@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.204
+
+- The theme colour no longer flashes back to the default red when the game starts or a world loads. Corvid's pictures (panorama, background, emblem, logo) are drawn in red and recoloured in the background; until that was done the red one showed. Now the panorama and background are recoloured as the game starts, and a picture that has never been recoloured is waited for (once) instead of shown in red.
+
 ## 0.11.203
 
 - The game behind the see-through menus (pause menu, Options, Skin Customization, Music & Sounds, Video Settings, Chat Settings) is lightly blurred.

@@ -5821,6 +5821,7 @@ final class SelfTest {
             case 3308:
             case 3310:
             case 3312:
+            case 3314:
                 menuSteps(step);
                 break;
             case 3328: {
@@ -6412,6 +6413,19 @@ final class SelfTest {
                 result("crosshair-centre", Events.crosshairDx == dx && Events.crosshairDy == dy && (dx != 0 || dy != 0), String.format(
                         "window %dx%d, GUI scale %d: vanilla crosshair moved by %.2f, %.2f GUI pixels to the middle", mc.displayWidth, mc.displayHeight,
                         res.getScaleFactor(), Events.crosshairDx, Events.crosshairDy));
+                break;
+            }
+            case 3314: {
+                corvid.theme.Theme theme = Modules.theme;
+                double was = theme.accentColor.get();
+                theme.accentColor.set(0xFF8C70F3L);
+                net.minecraft.util.ResourceLocation art = new net.minecraft.util.ResourceLocation("corvid", "textures/gui/background.png");
+                long t0 = System.nanoTime();
+                net.minecraft.util.ResourceLocation first = corvid.theme.Tint.of(art);
+                long took = System.nanoTime() - t0;
+                theme.accentColor.set(was);
+                result("art-first-frame", first != art && corvid.theme.Tint.waited > 0, String.format(
+                        "background picture in a new accent: the first frame already has it: %s (waited %.1f ms)", first != art, took / 1e6));
                 break;
             }
             default:

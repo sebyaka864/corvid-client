@@ -109,7 +109,47 @@ public final class Tint {
                 return e.tinted;
             }
         }
-        if (e.pending == null && !e.failed) {
+        submit(e, source, want);
+        if (e.applied < 0 && e.pending != null) {
+            // Never in the accent yet (the game just started, a world is loading): wait for it rather than show the red art.
+            try {
+                upload(e, e.pending.get(3, java.util.concurrent.TimeUnit.SECONDS));
+                e.applied = e.pendingFor;
+                e.pending = null;
+                waited++;
+            } catch (java.util.concurrent.TimeoutException ex) {
+                return source;
+            } catch (Exception | LinkageError ex) {
+                e.failed = true;
+                e.pending = null;
+                System.out.println("[corvid] " + source + " keeps its color: " + ex);
+            }
+        }
+        // While the new colour is worked out, the last one stays: dragging the colour picker does not flash red.
+        return e.applied >= 0 ? e.tinted : source;
+    }
+
+    /** Self-test: pictures whose first recolouring was waited for. */
+    public static int waited;
+
+    /** At start: the big pictures recoloured ahead, so the first menu and the first world load do not wait. */
+    public static void warm(ResourceLocation... sources) {
+        int want = target();
+        if (want < 0) {
+            return;
+        }
+        for (ResourceLocation source : sources) {
+            Entry e = ENTRIES.get(source);
+            if (e == null) {
+                e = new Entry(source);
+                ENTRIES.put(source, e);
+            }
+            submit(e, source, want);
+        }
+    }
+
+    private static void submit(Entry e, ResourceLocation source, int want) {
+        if (e.pending == null && !e.failed && e.applied != want) {
             final String path = "/assets/" + source.getResourceDomain() + "/" + source.getResourcePath();
             final int rgb = want;
             e.pendingFor = want;
@@ -128,8 +168,6 @@ public final class Tint {
                 return new Picture(art.width, art.height, argb);
             });
         }
-        // While the new colour is worked out, the last one stays: dragging the colour picker does not flash red.
-        return e.applied >= 0 ? e.tinted : source;
     }
 
     private static void upload(Entry e, Picture p) {
