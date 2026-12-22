@@ -161,6 +161,110 @@ final class SelfTest {
                 + "), steps back " + back + ", modules failed " + (Failures.count - errors));
     }
 
+    private int cornerTicks;
+    private final int[] seenChunks = new int[4];
+
+    private int chunksSeen() {
+        try {
+            Field f = net.minecraft.client.renderer.RenderGlobal.class.getDeclaredField(
+                    net.minecraft.launchwrapper.Launch.blackboard.get("fml.deobfuscatedEnvironment") == Boolean.TRUE ? "renderInfos" : "field_72755_R");
+            f.setAccessible(true);
+            return ((java.util.List<?>) f.get(mc.renderGlobal)).size();
+        } catch (ReflectiveOperationException e) {
+            return -1;
+        }
+    }
+
+    private static double migrated(Module m, String from, double value, String to) {
+        com.google.gson.JsonObject o = new com.google.gson.JsonObject();
+        o.addProperty(from, value);
+        m.migrate(o);
+        return o.has(to) ? o.get(to).getAsDouble() : -1;
+    }
+
+    /** The world after a zoom with the camera still, Fullbright's key and level, corner sizes and their old settings. */
+    private boolean cornersZoomKey() {
+        int t = cornerTicks++;
+        if (t == 0) {
+            softEdgeSetUp();
+            for (Module m : new Module[] {Modules.scoreboard, Modules.tabList, Modules.get("keystrokes"), Modules.get("coords"), Modules.get("fps")}) {
+                setting(m, "radius").set(8);
+                if (m != Modules.get("keystrokes")) {
+                    setting(m, "softedge").set(0);
+                }
+            }
+            setting(Modules.roundedChat, "roundedchat.softedge").set(0);
+            setting(Modules.roundedChat, "roundedchat.radius").set(8);
+            Modules.zoom.setEnabled(true);
+        } else if (t == 60) {
+            screenshot("corvid-corners.png");
+        } else if (t >= 200 && t < 680) {
+            // 12 zooms of 40 ticks (a zoom out takes about 14; Minecraft's way is looked at sooner, before a chunk built by chance hides it), every other one searched as Minecraft does; the camera never moves.
+            int at = (t - 200) % 40, fixed = (t - 200) / 40 % 2, look = fixed == 1 ? 36 : 22;
+            if (at == 0) {
+                corvid.feature.ChunkQueue.watchView = fixed == 1;
+                Zoom.testZoom = true;
+            } else if (at >= 2 && at < 8) {
+                Modules.zoom.scroll(120);
+            } else if (at == 14) {
+                seenChunks[2] = chunksSeen();
+                Zoom.testZoom = false;
+            } else if (at == look) {
+                seenChunks[3] = chunksSeen();
+                mc.renderGlobal.setDisplayListEntitiesDirty();
+            } else if (at == look + 2) {
+                seenChunks[fixed] = Math.max(seenChunks[fixed], chunksSeen() - seenChunks[3]);
+            }
+        } else if (t == 680) {
+            corvid.feature.ChunkQueue.watchView = true;
+            result("zoom-out", seenChunks[0] > 10 && seenChunks[1] == 0, "most sections missing after a zoom, of " + chunksSeen() + " (" + seenChunks[2]
+                    + " zoomed in): " + seenChunks[0] + " searched as Minecraft does, " + seenChunks[1] + " with the fix");
+            net.minecraft.scoreboard.Scoreboard board = mc.theWorld.getScoreboard();
+            board.setObjectiveInDisplaySlot(0, board.getObjectiveInDisplaySlot(1));
+            setting(Modules.scoreboard, "blur").set(1);
+            setting(Modules.scoreboard, "softedge").set(1);
+            setting(Modules.tabList, "blur").set(1);
+            KeyBinding.setKeyBindState(mc.gameSettings.keyBindPlayerList.getKeyCode(), true);
+        } else if (t == 705) {
+            screenshot("corvid-corners-tab.png");
+            KeyBinding.setKeyBindState(mc.gameSettings.keyBindPlayerList.getKeyCode(), false);
+            boolean was = Modules.fullbright.enabled();
+            int keyWas = Keys.fullbright.getKeyCode();
+            setting(Modules.fullbright, "key").set(org.lwjgl.input.Keyboard.KEY_NUMPAD7);
+            KeyBinding.onTick(org.lwjgl.input.Keyboard.KEY_NUMPAD7);
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new net.minecraftforge.fml.common.gameevent.InputEvent.KeyInputEvent());
+            boolean flipped = Modules.fullbright.enabled() != was;
+            Modules.fullbright.setEnabled(was);
+            setting(Modules.fullbright, "key").set(keyWas);
+            boolean start = setting(Modules.fullbright, "amount").defaultValue == 100 && Keys.fullbright.getKeyCodeDefault() == 0
+                    && Modules.fullbright.name.equals("Fullbright");
+            double[] old = {migrated(Modules.fullbright, "level", 50, "amount"), migrated(Modules.fullbright, "level", 25, "amount"),
+                migrated(Modules.get("fps"), "rounded", 0, "radius"), migrated(Modules.get("fps"), "rounded", 1, "radius"),
+                migrated(Modules.chat, "roundedchat.rounded", 1, "roundedchat.radius"), migrated(Modules.theme, "rounded", 0, "buttonradius")};
+            com.google.gson.JsonObject shared = new com.google.gson.JsonParser().parse("{\"fps\":{\"settings\":{\"rounded\":0}}}").getAsJsonObject();
+            boolean fromShared = Config.filtered(shared).getAsJsonObject("fps").getAsJsonObject("settings").get("radius").getAsDouble() == 0;
+            result("fullbright-key", flipped && start, "its key flips it " + flipped + ", starts at 100 with no key " + start);
+            result("old-settings", java.util.Arrays.equals(old, new double[] {-1, 25, 0, 3, 4, 0}) && fromShared && Failures.count == 0,
+                    java.util.Arrays.toString(old) + ", from a shared profile " + fromShared);
+            mc.displayGuiScreen(new corvid.gui.SettingsScreen(null, Modules.fullbright));
+        } else if (t == 720) {
+            screenshot("corvid-fullbright.png");
+            try {
+                Field page = corvid.gui.OptionsScreen.class.getDeclaredField("page");
+                page.setAccessible(true);
+                page.setInt(null, 3);
+            } catch (ReflectiveOperationException e) {
+                System.out.println("[corvid] options page: " + e);
+            }
+            mc.displayGuiScreen(new corvid.gui.OptionsScreen(null, false));
+        } else if (t == 735) {
+            screenshot("corvid-controls.png");
+            mc.displayGuiScreen(null);
+            return false;
+        }
+        return true;
+    }
+
     private int blurTicks, blurCopies;
     private long blurFrames, blurSince;
     private final double[] blurFps = new double[4];
@@ -3488,7 +3592,7 @@ final class SelfTest {
                     if (fps.settings.get(i).id.matches("background|border|brackets")) {
                         fps.settings.get(i).set(1);
                     }
-                    if (fps.settings.get(i).id.equals("rounded")) {
+                    if (fps.settings.get(i).id.equals("radius")) {
                         fps.settings.get(i).set(0);
                     }
                 }
@@ -4135,7 +4239,7 @@ final class SelfTest {
                 break;
             case 196: {
                 corvid.HudModule keys = (corvid.HudModule) Modules.get("keystrokes");
-                keys.rounded.set(1);
+                keys.rounded.set(3);
                 keys.border.set(1);
                 keys.borderWidth.set(2);
                 break;
@@ -4326,7 +4430,7 @@ final class SelfTest {
                     mc.currentScreen = null;
                     Setting level = null;
                     for (Setting st : Modules.fullbright.settings) {
-                        if (st.id.equals("level")) {
+                        if (st.id.equals("amount")) {
                             level = st;
                         }
                     }
@@ -4349,7 +4453,7 @@ final class SelfTest {
                             "main page " + mainNames + ": Fullscreen Resolution in, Brightness, Chunk Updates and Fast Render out " + mainLaid
                             + "; Performance and Other buttons or twice-shown labels left: " + mainPages + ", Fast Render " + optiFineInt("ofFastRender")
                             + "; Weather in Details: " + weatherInDetails
-                            + "; pages with an empty row before their buttons: " + gaps + "; Brightness module: a moved slider value kept past Bright, level 25 is half brightness: " + gammaKept
+                            + "; pages with an empty row before their buttons: " + gaps + "; Fullbright module: a moved slider value kept past Bright, level 25 is half brightness: " + gammaKept
                             + "; an OptiFine slider (" + (slider == null ? "none" : slider.getClass().getSimpleName()) + ") follows the mouse while held: " + dragged
                             + "; Dynamic Lights module on " + lightsOn + ", off " + lightsOff + " (1 fast, 3 off); Dynamic FOV kept on, screenshots 1x: " + fov);
                     net.minecraft.client.gui.GuiScreen skin = new net.minecraft.client.gui.GuiCustomizeSkin(mc.currentScreen);
@@ -5743,7 +5847,7 @@ final class SelfTest {
                             + corvid.feature.SmoothColors.misses + " worked out");
                 }
                 Modules.fullbright.setEnabled(true);
-                setting("fullbright", "level", 100);
+                setting("fullbright", "amount", 100);
                 Modules.fullbright.tick();
                 float bright = mc.gameSettings.gammaSetting;
                 for (Module module : Modules.all) {
@@ -6036,6 +6140,7 @@ final class SelfTest {
             case 3359:
             case 3342:
             case 3344:
+            case 3346:
                 menuSteps(step);
                 break;
             case 3328: {
@@ -6788,6 +6893,11 @@ final class SelfTest {
                             + ", letters cut by a read come out whole: " + whole);
                 } catch (Exception e) {
                     result("friends-join-and-text", false, e.toString());
+                }
+                break;
+            case 3346:
+                if (cornersZoomKey()) {
+                    this.step--;
                 }
                 break;
             case 3344:

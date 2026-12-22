@@ -17,7 +17,7 @@ public final class CpsHud extends TextHud {
 
     @Override
     protected String[] layout() {
-        return new String[] {"mode", "rounded", "background", "bgcolor", "glass", "border", "bordercolor", "brackets", "bracketcolor",
+        return new String[] {"mode", "radius", "background", "bgcolor", "glass", "border", "bordercolor", "brackets", "bracketcolor",
             "textcolor", "textshadow", "separatorcolor", "borderwidth", "textsize"};
     }
 

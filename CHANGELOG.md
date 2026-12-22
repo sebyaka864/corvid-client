@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.221
+
+- Fixed: after zooming in and letting go, the world around stayed missing until you moved. What is visible is now worked out again whenever the field of view changes.
+- Brightness is now called Fullbright and starts at 100. A level you picked yourself is kept; one still at the old start of 50 becomes 100. It has a Toggle key, none at first, also in Settings, Controls.
+- Rounded corners is a slider from 0 (square) to 10 on every HUD module, the chat and the tab list, instead of a switch. What was on or off looks the same as before.
+- Scoreboard has Rounded corners too, 3 at first.
+- Theme: the Rounded corners switch is gone; the slider of that name sets how round buttons, sliders and boxes are.
+
 ## 0.11.220
 
 - Background blur, with Blur strength, on every module with a background: all the HUD modules, scoreboard, chat, tab list, F3 and name tags. It blurs the game behind the background, shows only while the background is on, and is off by default.

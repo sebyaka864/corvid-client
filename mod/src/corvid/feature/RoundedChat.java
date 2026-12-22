@@ -24,7 +24,7 @@ public final class RoundedChat extends Module {
         addBlur(() -> background.argb() >>> 24 != 0);
     }
     private final Setting glass = addGlass();
-    private final Setting rounded = add(Setting.bool("rounded", "Rounded corners", true));
+    private final Setting rounded = addCorners(4);
     private final Setting padding = add(Setting.number("padding", "Padding", 2, 0, 6, 1));
     private final Setting outline = add(Setting.bool("outline", "Accent outline", false));
     private final Setting shadow = add(Setting.bool("shadow", "Text shadow", true));
@@ -43,7 +43,7 @@ public final class RoundedChat extends Module {
         category = "Chat";
     }
 
-    /** Before 0.11: an opacity (100% the vanilla strength, up to 200%) and a corner radius. */
+    /** Before 0.11: an opacity (100% the vanilla strength, up to 200%). */
     @Override
     protected void migrate(com.google.gson.JsonObject settings) {
         if (settings.has("opacity") && !settings.has("bgcolor")) {
@@ -51,13 +51,11 @@ public final class RoundedChat extends Module {
             settings.addProperty("bgcolor", (double) (alpha << 24));
         }
         settings.remove("opacity");
-        if (settings.has("radius") && !settings.has("rounded")) {
-            settings.addProperty("rounded", settings.get("radius").getAsDouble() > 0 ? 1 : 0);
-        }
+        cornersFromSwitch(settings, 4);
     }
 
     private float radius() {
-        return rounded.on() ? 4 : 0;
+        return (float) rounded.get();
     }
 
     private static boolean active() {

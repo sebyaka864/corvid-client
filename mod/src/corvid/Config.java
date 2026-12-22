@@ -242,9 +242,15 @@ public final class Config {
             }
             JsonElement settings = o.get("settings");
             if (settings != null && settings.isJsonObject()) {
-                JsonObject s = new JsonObject();
+                JsonObject s = new JsonObject(), from = new JsonParser().parse(settings.toString()).getAsJsonObject();
+                try {
+                    // A profile shared from an older Corvid has the old ids.
+                    module.migrate(from);
+                } catch (RuntimeException ex) {
+                    System.out.println("[corvid] shared " + module.id + " settings not converted: " + ex);
+                }
                 for (Setting setting : module.settings) {
-                    JsonElement v = settings.getAsJsonObject().get(setting.id);
+                    JsonElement v = from.get(setting.id);
                     if (setting.kind != Setting.Kind.TEXT && setting.kind != Setting.Kind.KEY && number(v)) {
                         s.addProperty(setting.id, v.getAsDouble());
                     }

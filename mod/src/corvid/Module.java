@@ -63,6 +63,19 @@ public abstract class Module {
         return glass == null || glass.index() == 0 ? Modules.theme.glassAny() : glass.index() == 1;
     }
 
+    /** How round the corners of a module's background are, in GUI pixels. */
+    protected Setting addCorners(double start) {
+        return add(Setting.number("radius", "Rounded corners", start, 0, 10, 0.5).about("0 is square."));
+    }
+
+    /** Before 0.11.221 rounded corners were on, always `on` pixels, or off. */
+    protected static void cornersFromSwitch(com.google.gson.JsonObject settings, double on) {
+        com.google.gson.JsonElement rounded = settings.remove("rounded");
+        if (rounded != null) {
+            settings.addProperty("radius", rounded.getAsDouble() > 0 ? on : 0);
+        }
+    }
+
     private Setting softEdge, edgeSize;
 
     /** The settings of a background that fades out around its edge instead of ending in a line. */

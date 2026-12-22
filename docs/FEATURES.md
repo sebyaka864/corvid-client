@@ -50,7 +50,7 @@ in `config/corvid.json`. The keys are under **Corvid** in Controls.
 | Toggle Sprint | Press sprint once to keep sprinting; optionally toggle sneak; status text | yes |
 | Zoom | Hold C; scroll to zoom further; smooth camera and animation. Off by default with OptiFine, which has its own | yes |
 | Static FOV | Speed effects and sprinting no longer change the field of view (the bow's zoom stays, if you want) | |
-| Brightness | Replaces the video settings slider: Level 0 Moody, 50 Bright, 100 full brightness (Fullbright). options.txt never keeps a value past Bright | |
+| Fullbright | Full brightness everywhere; replaces the video settings slider (Level 0 Moody, 50 Bright, 100 Fullbright, where it starts), with a toggle key, none at first. options.txt never keeps a value past Bright | |
 | Dynamic Lights | OptiFine's Dynamic Lights (fast, or fancy): held and dropped light sources light up the blocks around them | |
 | Custom Crosshair | Length, gap, thickness, colour, centre dot, outline | |
 | Block Outline | Colour, opacity, width, fill of the selected block's outline | |
@@ -76,7 +76,7 @@ in `config/corvid.json`. The keys are under **Corvid** in Controls.
 | Reconnect | A Reconnect button on the disconnected screen (you press it) | yes |
 | Food Tooltip | Hunger and saturation food gives, in its tooltip | yes |
 | Durability Warning | A warning above the hotbar and a sound when armour or the held item is about to break | yes |
-| Scoreboard | Hide the sidebar, hide its red numbers (hidden by default), size 50 to 150%, background 0 to 200% | |
+| Scoreboard | Hide the sidebar, hide its red numbers (hidden by default), size 50 to 150%, background 0 to 300%, rounded corners | |
 | Tab List | The player list 50 to 150% in size, moved down, background opacity 0 to 200%, the server's header and footer hidden | |
 | Boss Bar | Hide the boss bar (servers often use it for adverts), resize it or move it down | |
 | Low Fire | The fire on your screen when you burn sits lower, so it covers less | |

@@ -4,16 +4,26 @@ import corvid.Module;
 import corvid.Setting;
 
 /**
- * The brightness, in place of the video settings slider: Level 0 is Moody, 50 Bright (the slider's end), past that the
- * gamma rises to full brightness everywhere at 100. Off, the brightness options.txt keeps comes back. A key of its own
- * (Controls, Corvid) switches it.
+ * The brightness, in place of the video settings slider: Level 100, where it starts, is full brightness; 0 is Moody, 50
+ * Bright (the slider's end). Off, the brightness options.txt keeps comes back. Its key, none at
+ * first, switches it.
  */
 public final class Fullbright extends Module {
-    private final Setting level = add(Setting.number("level", "Level (0 Moody, 50 Bright, 100 Fullbright)", 50, 0, 100, 1));
+    private final Setting level = add(Setting.number("amount", "Level (0 Moody, 50 Bright, 100 Fullbright)", 100, 0, 100, 1));
+    private final Setting key = add(Setting.key("key", "Toggle key", corvid.Keys.fullbright));
     private float before = -1;
 
     public Fullbright() {
-        super("fullbright", "Brightness", "Brightness from Moody to Fullbright", true);
+        super("fullbright", "Fullbright", "Full brightness everywhere, or any level down to Moody", true);
+    }
+
+    /** Before 0.11.221 it was "level" and started at 50: only a level someone picked is kept. */
+    @Override
+    protected void migrate(com.google.gson.JsonObject settings) {
+        com.google.gson.JsonElement level = settings.remove("level");
+        if (level != null && level.getAsDouble() != 50) {
+            settings.add("amount", level);
+        }
     }
 
     private float gamma() {

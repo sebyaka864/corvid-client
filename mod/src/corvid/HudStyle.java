@@ -8,7 +8,7 @@ public final class HudStyle extends Module {
     public final Setting hideInF3 = add(Setting.bool("hideInF3", "Hide with F3 open", true));
     public final Setting textColor = add(Setting.color("textcolor", "Text color", 0));
     public final Setting textShadow = add(Setting.bool("textshadow", "Text shadow", true));
-    public final Setting rounded = add(Setting.bool("rounded", "Rounded corners", true));
+    public final Setting rounded = addCorners(3);
     public final Setting background = add(Setting.bool("background", "Background", true));
     public final Setting backgroundColor = add(Setting.colorArgb("bgcolor", "Background color", 0x66000000));
     {
@@ -26,9 +26,7 @@ public final class HudStyle extends Module {
     @Override
     protected void migrate(com.google.gson.JsonObject settings) {
         foldAlpha(settings, "bgopacity", "bgcolor");
-        if (settings.has("radius") && !settings.has("rounded")) {
-            settings.addProperty("rounded", settings.get("radius").getAsDouble() > 0 ? 1 : 0);
-        }
+        cornersFromSwitch(settings, 3);
     }
 
     /** The HUD itself is always on: each HUD module has its own switch, and this has no place in the mod menu. */

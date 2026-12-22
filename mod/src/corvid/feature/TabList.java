@@ -51,7 +51,7 @@ public final class TabList extends Module {
     private final Setting selfTop = add(Setting.bool("selftop", "Move self to top", false));
     private final Setting borderWidth = add(Setting.number("borderwidth", "Border width", 0, 0, 10, 1));
     private final Setting scale = add(Setting.choice("scale", "Scale", 0, "Auto", "Small", "Normal", "Large", "Extra Large"));
-    private final Setting rounded = add(Setting.bool("rounded", "Rounded corners", false));
+    private final Setting rounded = addCorners(0);
     private final Setting background = add(Setting.colorArgb("bgcolor", "Background color", 0x80000000));
     {
         addSoftEdge(() -> true);
@@ -73,6 +73,7 @@ public final class TabList extends Module {
     /** Before 0.11: header and footer were "show" switches. */
     @Override
     protected void migrate(com.google.gson.JsonObject settings) {
+        cornersFromSwitch(settings, 3);
         if (settings.has("header") && !settings.has("noheader")) {
             settings.addProperty("noheader", settings.get("header").getAsDouble() == 0 ? 1 : 0);
         }
@@ -269,13 +270,12 @@ public final class TabList extends Module {
 
     /** The background and border of one part of the list (header, players, footer). */
     private void panel(int x1, int y1, int x2, int y2) {
-        float corner = glassy() || rounded.on() && edge() == 0 ? 3 : 0;
-        blur(x1, y1, x2, y2, corner, corner, 0, true);
+        float r = glassy() ? 3 : edge() > 0 ? 0 : (float) rounded.get();
+        blur(x1, y1, x2, y2, r, r, 0, true);
         if (glassy()) {
             Modules.theme.glassTinted(x1, y1, x2, y2, background.color());
             return;
         }
-        float r = rounded.on() && edge() == 0 ? 3 : 0;
         if (r > 0) {
             Render.roundRect(x1, y1, x2, y2, r, background.color());
         } else {

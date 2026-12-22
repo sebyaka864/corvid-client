@@ -85,7 +85,7 @@ public final class Visuals extends Module {
         {"SMOOTH_WORLD", "ofSmoothWorld", "ofSmoothWorld", "false"}, {"LAZY_CHUNK_LOADING", "ofLazyChunkLoading", "ofLazyChunkLoading", "true"},
         {"DYNAMIC_FOV", "ofDynamicFov", "ofDynamicFov", "true"}, {"FAST_RENDER", "ofFastRender", "ofFastRender", "false"}};
     /**
-     * Taken out of the video settings too: Dynamic Lights is a module, Brightness is Fullbright's level, Weather
+     * Taken out of the video settings too: Dynamic Lights is a module, Brightness is Fullbright's Level, Weather
      * (singleplayer only) moves to Details, Screenshot Size stays at 1x (larger ones render the world again at that size
      * and often run out of memory). Time and autosave only work in singleplayer (Corvid's Time module sets the time
      * everywhere); advanced tooltips are F3+H; Chunk Updates keeps its value, with

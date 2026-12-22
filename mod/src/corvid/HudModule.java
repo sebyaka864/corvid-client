@@ -40,7 +40,7 @@ public abstract class HudModule extends Module {
     void addStyle() {
         textColor = add(Setting.color("textcolor", "Text color", 0));
         textShadow = add(Setting.bool("textshadow", "Text shadow", true));
-        rounded = add(Setting.bool("rounded", "Rounded corners", true));
+        rounded = addCorners(3);
         background = add(Setting.bool("background", "Background", true));
         backgroundColor = add(Setting.colorArgb("bgcolor", "Background color", backgroundDefault()).showIf(() -> background.on()));
         if (softEdges()) {
@@ -86,13 +86,11 @@ public abstract class HudModule extends Module {
         return 0xFFE8303A;
     }
 
-    /** Before 0.11 the look had an opacity apart from the background colour, and a corner radius. */
+    /** Before 0.11 the look had an opacity apart from the background colour. */
     @Override
     protected void migrate(com.google.gson.JsonObject settings) {
         foldAlpha(settings, "bgopacity", "bgcolor");
-        if (settings.has("radius") && !settings.has("rounded")) {
-            settings.addProperty("rounded", settings.get("radius").getAsDouble() > 0 ? 1 : 0);
-        }
+        cornersFromSwitch(settings, 3);
     }
 
     /** The ids of the settings this module shows, in their order; null keeps them all, its own first, then the look. */
@@ -124,7 +122,7 @@ public abstract class HudModule extends Module {
 
     public void background(int w, int h) {
         if (background.on()) {
-            float r = rounded.on() || glassy() ? 3 : 0;
+            float r = glassy() ? 3 : (float) rounded.get();
             blur(0, 0, w, h, r, r, edge(), true);
             Render.softEdge(0, 0, w, h, r, r, edge(), backgroundArgb());
         }
@@ -136,7 +134,7 @@ public abstract class HudModule extends Module {
     }
 
     public void box(int x1, int y1, int x2, int y2, int argb) {
-        float r = rounded.on() ? 3 : 0;
+        float r = Math.min((float) rounded.get(), Math.min(x2 - x1, y2 - y1) / 2f);
         if (argb >>> 24 == 0) {
         } else if (r > 0) {
             Render.roundRect(x1, y1, x2, y2, r, argb);

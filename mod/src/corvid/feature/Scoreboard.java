@@ -28,8 +28,13 @@ public final class Scoreboard extends Module {
     private final Setting backgroundColor = add(Setting.colorArgb("backgroundcolor", "Background color", 0xFF000000));
     {
         addSoftEdge(() -> background.get() > 0);
+        corners = addCorners(3).showIf(() -> background.get() > 0);
         addBlur(() -> background.get() > 0);
     }
+    private final Setting corners;
+    /** Lines kept until the panel behind them is drawn, when it is one piece: x, y, colour. */
+    private static final java.util.List<int[]> places = new java.util.ArrayList<int[]>();
+    private static final java.util.List<String> lines = new java.util.ArrayList<String>();
     /** Self-test: the colour the last line was drawn in. */
     public static int lastColor;
     private static boolean scaled;
@@ -48,6 +53,8 @@ public final class Scoreboard extends Module {
     /** Before the sidebar is drawn: true to skip it. */
     public static boolean begin(ScaledResolution res) {
         scaled = false;
+        places.clear();
+        lines.clear();
         if (!active()) {
             return false;
         }
@@ -67,17 +74,28 @@ public final class Scoreboard extends Module {
         return false;
     }
 
+    /** The background is one shape (round corners, a soft edge, glass) and not Minecraft's strip for each line. */
+    private boolean onePiece() {
+        return corners.get() > 0 || edge() > 0 || glassy();
+    }
+
     public static void end() {
-        if (glassBottom > glassTop) {
-            if (active()) {
-                if (Modules.scoreboard.edge() > 0) {
-                    Modules.scoreboard.blur(glassLeft, glassTop, glassRight, glassBottom, 0, 0, Modules.scoreboard.edge(), false);
+        if (glassBottom > glassTop && active() && Modules.scoreboard.onePiece()) {
+            Scoreboard s = Modules.scoreboard;
+            try {
+                float r = s.glassy() ? 3 : (float) s.corners.get();
+                s.blur(glassLeft, glassTop, glassRight, glassBottom, r, r, s.edge(), true);
+                Render.softEdge(glassLeft, glassTop, glassRight, glassBottom, r, r, s.edge(), panelColor);
+                Render.roundRect(glassLeft, glassTop, glassRight, glassBottom, r, panelColor);
+                if (s.glassy()) {
+                    Modules.theme.glassTinted(glassLeft, glassTop, glassRight, glassBottom, 0);
                 }
-                Render.softEdge(glassLeft, glassTop, glassRight, glassBottom, 0, 0, Modules.scoreboard.edge(), panelColor);
-            }
-            if (Modules.scoreboard.glassy()) {
-                // The lines' own backgrounds stay (text stays readable); Liquid Glass's light lies over them as one pane.
-                Modules.theme.glassTinted(glassLeft, glassTop, glassRight, glassBottom, 0);
+                for (int i = 0; i < lines.size(); i++) {
+                    int[] at = places.get(i);
+                    s.mc.fontRendererObj.drawString(lines.get(i), at[0], at[1], at[2], s.shadow.on());
+                }
+            } catch (RuntimeException e) {
+                Failures.report(s, e);
             }
         }
         glassTop = Integer.MAX_VALUE;
@@ -140,6 +158,11 @@ public final class Scoreboard extends Module {
             }
         }
         lastColor = color;
+        if (active() && Modules.scoreboard.onePiece()) {
+            places.add(new int[] {x, y, color});
+            lines.add(text);
+            return x + font.getStringWidth(text);
+        }
         return font.drawString(text, x, y, color, active() && Modules.scoreboard.shadow.on());
     }
 
@@ -177,10 +200,13 @@ public final class Scoreboard extends Module {
         if (active()) {
             try {
                 float f = (float) Modules.scoreboard.background.get() / 100;
-                // Minecraft's title strip is a little darker (0x60) than the lines; one soft edge needs one shade.
-                int line = Modules.scoreboard.edge() > 0 ? Math.min(0x50, color >>> 24) : color >>> 24;
+                // Minecraft's title strip is a little darker (0x60) than the lines; one piece needs one shade.
+                int line = Modules.scoreboard.onePiece() ? Math.min(0x50, color >>> 24) : color >>> 24;
                 color = Render.withAlpha(Modules.scoreboard.backgroundColor.color(), Math.min(255, Math.round(line * f)));
                 panelColor = color;
+                if (Modules.scoreboard.onePiece()) {
+                    return;
+                }
                 Modules.scoreboard.blur(left, top, right, bottom, 0, 0, 0, true);
             } catch (RuntimeException e) {
                 Failures.report(Modules.scoreboard, e);

@@ -69,7 +69,7 @@ public final class KeystrokesHud extends HudModule {
         int alpha = (int) (((base >>> 24) & 0xFF) + (0xC0 - ((base >>> 24) & 0xFF)) * fade[i]);
         int rgb = mix(base & 0xFFFFFF, hi, fade[i]);
         if (background.on()) {
-            float r = rounded.on() ? 3 : 0;
+            float r = (float) rounded.get();
             blur(x, y, x + w, y + h, r, r, 0, true);
         }
         if (alpha > 0) {

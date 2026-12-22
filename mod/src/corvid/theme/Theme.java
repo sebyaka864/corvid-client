@@ -45,7 +45,8 @@ public final class Theme extends Module {
     private final Setting buttonEdge = add(Setting.colorArgb("buttonedge", "Button outline color", 0x46FFFFFF).showIf(this::cleanShown));
     private final Setting buttonEdgeHover = add(Setting.colorArgb("buttonedgehover", "Button outline under the mouse", 0xA0FFFFFF).showIf(this::cleanShown));
     private final Setting buttonLine = add(Setting.number("buttonline", "Button outline width", 1, 0, 4, 1).showIf(this::cleanShown));
-    private final Setting buttonRadius = add(Setting.number("buttonradius", "Button corner size", 2, 0, 10, 0.5).showIf(() -> cleanShown() && round()));
+    private final Setting buttonRadius = add(Setting.number("buttonradius", "Rounded corners", 2, 0, 10, 0.5)
+            .about("0 is square. The Glow style has one size: any above 0."));
     private final Setting buttonText = add(Setting.colorArgb("buttontext", "Button text color", 0xFFFFFFFF).showIf(this::cleanShown));
     private final Setting buttonShadow = add(Setting.bool("buttontextshadow", "Button text shadow", false).showIf(this::cleanShown));
     public final Setting background = add(Setting.number("background", "Background brightness", 4, 0, 40, 1));
@@ -56,7 +57,6 @@ public final class Theme extends Module {
     public final Setting outline = add(Setting.number("outline", "Outline opacity", 85, 0, 100, 5).showIf(() -> !cleanShown()));
     public final Setting animation = add(Setting.choice("animation", "Animation", 1, "None", "Pulse", "Rainbow", "Wave"));
     public final Setting speed = add(Setting.number("speed", "Animation speed", 1, 0.25, 3, 0.25));
-    public final Setting rounded = add(Setting.bool("rounded", "Rounded corners", true));
     public final Setting liquidGlass = add(Setting.bool("liquidglass", "Liquid Glass", false));
     public final Setting glassStyle = add(Setting.choice("glassstyle", "Glass style", 0, "Regular", "Clear", "Tinted", "Frosted"));
     public final Setting menusGlass = add(Setting.bool("glassmenus", "Glass on menus and buttons", true).showIf(() -> liquidGlass.on()));
@@ -91,7 +91,7 @@ public final class Theme extends Module {
     }
 
     private float corner() {
-        return rounded.on() ? (float) buttonRadius.get() : 0;
+        return (float) buttonRadius.get();
     }
 
     /** A button, box or card in the clean look, lit from 0 to 1 under the mouse; false when another look is on. */
@@ -142,16 +142,20 @@ public final class Theme extends Module {
         if (!clean()) {
             return false;
         }
-        cleanBox(x, y, x + 20, y + 10, rounded.on() ? 5 : 0, Render.mix(buttonColor.color(), Render.alpha(accent(), 0.7f), on),
+        cleanBox(x, y, x + 20, y + 10, round() ? 5 : 0, Render.mix(buttonColor.color(), Render.alpha(accent(), 0.7f), on),
                 Render.mix(buttonEdge.color(), Render.alpha(accent(), 0.9f), on));
         float knob = x + 2 + 10 * on;
-        Render.smoothBox(knob, y + 2, knob + 6, y + 8, rounded.on() ? 3 : 0, Render.mix(0xFFB8B8C0, 0xFFFFFFFF, on), 0, 0);
+        Render.smoothBox(knob, y + 2, knob + 6, y + 8, round() ? 3 : 0, Render.mix(0xFFB8B8C0, 0xFFFFFFFF, on), 0, 0);
         return true;
     }
 
     /** Before 0.10.32 the accent was a hue and a saturation. */
     @Override
     protected void migrate(com.google.gson.JsonObject settings) {
+        com.google.gson.JsonElement rounded = settings.remove("rounded");
+        if (rounded != null && rounded.getAsDouble() == 0) {
+            settings.addProperty("buttonradius", 0);
+        }
         if (settings.has("hue") && !settings.has("accent")) {
             float h = settings.get("hue").getAsFloat();
             float s = settings.has("saturation") ? settings.get("saturation").getAsFloat() / 100 : 0.85f;
@@ -216,7 +220,7 @@ public final class Theme extends Module {
     }
 
     public boolean round() {
-        return !enabled() || rounded.on();
+        return !enabled() || buttonRadius.get() > 0;
     }
 
     /** Liquid Glass is on at all: the default for mods with their own choice. */

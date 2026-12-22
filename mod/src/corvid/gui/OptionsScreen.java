@@ -220,7 +220,7 @@ public class OptionsScreen extends GuiScreen {
         add(list, heading("Text (every HUD module)"), setting("Text Shadow", "hud", "textshadow"),
                 setting("Text Color", "hud", "textcolor"));
         add(list, heading("Background (every HUD module)"), setting("Background", "hud", "background"),
-                setting("Background Color", "hud", "bgcolor"), setting("Rounded Corners", "hud", "rounded"),
+                setting("Background Color", "hud", "bgcolor"), setting("Rounded Corners", "hud", "radius"),
                 setting("Border", "hud", "border"),
                 setting("Border Color", "hud", "bordercolor"), setting("Border Width", "hud", "borderwidth"));
         return list;

@@ -53,9 +53,48 @@ public final class ChunkQueue {
         COMPILED.set(true);
     }
 
-    /** setupTerrain's "nothing waits to be built": now "nothing was built since the last search". */
+    /** setupTerrain's "nothing waits to be built": now "nothing was built and the view is as wide as at the last search". */
     public static boolean settled(Set<?> queue) {
-        return hooked ? !COMPILED.getAndSet(false) : queue.isEmpty();
+        boolean wider = viewChanged();
+        return (hooked ? !COMPILED.getAndSet(false) : queue.isEmpty()) && !wider;
+    }
+
+    /** Self-test: false searches again only when the camera moves, as Minecraft does. */
+    public static boolean watchView = true;
+    private static final java.lang.reflect.Field CLIPPING = clipping();
+    private static float viewX, viewY;
+
+    /**
+     * Minecraft searches again when the camera moves or turns, not when the field of view changes: after a zoom, what
+     * had been outside the narrow view stayed missing until the player moved.
+     */
+    private static boolean viewChanged() {
+        if (CLIPPING == null || !watchView) {
+            return false;
+        }
+        try {
+            float[] projection = ((net.minecraft.client.renderer.culling.ClippingHelper) CLIPPING.get(null)).projectionMatrix;
+            boolean changed = projection[0] != viewX || projection[5] != viewY;
+            viewX = projection[0];
+            viewY = projection[5];
+            return changed;
+        } catch (IllegalAccessException e) {
+            return false;
+        }
+    }
+
+    private static java.lang.reflect.Field clipping() {
+        for (String name : new String[] {"field_78563_e", "instance"}) {
+            try {
+                java.lang.reflect.Field f = net.minecraft.client.renderer.culling.ClippingHelperImpl.class.getDeclaredField(name);
+                f.setAccessible(true);
+                return f;
+            } catch (NoSuchFieldException e) {
+                continue;
+            }
+        }
+        System.out.println("[corvid] ClippingHelperImpl.instance not found; chunks may be missing after a zoom until you move");
+        return null;
     }
 
     /** setupTerrain marked the search due again for every chunk still waiting: only without the hook. */
