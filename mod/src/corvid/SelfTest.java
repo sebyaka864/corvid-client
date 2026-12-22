@@ -1317,6 +1317,25 @@ final class SelfTest {
                 pageCheck(page(screen, "picker") != null, "no colour picker");
             } else if (t == 85) {
                 screenshot("corvid-mod-page-color.png");
+                mc.displayGuiScreen(new SettingsScreen(pageMenu, Modules.time));
+                setting(Modules.time, "sky").set(0);
+                setting(Modules.time, "freeze").set(1);
+                setting(Modules.time, "preset").set(3);
+            } else if (t == 92) {
+                screenshot("corvid-mod-page-time.png");
+                java.util.List<?> rows = (java.util.List<?>) page(screen, "rows");
+                pageCheck(rows.contains(setting(Modules.time, "freeze")) && rows.contains(setting(Modules.time, "preset")), "no Freeze time with the default sky");
+                setting(Modules.time, "sky").set(2);
+                screen.drawScreen(0, 0, 0);
+                rows = (java.util.List<?>) page(screen, "rows");
+                pageCheck(rows.size() == 2, "time settings left with the End sky: " + rows.size() + " rows");
+                mc.theWorld.setWorldTime(1234);
+                Modules.time.apply();
+                pageCheck(mc.theWorld.getWorldTime() == 1234, "the time is still changed with the End sky");
+                setting(Modules.time, "sky").set(0);
+                Modules.time.apply();
+                pageCheck(mc.theWorld.getWorldTime() == 18000, "midnight is not kept with the default sky");
+                setting(Modules.time, "preset").set(0);
                 mc.displayGuiScreen(new SettingsScreen(pageMenu, Modules.toggleSprint));
             } else if (t == 100) {
                 screenshot("corvid-mod-page-text.png");

@@ -20,17 +20,22 @@ import net.minecraftforge.client.IRenderHandler;
 public final class TimeChanger extends Module {
     private static final int[] PRESETS = {-1, 0, 15000, 18000, 13150};
     private final Setting sky = add(Setting.choice("sky", "Overworld sky type", 0, "Default", "Nether", "End"));
-    private final Setting freeze = add(Setting.bool("freeze", "Freeze time", true));
+    private final Setting freeze = add(Setting.bool("freeze", "Freeze time", true).showIf(this::ownTime));
     private final Setting preset = add(Setting.choice("preset", "Preset", 0, "Custom", "Always Day", "Always Night",
-            "Always Midnight", "Always Sunset").showIf(() -> freeze.on()));
+            "Always Midnight", "Always Sunset").showIf(() -> ownTime() && freeze.on()));
     private final Setting time = add(Setting.number("time", "Time (ticks)", 6000, 0, 24000, 50)
-            .showIf(() -> freeze.on() && preset.index() == 0));
-    private final Setting speed = add(Setting.number("speed", "Time speed", 1, 0, 20, 0.5).showIf(() -> !freeze.on()));
+            .showIf(() -> ownTime() && freeze.on() && preset.index() == 0));
+    private final Setting speed = add(Setting.number("speed", "Time speed", 1, 0, 20, 0.5).showIf(() -> ownTime() && !freeze.on()));
     private double clock = -1;
     private long last;
 
     public TimeChanger() {
         super("time", "Time Changer", "Your own time of day, speed and sky, on your screen only", false);
+    }
+
+    /** The Nether's and the End's sky have no time of day: the time settings hide and do nothing there. */
+    private boolean ownTime() {
+        return sky.index() == 0;
     }
 
     /** Runs every frame. */
@@ -41,7 +46,9 @@ public final class TimeChanger extends Module {
             return;
         }
         long now = System.nanoTime();
-        if (freeze.on()) {
+        if (!ownTime()) {
+            clock = -1;
+        } else if (freeze.on()) {
             int p = PRESETS[preset.index()];
             world.setWorldTime(p >= 0 ? p : Math.round(time.get()));
             clock = -1;

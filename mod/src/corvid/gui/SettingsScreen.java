@@ -245,10 +245,7 @@ public class SettingsScreen extends GuiScreen {
         Render.line(x + 9.5f, top + 4.5f, x + 6, top + 8, Draw.TEXT);
         Render.line(x + 6, top + 8, x + 9.5f, top + 11.5f, Draw.TEXT);
         Draw.text(module.name, x + 22, top + 4, Draw.TEXT);
-        int after = x + 22 + Draw.width(module.name), help = x + w - 16;
-        if (help - after > 40) {
-            Draw.text(Draw.fit("| " + module.description, help - after - 12), after + 6, top + 4, Draw.WEAK);
-        }
+        int help = x + w - 16;
         boolean onHelp = mouseX >= help && mouseX < help + 16 && mouseY >= top && mouseY < top + 16;
         Header.pane(help, top, help + 16, top + 16, Draw.motion("mod-help", onHelp));
         Draw.centered("?", help + 8, top + 4, Draw.TEXT);

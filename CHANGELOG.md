@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.226
+
+- Time Changer: Freeze time and the other time settings show only with the Default sky. With the Nether or End sky they hide, and the time is the server's.
+- A mod's page no longer has the cut-off description beside its name; the question mark still shows all of it.
+- Long choices such as Always Midnight are shown whole instead of ending in "...".
+
 ## 0.11.225
 
 - Fixed: Mipmap Levels, Mipmap Type, Anisotropic Filtering and Antialiasing in OptiFine's Quality settings worked like buttons. They now drag like the other sliders, and textures reload once, when you let go, instead of at every step. Sliders of other mods that Corvid did not know now drag too.

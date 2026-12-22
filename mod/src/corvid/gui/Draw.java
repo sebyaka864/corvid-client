@@ -157,7 +157,9 @@ public final class Draw {
     static void choice(Setting s, int x, int y) {
         text("‹", x, y + 3, TEXT);
         text("›", x + CHOICE - 4, y + 3, TEXT);
-        centered(fit(s.display(), CHOICE - 20), x + CHOICE / 2, y + 2, TEXT);
+        String value = s.display();
+        int wide = Math.min(CHOICE - 20, width(value));
+        fitted(value, x + (CHOICE - wide) / 2, y + 2, wide, TEXT);
         int n = s.choices.length, seg = (CHOICE - 20) / Math.max(1, n);
         for (int i = 0; i < n; i++) {
             int sx = x + 10 + i * seg;
