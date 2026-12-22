@@ -55,6 +55,7 @@ public final class TabList extends Module {
     private final Setting background = add(Setting.colorArgb("bgcolor", "Background color", 0x80000000));
     {
         addSoftEdge(() -> true);
+        addBlur(() -> background.argb() >>> 24 != 0);
     }
     private final Setting borderColor = add(Setting.colorArgb("bordercolor", "Border color", 0xFFE8303A).showIf(() -> borderWidth.get() > 0));
     private final Setting rowColor = add(Setting.colorArgb("rowcolor", "Rows color", 0x20FFFFFF));
@@ -190,8 +191,12 @@ public final class TabList extends Module {
         }
         // The three parts touch: one edge around them all.
         float round = glassy() ? 3 : 0;
-        Render.softEdge(width / 2 - boxW / 2 - 1, top - 1, width / 2 + boxW / 2 + 1, top + rows * 9 + (header.isEmpty() ? 0 : header.size() * fr.FONT_HEIGHT + 1)
-                + (footer.isEmpty() ? 0 : footer.size() * fr.FONT_HEIGHT + 1), round, round, edge(), background.color());
+        int x1 = width / 2 - boxW / 2 - 1, x2 = width / 2 + boxW / 2 + 1, y2 = top + rows * 9 + (header.isEmpty() ? 0 : header.size() * fr.FONT_HEIGHT + 1)
+                + (footer.isEmpty() ? 0 : footer.size() * fr.FONT_HEIGHT + 1);
+        if (edge() > 0) {
+            blur(x1, top - 1, x2, y2, round, round, edge(), false);
+        }
+        Render.softEdge(x1, top - 1, x2, y2, round, round, edge(), background.color());
         if (!header.isEmpty()) {
             panel(width / 2 - boxW / 2 - 1, top - 1, width / 2 + boxW / 2 + 1, top + header.size() * fr.FONT_HEIGHT);
             for (String s : header) {
@@ -264,6 +269,8 @@ public final class TabList extends Module {
 
     /** The background and border of one part of the list (header, players, footer). */
     private void panel(int x1, int y1, int x2, int y2) {
+        float corner = glassy() || rounded.on() && edge() == 0 ? 3 : 0;
+        blur(x1, y1, x2, y2, corner, corner, 0, true);
         if (glassy()) {
             Modules.theme.glassTinted(x1, y1, x2, y2, background.color());
             return;

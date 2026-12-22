@@ -20,6 +20,7 @@ public final class NametagStyle extends Module {
     private final Setting background = add(Setting.colorArgb("background", "Background", 0x40000000));
     {
         addSoftEdge(() -> true);
+        addBlur(() -> background.argb() >>> 24 != 0);
     }
     private final Setting shadow = add(Setting.bool("shadow", "Text shadow", false));
     private final Setting walls = add(Setting.bool("walls", "Seen through walls", true));
@@ -82,7 +83,7 @@ public final class NametagStyle extends Module {
         last = text;
         drawn++;
         int bg = background.color();
-        if (batch && edge() == 0 && NameTags.label(entity, text, x, y, z, maxDistance, size.get() / 100, height.get(), bg, ink(bg), shadow.on(), walls.on())) {
+        if (batch && edge() == 0 && !blurs() && NameTags.label(entity, text, x, y, z, maxDistance, size.get() / 100, height.get(), bg, ink(bg), shadow.on(), walls.on())) {
             batched++;
             return true;
         }
@@ -105,6 +106,10 @@ public final class NametagStyle extends Module {
         int shift = text.equals("deadmau5") ? -10 : 0;
         int half = width(fr, text) / 2;
         if (bg >>> 24 != 0) {
+            if (blurs()) {
+                corvid.theme.Frost.inWorld(() -> blur(-half - 1, -1 + shift, half + 1, 8 + shift, 0, 0, edge(), true));
+                GlStateManager.enableBlend();
+            }
             GlStateManager.disableTexture2D();
             Tessellator t = Tessellator.getInstance();
             WorldRenderer wr = t.getWorldRenderer();

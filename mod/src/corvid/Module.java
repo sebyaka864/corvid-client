@@ -73,7 +73,31 @@ public abstract class Module {
 
     /** How far the background fades out past its edge; 0 when it ends there. */
     public int edge() {
-        return softEdge.on() ? (int) edgeSize.get() : 0;
+        return softEdge != null && softEdge.on() ? (int) edgeSize.get() : 0;
+    }
+
+    private Setting blur, blurStrength;
+    private java.util.function.BooleanSupplier hasBackground;
+
+    /** The settings of a background that blurs the game behind it; `shown`: whether there is a background. */
+    protected void addBlur(java.util.function.BooleanSupplier shown) {
+        hasBackground = shown;
+        blur = add(Setting.bool("blur", "Background blur", false).showIf(shown));
+        blurStrength = add(Setting.number("blurstrength", "Blur strength", 4, 1, 10, 1).showIf(() -> shown.getAsBoolean() && blur.on()));
+    }
+
+    public boolean blurs() {
+        return blur != null && blur.on() && hasBackground.getAsBoolean();
+    }
+
+    /**
+     * The game behind x1..y2 blurred, if wanted, for the background to be drawn over: corners rounded by left and right,
+     * fading out over edge(). `inside` false draws only that fading rim.
+     */
+    protected void blur(float x1, float y1, float x2, float y2, float left, float right, int edge, boolean inside) {
+        if (blurs()) {
+            corvid.theme.Frost.blur(x1, y1, x2, y2, left, right, edge, (float) blurStrength.get(), inside);
+        }
     }
 
     protected Setting add(Setting setting) {

@@ -13,6 +13,7 @@ public final class HudStyle extends Module {
     public final Setting backgroundColor = add(Setting.colorArgb("bgcolor", "Background color", 0x66000000));
     {
         addSoftEdge(() -> background.on());
+        addBlur(() -> background.on());
     }
     public final Setting border = add(Setting.bool("border", "Border", false));
     public final Setting borderColor = add(Setting.colorArgb("bordercolor", "Border color", 0xFFE8303A));

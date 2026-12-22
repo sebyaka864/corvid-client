@@ -21,6 +21,7 @@ public final class DebugMenu extends Module {
     private final Setting background = add(Setting.colorArgb("bgcolor", "Background color", 0x90505050));
     {
         addSoftEdge(() -> true);
+        addBlur(() -> background.argb() >>> 24 != 0);
     }
     private final Setting text = add(Setting.colorArgb("textcolor", "Text color", 0xFFE0E0E0));
     private final Setting shadow = add(Setting.bool("shadow", "Text shadow", false));
@@ -89,6 +90,7 @@ public final class DebugMenu extends Module {
             }
             if (widest > 0) {
                 int x1 = rightSide ? width - 3 - widest : 1, x2 = rightSide ? width - 1 : widest + 3, y2 = 10 + 9 * last;
+                blur(x1, 1, x2, y2, 0, 0, edge(), true);
                 Gui.drawRect(x1, 1, x2, y2, background.color());
                 corvid.Render.softEdge(x1, 1, x2, y2, 0, 0, edge(), background.color());
             }
@@ -101,6 +103,7 @@ public final class DebugMenu extends Module {
             int w = mc.fontRendererObj.getStringWidth(line), y = 2 + 9 * i;
             int x = rightSide ? width - 2 - w : 2;
             if (widest == 0) {
+                blur(x - 1, y - 1, x + w + 1, y + 8, 0, 0, 0, true);
                 Gui.drawRect(x - 1, y - 1, x + w + 1, y + 8, background.color());
             }
             mc.fontRendererObj.drawString(line, x, y, text.color(), shadow.on());

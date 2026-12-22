@@ -30,13 +30,23 @@ public abstract class HudModule extends Module {
         return 0x66000000;
     }
 
+    private static final java.util.List<String> UNDER_COLOR = java.util.Arrays.asList("softedge", "edgesize", "blur", "blurstrength");
+
+    /** False leaves out Soft edge shadow: a background in many pieces, whose edges would darken each other. */
+    protected boolean softEdges() {
+        return true;
+    }
+
     void addStyle() {
         textColor = add(Setting.color("textcolor", "Text color", 0));
         textShadow = add(Setting.bool("textshadow", "Text shadow", true));
         rounded = add(Setting.bool("rounded", "Rounded corners", true));
         background = add(Setting.bool("background", "Background", true));
         backgroundColor = add(Setting.colorArgb("bgcolor", "Background color", backgroundDefault()).showIf(() -> background.on()));
-        addSoftEdge(() -> background.on());
+        if (softEdges()) {
+            addSoftEdge(() -> background.on());
+        }
+        addBlur(() -> background.on());
         addGlass().showIf(() -> background.on());
         border = add(Setting.bool("border", "Border", false));
         borderColor = add(Setting.colorArgb("bordercolor", "Border color", borderDefault()).showIf(() -> border.on()));
@@ -46,7 +56,7 @@ public abstract class HudModule extends Module {
             java.util.List<Setting> kept = new java.util.ArrayList<Setting>();
             for (String id : layout) {
                 for (Setting s : settings) {
-                    if (s.id.equals(id) || id.equals("bgcolor") && (s.id.equals("softedge") || s.id.equals("edgesize"))) {
+                    if (s.id.equals(id) || id.equals("bgcolor") && UNDER_COLOR.contains(s.id)) {
                         kept.add(s);
                     }
                 }
@@ -115,6 +125,7 @@ public abstract class HudModule extends Module {
     public void background(int w, int h) {
         if (background.on()) {
             float r = rounded.on() || glassy() ? 3 : 0;
+            blur(0, 0, w, h, r, r, edge(), true);
             Render.softEdge(0, 0, w, h, r, r, edge(), backgroundArgb());
         }
         if (background.on() && glassy()) {

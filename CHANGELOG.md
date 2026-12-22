@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.220
+
+- Background blur, with Blur strength, on every module with a background: all the HUD modules, scoreboard, chat, tab list, F3 and name tags. It blurs the game behind the background, shows only while the background is on, and is off by default.
+- Keystrokes no longer has Soft edge shadow.
+- Frosted Liquid Glass uses the same, smoother blur.
+
 ## 0.11.219
 
 - A new look for buttons, sliders, switches, text boxes, cards and panels, in Minecraft's menus and Corvid's own: see-through and dark, with a thin light outline and smooth corners. It is on for everyone; Button style in Theme brings the glowing one back. Liquid Glass, when on, still goes first.

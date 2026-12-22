@@ -28,6 +28,7 @@ public final class Scoreboard extends Module {
     private final Setting backgroundColor = add(Setting.colorArgb("backgroundcolor", "Background color", 0xFF000000));
     {
         addSoftEdge(() -> background.get() > 0);
+        addBlur(() -> background.get() > 0);
     }
     /** Self-test: the colour the last line was drawn in. */
     public static int lastColor;
@@ -69,6 +70,9 @@ public final class Scoreboard extends Module {
     public static void end() {
         if (glassBottom > glassTop) {
             if (active()) {
+                if (Modules.scoreboard.edge() > 0) {
+                    Modules.scoreboard.blur(glassLeft, glassTop, glassRight, glassBottom, 0, 0, Modules.scoreboard.edge(), false);
+                }
                 Render.softEdge(glassLeft, glassTop, glassRight, glassBottom, 0, 0, Modules.scoreboard.edge(), panelColor);
             }
             if (Modules.scoreboard.glassy()) {
@@ -177,6 +181,7 @@ public final class Scoreboard extends Module {
                 int line = Modules.scoreboard.edge() > 0 ? Math.min(0x50, color >>> 24) : color >>> 24;
                 color = Render.withAlpha(Modules.scoreboard.backgroundColor.color(), Math.min(255, Math.round(line * f)));
                 panelColor = color;
+                Modules.scoreboard.blur(left, top, right, bottom, 0, 0, 0, true);
             } catch (RuntimeException e) {
                 Failures.report(Modules.scoreboard, e);
             }

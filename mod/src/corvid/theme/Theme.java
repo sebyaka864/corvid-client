@@ -271,7 +271,7 @@ public final class Theme extends Module {
      * background colour, so text stays readable), with the same light as glass().
      */
     public void glassTinted(float x1, float y1, float x2, float y2, int tint) {
-        if (Frost.draw(x1, y1, x2, y2, 2)) {
+        if (Frost.draw(x1, y1, x2, y2)) {
             // Over the blur the pane is a grey veil like frosted glass, a little of your background colour in it.
             Render.roundRect(x1, y1, x2, y2, 3, Render.mix(Render.withAlpha(0x2A2C33, 0x70), Render.withAlpha(tint, 0x70), 0.35f));
             glassLight(Math.round(x1), Math.round(y1), Math.round(x2), Math.round(y2), 0);

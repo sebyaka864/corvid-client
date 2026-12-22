@@ -95,7 +95,9 @@ final class SelfTest {
         java.util.List<Module> all = new java.util.ArrayList<Module>(Modules.hud());
         all.addAll(java.util.Arrays.asList(Modules.scoreboard, Modules.roundedChat, Modules.tabList, Modules.debugMenu, Modules.nametags));
         for (Module m : all) {
-            setting(m, m == Modules.roundedChat ? "roundedchat.softedge" : "softedge").set(1);
+            if (m != Modules.get("keystrokes")) {
+                setting(m, m == Modules.roundedChat ? "roundedchat.softedge" : "softedge").set(1);
+            }
         }
         for (String id : new String[] {"scoreboard", "chat", "tablist", "debugmenu", "nametags", "keystrokes", "fps", "cps", "coords"}) {
             Modules.get(id).setEnabled(true);
@@ -157,6 +159,76 @@ final class SelfTest {
         boolean ok = back == 0 && step <= most && outside == 255 && inside < 140 && Failures.count == errors;
         result("soft-edge", ok, "from " + inside + " inside to " + outside + " outside, biggest step " + step + " (allowed " + most
                 + "), steps back " + back + ", modules failed " + (Failures.count - errors));
+    }
+
+    private int blurTicks, blurCopies;
+    private long blurFrames, blurSince;
+    private final double[] blurFps = new double[4];
+    private String blurSeen;
+
+    private void allBlur(int on) {
+        java.util.List<Module> all = new java.util.ArrayList<Module>(Modules.hud());
+        all.addAll(java.util.Arrays.asList(Modules.scoreboard, Modules.roundedChat, Modules.tabList, Modules.debugMenu, Modules.nametags));
+        for (Module m : all) {
+            setting(m, m == Modules.roundedChat ? "roundedchat.blur" : "blur").set(on);
+        }
+    }
+
+    /** Background blur: a fine pattern comes out even, the modules look right, and FPS with it on and off, each with GUI Pre Render on and off. */
+    private boolean backgroundBlur() {
+        int t = blurTicks++;
+        if (t == 0) {
+            softEdgeSetUp();
+            allBlur(1);
+        } else if (t == 30) {
+            screenshot("corvid-blur-world.png");
+            net.minecraft.client.gui.ScaledResolution res = new net.minecraft.client.gui.ScaledResolution(mc);
+            mc.getFramebuffer().bindFramebuffer(true);
+            mc.entityRenderer.setupOverlayRendering();
+            Render.beginRects();
+            for (int x = 0; x < res.getScaledWidth(); x += 2) {
+                Render.rect(x, 0, x + 1, res.getScaledHeight(), 0xFFFFFFFF);
+                Render.rect(x + 1, 0, x + 2, res.getScaledHeight(), 0xFF000000);
+            }
+            Render.endRects();
+            corvid.theme.Frost.capture();
+            corvid.theme.Frost.blur(100, 100, 160, 140, 3, 3, 0, 4, true);
+            int f = res.getScaleFactor(), low = 255, high = 0;
+            java.nio.ByteBuffer row = org.lwjgl.BufferUtils.createByteBuffer(4 * 50 * f);
+            org.lwjgl.opengl.GL11.glReadPixels(105 * f, mc.displayHeight - 120 * f, 50 * f, 1, org.lwjgl.opengl.GL11.GL_RGBA, org.lwjgl.opengl.GL11.GL_UNSIGNED_BYTE, row);
+            for (int i = 0; i < 50 * f; i++) {
+                low = Math.min(low, row.get(4 * i) & 0xFF);
+                high = Math.max(high, row.get(4 * i) & 0xFF);
+            }
+            allBlur(0);
+            blurCopies = corvid.theme.Frost.copies;
+            blurSeen = low + " to " + high;
+            if (low < 110 || high > 145) {
+                blurSeen += " (not even)";
+            }
+        } else if (t == 40) {
+            blurSeen += ", copies made while every blur is off: " + (corvid.theme.Frost.copies - blurCopies);
+        } else if (t > 40) {
+            int at = (t - 41) % 20, round = (t - 41) / 80, mode = ((t - 41) / 20 + round) % 4;
+            if (at == 0) {
+                allBlur(mode % 2);
+                setting(Modules.nametags, "blur").set(0);
+                Modules.visuals.hudCache.set(mode / 2);
+            } else if (at == 4) {
+                blurFrames = Events.renderFrames;
+                blurSince = System.nanoTime();
+            } else if (at == 19) {
+                blurFps[mode] += (Events.renderFrames - blurFrames) * 1e9 / (System.nanoTime() - blurSince) / 6;
+            }
+            if (t == 41 + 480 - 1) {
+                Modules.visuals.hudCache.set(1);
+                result("background-blur", !blurSeen.contains("not even") && blurSeen.endsWith(": 0") && Failures.count == 0,
+                        "black and white lines blurred to " + blurSeen + String.format("; FPS without / with blur on every HUD module: GUI Pre Render off %.0f / %.0f, on %.0f / %.0f",
+                        blurFps[0], blurFps[1], blurFps[2], blurFps[3]));
+                return false;
+            }
+        }
+        return true;
     }
 
     private int lookAt, lookTicks;
@@ -5963,6 +6035,7 @@ final class SelfTest {
             case 3352:
             case 3359:
             case 3342:
+            case 3344:
                 menuSteps(step);
                 break;
             case 3328: {
@@ -6715,6 +6788,11 @@ final class SelfTest {
                             + ", letters cut by a read come out whole: " + whole);
                 } catch (Exception e) {
                     result("friends-join-and-text", false, e.toString());
+                }
+                break;
+            case 3344:
+                if (backgroundBlur()) {
+                    this.step--;
                 }
                 break;
             case 3342:

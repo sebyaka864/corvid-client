@@ -14,29 +14,57 @@ import net.minecraft.client.renderer.WorldRenderer;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 
 /**
- * Frosted glass: the game is copied once a frame, before the HUD, into a texture with mipmaps; a pane draws a small
- * mipmap level of what is behind it, stretched with linear filtering, which reads as a soft blur.
+ * Blur behind HUD backgrounds and frosted glass: the game is copied once a frame, before the HUD, into a texture with
+ * mipmaps. A pane draws a small mipmap level of what is behind it five times, a little apart, each mixed evenly with the
+ * ones before: one level alone, stretched, shows its square pixels.
  */
 public final class Frost {
-    /** Mipmap level drawn: about 1/16 of the screen, stretched. */
-    private static final float LEVEL = 4.5f;
+    /** Frosted glass: how wide its blur is, in GUI pixels. */
+    private static final float GLASS = 10;
+    private static final float[][] TAPS = {{0, 0}, {0.75f, 0.3f}, {-0.3f, 0.75f}, {-0.75f, -0.3f}, {0.3f, -0.75f}};
+    /** Few points: each is sent once per tap, and with twice as many the points were most of a pane's cost. */
+    private static final int STEPS = 3, AROUND = 4 * (STEPS + 1), RINGS = 3;
     private static int texture = -1, width, height;
-    private static float guiWidth, guiHeight;
-    private static boolean ready;
+    private static float bias;
+    private static boolean ready, failed;
+    private static long worldFrame = -1;
     private static final java.nio.FloatBuffer MATRIX = org.lwjgl.BufferUtils.createFloatBuffer(16);
-    /** Self-test: panes drawn frosted. */
-    public static int drawn;
+    /** Self-test: panes drawn blurred, copies of the game made. */
+    public static int drawn, copies;
 
     private Frost() {
     }
 
-    /** Before the HUD: the frame so far becomes what frosted panes show. */
+    /** Before the HUD: the frame so far becomes what blurred panes show, when something on the HUD wants it. */
     public static void capture() {
         ready = false;
-        if (!corvid.Modules.theme.frosted()) {
+        if (wanted()) {
+            Minecraft mc = Minecraft.getMinecraft();
+            // The HUD may be drawn into GUI Pre Render's own framebuffer: the game is read from Minecraft's.
+            int read = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
+            int game = net.minecraft.client.renderer.OpenGlHelper.isFramebufferEnabled() ? mc.getFramebuffer().framebufferObject : 0;
+            GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, game);
+            copy(mc);
+            GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, read);
+        }
+    }
+
+    private static boolean wanted() {
+        if (corvid.Modules.theme.frosted() || corvid.Modules.roundedChat.enabled() && corvid.Modules.roundedChat.blurs()) {
+            return true;
+        }
+        for (corvid.Module m : corvid.Modules.all) {
+            if (m != corvid.Modules.nametags && m.enabled() && m.blurs()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static void copy(Minecraft mc) {
+        if (failed) {
             return;
         }
-        Minecraft mc = Minecraft.getMinecraft();
         try {
             if (texture < 0) {
                 texture = GL11.glGenTextures();
@@ -50,48 +78,143 @@ public final class Frost {
                 GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
                 GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
                 GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
-                // A bias, not a base level: mipmaps are made from the base level, and the bias also applies when the pane is drawn 1:1.
-                GL11.glTexParameterf(GL11.GL_TEXTURE_2D, org.lwjgl.opengl.GL14.GL_TEXTURE_LOD_BIAS, LEVEL);
             }
-            // The HUD may be drawn into GUI Pre Render's own framebuffer: the game is read from Minecraft's.
-            int read = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
-            int game = net.minecraft.client.renderer.OpenGlHelper.isFramebufferEnabled() ? mc.getFramebuffer().framebufferObject : 0;
-            GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, game);
             GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
-            GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, read);
             GL30.glGenerateMipmap(GL11.GL_TEXTURE_2D);
-            ScaledResolution res = new ScaledResolution(mc);
-            guiWidth = (float) res.getScaledWidth_double();
-            guiHeight = (float) res.getScaledHeight_double();
+            copies++;
             ready = true;
         } catch (RuntimeException | LinkageError e) {
-            System.out.println("[corvid] Frosted glass off: " + e);
-            corvid.Modules.theme.glassStyle.set(0);
+            System.out.println("[corvid] background blur off: " + e);
+            failed = true;
         }
     }
 
-    /** What is behind x1..y2 (GUI coordinates, moved by the current matrix), blurred; false when there is no copy. */
-    public static boolean draw(float x1, float y1, float x2, float y2, float r) {
-        if (!ready) {
+    /** Draws a pane in the world (a name tag): over a copy of the frame so far, without the world's fog and light on it. */
+    public static void inWorld(Runnable pane) {
+        if (worldFrame != corvid.Events.renderFrames) {
+            worldFrame = corvid.Events.renderFrames;
+            copy(Minecraft.getMinecraft());
+        }
+        boolean fog = GL11.glIsEnabled(GL11.GL_FOG);
+        GL11.glDisable(GL11.GL_FOG);
+        net.minecraft.client.renderer.OpenGlHelper.setActiveTexture(net.minecraft.client.renderer.OpenGlHelper.lightmapTexUnit);
+        boolean light = GL11.glIsEnabled(GL11.GL_TEXTURE_2D);
+        GL11.glDisable(GL11.GL_TEXTURE_2D);
+        net.minecraft.client.renderer.OpenGlHelper.setActiveTexture(net.minecraft.client.renderer.OpenGlHelper.defaultTexUnit);
+        try {
+            pane.run();
+        } finally {
+            net.minecraft.client.renderer.OpenGlHelper.setActiveTexture(net.minecraft.client.renderer.OpenGlHelper.lightmapTexUnit);
+            if (light) {
+                GL11.glEnable(GL11.GL_TEXTURE_2D);
+            }
+            net.minecraft.client.renderer.OpenGlHelper.setActiveTexture(net.minecraft.client.renderer.OpenGlHelper.defaultTexUnit);
+            if (fog) {
+                GL11.glEnable(GL11.GL_FOG);
+            }
+        }
+    }
+
+    /** Frosted glass behind x1..y2; false when there is no copy of the game. */
+    public static boolean draw(float x1, float y1, float x2, float y2) {
+        return blur(x1, y1, x2, y2, 3, 3, 0, GLASS, true);
+    }
+
+    /**
+     * What is behind x1..y2 (moved by the current matrices), blurred over about `strength` GUI pixels, corners as
+     * Render.roundRect's, fading out over `edge` around it; `inside` false draws only the fading part. False when there is
+     * no copy of the game.
+     */
+    public static boolean blur(float x1, float y1, float x2, float y2, float left, float right, int edge, float strength, boolean inside) {
+        if (!ready || corvid.Render.fade <= 0) {
             return false;
         }
-        MATRIX.clear();
-        GL11.glGetFloat(GL11.GL_MODELVIEW_MATRIX, MATRIX);
-        float sx = MATRIX.get(0), sy = MATRIX.get(5), tx = MATRIX.get(12), ty = MATRIX.get(13);
+        Minecraft mc = Minecraft.getMinecraft();
+        float[] view = matrix(GL11.GL_MODELVIEW_MATRIX), screen = matrix(GL11.GL_PROJECTION_MATRIX);
+        float most = Math.min(x2 - x1, y2 - y1) / 2;
+        left = Math.max(0, Math.min(left, most));
+        right = Math.max(0, Math.min(right, most));
+        float[] radii = {right, left, left, right};
+        float[][] corners = {{x2 - right, y1 + right}, {x1 + left, y1 + left}, {x1 + left, y2 - left}, {x2 - right, y2 - right}};
+        // Each ring's points: x, y, and where on the copy they are.
+        int rings = edge > 0 ? RINGS : 0;
+        float[][][] points = new float[rings + 1][AROUND][];
+        for (int k = 0; k < AROUND; k++) {
+            int c = k / (STEPS + 1);
+            double a = Math.PI / 2 * (c + k % (STEPS + 1) / (double) STEPS);
+            for (int i = 0; i <= rings; i++) {
+                float r = radii[c] + (rings == 0 ? 0 : edge * i / (float) rings);
+                points[i][k] = point(corners[c][0] + (float) Math.cos(a) * r, corners[c][1] - (float) Math.sin(a) * r, view, screen);
+            }
+        }
+        float[] middle = point((x1 + x2) / 2, (y1 + y2) / 2, view, screen);
+        float wide = Math.max(1, strength * new ScaledResolution(mc).getScaleFactor());
         GlStateManager.enableTexture2D();
         GlStateManager.bindTexture(texture);
-        GlStateManager.resetColor();
-        GlStateManager.color(1, 1, 1, 1);
+        float level = (float) (Math.log(wide) / Math.log(2));
+        if (bias != level) {
+            // A bias, not a base level: mipmaps are made from the base level, and the bias also applies when a pane is drawn 1:1.
+            GL11.glTexParameterf(GL11.GL_TEXTURE_2D, org.lwjgl.opengl.GL14.GL_TEXTURE_LOD_BIAS, level);
+            bias = level;
+        }
+        GlStateManager.enableBlend();
+        GlStateManager.disableAlpha();
+        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+        GlStateManager.shadeModel(7425);
         Tessellator t = Tessellator.getInstance();
         WorldRenderer wr = t.getWorldRenderer();
-        wr.begin(7, DefaultVertexFormats.POSITION_TEX);
-        // A cross of three rectangles keeps inside the pane's rounded corners.
-        quad(wr, x1 + r, y1, x2 - r, y2, sx, sy, tx, ty);
-        quad(wr, x1, y1 + r, x1 + r, y2 - r, sx, sy, tx, ty);
-        quad(wr, x2 - r, y1 + r, x2, y2 - r, sx, sy, tx, ty);
+        wr.begin(7, DefaultVertexFormats.POSITION_TEX_COLOR);
+        for (int tap = 0; tap < TAPS.length; tap++) {
+            float du = TAPS[tap][0] * wide / width, dv = TAPS[tap][1] * wide / height;
+            float alpha = Math.min(1, corvid.Render.fade) / (tap + 1);
+            for (int k = 0; k < AROUND; k++) {
+                int next = (k + 1) % AROUND;
+                if (inside) {
+                    vertex(wr, middle, du, dv, alpha);
+                    vertex(wr, points[0][k], du, dv, alpha);
+                    vertex(wr, points[0][next], du, dv, alpha);
+                    vertex(wr, points[0][next], du, dv, alpha);
+                }
+                for (int i = 0; i < rings; i++) {
+                    float from = alpha * corvid.Render.softness(i, rings), to = alpha * corvid.Render.softness(i + 1, rings);
+                    vertex(wr, points[i][k], du, dv, from);
+                    vertex(wr, points[i + 1][k], du, dv, to);
+                    vertex(wr, points[i + 1][next], du, dv, to);
+                    vertex(wr, points[i][next], du, dv, from);
+                }
+            }
+        }
         t.draw();
+        GlStateManager.shadeModel(7424);
+        GlStateManager.disableBlend();
+        GlStateManager.enableAlpha();
+        GlStateManager.resetColor();
+        GlStateManager.color(1, 1, 1, 1);
         drawn++;
         return true;
+    }
+
+    private static float[] matrix(int which) {
+        MATRIX.clear();
+        GL11.glGetFloat(which, MATRIX);
+        float[] m = new float[16];
+        MATRIX.get(m);
+        return m;
+    }
+
+    private static float[] point(float x, float y, float[] view, float[] screen) {
+        float[] eye = new float[4], clip = new float[4];
+        for (int i = 0; i < 4; i++) {
+            eye[i] = view[i] * x + view[4 + i] * y + view[12 + i];
+        }
+        for (int i = 0; i < 4; i++) {
+            clip[i] = screen[i] * eye[0] + screen[4 + i] * eye[1] + screen[8 + i] * eye[2] + screen[12 + i] * eye[3];
+        }
+        return new float[] {x, y, (clip[0] / clip[3] + 1) / 2, (clip[1] / clip[3] + 1) / 2};
+    }
+
+    private static void vertex(WorldRenderer wr, float[] p, float du, float dv, float alpha) {
+        wr.pos(p[0], p[1], 0).tex(p[2] + du, p[3] + dv).color(1, 1, 1, alpha).endVertex();
     }
 
     private static int menuTexture = -1, menuWidth, menuHeight;
@@ -145,14 +268,5 @@ public final class Frost {
             System.out.println("[corvid] menu blur off: " + e);
             return false;
         }
-    }
-
-    private static void quad(WorldRenderer wr, float x1, float y1, float x2, float y2, float sx, float sy, float tx, float ty) {
-        float u1 = (x1 * sx + tx) / guiWidth, u2 = (x2 * sx + tx) / guiWidth;
-        float v1 = 1 - (y1 * sy + ty) / guiHeight, v2 = 1 - (y2 * sy + ty) / guiHeight;
-        wr.pos(x1, y2, 0).tex(u1, v2).endVertex();
-        wr.pos(x2, y2, 0).tex(u2, v2).endVertex();
-        wr.pos(x2, y1, 0).tex(u2, v1).endVertex();
-        wr.pos(x1, y1, 0).tex(u1, v1).endVertex();
     }
 }
