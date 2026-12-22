@@ -141,10 +141,11 @@ public class HudEditorScreen extends GuiScreen {
     }
 
     private void button(String icon, int bx, int by, boolean hover) {
-        if (!corvid.Modules.theme.clean(bx, by, bx + BUTTON, by + BUTTON, hover ? 1 : 0)) {
+        boolean clean = corvid.Modules.theme.clean(bx, by, bx + BUTTON, by + BUTTON, hover ? 1 : 0);
+        if (!clean) {
             Render.box(bx, by, bx + BUTTON, by + BUTTON, hover ? 0xE0FFFFFF : 0xC0101014, hover ? 0xE0FFFFFF : 0xC0101014, true);
         }
-        Icons.draw(icon, bx + BUTTON / 2, by + BUTTON / 2, 8);
+        Icons.draw(icon, bx + BUTTON / 2, by + BUTTON / 2, 8, hover && !clean ? 0xFF101014 : Draw.TEXT);
     }
 
     /** Follows the mouse, snapping to the screen's edges and centre lines. */

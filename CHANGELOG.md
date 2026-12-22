@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.228
+
+- Much more FPS around players in enchanted armor: the glint of all four pieces is drawn at once instead of piece by piece. With 40 of them in view 654 FPS became 896-950, and 40 armored mobs went from 1420 to 1740; the picture is the same to the pixel. Sneaking players are drawn as before.
+- Zoom has new settings: Corvid Zoom keybind (none by default with OptiFine) and Use OptiFine Zoom, which leaves only the two keybinds and lets OptiFine zoom with its own key (C). Default zoom moves in steps of 0.1 and mouse sensitivity in steps of 0.01. If you already zoomed with Corvid's key, it stays as it was.
+- Every mod and category in the menu has its own icon, drawn for Corvid, instead of a Minecraft item.
+- Sharper art: the panorama, the menu background, the crow emblem, the start picture and the badges beside names are drawn at 2 to 4 times the size, and stay smooth when shown small.
+- 3D Skin does less work for each player in every frame.
+
 ## 0.11.227
 
 - Fixed: with Corvid's font on, the names above players could go blank after about 5 seconds, leaving only the gray box behind them.

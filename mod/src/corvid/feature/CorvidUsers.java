@@ -324,7 +324,7 @@ public final class CorvidUsers extends Module {
 
     /** TabList: the player's 8 pixel badge at x, y. */
     public static void drawTab(ResourceLocation badge, UUID id, int x, int y) {
-        mc.getTextureManager().bindTexture(badge);
+        corvid.theme.Tint.bind(badge);
         tint(color(id));
         Gui.drawModalRectWithCustomSizedTexture(x, y, 0, 0, 8, 8, 8, 8);
         GlStateManager.color(1, 1, 1, 1);
@@ -360,7 +360,7 @@ public final class CorvidUsers extends Module {
         GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
         GlStateManager.enableTexture2D();
         tint(color(entity.getUniqueID()));
-        mc.getTextureManager().bindTexture(badge);
+        corvid.theme.Tint.bind(badge);
         WorldRenderer w = Tessellator.getInstance().getWorldRenderer();
         w.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX);
         w.pos(left, -1, 0).tex(0, 0).endVertex();

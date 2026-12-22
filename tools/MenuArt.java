@@ -25,7 +25,7 @@ import javax.imageio.ImageIO;
  * java tools/MenuArt.java mod/resources/assets/corvid/textures/gui
  */
 public class MenuArt {
-    static final int FACE = 512;
+    static final int FACE = 1024;
     static final double[] MOON = norm(new double[] {0.55, 0.30, 0.78});
 
     public static void main(String[] args) throws IOException {
@@ -33,12 +33,21 @@ public class MenuArt {
         out.mkdirs();
         for (int face = 0; face < 6; face++) {
             BufferedImage image = new BufferedImage(FACE, FACE, BufferedImage.TYPE_INT_RGB);
-            for (int y = 0; y < FACE; y++) {
+            int side = face;
+            java.util.stream.IntStream.range(0, FACE).parallel().forEach(y -> {
                 for (int x = 0; x < FACE; x++) {
-                    double u = 2 * (x + 0.5) / FACE - 1, v = 1 - 2 * (y + 0.5) / FACE;
-                    image.setRGB(x, y, sky(norm(direction(face, u, v))));
+                    double r = 0, g = 0, b = 0;
+                    // Four samples a pixel: the ridges and the moon have no steps.
+                    for (int s = 0; s < 4; s++) {
+                        double u = 2 * (x + 0.25 + 0.5 * (s & 1)) / FACE - 1, v = 1 - 2 * (y + 0.25 + 0.5 * (s >> 1)) / FACE;
+                        int p = sky(norm(direction(side, u, v)));
+                        r += p >> 16 & 255;
+                        g += p >> 8 & 255;
+                        b += p & 255;
+                    }
+                    image.setRGB(x, y, rgb(r / 4, g / 4, b / 4));
                 }
-            }
+            });
             ImageIO.write(image, "png", new File(out, "panorama_" + face + ".png"));
         }
         ImageIO.write(background(), "png", new File(out, "background.png"));
@@ -47,8 +56,46 @@ public class MenuArt {
         for (int size : new int[] {16, 32, 64}) {
             ImageIO.write(icon(size), "png", new File(out, "icon_" + size + ".png"));
         }
+        for (boolean dev : new boolean[] {false, true}) {
+            ImageIO.write(badge(dev), "png", new File(out, dev ? "badge_dev.png" : "badge_user.png"));
+        }
+        // The launcher's icon is the biggest copy of the crow there is.
+        BufferedImage crow = ImageIO.read(new File("launcher/art/icon.png"));
+        ImageIO.write(scaled(crow, 512, 512), "png", new File(out, "emblem.png"));
+        ImageIO.write(onBlack(scaled(crow, 1024, 480)), "png", new File(out, "splash.png"));
         File resources = out.getAbsoluteFile().getParentFile().getParentFile().getParentFile().getParentFile();
         ImageIO.write(wordmark(), "png", new File(resources, "pack.png"));
+    }
+
+    /** The picture `inner` pixels square in the middle of a clear square of `size`. */
+    static BufferedImage scaled(BufferedImage picture, int size, int inner) {
+        BufferedImage image = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = image.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+        int at = (size - inner) / 2;
+        g.drawImage(picture, at, at, inner, inner, null);
+        g.dispose();
+        return image;
+    }
+
+    static BufferedImage onBlack(BufferedImage picture) {
+        BufferedImage image = new BufferedImage(picture.getWidth(), picture.getHeight(), BufferedImage.TYPE_INT_RGB);
+        image.createGraphics().drawImage(picture, 0, 0, null);
+        return image;
+    }
+
+    /** The mark beside a Corvid user's name: the icon in grey (tinted in game), or in gold for a dev. */
+    static BufferedImage badge(boolean dev) {
+        int size = 64;
+        BufferedImage image = icon(size);
+        for (int y = 0; y < size; y++) {
+            for (int x = 0; x < size; x++) {
+                int c = image.getRGB(x, y);
+                double light = Math.min(1, Math.max(c >> 16 & 255, Math.max(c >> 8 & 255, c & 255)) / 170.0);
+                image.setRGB(x, y, c & 0xFF000000 | (dev ? rgb(255 * light, 190 * light, 20 * light) : rgb(200 * light, 200 * light, 200 * light)));
+            }
+        }
+        return image;
     }
 
     /** Faces as Minecraft draws them: 0 ahead, 1 right, 2 behind, 3 left, 4 up, 5 down. */
@@ -78,7 +125,10 @@ public class MenuArt {
         b += 30 * band;
         long cell = hash((int) Math.floor(d[0] * 260), (int) Math.floor(d[1] * 260), (int) Math.floor(d[2] * 260));
         if (elevation > 0.04 && (cell & 1023) < 3) {
-            double s = 120 + (cell >>> 12 & 127);
+            double sx = d[0] * 260 - Math.floor(d[0] * 260) - 0.5, sy = d[1] * 260 - Math.floor(d[1] * 260) - 0.5,
+                    sz = d[2] * 260 - Math.floor(d[2] * 260) - 0.5;
+            // A round star in its cell instead of the whole square cell.
+            double s = (120 + (cell >>> 12 & 127)) * Math.max(0, Math.min(1, 2 - 2.6 * Math.sqrt(sx * sx + sy * sy + sz * sz)));
             r += s;
             g += s;
             b += s;
@@ -159,7 +209,7 @@ public class MenuArt {
 
     /** The menu background: the view ahead at 16:9, softened. */
     static BufferedImage background() {
-        int w = 960, h = 540;
+        int w = 1920, h = 1080;
         double[][][] c = new double[h][w][];
         for (int y = 0; y < h; y++) {
             for (int x = 0; x < w; x++) {
@@ -169,7 +219,7 @@ public class MenuArt {
             }
         }
         BufferedImage image = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
-        int k = 3;
+        int k = 6;
         for (int y = 0; y < h; y++) {
             for (int x = 0; x < w; x++) {
                 double r = 0, g = 0, b = 0;

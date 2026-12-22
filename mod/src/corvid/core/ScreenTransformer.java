@@ -2087,15 +2087,24 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
     private static byte[] wornModels(byte[] bytes) {
         try {
             ClassNode node = new ClassNode();
-            new ClassReader(bytes).accept(node, 0);
+            new ClassReader(bytes).accept(node, ClassReader.EXPAND_FRAMES);
             String to = "corvid/feature/ModelBatch", gl = "net/minecraft/client/renderer/GlStateManager", model = "net/minecraft/client/model/ModelBase",
                     args = "Lnet/minecraft/entity/Entity;FFFFFF)V";
+            String glintLater = null;
             int changes = 0;
             for (Object o : node.methods) {
                 MethodNode m = (MethodNode) o;
                 boolean layer = m.name.equals("func_177182_a") || m.name.equals("renderLayer"), glint = m.name.equals("func_177183_a") || m.name.equals("renderGlint");
                 if (node.name.endsWith("LayerArmorBase") && (layer || glint)) {
                     changes += redirect(m, INVOKEVIRTUAL, model, "func_78088_a", "render", to, layer ? "armor" : "glint", "(L" + model + ";" + args);
+                    if (glint) {
+                        String living = "net/minecraft/entity/EntityLivingBase";
+                        InsnList test = new InsnList();
+                        test.add(new VarInsnNode(ALOAD, 2));
+                        test.add(new MethodInsnNode(INVOKESTATIC, to, "glintLater", "(L" + model + ";)Z", false));
+                        returnIf(m, test, node.name, living, model, FLOAT, FLOAT, FLOAT, FLOAT, FLOAT, FLOAT, FLOAT);
+                        glintLater = m.name;
+                    }
                 } else if (is(m, "func_78088_a", "render", "(" + args)) {
                     changes += redirect(m, INVOKESTATIC, gl, "func_179121_F", "popMatrix", to, "pop", "()V");
                     for (AbstractInsnNode insn : m.instructions.toArray()) {
@@ -2106,6 +2115,33 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                             m.instructions.set(insn, new MethodInsnNode(INVOKESTATIC, to, "push", "(L" + model + ";Lnet/minecraft/entity/Entity;)V", false));
                             changes++;
                         }
+                    }
+                }
+            }
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (glintLater == null || !is(m, "func_177141_a", "doRenderLayer", "(Lnet/minecraft/entity/EntityLivingBase;FFFFFFF)V")) {
+                    continue;
+                }
+                m.instructions.insert(new MethodInsnNode(INVOKESTATIC, to, "armorStart", "()V", false));
+                for (AbstractInsnNode insn : m.instructions.toArray()) {
+                    if (insn.getOpcode() == RETURN) {
+                        InsnList list = new InsnList();
+                        LabelNode none = new LabelNode();
+                        list.add(new MethodInsnNode(INVOKESTATIC, to, "glintsWait", "()Z", false));
+                        list.add(new JumpInsnNode(IFEQ, none));
+                        list.add(new VarInsnNode(ALOAD, 0));
+                        list.add(new VarInsnNode(ALOAD, 1));
+                        list.add(new FieldInsnNode(GETSTATIC, to, "GLOW", "L" + model + ";"));
+                        for (int i = 2; i < 9; i++) {
+                            list.add(new VarInsnNode(FLOAD, i));
+                        }
+                        list.add(new MethodInsnNode(INVOKESPECIAL, node.name, glintLater, "(Lnet/minecraft/entity/EntityLivingBase;L" + model + ";FFFFFFF)V", false));
+                        list.add(none);
+                        list.add(new FrameNode(F_NEW, 9, new Object[] {node.name, "net/minecraft/entity/EntityLivingBase", FLOAT, FLOAT, FLOAT, FLOAT, FLOAT,
+                                FLOAT, FLOAT}, 0, new Object[0]));
+                        m.instructions.insertBefore(insn, list);
+                        changes++;
                     }
                 }
             }

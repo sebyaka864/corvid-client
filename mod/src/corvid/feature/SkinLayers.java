@@ -48,9 +48,9 @@ public final class SkinLayers extends Module {
     private final Listener listener = new Listener();
     private final java.util.Set<RenderPlayer> withLayer = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<RenderPlayer, Boolean>());
     /** Display lists by skin and options, six parts each (0 when the part has no pixels); the oldest are deleted. */
-    private final Map<String, int[]> lists = new LinkedHashMap<String, int[]>(64, 0.75f, true) {
+    private final Map<Object, int[]> lists = new LinkedHashMap<Object, int[]>(64, 0.75f, true) {
         @Override
-        protected boolean removeEldestEntry(Map.Entry<String, int[]> eldest) {
+        protected boolean removeEldestEntry(Map.Entry<Object, int[]> eldest) {
             if (size() <= 128) {
                 return false;
             }
@@ -218,13 +218,17 @@ public final class SkinLayers extends Module {
 
     /** The six parts' display lists for a skin, built the first time; null for a skin size this does not model. */
     private int[] lists(ResourceLocation skin, boolean slim) {
-        mc.getTextureManager().bindTexture(skin);
         ITextureObject texture = mc.getTextureManager().getTexture(skin);
         if (texture == null) {
-            return null;
+            mc.getTextureManager().bindTexture(skin);
+            texture = mc.getTextureManager().getTexture(skin);
+            if (texture == null) {
+                return null;
+            }
         }
         int id = texture.getGlTextureId();
-        String key = skin + "#" + id + "#" + slim + transparent.on() + fancy.on();
+        // Asked for every player in every frame: a list, as putting a string together showed up in profiles.
+        Object key = java.util.Arrays.asList(skin, id, slim, transparent.on(), fancy.on());
         if (lists.containsKey(key)) {
             return lists.get(key);
         }

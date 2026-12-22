@@ -54,8 +54,7 @@ public final class InventoryLogo {
         GlStateManager.translate(0, 0, 300);
         GlStateManager.enableBlend();
         GlStateManager.color(1, 1, 1, 1);
-        mc.getTextureManager().bindTexture(Tint.of(EMBLEM));
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
+        Tint.bind(Tint.of(EMBLEM));
         Gui.drawModalRectWithCustomSizedTexture(x, y, 0, 0, 16, 16, 16, 16);
         mc.fontRendererObj.drawStringWithShadow(name, x + 18, y + 4, 0xFFFFFFFF);
         GlStateManager.popMatrix();

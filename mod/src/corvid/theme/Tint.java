@@ -11,6 +11,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 import corvid.Modules;
+import org.lwjgl.opengl.GL11;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.util.ResourceLocation;
@@ -177,6 +179,25 @@ public final class Tint {
         }
         System.arraycopy(p.argb, 0, e.texture.getTextureData(), 0, p.argb.length);
         e.texture.updateDynamicTexture();
+        MIPPED.remove(e.tinted);
+    }
+
+    /** Textures with mipmaps, so a big picture drawn small stays smooth; made again after a new upload. */
+    private static final java.util.Set<ResourceLocation> MIPPED = new java.util.HashSet<ResourceLocation>();
+
+    /** Binds a picture (of(...) for one in the accent), ready to be drawn at any size. */
+    public static void bind(ResourceLocation shown) {
+        Minecraft.getMinecraft().getTextureManager().bindTexture(shown);
+        if (MIPPED.add(shown)) {
+            org.lwjgl.opengl.GL30.glGenerateMipmap(GL11.GL_TEXTURE_2D);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR_MIPMAP_LINEAR);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
+        }
+    }
+
+    /** Resources reloaded: every texture is uploaded again, without mipmaps. */
+    public static void reloaded() {
+        MIPPED.clear();
     }
 
     private static BufferedImage read(String path) throws java.io.IOException {
@@ -193,18 +214,26 @@ public final class Tint {
         float[] accent = Color.RGBtoHSB(rgb >> 16 & 0xFF, rgb >> 8 & 0xFF, rgb & 0xFF, null);
         float turn = accent[0] - BASE_HUE, saturation = accent[1] / BASE_SATURATION, brightness = accent[2];
         float[] hsb = new float[3];
+        // Pictures repeat few colours: each one's result is kept by its low bits, so most pixels skip the conversion.
+        int[] from = new int[1 << 14], to = new int[1 << 14];
         for (int i = 0; i < argb.length; i++) {
             int c = argb[i];
             if (c >>> 24 == 0) {
                 continue;
             }
+            int slot = (c * 0x9E3779B1) >>> 18;
+            if (from[slot] == c) {
+                argb[i] = to[slot];
+                continue;
+            }
+            from[slot] = to[slot] = c;
             Color.RGBtoHSB(c >> 16 & 0xFF, c >> 8 & 0xFF, c & 0xFF, hsb);
             float s = hsb[1];
             if (s == 0) {
                 continue;
             }
             float v = hsb[2] * (1 - s + s * brightness);
-            argb[i] = c & 0xFF000000 | Color.HSBtoRGB(hsb[0] + turn, Math.min(1, s * saturation), v) & 0xFFFFFF;
+            argb[i] = to[slot] = c & 0xFF000000 | Color.HSBtoRGB(hsb[0] + turn, Math.min(1, s * saturation), v) & 0xFFFFFF;
         }
     }
 

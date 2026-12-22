@@ -12,7 +12,7 @@ import net.minecraftforge.fml.client.registry.ClientRegistry;
 public final class Keys {
     private static final String CATEGORY = "Corvid";
     public static final KeyBinding menu = new KeyBinding("Open menu", Keyboard.KEY_RSHIFT, CATEGORY);
-    public static final KeyBinding zoom = new KeyBinding("Zoom", Keyboard.KEY_C, CATEGORY);
+    public static final KeyBinding zoom = new KeyBinding("Zoom", optifine() ? Keyboard.KEY_NONE : Keyboard.KEY_C, CATEGORY);
     public static final KeyBinding hudEditor = new KeyBinding("Edit HUD layout", Keyboard.KEY_NONE, CATEGORY);
     public static final KeyBinding stopwatch = new KeyBinding("Stopwatch", Keyboard.KEY_NONE, CATEGORY);
     public static final KeyBinding addWaypoint = new KeyBinding("Add waypoint", Keyboard.KEY_B, CATEGORY);
@@ -33,6 +33,15 @@ public final class Keys {
         new KeyBinding("Auto text 4", Keyboard.KEY_NONE, CATEGORY), new KeyBinding("Auto text 5", Keyboard.KEY_NONE, CATEGORY)};
 
     private Keys() {
+    }
+
+    /** OptiFine zooms with C already. */
+    private static boolean optifine() {
+        try {
+            return net.minecraft.client.settings.GameSettings.class.getField("ofKeyBindZoom") != null;
+        } catch (NoSuchFieldException e) {
+            return false;
+        }
     }
 
     /** Keys whose saved choice was put back at start (they were still at their default), for the self-test. */

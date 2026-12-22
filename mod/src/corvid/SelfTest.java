@@ -1141,18 +1141,20 @@ final class SelfTest {
         for (int sneak = 0; sneak < 4; sneak++) {
             net.minecraft.entity.EntityLivingBase drawn = sneak < 2 ? z : player;
             drawn.setSneaking(sneak % 2 == 1);
-            java.util.List<Float> made = new java.util.ArrayList<Float>();
+            java.util.List<String> made = new java.util.ArrayList<String>();
             int[] draws = new int[2];
             for (int pass = 0; pass < 2; pass++) {
-                corvid.feature.ModelBatch.again = pass == 1;
+                corvid.feature.ModelBatch.again = corvid.feature.ModelBatch.together = pass == 1;
                 corvid.feature.ModelBatch.captured = new java.util.ArrayList<float[]>();
                 mc.getRenderManager().renderEntityWithPosYaw(drawn, 0, 0, 0, 0, 1);
-                java.util.List<Float> all = new java.util.ArrayList<Float>();
+                java.util.List<String> all = new java.util.ArrayList<String>();
                 for (float[] a : corvid.feature.ModelBatch.captured) {
-                    for (float v : a) {
-                        all.add(v);
+                    for (int v = 0; v < a.length; v += 8) {
+                        all.add(java.util.Arrays.toString(java.util.Arrays.copyOfRange(a, v, v + 8)));
                     }
                 }
+                // The glints come in another order, so only which vertices were drawn is compared; the picture below has the rest.
+                java.util.Collections.sort(all);
                 draws[pass] = corvid.feature.ModelBatch.captured.size();
                 corvid.feature.ModelBatch.captured = null;
                 if (pass == 0) {
@@ -1161,14 +1163,26 @@ final class SelfTest {
                     out = "DIFFERENT (" + made.size() + " and " + all.size() + ")";
                 }
             }
-            out += ", " + made.size() / 8 + " vertices in " + draws[0] + " and " + draws[1] + " draws";
+            out += ", " + made.size() + " vertices in " + draws[0] + " and " + draws[1] + " draws";
         }
         z.setSneaking(false);
+        for (net.minecraft.entity.EntityLivingBase drawn : new net.minecraft.entity.EntityLivingBase[] {z, player}) {
+            int[] apart = portrait(drawn, false), once = portrait(drawn, true);
+            int differ = 0, lit = 0;
+            for (int i = 0; i < apart.length; i++) {
+                lit += (apart[i] & 0xFFFFFF) != 0 ? 1 : 0;
+                differ += apart[i] != once[i] ? 1 : 0;
+            }
+            if (lit < 5000 || differ > 0) {
+                out = out.replaceFirst("same", "DIFFERENT PICTURE");
+            }
+            out += ", " + differ + " of " + lit + " pixels differ";
+        }
         // Client thread time and time with the GPU's work, six turns each, taking turns.
         long[] cpu = new long[2], all = new long[2];
         for (int turn = 0; turn < 14; turn++) {
             int mode = turn % 2;
-            corvid.feature.ModelBatch.again = mode == 1;
+            corvid.feature.ModelBatch.together = mode == 1;
             org.lwjgl.opengl.GL11.glFinish();
             long from = System.nanoTime();
             for (int i = 0; i < 2000; i++) {
@@ -1181,9 +1195,86 @@ final class SelfTest {
                 all[mode] += System.nanoTime() - from;
             }
         }
-        corvid.feature.ModelBatch.again = true;
+        corvid.feature.ModelBatch.again = corvid.feature.ModelBatch.together = true;
         out += String.format(", a mob %.2f and %.2f us (with the GPU %.2f and %.2f)", cpu[0] / 12e6, cpu[1] / 12e6, all[0] / 12e6, all[1] / 12e6);
         return out + ", " + corvid.feature.ModelBatch.reused + " glints reused";
+    }
+
+    /** The mob as the inventory draws a player, in a picture of its own. */
+    private int[] portrait(net.minecraft.entity.EntityLivingBase e, boolean together) {
+        corvid.feature.ModelBatch.together = together;
+        net.minecraft.client.shader.Framebuffer picture = new net.minecraft.client.shader.Framebuffer(512, 512, true);
+        picture.framebufferClear();
+        picture.bindFramebuffer(true);
+        org.lwjgl.opengl.GL11.glMatrixMode(org.lwjgl.opengl.GL11.GL_PROJECTION);
+        org.lwjgl.opengl.GL11.glPushMatrix();
+        org.lwjgl.opengl.GL11.glLoadIdentity();
+        org.lwjgl.opengl.GL11.glOrtho(0, 512, 512, 0, 1000, 3000);
+        org.lwjgl.opengl.GL11.glMatrixMode(org.lwjgl.opengl.GL11.GL_MODELVIEW);
+        org.lwjgl.opengl.GL11.glPushMatrix();
+        org.lwjgl.opengl.GL11.glLoadIdentity();
+        org.lwjgl.opengl.GL11.glTranslatef(0, 0, -2000);
+        net.minecraft.client.renderer.GlStateManager.enableDepth();
+        net.minecraft.client.renderer.GlStateManager.depthMask(true);
+        net.minecraft.client.renderer.GlStateManager.depthFunc(515);
+        net.minecraft.client.renderer.GlStateManager.disableBlend();
+        net.minecraft.client.renderer.GlStateManager.color(1, 1, 1, 1);
+        net.minecraft.client.gui.inventory.GuiInventory.drawEntityOnScreen(256, 480, 200, 60, 40, e);
+        java.nio.IntBuffer read = org.lwjgl.BufferUtils.createIntBuffer(512 * 512);
+        org.lwjgl.opengl.GL11.glReadPixels(0, 0, 512, 512, org.lwjgl.opengl.GL12.GL_BGRA, org.lwjgl.opengl.GL12.GL_UNSIGNED_INT_8_8_8_8_REV, read);
+        int[] out = new int[512 * 512];
+        read.get(out);
+        org.lwjgl.opengl.GL11.glPopMatrix();
+        org.lwjgl.opengl.GL11.glMatrixMode(org.lwjgl.opengl.GL11.GL_PROJECTION);
+        org.lwjgl.opengl.GL11.glPopMatrix();
+        org.lwjgl.opengl.GL11.glMatrixMode(org.lwjgl.opengl.GL11.GL_MODELVIEW);
+        picture.deleteFramebuffer();
+        mc.getFramebuffer().bindFramebuffer(true);
+        java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(512, 512, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        for (int y = 0; y < 512; y++) {
+            image.setRGB(0, y, 512, 1, out, (511 - y) * 512, 512);
+        }
+        try {
+            javax.imageio.ImageIO.write(image, "png", new File(mc.mcDataDir, "screenshots/corvid-glint-" + e.getName() + "-" + together + ".png"));
+        } catch (java.io.IOException ex) {
+            throw new RuntimeException(ex);
+        }
+        return out;
+    }
+
+    private String zoomBad = "";
+
+    private static KeyBinding zoomKey(String id) {
+        for (Setting s : Modules.zoom.settings) {
+            if (s.id.equals(id)) {
+                return s.binding;
+            }
+        }
+        return null;
+    }
+
+    /** The Zoom page with OptiFine's zoom (1) or Corvid's (0): the settings it shows and who has a key. */
+    private void zoomPage(int optifine) {
+        KeyBinding of = zoomKey("optifinekey");
+        if (of == null) {
+            zoomBad = "no OptiFine";
+            return;
+        }
+        Modules.zoom.setEnabled(true);
+        Setting use = setting(Modules.zoom, "optifine");
+        use.set(0);
+        Modules.zoom.tick();
+        use.set(optifine);
+        Modules.zoom.tick();
+        String shown = "";
+        for (Setting s : Modules.zoom.settings) {
+            shown += s.shown() ? s.id + " " : "";
+        }
+        String want = optifine == 1 ? "key optifine optifinekey " : "key optifine toggle scroll smooth animate scrollspeed factor sensitivity ";
+        if (!shown.equals(want) || of.getKeyCode() != (optifine == 1 ? of.getKeyCodeDefault() : 0) || Keys.zoom.getKeyCodeDefault() != 0) {
+            zoomBad += "[" + optifine + ": shows " + shown + ", OptiFine key " + of.getKeyCode() + ", Corvid key default " + Keys.zoom.getKeyCodeDefault() + "] ";
+        }
+        mc.displayGuiScreen(new corvid.gui.SettingsScreen(new corvid.gui.MenuScreen(null), Modules.zoom));
     }
 
     private static java.util.UUID offlineId(String name) {
@@ -2414,7 +2505,7 @@ final class SelfTest {
             if (at > 0) {
                 LOBBYFPS[(at - 1) % 2] += (frames() - lobbyFrames) * 1e9 / (System.nanoTime() - lobbyTime) / 5;
             }
-            corvid.feature.ModelBatch.again = at % 2 == 0;
+            corvid.feature.ModelBatch.together = at % 2 == 0;
             if (at == 0) {
                 profile = profileStart();
             } else if (at == 1) {
@@ -2428,15 +2519,15 @@ final class SelfTest {
                 mc.theWorld.removeEntityFromWorld(-9100 - i);
             }
             LOBBY.clear();
-            corvid.feature.ModelBatch.again = true;
+            corvid.feature.ModelBatch.together = true;
             // Past the 5 seconds tags are kept: laid out again, they once came back empty.
             int tags = corvid.feature.NameTags.lastTags, letters = corvid.feature.NameTags.lastLetters;
             screenshot("corvid-players-names.png");
             Modules.get("nametags").setEnabled(styledTags);
             Modules.visuals.fastTags.set(batchedTags);
             result("tag-letters", tags > 0 && letters >= tags * 7, letters + " letters on " + tags + " name tags after 25 s");
-            result("lobby", true, String.format("40 players in enchanted diamond armour swinging swords, all in view: glints from the armour's own"
-                    + " vertices %.0f fps, modelled again %.0f", LOBBYFPS[0], LOBBYFPS[1]));
+            result("lobby", true, String.format("40 players in enchanted diamond armour swinging swords, all in view: all pieces' glints at once"
+                    + " %.0f fps, one by one %.0f", LOBBYFPS[0], LOBBYFPS[1]));
             this.step++;
         }
     }
@@ -3803,7 +3894,7 @@ final class SelfTest {
                 if (phase == 1) {
                     profileEnd(profile, "corvid-crowd.jfr");
                 }
-                corvid.feature.ModelBatch.again = phase % 2 == 0;
+                corvid.feature.ModelBatch.together = phase % 2 == 0;
                 fpsStart();
                 if (phase == 0) {
                     profile = profileStart();
@@ -3811,7 +3902,7 @@ final class SelfTest {
             }
             if (crowdTick == 501) {
                 Events.spin = 0;
-                corvid.feature.ModelBatch.again = true;
+                corvid.feature.ModelBatch.together = true;
                 String glints = glintCheck();
                 double fps = (crowdFps[0] + crowdFps[2]) / 2;
                 for (net.minecraft.entity.Entity e : crowd) {
@@ -3822,7 +3913,7 @@ final class SelfTest {
                 net.minecraft.item.ItemStack legs = new net.minecraft.item.ItemStack(net.minecraft.init.Items.leather_leggings);
                 Object c1 = corvid.feature.ArmorTextures.cached(chest, 1, null), c2 = corvid.feature.ArmorTextures.cached(legs, 2, "overlay");
                 boolean ok = c1 != null && c1.toString().equals("minecraft:textures/models/armor/diamond_layer_1.png") && c2 == null && glints.startsWith("same");
-                result("crowd-fps", ok, String.format("40 armored, named mobs around the player: %.0f fps (glints from the armour's own vertices %.0f / %.0f, modelled again %.0f / %.0f; %s); diamond chest texture kept: %s, unseen leather overlay: %s", fps, crowdFps[0], crowdFps[2], crowdFps[1], crowdFps[3], glints, c1, c2));
+                result("crowd-fps", ok, String.format("40 armored, named mobs around the player: %.0f fps (all pieces' glints at once %.0f / %.0f, one by one %.0f / %.0f; %s); diamond chest texture kept: %s, unseen leather overlay: %s", fps, crowdFps[0], crowdFps[2], crowdFps[1], crowdFps[3], glints, c1, c2));
                 this.step++;
             }
         }
@@ -6593,6 +6684,9 @@ final class SelfTest {
             case 3331:
             case 3333:
             case 3335:
+            case 3101:
+            case 3103:
+            case 3105:
             case 3343:
             case 3345:
             case 3309:
@@ -7240,6 +7334,31 @@ final class SelfTest {
             case 3323:
                 screenshot("corvid-presets.png");
                 break;
+            case 3101: {
+                String bare = "";
+                for (Module m : Modules.all) {
+                    if (m.listed && !corvid.gui.Icons.has(m.id)) {
+                        bare += m.id + " ";
+                    }
+                }
+                result("mod-icons", bare.isEmpty(), "mods without an icon: " + (bare.isEmpty() ? "none" : bare));
+                zoomPage(1);
+                break;
+            }
+            case 3103:
+                screenshot("corvid-zoom-optifine.png");
+                zoomPage(0);
+                break;
+            case 3105: {
+                screenshot("corvid-zoom-corvid.png");
+                Modules.zoom.setEnabled(false);
+                KeyBinding of = zoomKey("optifinekey");
+                result("zoom-page", zoomBad.isEmpty() && (of == null || of.getKeyCode() == of.getKeyCodeDefault()), zoomBad.isEmpty()
+                        ? "OptiFine's zoom shows its key only, Corvid's its settings with OptiFine's key unbound, given back when switched off" : zoomBad);
+                Modules.zoom.setEnabled(true);
+                mc.displayGuiScreen(null);
+                break;
+            }
             case 3335: {
                 Setting override = null;
                 for (Setting x : Modules.fog.settings) {

@@ -55,6 +55,7 @@ public final class CorvidMod {
                         corvid.feature.BlockModelCache.clear();
                         corvid.feature.ModelBatch.clear();
                         corvid.feature.FontBatch.clear();
+                        corvid.theme.Tint.reloaded();
                         corvid.theme.Menus.packChanged();
                     }
                 });

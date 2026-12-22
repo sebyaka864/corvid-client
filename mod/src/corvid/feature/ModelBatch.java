@@ -124,13 +124,50 @@ public final class ModelBatch {
     /** renderGlint's model.render: the same model in the same pose as the piece under it, drawn from the buffer once more. */
     public static void glint(net.minecraft.client.model.ModelBase model, net.minecraft.entity.Entity entity, float a, float b, float c, float d,
             float e, float scale) {
+        if (model == GLOW) {
+            draw(glowBytes, 0, glow.position() / FLOATS);
+            return;
+        }
         if (worn != model || wornAt != emitted || depth == 0) {
             model.render(entity, a, b, c, d, e, scale);
             return;
         }
         flush();
         reused++;
-        draw(wornFrom, wornCount);
+        draw(bytes, wornFrom, wornCount);
+    }
+
+    /** Self-test: false draws each piece's glint on its own. */
+    public static volatile boolean together = true;
+    /** Stands for all of a mob's enchanted pieces in renderGlint. */
+    public static final net.minecraft.client.model.ModelBase GLOW = new net.minecraft.client.model.ModelBase() {
+    };
+    private static final ByteBuffer glowBytes = ByteBuffer.allocateDirect(1 << 17).order(ByteOrder.nativeOrder());
+    private static final FloatBuffer glow = glowBytes.asFloatBuffer();
+
+    /**
+     * renderGlint, first: true when the piece's glint waits for the others. Drawn after all four pieces it lands on the
+     * same pixels (only those still at the piece's depth), with one round of texture, blend and matrix changes instead of four.
+     */
+    public static boolean glintLater(net.minecraft.client.model.ModelBase model) {
+        if (!together || model == GLOW || worn != model || wornAt != emitted || depth == 0 || glow.remaining() < wornCount * FLOATS) {
+            return false;
+        }
+        buffer.limit((wornFrom + wornCount) * FLOATS);
+        buffer.position(wornFrom * FLOATS);
+        glow.put(buffer);
+        buffer.clear();
+        return true;
+    }
+
+    /** LayerArmorBase.doRenderLayer, first. */
+    public static void armorStart() {
+        glow.clear();
+    }
+
+    /** LayerArmorBase.doRenderLayer, before it returns: whether glints wait to be drawn. */
+    public static boolean glintsWait() {
+        return glow.position() > 0;
     }
 
     /** ModelRenderer.render, first: true when the part and its children went into the buffer. */
@@ -350,15 +387,15 @@ public final class ModelBatch {
             return;
         }
         vertices = 0;
-        draw(0, n);
+        draw(bytes, 0, n);
     }
 
-    private static void draw(int from, int n) {
+    private static void draw(ByteBuffer bytes, int from, int n) {
         draws++;
         if (captured != null) {
             float[] all = new float[n * FLOATS];
-            buffer.position(from * FLOATS);
-            buffer.get(all);
+            bytes.position(from * FLOATS * 4);
+            bytes.slice().order(ByteOrder.nativeOrder()).asFloatBuffer().get(all);
             captured.add(all);
         }
         int stride = FLOATS * 4;

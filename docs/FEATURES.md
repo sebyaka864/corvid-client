@@ -48,7 +48,7 @@ in `config/corvid.json`. The keys are under **Corvid** in Controls.
 | Player Count | Players on the server | |
 | Custom Text | Any text you write (`&` colour codes work) | |
 | Toggle Sprint | Press sprint once to keep sprinting; optionally toggle sneak; status text | yes |
-| Zoom | Hold C; scroll to zoom further; smooth camera and animation. Off by default with OptiFine, which has its own | yes |
+| Zoom | Corvid's zoom on a key you choose (held or toggled, scroll to zoom further, default zoom, smooth camera, mouse sensitivity), or OptiFine's zoom on its own key (C) | yes |
 | Static FOV | Speed effects and sprinting no longer change the field of view (the bow's zoom stays, if you want) | |
 | Fullbright | Full brightness everywhere; replaces the video settings slider (Level 0 Moody, 50 Bright, 100 Fullbright, where it starts), with a toggle key, none at first. options.txt never keeps a value past Bright | |
 | Dynamic Lights | OptiFine's Dynamic Lights (fast, or fancy): held and dropped light sources light up the blocks around them | |

@@ -5,25 +5,44 @@ import corvid.Module;
 import corvid.Setting;
 import net.minecraft.client.settings.KeyBinding;
 
-/** The zoom key (C) zooms in, held or toggled; the scroll wheel zooms further while zooming. */
+/** Zooms in while a key is held or toggled, the scroll wheel zooming further; or leaves zooming to OptiFine and its key. */
 public final class Zoom extends Module {
-    private final Setting toggle = add(Setting.bool("toggle", "Toggle zoom", false));
-    private final Setting scrollZoom = add(Setting.bool("scroll", "Scroll to zoom in farther", true));
-    private final Setting smooth = add(Setting.bool("smooth", "Smooth camera movement", true));
-    private final Setting animate = add(Setting.bool("animate", "Smooth zoom", true));
-    private final Setting scrollSpeed = add(Setting.number("scrollspeed", "Scroll zoom in speed", 1, 0.1, 10, 0.1).showIf(() -> scrollZoom.on()));
-    private final Setting factor = add(Setting.number("factor", "Default zoom", 4, 1, 20, 0.5));
-    private final Setting sensitivity = add(Setting.number("sensitivity", "Zoom mouse sensitivity", 1, 0.05, 2, 0.05));
+    private final KeyBinding ofKey = optifineKey();
+    private final Setting key = add(Setting.key("key", "Corvid Zoom keybind", Keys.zoom));
+    private final Setting optifine = add(Setting.bool("optifine", "Use OptiFine Zoom", true).showIf(() -> ofKey != null));
+    private final Setting toggle = add(Setting.bool("toggle", "Toggle zoom", false).showIf(() -> !optifine()));
+    private final Setting scrollZoom = add(Setting.bool("scroll", "Scroll to zoom in farther", true).showIf(() -> !optifine()));
+    private final Setting smooth = add(Setting.bool("smooth", "Smooth camera movement", true).showIf(() -> !optifine()));
+    private final Setting animate = add(Setting.bool("animate", "Smooth zoom", true).showIf(() -> !optifine()));
+    private final Setting scrollSpeed = add(Setting.number("scrollspeed", "Scroll zoom in speed", 1, 0.1, 10, 0.1).showIf(() -> !optifine() && scrollZoom.on()));
+    private final Setting factor = add(Setting.number("factor", "Default zoom", 4, 1, 20, 0.1).showIf(() -> !optifine()));
+    private final Setting sensitivity = add(Setting.number("sensitivity", "Zoom mouse sensitivity", 1, 0.05, 2, 0.01).showIf(() -> !optifine()));
     private float target = 1, current = 1;
     private Boolean smoothBefore;
     private float sensitivityBefore = -1;
     private long lastFrame;
     private boolean toggled;
     private int optifineKey = -1;
+    /** Whether OptiFine's zoom was used last tick (null at start), and whether the settings are from before that choice. */
+    private Boolean usedOptifine;
+    private boolean old;
     public static boolean testZoom;
 
     public Zoom() {
-        super("zoom", "Zoom", "Hold C to zoom, scroll to zoom further", true);
+        super("zoom", "Zoom", "Hold a key to zoom, with Corvid's zoom or OptiFine's", true);
+        if (ofKey != null) {
+            add(Setting.key("optifinekey", "OptiFine Zoom keybind", ofKey).showIf(this::optifine));
+        }
+    }
+
+    /** OptiFine does the zooming. */
+    private boolean optifine() {
+        return ofKey != null && optifine.on();
+    }
+
+    @Override
+    protected void migrate(com.google.gson.JsonObject settings) {
+        old = !settings.has("optifine");
     }
 
     /** The zoom key went down (key events): Toggle zoom flips it. */
@@ -39,7 +58,7 @@ public final class Zoom extends Module {
         if (!enabled()) {
             return false;
         }
-        return testZoom || mc.currentScreen == null && (toggle.on() ? toggled : Keys.zoom.isKeyDown());
+        return testZoom || !optifine() && mc.currentScreen == null && (toggle.on() ? toggled : Keys.zoom.isKeyDown());
     }
 
     /** Scroll while zooming changes how far; true when the wheel was used for that (and not the hotbar). */
@@ -52,29 +71,44 @@ public final class Zoom extends Module {
         return true;
     }
 
-    /**
-     * While this is on OptiFine's zoom key does nothing (unbound, its key kept to give back when this is turned off);
-     * an unbound zoom key here takes OptiFine's.
-     */
+    /** With Corvid's zoom OptiFine's key does nothing: unbound, and kept to give back for OptiFine's zoom or when this is off. */
     @Override
     public void tick() {
-        KeyBinding of = optifineKey();
-        if (of == null || of.getKeyCode() == 0) {
+        if (ofKey == null) {
             return;
         }
-        optifineKey = of.getKeyCode();
-        of.setKeyCode(0);
-        if (Keys.zoom.getKeyCode() == 0) {
-            Keys.zoom.setKeyCode(optifineKey);
+        if (usedOptifine == null && old && Keys.zoom.getKeyCode() != 0) {
+            // Someone who already zooms with Corvid's key keeps doing so.
+            optifine.set(0);
         }
+        if (optifine.on()) {
+            if (Boolean.FALSE.equals(usedOptifine)) {
+                giveBack();
+            }
+        } else if (ofKey.getKeyCode() != 0) {
+            optifineKey = ofKey.getKeyCode();
+            bind(0);
+        }
+        usedOptifine = optifine.on();
+    }
+
+    private void giveBack() {
+        if (ofKey.getKeyCode() == 0) {
+            // After a restart the key it had is no longer known.
+            bind(optifineKey > 0 ? optifineKey : ofKey.getKeyCodeDefault());
+        }
+    }
+
+    private void bind(int code) {
+        ofKey.setKeyCode(code);
         KeyBinding.resetKeyBindingArrayAndHash();
         mc.gameSettings.saveOptions();
     }
 
-    private KeyBinding optifineKey() {
+    /** OptiFine's zoom key, or null without OptiFine. */
+    private static KeyBinding optifineKey() {
         try {
-            java.lang.reflect.Field f = mc.gameSettings.getClass().getField("ofKeyBindZoom");
-            return (KeyBinding) f.get(mc.gameSettings);
+            return (KeyBinding) net.minecraft.client.settings.GameSettings.class.getField("ofKeyBindZoom").get(mc.gameSettings);
         } catch (ReflectiveOperationException | RuntimeException e) {
             return null;
         }
@@ -120,14 +154,10 @@ public final class Zoom extends Module {
         restore();
         toggled = false;
         current = 1;
-        KeyBinding of = optifineKey();
-        // After a restart the key OptiFine had is no longer known: it gets this zoom's key.
-        int back = optifineKey > 0 ? optifineKey : Keys.zoom.getKeyCode();
-        if (of != null && back > 0 && of.getKeyCode() == 0) {
-            of.setKeyCode(back);
-            KeyBinding.resetKeyBindingArrayAndHash();
-            mc.gameSettings.saveOptions();
+        if (ofKey != null && !optifine.on()) {
+            giveBack();
         }
+        usedOptifine = null;
         optifineKey = -1;
     }
 }
