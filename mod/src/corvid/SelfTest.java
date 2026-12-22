@@ -932,6 +932,63 @@ final class SelfTest {
         mouse(screen, at, "func_146286_b", "mouseReleased");
     }
 
+    private int tabTick;
+
+    /** The tab list as a server sends it: a header, a footer and many players, on one rounded panel. */
+    @SuppressWarnings("unchecked")
+    private boolean tabCorners() {
+        int t = tabTick++;
+        try {
+            java.util.Map<java.util.UUID, net.minecraft.client.network.NetworkPlayerInfo> players = null;
+            for (Field f : net.minecraft.client.network.NetHandlerPlayClient.class.getDeclaredFields()) {
+                if (f.getType() == java.util.Map.class) {
+                    f.setAccessible(true);
+                    players = (java.util.Map<java.util.UUID, net.minecraft.client.network.NetworkPlayerInfo>) f.get(mc.thePlayer.sendQueue);
+                }
+            }
+            net.minecraft.client.gui.GuiPlayerTabOverlay tab = mc.ingameGUI.getTabList();
+            if (t == 0) {
+                Modules.tabList.setEnabled(true);
+                for (int i = 0; i < 30; i++) {
+                    java.util.UUID id = new java.util.UUID(7, i);
+                    players.put(id, new net.minecraft.client.network.NetworkPlayerInfo(new com.mojang.authlib.GameProfile(id, "TabPlayer" + i)));
+                }
+                tab.setHeader(new net.minecraft.util.ChatComponentText("\u00a7eYou are playing on \u00a7ncorvid.test"));
+                tab.setFooter(new net.minecraft.util.ChatComponentText("\u00a7aRanks and more\n\u00a7bstore.corvid.test"));
+                setting(Modules.tabList, "radius").set(8);
+                setting(Modules.tabList, "softedge").set(0);
+                setting(Modules.tabList, "blur").set(0);
+                KeyBinding.setKeyBindState(mc.gameSettings.keyBindPlayerList.getKeyCode(), true);
+            } else if (t == 25) {
+                screenshot("corvid-tab-round.png");
+                setting(Modules.tabList, "borderwidth").set(2);
+            } else if (t == 28) {
+                screenshot("corvid-tab-border.png");
+                setting(Modules.tabList, "borderwidth").set(0);
+                setting(Modules.tabList, "softedge").set(1);
+                setting(Modules.tabList, "blur").set(1);
+            } else if (t == 31) {
+                screenshot("corvid-tab-soft.png");
+                setting(Modules.tabList, "radius").set(0);
+                setting(Modules.tabList, "softedge").set(0);
+                setting(Modules.tabList, "blur").set(0);
+            } else if (t == 34) {
+                screenshot("corvid-tab-square.png");
+                KeyBinding.setKeyBindState(mc.gameSettings.keyBindPlayerList.getKeyCode(), false);
+                for (int i = 0; i < 30; i++) {
+                    players.remove(new java.util.UUID(7, i));
+                }
+                tab.resetFooterHeader();
+                result("tab-corners", Failures.count == 0, "round, bordered, soft and square tab lists drawn with a header and a footer");
+                return false;
+            }
+            return true;
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            result("tab-corners", false, e.toString());
+            return false;
+        }
+    }
+
     private int pageTick;
     private MenuScreen pageMenu;
     private final StringBuilder pageBad = new StringBuilder();
@@ -6187,6 +6244,7 @@ final class SelfTest {
             case 3344:
             case 3346:
             case 3348:
+            case 3349:
                 menuSteps(step);
                 break;
             case 3328: {
@@ -6937,6 +6995,11 @@ final class SelfTest {
                 break;
             case 3348:
                 if (modPage()) {
+                    this.step--;
+                }
+                break;
+            case 3349:
+                if (tabCorners()) {
                     this.step--;
                 }
                 break;

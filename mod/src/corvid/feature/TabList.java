@@ -189,22 +189,17 @@ public final class TabList extends Module {
         for (String s : footer) {
             boxW = Math.max(boxW, fr.getStringWidth(s));
         }
-        // The three parts touch: one edge around them all.
-        int x1 = width / 2 - boxW / 2 - 1, x2 = width / 2 + boxW / 2 + 1, y2 = top + rows * 9 + (header.isEmpty() ? 0 : header.size() * fr.FONT_HEIGHT + 1)
-                + (footer.isEmpty() ? 0 : footer.size() * fr.FONT_HEIGHT + 1);
-        if (edge() > 0) {
-            blur(x1, top - 1, x2, y2, 0, 0, edge(), false);
-        }
-        Render.softEdge(x1, top - 1, x2, y2, 0, 0, edge(), background.color());
+        // Round corners need room, or the first and last rows stick out of them.
+        int pad = (int) Math.ceil(rounded.get() * 0.3);
+        panel(width / 2 - boxW / 2 - 1 - pad, top - 1 - pad, width / 2 + boxW / 2 + 1 + pad, top + rows * 9 + pad
+                + (header.isEmpty() ? 0 : header.size() * fr.FONT_HEIGHT + 1) + (footer.isEmpty() ? 0 : footer.size() * fr.FONT_HEIGHT + 1));
         if (!header.isEmpty()) {
-            panel(width / 2 - boxW / 2 - 1, top - 1, width / 2 + boxW / 2 + 1, top + header.size() * fr.FONT_HEIGHT);
             for (String s : header) {
                 fr.drawString(s, width / 2 - fr.getStringWidth(s) / 2, top, -1, headerShadow.on());
                 top += fr.FONT_HEIGHT;
             }
             top++;
         }
-        panel(width / 2 - boxW / 2 - 1, top - 1, width / 2 + boxW / 2 + 1, top + rows * 9);
         for (int k = 0; k < count; k++) {
             int x = left + k / rows * (colW + 5), y = top + k % rows * 9;
             Gui.drawRect(x, y, x + colW, y + 8, rowColor.color());
@@ -253,7 +248,6 @@ public final class TabList extends Module {
         }
         if (!footer.isEmpty()) {
             top += rows * 9 + 1;
-            panel(width / 2 - boxW / 2 - 1, top - 1, width / 2 + boxW / 2 + 1, top + footer.size() * fr.FONT_HEIGHT);
             for (String s : footer) {
                 fr.drawString(s, width / 2 - fr.getStringWidth(s) / 2, top, -1, headerShadow.on());
                 top += fr.FONT_HEIGHT;
@@ -266,14 +260,15 @@ public final class TabList extends Module {
         return text == null ? new ArrayList<String>() : mc.fontRendererObj.listFormattedStringToWidth(text.getFormattedText(), width - 50);
     }
 
-    /** The background and border of one part of the list (header, players, footer). */
+    /** The background and border of the whole list: header, players and footer are one shape. */
     private void panel(int x1, int y1, int x2, int y2) {
-        float r = edge() > 0 ? 0 : (float) rounded.get();
-        blur(x1, y1, x2, y2, r, r, 0, true);
-        if (r > 0) {
-            Render.roundRect(x1, y1, x2, y2, r, background.color());
+        float r = (float) rounded.get();
+        blur(x1, y1, x2, y2, r, r, edge(), true);
+        Render.softEdge(x1, y1, x2, y2, r, r, edge(), background.color());
+        if (r > 0 && edge() == 0) {
+            Render.smoothBox(x1, y1, x2, y2, r, background.color(), 0, 0);
         } else {
-            Gui.drawRect(x1, y1, x2, y2, background.color());
+            Render.roundRect(x1, y1, x2, y2, r, background.color());
         }
         int b = (int) borderWidth.get();
         if (b > 0 && r > 0) {

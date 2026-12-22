@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.223
+
+- Tab list: Rounded corners now rounds the whole list. The header, the players and the footer are one panel instead of three rounded ones, names and heads no longer stick out of the corners, and rounding also works with Soft edge shadow on.
+- Its border goes once around the whole list instead of around each part.
+
 ## 0.11.222
 
 - Liquid Glass is gone, everywhere: the setting in Theme, the one on each module, and its look on menus, inventories, the hotbar and the HUD.
