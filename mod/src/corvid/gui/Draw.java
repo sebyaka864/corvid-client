@@ -5,6 +5,7 @@ import java.util.WeakHashMap;
 
 import corvid.Modules;
 import corvid.Render;
+import corvid.Setting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GlStateManager;
 
@@ -18,10 +19,6 @@ public final class Draw {
         return Modules.theme.accent();
     }
 
-    static void panel(int x1, int y1, int x2, int y2) {
-        Modules.theme.panel(x1, y1, x2, y2);
-    }
-
     static void rect(int x1, int y1, int x2, int y2, int color) {
         Render.rect(x1, y1, x2, y2, color);
     }
@@ -31,19 +28,7 @@ public final class Draw {
     }
 
     static void text(String s, int x, int y, int color) {
-        Minecraft.getMinecraft().fontRendererObj.drawStringWithShadow(s, x, y, onGlass(color));
-    }
-
-    /** Dark grey text reads badly on Liquid Glass (its shadow is black too): lifted halfway to white there. */
-    static int onGlass(int color) {
-        if (!Modules.theme.glass()) {
-            return color;
-        }
-        int r = color >> 16 & 0xFF, g = color >> 8 & 0xFF, b = color & 0xFF;
-        if (r * 3 + g * 6 + b < 1500) {
-            return Render.mix(color, color & 0xFF000000 | 0xFFFFFF, 0.5f);
-        }
-        return color;
+        Minecraft.getMinecraft().fontRendererObj.drawStringWithShadow(s, x, y, color);
     }
 
     static void centered(String s, int cx, int y, int color) {
@@ -58,7 +43,7 @@ public final class Draw {
         GlStateManager.pushMatrix();
         GlStateManager.translate(x, y, 0);
         GlStateManager.scale(0.75f, 0.75f, 1);
-        Minecraft.getMinecraft().fontRendererObj.drawString(s, 0, 0, onGlass(color));
+        Minecraft.getMinecraft().fontRendererObj.drawString(s, 0, 0, color);
         GlStateManager.popMatrix();
     }
 
@@ -66,7 +51,7 @@ public final class Draw {
     private static final Map<Object, Motion> NAMED = new java.util.HashMap<>();
 
     private static final class Motion {
-        float value, velocity;
+        float value;
         long time;
     }
 
@@ -109,37 +94,6 @@ public final class Draw {
     }
 
     /**
-     * A gel spring towards `target` for `key`: it overshoots a little and wobbles back, as Liquid Glass flexes when
-     * pressed and let go.
-     */
-    public static float spring(Object key, float target) {
-        if (key == null || !Modules.theme.menuAnimations.on()) {
-            return target;
-        }
-        long now = System.currentTimeMillis();
-        Motion m = MOTION.get(key);
-        if (m == null) {
-            m = new Motion();
-            m.value = target;
-            m.time = now;
-            MOTION.put(key, m);
-            return target;
-        }
-        float dt = Math.max(0, Math.min(100, now - m.time)) / 1000f * (float) Modules.theme.menuSpeed.get();
-        m.time = now;
-        for (int i = 0; i < 8; i++) {
-            float h = dt / 8;
-            m.velocity += ((target - m.value) * 420 - m.velocity * 20) * h;
-            m.value += m.velocity * h;
-        }
-        if (Math.abs(target - m.value) < 0.001f && Math.abs(m.velocity) < 0.01f) {
-            m.value = target;
-            m.velocity = 0;
-        }
-        return m.value;
-    }
-
-    /**
      * A highlight moving like a drop of liquid from one place to another: its front runs ahead and its back follows,
      * so it stretches on the way and draws together when it lands. Returns its start, its end and how much to thin it
      * across (0 at rest).
@@ -153,13 +107,9 @@ public final class Draw {
         return new float[] {a, b, squeeze};
     }
 
-    /** A selected item's highlight: the accent, or a tinted drop of glass in Liquid Glass. */
+    /** A selected item's highlight: the accent. */
     public static void highlight(float x1, float y1, float x2, float y2) {
         int accent = accent();
-        if (Modules.theme.glass()) {
-            Modules.theme.glassTinted(x1, y1, x2, y2, Render.withAlpha(accent, 0xA0));
-            return;
-        }
         if (Modules.theme.cleanAccent(x1, y1, x2, y2, 0)) {
             return;
         }
@@ -174,29 +124,84 @@ public final class Draw {
     static void toggle(Object key, int x, int y, boolean on) {
         float t = motion(key, on);
         if (Modules.theme.cleanToggle(x, y, t)) {
+            mark(x + 5 + 10 * t, y + 5, on);
             return;
         }
         int accent = accent();
         if (t > 0 && Modules.theme.enabled() && Modules.theme.glow.on()) {
             Render.glow(x, y, x + 20, y + 10, accent, 2, 0.35f * t * Modules.theme.pulse());
         }
-        if (Modules.theme.glass()) {
-            // Glass switch: a clear track that fills with the accent, and a white pill lit from above.
-            Render.box(x, y, x + 20, y + 10, Render.mix(0x30FFFFFF, Render.alpha(accent, 0.8f), t), Render.mix(0x18FFFFFF, Render.alpha(accent, 0.6f), t), true);
-            Render.outline(x, y, x + 20, y + 10, 0x50FFFFFF, true);
-            // On the way across, the knob lifts into a clear glass lens, bigger than the track, and lands solid again.
-            float s = (float) Math.sin(Math.PI * t), cx = x + 5 + 10 * t, cy = y + 5, rh = 4 + 2.5f * s, rw = 4 + 1.5f * s + 1.5f * s;
-            Render.roundRect(cx - rw, cy - rh, cx + rw, cy + rh, rh, Render.mix(0xF8FFFFFF, 0x48FFFFFF, s));
-            Render.roundRect(cx - rw + 1, cy - rh + 0.5f, cx + rw - 1, cy - rh + 3, 1.5f, Render.withAlpha(0xFFFFFF, Math.round(0x60 + 0x80 * s)));
-            if (s > 0.05f) {
-                Render.roundRect(cx - rw + 1.5f, cy + rh - 2, cx + rw - 1.5f, cy + rh - 0.5f, 1, Render.withAlpha(0xFFFFFF, Math.round(0x70 * s)));
-            }
-            return;
-        }
         int top = Render.mix(OFF, accent, t), bottom = Render.mix(0xFF3A3A40, Render.mix(accent, 0xFF000000, 0.3f), t);
         Render.box(x, y, x + 20, y + 10, top, bottom, true);
         float knob = x + 1 + 10 * t, grow = 1.5f * (float) Math.sin(Math.PI * t);
         Render.roundRect(knob - grow / 2, y + 1, knob + 8 + grow / 2, y + 9, 3, 0xFFF4F4F8);
+        mark(knob + 4, y + 5, on);
+    }
+
+    /** The check or the cross on a switch's knob. */
+    private static void mark(float cx, float cy, boolean on) {
+        int c = on ? Render.mix(accent(), 0xFF000000, 0.25f) : 0xFF50505A;
+        if (on) {
+            Render.line(cx - 2, cy, cx - 0.5f, cy + 1.75f, c);
+            Render.line(cx - 0.5f, cy + 1.75f, cx + 2.25f, cy - 1.75f, c);
+        } else {
+            Render.line(cx - 1.5f, cy - 1.5f, cx + 1.5f, cy + 1.5f, c);
+            Render.line(cx - 1.5f, cy + 1.5f, cx + 1.5f, cy - 1.5f, c);
+        }
+    }
+
+    /** How wide a choice() is. */
+    static final int CHOICE = 110;
+
+    /** A choice's value between two arrows, over a bar with a part for each value. */
+    static void choice(Setting s, int x, int y) {
+        text("‹", x, y + 3, TEXT);
+        text("›", x + CHOICE - 4, y + 3, TEXT);
+        centered(fit(s.display(), CHOICE - 20), x + CHOICE / 2, y + 2, TEXT);
+        int n = s.choices.length, seg = (CHOICE - 20) / Math.max(1, n);
+        for (int i = 0; i < n; i++) {
+            int sx = x + 10 + i * seg;
+            rect(sx + 1, y + 13, sx + seg - 1, y + 14, 0xFF4A4A52);
+        }
+        int at = x + 10 + Math.round(glide(System.identityHashCode(s) + "-choice", s.index() * seg, 0.5f));
+        rect(at + 1, y + 13, at + seg - 1, y + 14, accent());
+    }
+
+    /** A number's name and value over its slider, which runs from x + 4 to x + w - 8. */
+    static void slider(Setting s, String label, int x, int y, int w) {
+        text(label, x + 4, y + 2, TEXT);
+        String v = s.display();
+        text(v, x + w - 6 - width(v), y + 2, WEAK);
+        float f = glide(System.identityHashCode(s) + "-fill", (float) ((s.get() - s.min) / (s.max - s.min)), 0.002f);
+        int accent = accent(), bx = x + 4, bw = w - 12, by = y + 16;
+        if (!Modules.theme.cleanSlider(bx, by - 3, bw, 9, 0, true, f)) {
+            Render.box(bx, by, bx + bw, by + 3, 0xFF3A3A40, 0xFF3A3A40, true);
+            Render.box(bx, by, bx + Math.round(bw * f), by + 3, accent, accent, true);
+            int kx = bx + Math.round(bw * f);
+            Render.roundRect(kx - 4, by - 3, kx + 4, by + 6, 4, 0xFFFFFFFF);
+        }
+    }
+
+    /** Where a slider() pressed or dragged at mouseX puts its value. */
+    static void slide(Setting s, int x, int w, int mouseX) {
+        s.set(s.min + Math.max(0, Math.min(1, (mouseX - x - 4) / (w - 12.0))) * (s.max - s.min));
+    }
+
+    /** The box a key shows in, at the right end of its row. */
+    static void key(String name, int right, int y, boolean waiting) {
+        String k = waiting ? "> press a key <" : name;
+        int w = Math.max(70, width(k) + 12), x = right - w;
+        if (!Modules.theme.clean(x, y + 1, x + w, y + 16, 0, waiting ? accent() : 0)) {
+            Render.box(x, y + 1, x + w, y + 16, 0x50000000, 0x50000000, true);
+            Render.outline(x, y + 1, x + w, y + 16, waiting ? accent() : 0x50FFFFFF, true);
+        }
+        centered(k, x + w / 2, y + 5, TEXT);
+    }
+
+    /** A colour's swatch, 18 wide, ending at `right`. */
+    static void swatch(Setting s, int right, int y, boolean lit) {
+        rect(right - 18, y + 2, right, y + 15, s.color());
+        outline(right - 19, y + 1, right + 1, y + 16, lit ? accent() : 0x60FFFFFF);
     }
 
     /** Text no wider than `width`: drawn smaller when it would not fit, so a long label stays whole. */
@@ -253,14 +258,8 @@ public final class Draw {
         tipDrawn = key;
         GlStateManager.pushMatrix();
         GlStateManager.translate(0, 0, 300);
-        if (Modules.theme.glass()) {
-            Render.fade = in;
-            Modules.theme.glassTinted(x - 5, y - 5, x + w + 5, y + h + 5, 0xE8141418);
-            Render.fade = 1;
-        } else {
-            Render.box(x - 4, y - 4, x + w + 4, y + h + 4, Render.alpha(0xF0101014, in), Render.alpha(0xF0101014, in), true);
-            Render.outline(x - 4, y - 4, x + w + 4, y + h + 4, Render.alpha(accent(), 0.6f * in), true);
-        }
+        Render.box(x - 4, y - 4, x + w + 4, y + h + 4, Render.alpha(0xF0101014, in), Render.alpha(0xF0101014, in), true);
+        Render.outline(x - 4, y - 4, x + w + 4, y + h + 4, Render.alpha(accent(), 0.6f * in), true);
         GlStateManager.enableBlend();
         int alpha = Math.max(5, Math.round(in * 255));
         for (int i = 0; i < lines.size(); i++) {

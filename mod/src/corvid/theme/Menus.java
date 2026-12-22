@@ -65,13 +65,9 @@ public final class Menus {
         }
     }
 
-    private static boolean containerGlass() {
-        return corvid.Modules.theme.glassInventories() && corvid.Modules.theme.menuArt();
-    }
-
-    /** The grey of a container's labels; light on glass, or when the resource pack's containers are dark. */
+    /** The grey of a container's labels; light when the resource pack's containers are dark. */
     public static int label(int color) {
-        return containerGlass() || darkPack() ? 0xE6E6EE : color;
+        return darkPack() ? 0xE6E6EE : color;
     }
 
     private static Boolean darkPack;
@@ -105,59 +101,14 @@ public final class Menus {
         return darkPack;
     }
 
-    private static java.lang.reflect.Field guiLeft, guiTop, slots;
-
-    /**
-     * One part of a chest's or the inventory's picture (Gui.drawTexturedModalRect): in Liquid Glass, a glass pane with
-     * a dark frame under each slot inside it; the inventory's player gets a dark well and its crafting an arrow.
-     */
-    public static void containerPart(net.minecraft.client.gui.Gui gui, int x, int y, int u, int v, int w, int h) {
-        if (!containerGlass() || !(gui instanceof net.minecraft.client.gui.inventory.GuiContainer)) {
-            gui.drawTexturedModalRect(x, y, u, v, w, h);
-            return;
-        }
-        try {
-            Class<?> c = net.minecraft.client.gui.inventory.GuiContainer.class;
-            if (slots == null) {
-                guiLeft = field(c, "field_147003_i", "guiLeft");
-                guiTop = field(c, "field_147009_r", "guiTop");
-                slots = field(c, "field_147002_h", "inventorySlots");
-            }
-            int left = guiLeft.getInt(gui), top = guiTop.getInt(gui);
-            corvid.Modules.theme.glass(x, y, x + w, y + h, 0);
-            net.minecraft.inventory.Container container = (net.minecraft.inventory.Container) slots.get(gui);
-            for (Object o : container.inventorySlots) {
-                net.minecraft.inventory.Slot slot = (net.minecraft.inventory.Slot) o;
-                int sx = left + slot.xDisplayPosition, sy = top + slot.yDisplayPosition;
-                if (sx >= x && sy >= y && sx + 16 <= x + w && sy + 16 <= y + h) {
-                    corvid.Render.box(sx, sy, sx + 16, sy + 16, 0x70000000, 0x50000000, true);
-                    corvid.Render.rect(sx + 2, sy + 16, sx + 14, sy + 17, 0x40FFFFFF);
-                }
-            }
-            if (gui instanceof net.minecraft.client.gui.inventory.GuiInventory) {
-                corvid.Render.box(left + 26, top + 8, left + 75, top + 78, 0x80000000, 0x60000000, true);
-                int ax = left + 135, ay = top + 36;
-                corvid.Render.rect(ax, ay - 1, ax + 12, ay + 1, 0xC0FFFFFF);
-                for (int i = 0; i < 4; i++) {
-                    corvid.Render.rect(ax + 10 + i, ay - 4 + i, ax + 11 + i, ay + 4 - i, 0xC0FFFFFF);
-                }
-            }
-            net.minecraft.client.renderer.GlStateManager.color(1, 1, 1, 1);
-            net.minecraft.client.renderer.GlStateManager.enableTexture2D();
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            gui.drawTexturedModalRect(x, y, u, v, w, h);
-        }
-    }
-
-    /** GuiSlot.overlayBackground (the dirt above and below a list): a dark glass bar in Liquid Glass. */
+    /** GuiSlot.overlayBackground (the dirt above and below a list): see-through over the menus' sky. */
     public static boolean slotBand(int y1, int y2) {
         clipped(false);
-        boolean sky = panoramaShown();
-        if (!sky && (!corvid.Modules.theme.glassInventories() || !corvid.Modules.theme.menuArt())) {
+        if (!panoramaShown()) {
             return false;
         }
         int w = new net.minecraft.client.gui.ScaledResolution(net.minecraft.client.Minecraft.getMinecraft()).getScaledWidth();
-        corvid.Render.rect(0, y1, w, y2, sky ? 0x50101014 : 0x90101014);
+        corvid.Render.rect(0, y1, w, y2, 0x50101014);
         // The rim where the bar meets the list: lit on top of the bottom bar, a faint line under the top one.
         corvid.Render.rect(0, y1 == 0 ? y2 - 1 : y1, w, y1 == 0 ? y2 : y1 + 1, y1 == 0 ? 0x30FFFFFF : 0x70FFFFFF);
         return true;
@@ -165,10 +116,9 @@ public final class Menus {
 
     private static java.lang.reflect.Field slotTop, slotBottom;
 
-    /** GuiSlot.drawContainerBackground (the dirt behind a list): a light dimming in Liquid Glass, so the menu shows through. */
+    /** GuiSlot.drawContainerBackground (the dirt behind a list): the menus' sky shows through instead. */
     public static boolean slotBack(Object slot) {
-        boolean sky = panoramaShown();
-        if (!sky && (!corvid.Modules.theme.glassInventories() || !corvid.Modules.theme.menuArt())) {
+        if (!panoramaShown()) {
             return false;
         }
         try {
@@ -176,16 +126,11 @@ public final class Menus {
                 slotTop = field(net.minecraft.client.gui.GuiSlot.class, "field_148153_b", "top");
                 slotBottom = field(net.minecraft.client.gui.GuiSlot.class, "field_148154_c", "bottom");
             }
-            if (sky) {
-                // The bars above and below are see-through here, so rows past the list's edges are cut off instead of covered.
-                Minecraft mc = Minecraft.getMinecraft();
-                int scale = new net.minecraft.client.gui.ScaledResolution(mc).getScaleFactor(), top = slotTop.getInt(slot), bottom = slotBottom.getInt(slot);
-                org.lwjgl.opengl.GL11.glScissor(0, mc.displayHeight - bottom * scale, mc.displayWidth, (bottom - top) * scale);
-                clipped(true);
-                return true;
-            }
-            int w = new net.minecraft.client.gui.ScaledResolution(net.minecraft.client.Minecraft.getMinecraft()).getScaledWidth();
-            corvid.Render.gradient(0, slotTop.getInt(slot), w, slotBottom.getInt(slot), 0x80000000, 0x98000000);
+            // The bars above and below are see-through here, so rows past the list's edges are cut off instead of covered.
+            Minecraft mc = Minecraft.getMinecraft();
+            int scale = new net.minecraft.client.gui.ScaledResolution(mc).getScaleFactor(), top = slotTop.getInt(slot), bottom = slotBottom.getInt(slot);
+            org.lwjgl.opengl.GL11.glScissor(0, mc.displayHeight - bottom * scale, mc.displayWidth, (bottom - top) * scale);
+            clipped(true);
             return true;
         } catch (ReflectiveOperationException | RuntimeException e) {
             return false;

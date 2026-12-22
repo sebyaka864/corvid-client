@@ -5,6 +5,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.renderer.GlStateManager;
+import org.lwjgl.opengl.GL11;
 
 /**
  * The Right Shift menu and Corvid Options sit in a window with room above and below, over the dimmed game. The
@@ -15,7 +16,7 @@ final class Window {
     private float originX = Float.NaN, originY, from;
     private long closing;
 
-    /** Closing: the window shrinks back where it came from and its glass fades, as Liquid Glass dematerializes. */
+    /** Closing: the window shrinks back where it came from. */
     void close() {
         if (closing == 0) {
             closing = System.currentTimeMillis();
@@ -57,20 +58,25 @@ final class Window {
         screen.height = height;
     }
 
+    /** Cuts drawing off outside x, y, w, h of the window, until GL_SCISSOR_TEST is switched off. */
+    void scissor(int x, int y, int w, int h) {
+        Minecraft mc = Minecraft.getMinecraft();
+        int scale = new ScaledResolution(mc).getScaleFactor();
+        GL11.glEnable(GL11.GL_SCISSOR_TEST);
+        GL11.glScissor((x + this.x) * scale, mc.displayHeight - (y + this.y + h) * scale, w * scale, Math.max(0, h) * scale);
+    }
+
     /** Dims the whole screen, draws the window and moves drawing into it; end() undoes the move. */
     void begin(GuiScreen screen, boolean world, float in) {
         if (closing != 0) {
             in = Math.min(in, 1 - Draw.ease(closing, 170));
         }
-        int a = Math.round(in * 255);
         Render.gradient(0, 0, fullWidth, fullHeight, Render.alpha(world ? 0x90000000 : 0x60000000, in),
                 Render.alpha(world ? 0xB0000000 : 0x90000000, in));
         GlStateManager.pushMatrix();
         GlStateManager.translate(x, y, 0);
-        corvid.theme.Theme.offsetX = x;
-        corvid.theme.Theme.offsetY = y;
         if (Float.isNaN(originX)) {
-            // Opened by a button just pressed, the window pops out of it, as Liquid Glass menus do; otherwise it
+            // Opened by a button just pressed, the window pops out of it; otherwise it
             // opens as an iOS sheet, from 96% about its middle.
             boolean button = System.currentTimeMillis() - corvid.theme.ThemedButtons.pressTime < 800;
             originX = button ? corvid.theme.ThemedButtons.pressX - x : screen.width / 2f;
@@ -81,26 +87,12 @@ final class Window {
         GlStateManager.translate(originX, originY, 0);
         GlStateManager.scale(size, size, 1);
         GlStateManager.translate(-originX, -originY, 0);
-        if (corvid.Modules.theme.glass()) {
-            // Glass over the blur, kept darker than a button so text stays easy to read.
-            Render.box(0, 0, screen.width, screen.height, Render.withAlpha(0x1A1A22, a * 0x90 / 255), Render.withAlpha(0x101016, a * 0xA8 / 255), true);
-            float was = Render.fade;
-            Render.fade = in * was;
-            corvid.theme.Theme.materialize = in;
-            corvid.Modules.theme.glass(0, 0, screen.width, screen.height, 0);
-            corvid.theme.Theme.materialize = 1;
-            Render.fade = was;
-            return;
-        }
-        a = Math.round((0.5f + 0.5f * in) * 255);
-        Render.box(0, 0, screen.width, screen.height, Render.withAlpha(0x16161C, a * 0xD0 / 255),
-                Render.withAlpha(0x0E0E12, a * 0xE0 / 255), true);
-        Render.outline(0, 0, screen.width, screen.height, Render.withAlpha(0xFFFFFF, a * 0x30 / 255), true);
+        int a = Math.round((0.5f + 0.5f * in) * 255);
+        Render.smoothBox(0, 0, screen.width, screen.height, corvid.Modules.theme.windowCorner(), Render.withAlpha(0x121217, a * 0xD8 / 255),
+                Render.withAlpha(0xFFFFFF, a * 0x30 / 255), 1);
     }
 
     void end() {
-        corvid.theme.Theme.offsetX = 0;
-        corvid.theme.Theme.offsetY = 0;
         GlStateManager.popMatrix();
     }
 }

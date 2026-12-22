@@ -83,8 +83,7 @@ final class ColorPicker {
         int accent = Draw.accent();
         int h = height();
         Render.glow(x, y, x + W, y + h, 0xFF000000, 6, 0.5f);
-        Render.box(x, y, x + W, y + h, 0xF0141418, 0xF0141418, true);
-        Render.outline(x, y, x + W, y + h, Render.alpha(accent, 0.6f), true);
+        Render.smoothBox(x, y, x + W, y + h, 4, 0xF0141418, Render.alpha(accent, 0.6f), 1);
         int sx = x + 6, sy = y + 6, sw = 96, sh = 86;
         int pure = 0xFF000000 | Color.HSBtoRGB(hue, 1, 1);
         Render.gradientH(sx, sy, sx + sw, sy + sh, 0xFFFFFFFF, pure);

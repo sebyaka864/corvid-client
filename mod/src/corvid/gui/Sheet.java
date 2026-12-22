@@ -1,11 +1,10 @@
 package corvid.gui;
 
 import corvid.Render;
-import corvid.theme.Theme;
 import net.minecraft.client.renderer.GlStateManager;
 
 /**
- * A screen that opens and closes as an iOS sheet: from 96% about its middle as it fades in and its glass rims grow,
+ * A screen that opens and closes as an iOS sheet: from 96% about its middle as it fades in,
  * and on closing the same backwards before the screen goes.
  */
 public final class Sheet {
@@ -39,13 +38,11 @@ public final class Sheet {
         GlStateManager.translate(cx, cy, 0);
         GlStateManager.scale(size, size, 1);
         GlStateManager.translate(-cx, -cy, 0);
-        Theme.materialize = in;
         Render.fade = 0.4f + 0.6f * in;
     }
 
     public void end() {
         Render.fade = 1;
-        Theme.materialize = 1;
         GlStateManager.popMatrix();
     }
 }

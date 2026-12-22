@@ -50,19 +50,6 @@ public abstract class Module {
         settings.remove(opacityId);
     }
 
-    private Setting glass;
-
-    /** A Liquid Glass choice of this module's own: as the theme, always or never. */
-    protected Setting addGlass() {
-        glass = add(Setting.choice("glass", "Liquid Glass", 0, "As the theme", "On", "Off"));
-        return glass;
-    }
-
-    /** Whether this module draws its panels in Liquid Glass: its own choice, or the theme's. */
-    public boolean glassy() {
-        return glass == null || glass.index() == 0 ? Modules.theme.glassAny() : glass.index() == 1;
-    }
-
     /** How round the corners of a module's background are, in GUI pixels. */
     protected Setting addCorners(double start) {
         return add(Setting.number("radius", "Rounded corners", start, 0, 10, 0.5).about("0 is square."));

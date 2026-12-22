@@ -64,18 +64,12 @@ public final class Hotbar {
             Theme theme = Modules.theme;
             theme.bar(middle - 91, bottom - 22, middle + 91, bottom);
             int accent = theme.accent();
-            if (theme.glassHotbar()) {
-                // In Liquid Glass the selected slot is a drop of tinted glass that stretches as it moves.
-                float[] drop = corvid.gui.Draw.droplet("hotbar-slot", middle - 89 + current * 20, 18);
-                theme.glassTinted(drop[0], bottom - 20 + drop[2], drop[1], bottom - 2 - drop[2], Render.withAlpha(accent, 0x70));
-            } else {
             GlStateManager.pushMatrix();
             GlStateManager.translate(slide, 0, 0);
             int x = middle - 91;
             Render.box(x + 2, bottom - 20, x + 20, bottom - 2, Render.withAlpha(accent, 30), Render.withAlpha(accent, 80), theme.round());
             Render.outline(x + 2, bottom - 20, x + 20, bottom - 2, Render.withAlpha(accent, 200), theme.round());
             GlStateManager.popMatrix();
-            }
         } else {
             GlStateManager.color(1, 1, 1, 1);
             mc.getTextureManager().bindTexture(WIDGETS);

@@ -204,11 +204,10 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             bytes = packArrows(bytes);
         }
         if (transformedName.equals("net.minecraft.client.gui.GuiSlot")) {
-            bytes = slotGlass(bytes);
+            bytes = slotSky(bytes);
         }
         if (transformedName.startsWith("net.minecraft.client.gui.")) {
-            bytes = containerGlass(bytes, transformedName.equals("net.minecraft.client.gui.inventory.GuiChest")
-                    || transformedName.equals("net.minecraft.client.gui.inventory.GuiInventory"));
+            bytes = containerLabels(bytes);
         }
         if (CHAT_LIMITS.contains(transformedName)) {
             bytes = chatLimits(transformedName, bytes);
@@ -2299,31 +2298,19 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         }
     }
 
-    /**
-     * The chest's and the inventory's picture and grey labels: in Liquid Glass the picture's parts become glass panes
-     * with slot frames (theme/Menus.containerPart). The grey labels of every vanilla container go through Menus.label,
-     * which lights them on glass or on a resource pack's dark containers.
-     */
-    private static byte[] containerGlass(byte[] bytes, boolean panes) {
+    /** The grey labels of every vanilla container go through Menus.label, which lights them on a resource pack's dark containers. */
+    private static byte[] containerLabels(byte[] bytes) {
         try {
             ClassNode node = new ClassNode();
             new ClassReader(bytes).accept(node, 0);
             int changes = 0;
             for (Object o : node.methods) {
                 MethodNode m = (MethodNode) o;
-                boolean back = panes && is(m, "func_146976_a", "drawGuiContainerBackgroundLayer", "(FII)V");
-                boolean front = is(m, "func_146979_b", "drawGuiContainerForegroundLayer", "(II)V");
-                if (!back && !front) {
+                if (!is(m, "func_146979_b", "drawGuiContainerForegroundLayer", "(II)V")) {
                     continue;
                 }
                 for (AbstractInsnNode insn : m.instructions.toArray()) {
-                    if (back && insn instanceof MethodInsnNode && insn.getOpcode() == INVOKEVIRTUAL
-                            && (((MethodInsnNode) insn).name.equals("func_73729_b") || ((MethodInsnNode) insn).name.equals("drawTexturedModalRect"))
-                            && ((MethodInsnNode) insn).desc.equals("(IIIIII)V")) {
-                        m.instructions.set(insn, new MethodInsnNode(INVOKESTATIC, "corvid/theme/Menus", "containerPart",
-                                "(Lnet/minecraft/client/gui/Gui;IIIIII)V", false));
-                        changes++;
-                    } else if (front && insn instanceof LdcInsnNode && Integer.valueOf(4210752).equals(((LdcInsnNode) insn).cst)) {
+                    if (insn instanceof LdcInsnNode && Integer.valueOf(4210752).equals(((LdcInsnNode) insn).cst)) {
                         m.instructions.insert(insn, new MethodInsnNode(INVOKESTATIC, "corvid/theme/Menus", "label", "(I)I", false));
                         changes++;
                     }
@@ -2336,13 +2323,13 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             node.accept(writer);
             return writer.toByteArray();
         } catch (Throwable t) {
-            System.out.println("[corvid] container glass left out: " + t);
+            System.out.println("[corvid] container labels left out: " + t);
             return bytes;
         }
     }
 
-    /** GuiSlot's dirt bands and list background: Liquid Glass bars instead (theme/Menus.slotBand, slotBack). */
-    private static byte[] slotGlass(byte[] bytes) {
+    /** GuiSlot's dirt bands and list background: the menus' sky instead (theme/Menus.slotBand, slotBack). */
+    private static byte[] slotSky(byte[] bytes) {
         try {
             ClassNode node = new ClassNode();
             new ClassReader(bytes).accept(node, 0);
@@ -2365,7 +2352,7 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                     changes++;
                 }
             }
-            System.out.println("[corvid] list glass hooks: " + changes);
+            System.out.println("[corvid] list sky hooks: " + changes);
             if (changes == 0) {
                 return bytes;
             }
@@ -2373,7 +2360,7 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             node.accept(writer);
             return writer.toByteArray();
         } catch (Throwable t) {
-            System.out.println("[corvid] list glass left out: " + t);
+            System.out.println("[corvid] list sky left out: " + t);
             return bytes;
         }
     }

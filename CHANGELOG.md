@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.222
+
+- Liquid Glass is gone, everywhere: the setting in Theme, the one on each module, and its look on menus, inventories, the hotbar and the HUD.
+- A mod's settings open inside the menu window instead of a panel of their own: a back arrow, the mod's name and what it does, its sections on the left (General, Color, Advanced), headings that fold, switches left of their names, and Reset Mod and Enabled at the bottom.
+- The menu window has properly rounded corners, a little rounder than the buttons in it. Friends and the color picker too.
+- Mods page: an icon beside each category, and a check or a cross on every switch.
+
 ## 0.11.221
 
 - Fixed: after zooming in and letting go, the world around stayed missing until you moved. What is visible is now worked out again whenever the field of view changes.

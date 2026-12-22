@@ -289,9 +289,7 @@ public final class TitleScreen {
     private static void account(Minecraft mc, int width) {
         String name = mc.getSession().getUsername();
         int w = 30 + mc.fontRendererObj.getStringWidth(name), x = width - w - 6, y = 6;
-        if (corvid.Modules.theme.glass()) {
-            corvid.Modules.theme.glassTinted(x, y, x + w, y + 20, 0xA0101014);
-        } else if (!corvid.Modules.theme.clean(x, y, x + w, y + 20, 0)) {
+        if (!corvid.Modules.theme.clean(x, y, x + w, y + 20, 0)) {
             Render.box(x, y, x + w, y + 20, 0xA0101014, 0xA0101014, true);
             Render.outline(x, y, x + w, y + 20, 0x40FFFFFF, true);
         }

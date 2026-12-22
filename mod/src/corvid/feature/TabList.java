@@ -36,7 +36,6 @@ import net.minecraft.world.WorldSettings;
 public final class TabList extends Module {
     /** Lists drawn so far; the self test checks it works. */
     public static int drawn;
-    private final Setting glass = addGlass();
     private final Setting noHeader = add(Setting.bool("noheader", "Disable header", false));
     private final Setting noFooter = add(Setting.bool("nofooter", "Disable footer", false));
     private final Setting noHeads = add(Setting.bool("noheads", "Disable player heads", false));
@@ -191,13 +190,12 @@ public final class TabList extends Module {
             boxW = Math.max(boxW, fr.getStringWidth(s));
         }
         // The three parts touch: one edge around them all.
-        float round = glassy() ? 3 : 0;
         int x1 = width / 2 - boxW / 2 - 1, x2 = width / 2 + boxW / 2 + 1, y2 = top + rows * 9 + (header.isEmpty() ? 0 : header.size() * fr.FONT_HEIGHT + 1)
                 + (footer.isEmpty() ? 0 : footer.size() * fr.FONT_HEIGHT + 1);
         if (edge() > 0) {
-            blur(x1, top - 1, x2, y2, round, round, edge(), false);
+            blur(x1, top - 1, x2, y2, 0, 0, edge(), false);
         }
-        Render.softEdge(x1, top - 1, x2, y2, round, round, edge(), background.color());
+        Render.softEdge(x1, top - 1, x2, y2, 0, 0, edge(), background.color());
         if (!header.isEmpty()) {
             panel(width / 2 - boxW / 2 - 1, top - 1, width / 2 + boxW / 2 + 1, top + header.size() * fr.FONT_HEIGHT);
             for (String s : header) {
@@ -270,12 +268,8 @@ public final class TabList extends Module {
 
     /** The background and border of one part of the list (header, players, footer). */
     private void panel(int x1, int y1, int x2, int y2) {
-        float r = glassy() ? 3 : edge() > 0 ? 0 : (float) rounded.get();
+        float r = edge() > 0 ? 0 : (float) rounded.get();
         blur(x1, y1, x2, y2, r, r, 0, true);
-        if (glassy()) {
-            Modules.theme.glassTinted(x1, y1, x2, y2, background.color());
-            return;
-        }
         if (r > 0) {
             Render.roundRect(x1, y1, x2, y2, r, background.color());
         } else {

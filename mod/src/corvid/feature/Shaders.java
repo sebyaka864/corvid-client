@@ -29,7 +29,7 @@ public final class Shaders {
         Minecraft mc = Minecraft.getMinecraft();
         ResourceLocation wanted = null;
         if (mc.theWorld != null && OpenGlHelper.shadersSupported) {
-            if (mc.currentScreen != null && !(mc.currentScreen instanceof GuiChat) && (Modules.menuBlur.enabled() || Modules.theme.glass())) {
+            if (mc.currentScreen != null && !(mc.currentScreen instanceof GuiChat) && Modules.menuBlur.enabled()) {
                 wanted = BLUR;
             } else if (mc.currentScreen == null && Modules.motionBlur.enabled()) {
                 wanted = Modules.motionBlur.mode.index() == 1 ? ACCUMULATION : PHOSPHOR;

@@ -465,7 +465,7 @@ public final class FriendsScreen extends GuiScreen {
     }
 
     private void drawSheet(int mouseX, int mouseY, float partialTicks) {
-        Modules.theme.panel(left - 8, top - 6, right + 8, height - 30);
+        Modules.theme.window(left - 8, top - 6, right + 8, height - 30);
         int accent = Modules.theme.accent(), grey = 0xFF9A9AA4, hint = 0xFF707078;
         int y = top + 26;
         if (tab == 0) {
@@ -475,7 +475,7 @@ public final class FriendsScreen extends GuiScreen {
         } else if (tab == 1) {
             drawConversation();
             if (first != null) {
-                field(first);
+                first.drawTextBox();
             }
         } else if (tab == 2) {
             fontRendererObj.drawStringWithShadow("Requests, invites and blocked players", left, y + 6, grey);
@@ -518,27 +518,6 @@ public final class FriendsScreen extends GuiScreen {
         super.drawScreen(mouseX, mouseY, partialTicks);
     }
 
-    /** A text field; in Liquid Glass, on a glass pane instead of Minecraft's black box (all fields here are 18 high). */
-    private void field(GuiTextField f) {
-        if (!Modules.theme.glass()) {
-            f.drawTextBox();
-            return;
-        }
-        Modules.theme.glassTinted(f.xPosition - 1, f.yPosition - 1, f.xPosition + f.getWidth() + 9, f.yPosition + 19,
-                f.isFocused() ? 0xC0101014 : 0x90101014);
-        int x = f.xPosition, y = f.yPosition;
-        f.setEnableBackgroundDrawing(false);
-        f.xPosition = x + 4;
-        f.yPosition = y + 5;
-        try {
-            f.drawTextBox();
-        } finally {
-            f.xPosition = x;
-            f.yPosition = y;
-            f.setEnableBackgroundDrawing(true);
-        }
-    }
-
     private void heading(String text) {
         if (tab == 1) {
             return;
@@ -547,14 +526,14 @@ public final class FriendsScreen extends GuiScreen {
     }
 
     private void placeholders(String a, String b) {
-        field(first);
+        first.drawTextBox();
         if (first.getText().isEmpty() && !first.isFocused()) {
             fontRendererObj.drawString(a, first.xPosition + 4, first.yPosition + 5, 0xFF707078);
         }
         if (second == null) {
             return;
         }
-        field(second);
+        second.drawTextBox();
         if (second.getText().isEmpty() && !second.isFocused()) {
             fontRendererObj.drawString(b, second.xPosition + 4, second.yPosition + 5, 0xFF707078);
         }

@@ -89,7 +89,6 @@ public final class Setting {
             {"Friend requests by name", "Players can add you by your name; Mojang confirms it is really them."},
             {"Show friends where you play", "Your friends see the server or world you are in."},
             {"Use server ping instead of calculating", "Shows the ping the server reports for you (the one in the tab list) instead of measuring it."},
-            {"Light follows the mouse", "Liquid Glass catches light where the mouse is."},
         };
         for (String[] a : about) {
             ABOUT.put(a[0], a[1]);

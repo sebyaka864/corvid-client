@@ -41,6 +41,11 @@ final class Icons {
         for (int i = 0; i < pairs.length; i += 2) {
             ITEMS.put(pairs[i], pairs[i + 1]);
         }
+        String[] categories = {"All", "nether_star", "HUD", "item_frame", "PvP", "diamond_sword", "Visual", "ender_eye", "Chat", "writable_book",
+            "Utility", "redstone"};
+        for (int i = 0; i < categories.length; i += 2) {
+            ITEMS.put("+" + categories[i], categories[i + 1]);
+        }
         ITEMS.put("+settings", "comparator");
         ITEMS.put("+disable", "barrier");
     }

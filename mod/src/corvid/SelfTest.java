@@ -57,7 +57,7 @@ final class SelfTest {
 
     /** The frame as it is now (bottom row first), ARGB. */
     private long itemFrames;
-    private boolean lobbyHd, glassWas;
+    private boolean lobbyHd;
     private String marketStatus;
 
     private int[] pixels() {
@@ -340,7 +340,6 @@ final class SelfTest {
     /** The clean look on a screen of each kind, one after another; true while there is more. */
     private boolean cleanLook() {
         if (lookTicks++ == 0) {
-            Modules.theme.liquidGlass.set(0);
             Modules.theme.buttonStyle.set(lookAt == 5 ? 1 : 0);
             net.minecraft.client.gui.GuiScreen screen = lookAt == 0 || lookAt == 5 ? new net.minecraft.client.gui.GuiIngameMenu()
                     : lookAt == 1 ? new net.minecraft.client.gui.GuiScreenOptionsSounds(null, mc.gameSettings)
@@ -872,19 +871,15 @@ final class SelfTest {
                 mc.displayGuiScreen(new corvid.gui.SettingsScreen(null, Modules.fog));
             } else if (t == 5) {
                 Object screen = mc.currentScreen;
-                java.lang.reflect.Field rows = screen.getClass().getDeclaredField("rows"), left = screen.getClass().getDeclaredField("left");
-                java.lang.reflect.Method rowY = screen.getClass().getDeclaredMethod("rowY", int.class);
-                rows.setAccessible(true);
-                left.setAccessible(true);
-                rowY.setAccessible(true);
-                java.util.List<?> list = (java.util.List<?>) rows.get(screen);
+                java.util.List<?> list = (java.util.List<?>) page(screen, "rows");
                 int i = 0;
-                while (i < list.size() && !((Setting) list.get(i)).name.startsWith("Override vanilla fog values")) {
+                while (!(list.get(i) instanceof Setting) || !((Setting) list.get(i)).name.startsWith("Override vanilla fog values")) {
                     i++;
                 }
                 tipTarget = list.get(i);
                 int scale = new net.minecraft.client.gui.ScaledResolution(mc).getScaleFactor();
-                int x = (left.getInt(screen) + 40) * scale, y = ((Integer) rowY.invoke(screen, i) + 8) * scale;
+                int[] at = rowAt(screen, tipTarget);
+                int x = at[0] * scale, y = at[1] * scale;
                 org.lwjgl.input.Mouse.setCursorPosition(x, mc.displayHeight - y);
             } else if (t == 60) {
                 screenshot("corvid-setting-tip.png");
@@ -901,6 +896,146 @@ final class SelfTest {
     }
 
     private Object tipTarget;
+
+    private static Object page(Object screen, String name) throws ReflectiveOperationException {
+        Field f = screen.getClass().getDeclaredField(name);
+        f.setAccessible(true);
+        return f.get(screen);
+    }
+
+    /** On the whole screen, a point 40 right and 8 down in a row of an open mod page. */
+    private static int[] rowAt(Object screen, Object row) throws ReflectiveOperationException {
+        java.lang.reflect.Method rowY = screen.getClass().getDeclaredMethod("rowY", Object.class), left = screen.getClass().getDeclaredMethod("contentX");
+        rowY.setAccessible(true);
+        left.setAccessible(true);
+        return onScreen(screen, (Integer) left.invoke(screen) + 40, (Integer) rowY.invoke(screen, row) + 8);
+    }
+
+    private static int[] onScreen(Object screen, int x, int y) throws ReflectiveOperationException {
+        Object window = page(screen, "window");
+        return new int[] {(Integer) page(window, "x") + x, (Integer) page(window, "y") + y};
+    }
+
+    private static void mouse(Object screen, int[] at, String srg, String name) throws ReflectiveOperationException {
+        for (java.lang.reflect.Method m : screen.getClass().getDeclaredMethods()) {
+            if ((m.getName().equals(srg) || m.getName().equals(name)) && m.getParameterCount() == 3) {
+                m.setAccessible(true);
+                m.invoke(screen, at[0], at[1], 0);
+                return;
+            }
+        }
+        throw new NoSuchMethodException(name);
+    }
+
+    private static void press(net.minecraft.client.gui.GuiScreen screen, int[] at) throws ReflectiveOperationException {
+        mouse(screen, at, "func_73864_a", "mouseClicked");
+        mouse(screen, at, "func_146286_b", "mouseReleased");
+    }
+
+    private int pageTick;
+    private MenuScreen pageMenu;
+    private final StringBuilder pageBad = new StringBuilder();
+
+    private void pageCheck(boolean ok, String what) {
+        if (!ok) {
+            pageBad.append(what).append("; ");
+        }
+    }
+
+    /** A mod's page in the menu window, pressed as the mouse does: sections, folding, a switch, a slider, its own switch, back. */
+    private boolean modPage() {
+        int t = pageTick++;
+        Module fps = Modules.get("fps");
+        try {
+            net.minecraft.client.gui.GuiScreen screen = mc.currentScreen;
+            if (t == 0) {
+                for (Module m : Modules.all) {
+                    for (Setting s : m.settings) {
+                        pageCheck(!s.name.toLowerCase().contains("glass") || s.name.equals("Clear Glass"), m.id + " still has " + s.name);
+                    }
+                }
+                mc.displayGuiScreen(pageMenu = new MenuScreen(null));
+            } else if (t == 25) {
+                screenshot("corvid-mods.png");
+                mc.displayGuiScreen(new SettingsScreen(pageMenu, fps));
+            } else if (t == 45) {
+                screenshot("corvid-mod-page.png");
+                java.util.List<?> rows = (java.util.List<?>) page(screen, "rows");
+                Setting flag = null, number = null;
+                for (Object r : rows) {
+                    if (r instanceof Setting && flag == null && ((Setting) r).kind == Setting.Kind.BOOLEAN) {
+                        flag = (Setting) r;
+                    }
+                    if (r instanceof Setting && number == null && ((Setting) r).kind == Setting.Kind.NUMBER) {
+                        number = (Setting) r;
+                    }
+                }
+                double flagWas = flag.get(), numberWas = number.get();
+                press(screen, rowAt(screen, flag));
+                pageCheck(flag.get() != flagWas, flag.name + " did not switch");
+                flag.set(flagWas);
+                int all = rows.size();
+                press(screen, rowAt(screen, "General"));
+                screen.drawScreen(0, 0, 0);
+                pageCheck(rows.size() < all, "General did not fold");
+                press(screen, rowAt(screen, "General"));
+                screen.drawScreen(0, 0, 0);
+                pageCheck(rows.size() == all, "General did not open again");
+                press(screen, rowAt(screen, number));
+                pageCheck(number.get() != numberWas, number.name + " did not slide");
+                number.set(numberWas);
+                boolean on = fps.enabled();
+                net.minecraft.client.gui.GuiScreen s = screen;
+                press(screen, onScreen(screen, s.width - 40, s.height - 18));
+                pageCheck(fps.enabled() != on, "Enabled did not switch the mod");
+                fps.setEnabled(on);
+                press(screen, onScreen(screen, 40, 50 + 19 + 8));
+                pageCheck("Color".equals(page(screen, "picked")), "the second section is not Color");
+            } else if (t == 60) {
+                press(screen, onScreen(screen, 106 + 8, 58));
+            } else if (t == 62) {
+                pageCheck(screen == pageMenu, "back did not go to Mods");
+                mc.displayGuiScreen(new SettingsScreen(pageMenu, Modules.get("crosshair")));
+            } else if (t == 80) {
+                screenshot("corvid-mod-page-long.png");
+                java.util.List<?> rows = (java.util.List<?>) page(screen, "rows");
+                press(screen, onScreen(screen, 40, 50 + 19 + 8));
+                for (int i = 0; i < 60; i++) {
+                    Thread.sleep(16);
+                    screen.drawScreen(0, 0, 0);
+                }
+                for (Object r : rows) {
+                    if (r instanceof Setting && ((Setting) r).kind == Setting.Kind.COLOR) {
+                        press(screen, rowAt(screen, r));
+                        break;
+                    }
+                }
+                pageCheck(page(screen, "picker") != null, "no colour picker");
+            } else if (t == 85) {
+                screenshot("corvid-mod-page-color.png");
+                mc.displayGuiScreen(new SettingsScreen(pageMenu, Modules.toggleSprint));
+            } else if (t == 100) {
+                screenshot("corvid-mod-page-text.png");
+                net.minecraft.client.gui.GuiScreen s = screen;
+                press(screen, onScreen(screen, s.width - 16, 14));
+            } else if (t == 115) {
+                pageCheck(mc.currentScreen == null, "X did not close the menu");
+                mc.displayGuiScreen(new corvid.gui.OptionsScreen(null, false));
+            } else if (t == 135) {
+                screenshot("corvid-options-page.png");
+                mc.displayGuiScreen(null);
+                pageCheck(Failures.count == 0, Failures.count + " failures");
+                result("mod-page", pageBad.length() == 0, pageBad.length() == 0 ? "sections, folding, switch, slider, colour picker, Enabled, back and X work" : pageBad.toString());
+                return false;
+            }
+            return true;
+        } catch (ReflectiveOperationException | InterruptedException | RuntimeException e) {
+            e.printStackTrace();
+            result("mod-page", false, pageBad + e.toString());
+            mc.displayGuiScreen(null);
+            return false;
+        }
+    }
 
     private void applyWithoutRejoin() {
         int t = applyTick++;
@@ -1242,22 +1377,13 @@ final class SelfTest {
         }
     }
 
-    /** Liquid Glass's motion, frame by frame: a press swells past its size and settles; a highlight stretches as it moves. */
-    private void glassMotion() throws InterruptedException {
-        Object key = new Object();
-        corvid.gui.Draw.spring(key, 0);
-        float most = 0, last = 0;
-        for (int i = 0; i < 40; i++) {
-            Thread.sleep(16);
-            last = corvid.gui.Draw.spring(key, 1);
-            most = Math.max(most, last);
-        }
+    /** A highlight's motion: it stretches as it moves. */
+    private void highlightMotion() throws InterruptedException {
         corvid.gui.Draw.droplet("selftest-drop", 0, 80);
         Thread.sleep(16);
         float[] drop = corvid.gui.Draw.droplet("selftest-drop", 84, 80);
         float stretch = drop[1] - drop[0];
-        result("glass-motion", most > 1.02f && Math.abs(last - 1) < 0.02f && stretch > 82 && drop[2] > 0,
-                String.format("press swelled to %.3f and settled at %.3f; the moving highlight stretched to %.1f px (80 at rest)", most, last, stretch));
+        result("highlight-motion", stretch > 82 && drop[2] > 0, String.format("the moving highlight stretched to %.1f px (80 at rest)", stretch));
     }
 
     /** The open screen drawn `n` times, waiting for the GPU each time: ms a draw. */
@@ -1299,7 +1425,6 @@ final class SelfTest {
     private float skyAt;
     private boolean customCrosshair;
     private int namesLimit;
-    private boolean frostWas;
     private boolean namesVsync;
 
     private static void setting(String module, String id, double value) {
@@ -4002,13 +4127,11 @@ final class SelfTest {
                             + " ms; frame rate setting untouched: " + optionsLimit);
                     {
                         Module fpsHud = Modules.get("fps");
-                        boolean glassRow = false, shadowRow = false;
+                        boolean shadowRow = false;
                         for (Setting s : fpsHud.settings) {
-                            glassRow |= s.id.equals("glass");
                             shadowRow |= s.id.equals("textshadow");
                         }
-                        result("hud-style-rows", glassRow && shadowRow, "the FPS display lists Liquid Glass: " + glassRow
-                                + ", Text shadow: " + shadowRow);
+                        result("hud-style-rows", shadowRow, "the FPS display lists Text shadow: " + shadowRow);
                     }
                     java.awt.image.BufferedImage green = corvid.feature.Cape.corvid(0xFF00FF00);
                     boolean capeColour = (green.getRGB(1, 1) & 0xFFFFFF) == 0x009F00 && (green.getRGB(2, 5) & 0xFFFFFF) == 0x00FF00;
@@ -4049,29 +4172,7 @@ final class SelfTest {
                     result("background-fade", corvid.feature.Animations.faded > 0, "the pause menu's dimming faded in over "
                             + corvid.feature.Animations.faded + " frames");
                 }
-                glassWas = Modules.theme.liquidGlass.on();
-                Modules.theme.liquidGlass.set(1);
-                glassMotion();
-                net.minecraft.scoreboard.Scoreboard glassBoard = mc.theWorld.getScoreboard();
-                net.minecraft.scoreboard.ScoreObjective glassSide = glassBoard.getObjective("glass") != null ? glassBoard.getObjective("glass")
-                        : glassBoard.addScoreObjective("glass", net.minecraft.scoreboard.IScoreObjectiveCriteria.DUMMY);
-                glassSide.setDisplayName("Corvid");
-                glassBoard.setObjectiveInDisplaySlot(1, glassSide);
-                glassBoard.getValueFromObjective("Glass sidebar", glassSide).setScorePoints(3);
-                glassBoard.getValueFromObjective("Second line", glassSide).setScorePoints(2);
-                net.minecraft.entity.boss.BossStatus.bossName = "Glass boss";
-                net.minecraft.entity.boss.BossStatus.healthScale = 0.6f;
-                net.minecraft.entity.boss.BossStatus.statusBarTime = 1000;
-                mc.displayGuiScreen(new net.minecraft.client.gui.GuiIngameMenu());
-                break;
-            case 77:
-                if (searchWaits++ < 12) {
-                    this.step--;
-                    break;
-                }
-                searchWaits = 0;
-                screenshot("corvid-glass.png");
-                Modules.theme.glassStyle.set(2);
+                highlightMotion();
                 mc.displayGuiScreen(new MenuScreen(null));
                 break;
             case 79:
@@ -4080,16 +4181,6 @@ final class SelfTest {
                     break;
                 }
                 searchWaits = 0;
-                screenshot("corvid-glass-menu.png");
-                result("liquid-glass", Failures.count == 0 && Modules.theme.glass(), "pause menu and mods menu drawn in Liquid Glass");
-                double glassMs = drawMs(40);
-                Modules.theme.liquidGlass.set(0);
-                double plainMs = drawMs(40);
-                Modules.theme.liquidGlass.set(1);
-                result("glass-cost", glassMs < plainMs + 2, String.format("mods menu drawn in %.2f ms with Liquid Glass, %.2f ms without", glassMs, plainMs));
-                mc.theWorld.getScoreboard().setObjectiveInDisplaySlot(1, null);
-                Modules.theme.glassStyle.set(0);
-                net.minecraft.entity.boss.BossStatus.statusBarTime = 0;
                 ((MenuScreen) mc.currentScreen).close();
                 closeAsked = System.currentTimeMillis();
                 break;
@@ -4109,7 +4200,7 @@ final class SelfTest {
                     break;
                 }
                 searchWaits = 0;
-                screenshot("corvid-glass-friends.png");
+                screenshot("corvid-friends.png");
                 ((corvid.gui.FriendsScreen) mc.currentScreen).close(new SettingsScreen(null, Modules.theme));
                 closeAsked = System.currentTimeMillis();
                 break;
@@ -4124,7 +4215,6 @@ final class SelfTest {
                 break;
             case 83:
                 screenshot("corvid-theme.png");
-                Modules.theme.liquidGlass.set(glassWas ? 1 : 0);
                 mc.displayGuiScreen(null);
                 break;
             case 84: {
@@ -4139,35 +4229,14 @@ final class SelfTest {
                 mc.gameSettings.thirdPersonView = 1;
                 break;
             }
-            case 85: {
-                glassWas = Modules.theme.liquidGlass.on();
-                Modules.theme.liquidGlass.set(1);
-                net.minecraft.inventory.InventoryBasic chest = new net.minecraft.inventory.InventoryBasic("Glass chest", true, 27);
-                chest.setInventorySlotContents(0, new net.minecraft.item.ItemStack(net.minecraft.init.Items.diamond_sword));
-                chest.setInventorySlotContents(4, new net.minecraft.item.ItemStack(net.minecraft.init.Items.golden_apple, 8));
-                mc.displayGuiScreen(new net.minecraft.client.gui.inventory.GuiChest(mc.thePlayer.inventory, chest));
-                break;
-            }
-            case 86:
-                screenshot("corvid-glass-chest.png");
-                // Survival's inventory, not the creative one Minecraft would open in this creative world.
-                mc.playerController.setGameType(WorldSettings.GameType.SURVIVAL);
-                mc.displayGuiScreen(new net.minecraft.client.gui.inventory.GuiInventory(mc.thePlayer));
-                break;
             case 87:
-                screenshot("corvid-glass-inventory.png");
-                result("container-glass", Failures.count == 0, "a chest and the inventory drawn in Liquid Glass");
-                mc.playerController.setGameType(WorldSettings.GameType.CREATIVE);
                 Modules.theme.hotbarNumbers.set(1);
-                Modules.theme.glassShine.set(200);
                 mc.displayGuiScreen(new net.minecraft.client.gui.GuiOptions(null, mc.gameSettings));
                 break;
             case 88:
-                screenshot("corvid-glass-options.png");
-                result("lock-button", corvid.theme.ThemedButtons.drawn > 0 && Failures.count == 0, "Options in a world, with the Difficulty lock and hotbar numbers, in Liquid Glass");
+                screenshot("corvid-lock-options.png");
+                result("lock-button", corvid.theme.ThemedButtons.drawn > 0 && Failures.count == 0, "Options in a world, with the Difficulty lock and hotbar numbers");
                 Modules.theme.hotbarNumbers.set(0);
-                Modules.theme.glassShine.set(100);
-                Modules.theme.liquidGlass.set(glassWas ? 1 : 0);
                 mc.displayGuiScreen(null);
                 break;
 
@@ -6025,35 +6094,11 @@ final class SelfTest {
             }
                 Modules.get("pack").setEnabled(true);
                 Modules.get("memory").setEnabled(true);
-                for (corvid.Setting setting : Modules.get("memory").settings) {
-                    if (setting.id.equals("glass")) {
-                        setting.set(Modules.theme.glass() ? 2 : 1);
-                    }
-                }
                 break;
             case 3322:
                 screenshot("corvid-pack-memory.png");
                 result("shared-cape", corvid.feature.SharedCapes.applied > 0, corvid.feature.SharedCapes.applied + " shared capes put on players (yours, from a test entry)");
                 result("pack-icon", Failures.count == 0, "Pack Display with its icon and the steady memory reading");
-                {
-                    double was = Modules.theme.liquidGlass.get();
-                    boolean themeOn = Modules.theme.enabled();
-                    Modules.theme.setEnabled(true);
-                    Modules.theme.liquidGlass.set(1);
-                    Modules.theme.menusGlass.set(0);
-                    boolean split = !Modules.theme.glass() && Modules.theme.glassInventories() && Modules.theme.glassHotbar();
-                    Modules.theme.menusGlass.set(1);
-                    Modules.theme.liquidGlass.set(was);
-                    Modules.theme.setEnabled(themeOn);
-                    result("glass-parts", split, "menus without glass while inventories and the hotbar keep it");
-                }
-                result("own-glass", Modules.get("memory").glassy() != Modules.get("pack").glassy(),
-                        "Memory set to " + (Modules.get("memory").glassy() ? "Liquid Glass" : "no glass") + " on its own, Pack Display follows the theme");
-                for (corvid.Setting setting : Modules.get("memory").settings) {
-                    if (setting.id.equals("glass")) {
-                        setting.set(0);
-                    }
-                }
                 break;
             case 3324: {
                 net.minecraft.item.ItemStack sword = new net.minecraft.item.ItemStack(net.minecraft.init.Items.diamond_sword);
@@ -6141,6 +6186,7 @@ final class SelfTest {
             case 3342:
             case 3344:
             case 3346:
+            case 3348:
                 menuSteps(step);
                 break;
             case 3328: {
@@ -6269,10 +6315,6 @@ final class SelfTest {
                 break;
             }
             case 3200:
-                frostWas = Modules.theme.liquidGlass.on();
-                Modules.theme.liquidGlass.set(1);
-                Modules.theme.glassStyle.set(3);
-                mc.thePlayer.rotationPitch = 35;
                 try {
                     java.io.File choice = new java.io.File(mc.mcDataDir, "config/corvid/cape-choice");
                     choice.getParentFile().mkdirs();
@@ -6282,7 +6324,6 @@ final class SelfTest {
                 }
                 break;
             case 3260 - 40 - 10:
-                screenshot("corvid-frosted.png");
                 {
                     java.awt.image.BufferedImage of = corvid.feature.Cape.optifineLayout(new java.awt.image.BufferedImage(92, 44, java.awt.image.BufferedImage.TYPE_INT_ARGB));
                     boolean fileGone = !new java.io.File(mc.mcDataDir, "config/corvid/cape-choice").exists();
@@ -6290,9 +6331,6 @@ final class SelfTest {
                             "launcher wrote optifine: choice " + Modules.cape.choice() + ", on " + Modules.cape.enabled() + ", file taken " + fileGone
                             + "; a 92x44 OptiFine cape goes on a " + of.getWidth() + "x" + of.getHeight() + " canvas");
                 }
-                result("frosted-glass", corvid.theme.Frost.drawn > 0, corvid.theme.Frost.drawn + " frosted panes drawn");
-                Modules.theme.glassStyle.set(0);
-                Modules.theme.liquidGlass.set(frostWas ? 1 : 0);
                 Modules.cape.setEnabled(false);
                 break;
             case 3212: {
@@ -6334,8 +6372,6 @@ final class SelfTest {
                 board.setObjectiveInDisplaySlot(1, side);
                 board.getValueFromObjective("Red line", side).setScorePoints(2);
                 board.getValueFromObjective("Second line", side).setScorePoints(1);
-                frostWas = Modules.theme.liquidGlass.on();
-                Modules.theme.liquidGlass.set(1);
                 Modules.scoreboard.setEnabled(true);
                 setting("scoreboard", "textcolor", 1);
                 setting("scoreboard", "titlecolor", 2);
@@ -6349,7 +6385,6 @@ final class SelfTest {
                 setting("scoreboard", "textcolor", 0);
                 setting("scoreboard", "titlecolor", 0);
                 setting("scoreboard", "numbers", 0);
-                Modules.theme.liquidGlass.set(frostWas ? 1 : 0);
                 mc.theWorld.getScoreboard().setObjectiveInDisplaySlot(1, null);
                 break;
             case 2190: {
@@ -6897,6 +6932,11 @@ final class SelfTest {
                 break;
             case 3346:
                 if (cornersZoomKey()) {
+                    this.step--;
+                }
+                break;
+            case 3348:
+                if (modPage()) {
                     this.step--;
                 }
                 break;

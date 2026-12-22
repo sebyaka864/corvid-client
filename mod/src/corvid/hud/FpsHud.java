@@ -31,7 +31,7 @@ public final class FpsHud extends TextHud {
         brackets.swatch(bracketColor);
         borderWidth.showIf(() -> true);
         for (Setting s : settings) {
-            if (s.id.equals("textshadow") || s.id.equals("glass")) {
+            if (s.id.equals("textshadow")) {
                 s.showIf(() -> false);
             }
         }

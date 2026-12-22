@@ -92,9 +92,7 @@ public final class ServerScreens {
             fontRendererObj.drawStringWithShadow(title, 0, 0, 0xFFFFFFFF);
             GlStateManager.popMatrix();
             boolean hover = close(mouseX, mouseY);
-            if (Modules.theme.glass()) {
-                Modules.theme.glass(x + w - 16, 8, x + w, 24, hover ? 1 : 0);
-            } else if (!Modules.theme.clean(x + w - 16, 8, x + w, 24, hover ? 1 : 0)) {
+            if (!Modules.theme.clean(x + w - 16, 8, x + w, 24, hover ? 1 : 0)) {
                 Render.box(x + w - 16, 8, x + w, 24, hover ? 0x50FFFFFF : 0x30000000, hover ? 0x50FFFFFF : 0x30000000, true);
                 Render.outline(x + w - 16, 8, x + w, 24, 0x70FFFFFF, true);
             }
@@ -108,9 +106,7 @@ public final class ServerScreens {
 
         void box(String label, int y, GuiTextField f) {
             fontRendererObj.drawString(label, x, y - 11, 0xFFD0D0D8);
-            if (Modules.theme.glass()) {
-                Modules.theme.glassTinted(x, y, x + w, y + 18, f.isFocused() ? 0xC0101014 : 0x90101014);
-            } else if (!Modules.theme.clean(x, y, x + w, y + 18, 0, f.isFocused() ? Modules.theme.accent() : 0)) {
+            if (!Modules.theme.clean(x, y, x + w, y + 18, 0, f.isFocused() ? Modules.theme.accent() : 0)) {
                 Render.box(x, y, x + w, y + 18, 0x70000000, 0x70000000, true);
                 Render.outline(x, y, x + w, y + 18, f.isFocused() ? Modules.theme.accent() : 0x50FFFFFF, true);
             }
@@ -120,14 +116,7 @@ public final class ServerScreens {
         boolean button(int bx, int by, int bw, String label, boolean accent, boolean enabled, int mouseX, int mouseY) {
             boolean hover = enabled && mouseX >= bx && mouseX < bx + bw && mouseY >= by && mouseY < by + 18;
             int a = Modules.theme.accent();
-            if (Modules.theme.glass()) {
-                // The main action is tinted glass in the accent; the others clear glass.
-                if (accent && enabled) {
-                    Modules.theme.glassTinted(bx, by, bx + bw, by + 18, Render.withAlpha(a, hover ? 0xD0 : 0xA8));
-                } else {
-                    Modules.theme.glass(bx, by, bx + bw, by + 18, hover ? 1 : 0);
-                }
-            } else if (accent && enabled ? Modules.theme.cleanAccent(bx, by, bx + bw, by + 18, hover ? 1 : 0)
+            if (accent && enabled ? Modules.theme.cleanAccent(bx, by, bx + bw, by + 18, hover ? 1 : 0)
                     : Modules.theme.clean(bx, by, bx + bw, by + 18, hover ? 1 : 0)) {
                 // Drawn in the clean look.
             } else if (accent && enabled) {
@@ -300,9 +289,7 @@ public final class ServerScreens {
             updatePreview();
             header("Direct Connect", "Connect directly to a server", mouseX, mouseY);
             fontRendererObj.drawString("Server Preview", x, 55, 0xFFD0D0D8);
-            if (Modules.theme.glass()) {
-                Modules.theme.glassTinted(x, 66, x + w, 106, 0x90101014);
-            } else if (!Modules.theme.clean(x, 66, x + w, 106, 0)) {
+            if (!Modules.theme.clean(x, 66, x + w, 106, 0)) {
                 Render.box(x, 66, x + w, 106, 0x70000000, 0x70000000, true);
                 Render.outline(x, 66, x + w, 106, 0x50FFFFFF, true);
             }

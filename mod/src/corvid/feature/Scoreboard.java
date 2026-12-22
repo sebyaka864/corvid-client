@@ -16,7 +16,6 @@ import net.minecraft.client.renderer.GlStateManager;
  * scoreboard drawing (see corvid.core.ScreenTransformer).
  */
 public final class Scoreboard extends Module {
-    private final Setting glass = addGlass();
     private final Setting hide = add(Setting.bool("hide", "Hide the scoreboard", false));
     private final Setting numbers = add(Setting.bool("numbers", "Show the red numbers", false));
     private final Setting scale = add(Setting.number("scale", "Size (%)", 100, 50, 150, 5));
@@ -74,22 +73,19 @@ public final class Scoreboard extends Module {
         return false;
     }
 
-    /** The background is one shape (round corners, a soft edge, glass) and not Minecraft's strip for each line. */
+    /** The background is one shape (round corners, a soft edge) and not Minecraft's strip for each line. */
     private boolean onePiece() {
-        return corners.get() > 0 || edge() > 0 || glassy();
+        return corners.get() > 0 || edge() > 0;
     }
 
     public static void end() {
-        if (glassBottom > glassTop && active() && Modules.scoreboard.onePiece()) {
+        if (panelBottom > panelTop && active() && Modules.scoreboard.onePiece()) {
             Scoreboard s = Modules.scoreboard;
             try {
-                float r = s.glassy() ? 3 : (float) s.corners.get();
-                s.blur(glassLeft, glassTop, glassRight, glassBottom, r, r, s.edge(), true);
-                Render.softEdge(glassLeft, glassTop, glassRight, glassBottom, r, r, s.edge(), panelColor);
-                Render.roundRect(glassLeft, glassTop, glassRight, glassBottom, r, panelColor);
-                if (s.glassy()) {
-                    Modules.theme.glassTinted(glassLeft, glassTop, glassRight, glassBottom, 0);
-                }
+                float r = (float) s.corners.get();
+                s.blur(panelLeft, panelTop, panelRight, panelBottom, r, r, s.edge(), true);
+                Render.softEdge(panelLeft, panelTop, panelRight, panelBottom, r, r, s.edge(), panelColor);
+                Render.roundRect(panelLeft, panelTop, panelRight, panelBottom, r, panelColor);
                 for (int i = 0; i < lines.size(); i++) {
                     int[] at = places.get(i);
                     s.mc.fontRendererObj.drawString(lines.get(i), at[0], at[1], at[2], s.shadow.on());
@@ -98,8 +94,8 @@ public final class Scoreboard extends Module {
                 Failures.report(s, e);
             }
         }
-        glassTop = Integer.MAX_VALUE;
-        glassBottom = Integer.MIN_VALUE;
+        panelTop = Integer.MAX_VALUE;
+        panelBottom = Integer.MIN_VALUE;
         if (scaled) {
             scaled = false;
             GlStateManager.popMatrix();
@@ -148,8 +144,8 @@ public final class Scoreboard extends Module {
             return 0;
         }
         if (active()) {
-            // Minecraft draws the lines in 0x20FFFFFF, white only while blending is off; with blending on (Liquid Glass,
-            // GUI Pre Render) they came out see-through. The chosen colour is drawn solid.
+            // Minecraft draws the lines in 0x20FFFFFF, white only while blending is off; with blending on (GUI
+            // Pre Render) they came out see-through. The chosen colour is drawn solid.
             Scoreboard s = Modules.scoreboard;
             Setting pick = number ? s.numberColor : title(text) ? s.titleColor : s.textColor;
             color = 0xFF000000 | pick.color();
@@ -190,13 +186,13 @@ public final class Scoreboard extends Module {
         return side != null && text.equals(side.getDisplayName());
     }
 
-    private static int glassLeft, glassRight, glassTop = Integer.MAX_VALUE, glassBottom = Integer.MIN_VALUE, panelColor;
+    private static int panelLeft, panelRight, panelTop = Integer.MAX_VALUE, panelBottom = Integer.MIN_VALUE, panelColor;
 
     public static void rect(int left, int top, int right, int bottom, int color) {
-        glassLeft = left;
-        glassRight = right;
-        glassTop = Math.min(glassTop, top);
-        glassBottom = Math.max(glassBottom, bottom);
+        panelLeft = left;
+        panelRight = right;
+        panelTop = Math.min(panelTop, top);
+        panelBottom = Math.max(panelBottom, bottom);
         if (active()) {
             try {
                 float f = (float) Modules.scoreboard.background.get() / 100;

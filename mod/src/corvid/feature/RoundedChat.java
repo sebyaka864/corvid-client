@@ -23,7 +23,6 @@ public final class RoundedChat extends Module {
         addSoftEdge(() -> true);
         addBlur(() -> background.argb() >>> 24 != 0);
     }
-    private final Setting glass = addGlass();
     private final Setting rounded = addCorners(4);
     private final Setting padding = add(Setting.number("padding", "Padding", 2, 0, 6, 1));
     private final Setting outline = add(Setting.bool("outline", "Accent outline", false));
@@ -128,19 +127,12 @@ public final class RoundedChat extends Module {
                 // The blur leaves with the messages, however see-through the background is.
                 float shown = Render.fade;
                 Render.fade = shown * Math.min(1, alpha / 127f);
-                m.blur(left - pad, top - pad, right + pad, bottom + pad, m.glassy() ? 3 : 0, m.glassy() ? 3 : m.radius(), m.edge(), true);
+                m.blur(left - pad, top - pad, right + pad, bottom + pad, 0, m.radius(), m.edge(), true);
                 Render.fade = shown;
-                Render.softEdge(left - pad, top - pad, right + pad, bottom + pad, m.glassy() ? 3 : 0, m.glassy() ? 3 : m.radius(), m.edge(),
+                Render.softEdge(left - pad, top - pad, right + pad, bottom + pad, 0, m.radius(), m.edge(),
                         a << 24 | bg & 0xFFFFFF);
-                if (m.glassy() && a > 0) {
-                    float was = Render.fade;
-                    Render.fade = was * a / Math.max(1f, bg >>> 24);
-                    Modules.theme.glassTinted(left - pad, top - pad, right + pad, bottom + pad, bg);
-                    Render.fade = was;
-                } else {
-                    Render.roundRect(left - pad, top - pad, right + pad, bottom + pad, 0, m.radius(), a << 24 | bg & 0xFFFFFF);
-                }
-                if (m.outline.on() && a > 0 && !m.glassy()) {
+                Render.roundRect(left - pad, top - pad, right + pad, bottom + pad, 0, m.radius(), a << 24 | bg & 0xFFFFFF);
+                if (m.outline.on() && a > 0) {
                     int accent = Render.withAlpha(Modules.theme.accent(), Math.min(255, a * 2));
                     Render.gradient((int) (left - pad), (int) (bottom + pad - 1),
                             (int) (right + pad - m.radius()), (int) (bottom + pad), accent, accent);

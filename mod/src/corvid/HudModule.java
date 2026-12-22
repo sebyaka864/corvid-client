@@ -47,7 +47,6 @@ public abstract class HudModule extends Module {
             addSoftEdge(() -> background.on());
         }
         addBlur(() -> background.on());
-        addGlass().showIf(() -> background.on());
         border = add(Setting.bool("border", "Border", false));
         borderColor = add(Setting.colorArgb("bordercolor", "Border color", borderDefault()).showIf(() -> border.on()));
         borderWidth = add(Setting.number("borderwidth", "Border width", 1, 1, 10, 1).showIf(() -> border.on()));
@@ -61,7 +60,7 @@ public abstract class HudModule extends Module {
                     }
                 }
             }
-            // A setting the layout does not name (Liquid Glass, Text shadow) still belongs in the menu, after the rest.
+            // A setting the layout does not name (Text shadow) still belongs in the menu, after the rest.
             for (Setting s : settings) {
                 if (!kept.contains(s)) {
                     kept.add(s);
@@ -122,13 +121,9 @@ public abstract class HudModule extends Module {
 
     public void background(int w, int h) {
         if (background.on()) {
-            float r = glassy() ? 3 : (float) rounded.get();
+            float r = (float) rounded.get();
             blur(0, 0, w, h, r, r, edge(), true);
             Render.softEdge(0, 0, w, h, r, r, edge(), backgroundArgb());
-        }
-        if (background.on() && glassy()) {
-            Modules.theme.glassTinted(0, 0, w, h, backgroundArgb());
-            return;
         }
         box(0, 0, w, h, background.on() ? backgroundArgb() : 0);
     }

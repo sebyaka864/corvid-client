@@ -18,7 +18,6 @@ import net.minecraft.client.audio.PositionedSoundRecord;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.gui.GuiTextField;
-import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.settings.KeyBinding;
 import net.minecraft.util.MathHelper;
@@ -375,7 +374,7 @@ public class OptionsScreen extends GuiScreen {
 
     private void drawRows(int mouseX, int mouseY, int accent) {
         int x = contentX(), w = contentW(), top = HEADER;
-        scissor(x - 2, top + animTop(), w + 14, contentH());
+        window.scissor(x - 2, top + animTop(), w + 14, contentH());
         float shown = Draw.ease(pageAt, 180);
         int lift = Math.round((1 - shown) * 8);
         Row tipped = null;
@@ -394,46 +393,19 @@ public class OptionsScreen extends GuiScreen {
             if (r.heading()) {
                 Draw.text(r.label, x, y + r.h - 12, Draw.WEAK);
             } else if (r.slider()) {
-                Draw.text(r.label, x + 4, y + 2, Draw.TEXT);
-                String v = r.setting.display();
-                Draw.text(v, x + w - 6 - Draw.width(v), y + 2, Draw.WEAK);
-                float f = Draw.glide(System.identityHashCode(r.setting) + "-fill", (float) ((r.setting.get() - r.setting.min) / (r.setting.max - r.setting.min)), 0.002f);
-                int bx = x + 4, bw = w - 12, by = y + 16;
-                if (!Modules.theme.cleanSlider(bx, by - 3, bw, 9, 0, true, f)) {
-                    Render.box(bx, by, bx + bw, by + 3, 0xFF3A3A40, 0xFF3A3A40, true);
-                    Render.box(bx, by, bx + Math.round(bw * f), by + 3, accent, accent, true);
-                    int kx = bx + Math.round(bw * f);
-                    Render.roundRect(kx - 4, by - 3, kx + 4, by + 6, 4, 0xFFFFFFFF);
-                }
+                Draw.slider(r.setting, r.label, x, y, w);
             } else if (r.key != null) {
                 Draw.text(r.label, x + 4, y + 5, Draw.TEXT);
-                String k = r == binding ? "> press a key <" : r.key.getKeyCode() == 0 ? "None"
-                        : net.minecraft.client.settings.GameSettings.getKeyDisplayString(r.key.getKeyCode());
-                int kw = Math.max(70, Draw.width(k) + 12), kx = x + w - 6 - kw;
-                if (!Modules.theme.clean(kx, y + 1, kx + kw, y + 16, 0, r == binding ? accent : 0)) {
-                    Render.box(kx, y + 1, kx + kw, y + 16, 0x50000000, 0x50000000, true);
-                    Render.outline(kx, y + 1, kx + kw, y + 16, r == binding ? accent : 0x50FFFFFF, true);
-                }
-                Draw.centered(k, kx + kw / 2, y + 5, Draw.TEXT);
+                Draw.key(r.key.getKeyCode() == 0 ? "None" : net.minecraft.client.settings.GameSettings.getKeyDisplayString(r.key.getKeyCode()),
+                        x + w - 6, y, r == binding);
             } else if (r.setting != null && r.setting.kind == Setting.Kind.CHOICE) {
                 Draw.text(r.label, x + 4, y + 5, Draw.TEXT);
-                int cw = 110, cx = x + w - 6 - cw;
-                Draw.text("‹", cx, y + 3, Draw.TEXT);
-                Draw.text("›", cx + cw - 4, y + 3, Draw.TEXT);
-                Draw.centered(Draw.fit(r.setting.display(), cw - 20), cx + cw / 2, y + 2, Draw.TEXT);
-                int n = r.setting.choices.length, seg = (cw - 20) / Math.max(1, n);
-                for (int i = 0; i < n; i++) {
-                    int sx = cx + 10 + i * seg;
-                    Draw.rect(sx + 1, y + 13, sx + seg - 1, y + 14, 0xFF4A4A52);
-                }
-                int at = cx + 10 + Math.round(Draw.glide(System.identityHashCode(r.setting) + "-choice", r.setting.index() * seg, 0.5f));
-                Draw.rect(at + 1, y + 13, at + seg - 1, y + 14, accent);
+                Draw.choice(r.setting, x + w - 6 - Draw.CHOICE, y);
             } else if (r.setting != null && r.setting.kind == Setting.Kind.COLOR) {
                 Draw.text(r.label, x + 4, y + 5, Draw.TEXT);
                 String v = r.setting.effect() == 0 ? r.setting.display() : Setting.EFFECTS[r.setting.effect()];
                 Draw.text(v, x + w - 30 - Draw.width(v), y + 5, Draw.WEAK);
-                Draw.rect(x + w - 24, y + 2, x + w - 6, y + 15, r.setting.color());
-                Draw.outline(x + w - 25, y + 1, x + w - 5, y + 16, picker != null && picker.setting == r.setting ? accent : 0x60FFFFFF);
+                Draw.swatch(r.setting, x + w - 6, y, picker != null && picker.setting == r.setting);
             } else {
                 boolean on = r.module != null ? r.module.enabled() : r.setting.on();
                 Draw.toggle(r.module != null ? r.module : r.setting, x + 4, y + 4, on);
@@ -455,11 +427,7 @@ public class OptionsScreen extends GuiScreen {
         if (maxScroll() > 0) {
             int track = contentH(), bar = Math.max(16, track * track / (track + maxScroll()));
             int by = top + (track - bar) * view / maxScroll();
-            if (Modules.theme.glass()) {
-                Render.roundRect(width - 8.5f, by, width - 4.5f, by + bar, 2, 0xC8FFFFFF);
-            } else {
-                Render.box(width - 8, by, width - 5, by + bar, accent, accent, true);
-            }
+            Render.box(width - 8, by, width - 5, by + bar, accent, accent, true);
         }
     }
 
@@ -484,9 +452,7 @@ public class OptionsScreen extends GuiScreen {
             int x = cardX(i), y = cardY(i);
             boolean hover = mouseX >= x && mouseX < x + CARD_W && mouseY >= y && mouseY < y + CARD_H;
             boolean inUse = saved.get(i).equals(Config.active);
-            if (Modules.theme.glass()) {
-                Modules.theme.glass(x, y, x + CARD_W, y + CARD_H, Draw.motion(saved.get(i) + "-card", hover));
-            } else if (!Modules.theme.clean(x, y, x + CARD_W, y + CARD_H, Draw.motion(saved.get(i) + "-card", hover), inUse ? accent : 0)) {
+            if (!Modules.theme.clean(x, y, x + CARD_W, y + CARD_H, Draw.motion(saved.get(i) + "-card", hover), inUse ? accent : 0)) {
                 Render.box(x, y, x + CARD_W, y + CARD_H, 0x60000000, 0x60000000, true);
                 Render.outline(x, y, x + CARD_W, y + CARD_H, hover || inUse ? accent : Render.alpha(accent, 0.5f), true);
             }
@@ -523,7 +489,7 @@ public class OptionsScreen extends GuiScreen {
         int x = contentX(), w = contentW();
         Draw.text(corvid.feature.ProfileMarket.status, x, HEADER + 2, Draw.WEAK);
         java.util.List<corvid.feature.ProfileMarket.Entry> list = corvid.feature.ProfileMarket.entries;
-        scissor(x - 2, HEADER + 14 + animTop(), w + 14, contentH() - 14);
+        window.scissor(x - 2, HEADER + 14 + animTop(), w + 14, contentH() - 14);
         long now = System.currentTimeMillis() / 1000;
         for (int i = 0; i < list.size(); i++) {
             int y = marketY(i) + Math.round((1 - Draw.ease(pageAt + Math.min(i, 20) * 20L, 200)) * 8);
@@ -533,9 +499,7 @@ public class OptionsScreen extends GuiScreen {
             corvid.feature.ProfileMarket.Entry e = list.get(i);
             boolean hover = mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + MARKET_ROW - 4 && mouseY >= HEADER + 14;
             float lit = Draw.motion(e, hover);
-            if (Modules.theme.glass()) {
-                Modules.theme.glass(x, y, x + w, y + MARKET_ROW - 4, lit);
-            } else if (!Modules.theme.clean(x, y, x + w, y + MARKET_ROW - 4, lit)) {
+            if (!Modules.theme.clean(x, y, x + w, y + MARKET_ROW - 4, lit)) {
                 int fill = Render.mix(0x50000000, 0x30FFFFFF, lit);
                 Render.box(x, y, x + w, y + MARKET_ROW - 4, fill, fill, true);
             }
@@ -606,12 +570,6 @@ public class OptionsScreen extends GuiScreen {
             Render.box(x + 178, HEADER + 18, x + 238, HEADER + 34, accent, Render.mix(accent, 0xFF000000, 0.25f), true);
         }
         Draw.centered("Save", x + 208, HEADER + 22, Draw.TEXT);
-    }
-
-    private void scissor(int x, int y, int w, int h) {
-        int scale = new ScaledResolution(mc).getScaleFactor();
-        GL11.glEnable(GL11.GL_SCISSOR_TEST);
-        GL11.glScissor((x + window.x) * scale, mc.displayHeight - (y + window.y + h) * scale, w * scale, Math.max(0, h) * scale);
     }
 
     private void click() {
@@ -729,9 +687,7 @@ public class OptionsScreen extends GuiScreen {
 
     private void drag(int mouseX) {
         Setting s = dragging.setting;
-        int bx = contentX() + 4, bw = contentW() - 12;
-        float f = Math.max(0, Math.min(1, (mouseX - bx) / (float) bw));
-        s.set(s.min + f * (s.max - s.min));
+        Draw.slide(s, contentX(), contentW(), mouseX);
         changed(s);
     }
 

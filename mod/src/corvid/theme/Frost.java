@@ -14,13 +14,11 @@ import net.minecraft.client.renderer.WorldRenderer;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 
 /**
- * Blur behind HUD backgrounds and frosted glass: the game is copied once a frame, before the HUD, into a texture with
+ * Blur behind HUD backgrounds: the game is copied once a frame, before the HUD, into a texture with
  * mipmaps. A pane draws a small mipmap level of what is behind it five times, a little apart, each mixed evenly with the
  * ones before: one level alone, stretched, shows its square pixels.
  */
 public final class Frost {
-    /** Frosted glass: how wide its blur is, in GUI pixels. */
-    private static final float GLASS = 10;
     private static final float[][] TAPS = {{0, 0}, {0.75f, 0.3f}, {-0.3f, 0.75f}, {-0.75f, -0.3f}, {0.3f, -0.75f}};
     /** Few points: each is sent once per tap, and with twice as many the points were most of a pane's cost. */
     private static final int STEPS = 3, AROUND = 4 * (STEPS + 1), RINGS = 3;
@@ -50,7 +48,7 @@ public final class Frost {
     }
 
     private static boolean wanted() {
-        if (corvid.Modules.theme.frosted() || corvid.Modules.roundedChat.enabled() && corvid.Modules.roundedChat.blurs()) {
+        if (corvid.Modules.roundedChat.enabled() && corvid.Modules.roundedChat.blurs()) {
             return true;
         }
         for (corvid.Module m : corvid.Modules.all) {
@@ -113,11 +111,6 @@ public final class Frost {
                 GL11.glEnable(GL11.GL_FOG);
             }
         }
-    }
-
-    /** Frosted glass behind x1..y2; false when there is no copy of the game. */
-    public static boolean draw(float x1, float y1, float x2, float y2) {
-        return blur(x1, y1, x2, y2, 3, 3, 0, GLASS, true);
     }
 
     /**

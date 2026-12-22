@@ -15,14 +15,13 @@ import corvid.Render;
 import net.minecraft.client.audio.PositionedSoundRecord;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.gui.GuiTextField;
-import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.ResourceLocation;
 
 /**
  * Right Shift: the Mods tab. Categories on the left, every module as a square with its name, an item as its icon and its
- * switch; a click on the switch turns it on or off, anywhere else opens its options.
+ * switch; a click on the switch turns it on or off, anywhere else opens its page in the same window.
  */
 public class MenuScreen extends GuiScreen {
     private static final String[] TABS = {"All", "HUD", "PvP", "Visual", "Chat", "Utility"};
@@ -43,6 +42,15 @@ public class MenuScreen extends GuiScreen {
 
     public MenuScreen(GuiScreen parent) {
         this.parent = parent;
+    }
+
+    GuiScreen parent() {
+        return parent;
+    }
+
+    /** Back from a mod's page through the search box. */
+    void focusSearch() {
+        search.setFocused(true);
     }
 
     @Override
@@ -214,13 +222,14 @@ public class MenuScreen extends GuiScreen {
             if (lit > 0) {
                 Render.box(12, y, 12 + Header.SIDE, y + 16, Render.alpha(0x30FFFFFF, lit), Render.alpha(0x30FFFFFF, lit), true);
             }
-            Draw.text(TABS[i], 18 + Math.round(2 * Draw.motion(TABS[i] + "-tab-in", i == hoveredTab || i == selectedTab)), y + 4, Draw.TEXT);
+            Icons.draw("+" + TABS[i], 23, y + 8, 10);
+            Draw.text(TABS[i], 32 + Math.round(2 * Draw.motion(TABS[i] + "-tab-in", i == hoveredTab || i == selectedTab)), y + 4, Draw.TEXT);
         }
         Header.side(height, 0, "Edit HUD", mouseX, mouseY);
         Header.side(height, 1, "Theme", mouseX, mouseY);
 
         int hovered = cardAt(mouseX, mouseY);
-        scissor(listX() - 2, Header.TOP + a, listW() + 4, listH());
+        window.scissor(listX() - 2, Header.TOP + a, listW() + 4, listH());
         for (int i = 0; i < shown.size(); i++) {
             int x = cardX(i), y = cardY(i), h = cardH();
             if (y + h < Header.TOP || y > Header.TOP + listH()) {
@@ -233,18 +242,13 @@ public class MenuScreen extends GuiScreen {
             float edge = Math.max(0, Math.min(1, Math.min(y + h - Header.TOP, Header.TOP + listH() - y) / (float) h * 1.6f));
             float shrink = 0.92f + 0.08f * edge;
             GlStateManager.pushMatrix();
-            boolean pulled = i == hovered && Modules.theme.glass();
-            float pullX = Draw.glide(shown.get(i).id + "-pull-x", pulled ? (mouseX - x - cardW / 2f) / (cardW / 2f) * 2 : 0, 0.05f);
-            float pullY = Draw.glide(shown.get(i).id + "-pull-y", pulled ? (mouseY - y - h / 2f) / (h / 2f) * 1.5f : 0, 0.05f);
-            GlStateManager.translate(x + cardW / 2f + pullX, y + h / 2f + pullY, 0);
+            GlStateManager.translate(x + cardW / 2f, y + h / 2f, 0);
             GlStateManager.scale(shrink, shrink, 1);
             GlStateManager.translate(-x - cardW / 2f, -y - h / 2f, 0);
             Render.fade = 0.25f + 0.75f * edge;
             Module m = shown.get(i);
             float hover = Draw.motion(m.name, i == hovered);
-            if (Modules.theme.glass()) {
-                Modules.theme.glass(x, y, x + cardW, y + h, hover);
-            } else if (!Modules.theme.clean(x, y, x + cardW, y + h, hover, m.enabled() ? Render.alpha(accent, 0.45f + 0.45f * hover) : 0)) {
+            if (!Modules.theme.clean(x, y, x + cardW, y + h, hover, m.enabled() ? Render.alpha(accent, 0.45f + 0.45f * hover) : 0)) {
                 Render.box(x, y, x + cardW, y + h, Render.mix(0x40000000, 0x58FFFFFF, hover), Render.mix(0x50000000, 0x48FFFFFF, hover), true);
                 Render.outline(x, y, x + cardW, y + h, Render.mix(m.enabled() ? Render.alpha(accent, 0.35f) : 0x20FFFFFF,
                         Render.alpha(accent, 0.9f), hover), true);
@@ -267,11 +271,7 @@ public class MenuScreen extends GuiScreen {
         if (maxScroll() > 0) {
             int track = listH(), bar = Math.max(16, track * track / (track + maxScroll()));
             int by = Header.TOP + (track - bar) * view / maxScroll();
-            if (Modules.theme.glass()) {
-                Render.roundRect(width - 8.5f, by, width - 4.5f, by + bar, 2, 0xC8FFFFFF);
-            } else {
-                Render.box(width - 8, by, width - 5, by + bar, accent, accent, true);
-            }
+            Render.box(width - 8, by, width - 5, by + bar, accent, accent, true);
         }
         if (hovered != tipFor) {
             tipFor = hovered;
@@ -282,35 +282,16 @@ public class MenuScreen extends GuiScreen {
             float tip = Draw.ease(tipAt + 150, 180);
             String d = shown.get(hovered).description;
             int w = Math.min(Draw.width(d), width / 2);
-            // Moving to another card, the bubble glides there instead of jumping, as glass morphs.
+            // Moving to another card, the bubble glides there instead of jumping.
             int tx = Math.round(Draw.glide("menu-tip-x", Math.min(mouseX + 8, width - w - 10), 0.5f));
             int ty = Math.round(Draw.glide("menu-tip-y", mouseY + 12, 0.5f)) + Math.round((1 - tip) * 3);
             if (tip > 0.02f) {
-                // In Liquid Glass the bubble pops out of the pointer.
-                float pop = Modules.theme.glass() ? 0.85f + 0.15f * tip : 1;
-                GlStateManager.pushMatrix();
-                GlStateManager.translate(mouseX, mouseY, 0);
-                GlStateManager.scale(pop, pop, 1);
-                GlStateManager.translate(-mouseX, -mouseY, 0);
-                if (Modules.theme.glass()) {
-                    Render.fade = tip;
-                    Modules.theme.glassTinted(tx - 4, ty - 4, tx + w + 4, ty + 12, 0xE0141418);
-                    Render.fade = 1;
-                } else {
-                    Render.box(tx - 3, ty - 3, tx + w + 3, ty + 11, Render.alpha(0xF0101014, tip), Render.alpha(0xF0101014, tip), true);
-                }
+                Render.box(tx - 3, ty - 3, tx + w + 3, ty + 11, Render.alpha(0xF0101014, tip), Render.alpha(0xF0101014, tip), true);
                 GlStateManager.enableBlend();
                 Draw.text(Draw.fit(d, w), tx, ty, Render.withAlpha(Draw.TEXT, Math.max(5, Math.round(tip * 255))));
-                GlStateManager.popMatrix();
             }
         }
         GlStateManager.popMatrix();
-    }
-
-    private void scissor(int x, int y, int w, int h) {
-        int scale = new ScaledResolution(mc).getScaleFactor();
-        GL11.glEnable(GL11.GL_SCISSOR_TEST);
-        GL11.glScissor((x + window.x) * scale, mc.displayHeight - (y + window.y + h) * scale, w * scale, Math.max(0, h) * scale);
     }
 
     private void click() {
@@ -356,7 +337,7 @@ public class MenuScreen extends GuiScreen {
             }
             boolean options = !m.settings.isEmpty() || m instanceof HudModule;
             if (options && (button == 1 || !onSwitch(i, mouseX, mouseY))) {
-                mc.displayGuiScreen(new SettingsScreen(this, m));
+                Header.switchTo(() -> new SettingsScreen(this, m));
             } else if (button == 0) {
                 m.setEnabled(!m.enabled());
                 filter();

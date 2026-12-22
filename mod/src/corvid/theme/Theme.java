@@ -46,7 +46,7 @@ public final class Theme extends Module {
     private final Setting buttonEdgeHover = add(Setting.colorArgb("buttonedgehover", "Button outline under the mouse", 0xA0FFFFFF).showIf(this::cleanShown));
     private final Setting buttonLine = add(Setting.number("buttonline", "Button outline width", 1, 0, 4, 1).showIf(this::cleanShown));
     private final Setting buttonRadius = add(Setting.number("buttonradius", "Rounded corners", 2, 0, 10, 0.5)
-            .about("0 is square. The Glow style has one size: any above 0."));
+            .about("For buttons, boxes and cards; 0 is square. The Glow style has one size: any above 0."));
     private final Setting buttonText = add(Setting.colorArgb("buttontext", "Button text color", 0xFFFFFFFF).showIf(this::cleanShown));
     private final Setting buttonShadow = add(Setting.bool("buttontextshadow", "Button text shadow", false).showIf(this::cleanShown));
     public final Setting background = add(Setting.number("background", "Background brightness", 4, 0, 40, 1));
@@ -57,15 +57,6 @@ public final class Theme extends Module {
     public final Setting outline = add(Setting.number("outline", "Outline opacity", 85, 0, 100, 5).showIf(() -> !cleanShown()));
     public final Setting animation = add(Setting.choice("animation", "Animation", 1, "None", "Pulse", "Rainbow", "Wave"));
     public final Setting speed = add(Setting.number("speed", "Animation speed", 1, 0.25, 3, 0.25));
-    public final Setting liquidGlass = add(Setting.bool("liquidglass", "Liquid Glass", false));
-    public final Setting glassStyle = add(Setting.choice("glassstyle", "Glass style", 0, "Regular", "Clear", "Tinted", "Frosted"));
-    public final Setting menusGlass = add(Setting.bool("glassmenus", "Glass on menus and buttons", true).showIf(() -> liquidGlass.on()));
-    public final Setting inventoriesGlass = add(Setting.bool("glassinventories", "Glass on inventories and lists", true)
-            .showIf(() -> liquidGlass.on()));
-    public final Setting glassShine = add(Setting.number("glassshine", "Glass shine (%)", 100, 0, 200, 10).showIf(() -> liquidGlass.on()));
-    public final Setting glassShadow = add(Setting.bool("glassshadow", "Shadow under glass", true).showIf(() -> liquidGlass.on()));
-    public final Setting glassPointer = add(Setting.bool("glasspointer", "Light follows the mouse", true).showIf(() -> liquidGlass.on()));
-    public final Setting hotbarGlass = add(Setting.bool("glasshotbar", "Glass on the hotbar", true).showIf(() -> liquidGlass.on()));
     public final Setting panelOpacity = add(Setting.number("panelopacity", "Panel opacity (%)", 94, 10, 100, 2));
     public final Setting buttonOpacity = add(Setting.number("buttonopacity", "Button and slider opacity (%)", 94, 10, 100, 2).showIf(() -> !cleanShown()));
     public final Setting buttons = add(Setting.bool("buttons", "Theme buttons and sliders", true));
@@ -85,9 +76,13 @@ public final class Theme extends Module {
         return buttonStyle.index() == 0;
     }
 
-    /** The clean look is on: Liquid Glass, when on for menus, goes before it. */
     public boolean clean() {
-        return enabled() && buttonStyle.index() == 0 && !glass();
+        return enabled() && buttonStyle.index() == 0;
+    }
+
+    /** How round the big menu windows are: always a little more than what is inside them. */
+    public float windowCorner() {
+        return 6 + corner();
     }
 
     private float corner() {
@@ -142,10 +137,11 @@ public final class Theme extends Module {
         if (!clean()) {
             return false;
         }
-        cleanBox(x, y, x + 20, y + 10, round() ? 5 : 0, Render.mix(buttonColor.color(), Render.alpha(accent(), 0.7f), on),
+        // Always a pill, whatever the corners of the rest: its knob slides along it.
+        cleanBox(x, y, x + 20, y + 10, 5, Render.mix(buttonColor.color(), Render.alpha(accent(), 0.7f), on),
                 Render.mix(buttonEdge.color(), Render.alpha(accent(), 0.9f), on));
-        float knob = x + 2 + 10 * on;
-        Render.smoothBox(knob, y + 2, knob + 6, y + 8, round() ? 3 : 0, Render.mix(0xFFB8B8C0, 0xFFFFFFFF, on), 0, 0);
+        float knob = x + 1 + 10 * on;
+        Render.smoothBox(knob, y + 1, knob + 8, y + 9, 4, Render.mix(0xFFB8B8C0, 0xFFFFFFFF, on), 0, 0);
         return true;
     }
 
@@ -223,135 +219,6 @@ public final class Theme extends Module {
         return !enabled() || buttonRadius.get() > 0;
     }
 
-    /** Liquid Glass is on at all: the default for mods with their own choice. */
-    public boolean glassAny() {
-        return enabled() && liquidGlass.on();
-    }
-
-    /** Glass on menus, windows and buttons. */
-    public boolean glass() {
-        return glassAny() && menusGlass.on();
-    }
-
-    public boolean glassInventories() {
-        return glassAny() && inventoriesGlass.on();
-    }
-
-    /** Frosted: the HUD's glass blurs the game behind it, as in visionOS. */
-    public boolean frosted() {
-        return glassAny() && glassStyle.index() == 3;
-    }
-
-    public boolean glassHotbar() {
-        return glassAny() && hotbarGlass.on();
-    }
-
-    /**
-     * Liquid Glass: a clear pane over the blurred world (see Shaders), lit from above. A faint white body, brighter at
-     * the top; a highlight over the upper part like light on a curved edge; a bright rim on top and a faint one
-     * below, tinted a little by the accent. `lit` (0 to 1) brightens it, for hover.
-     */
-    public void glass(int x1, int y1, int x2, int y2, float lit) {
-        // A soft shadow under the pane, deeper when it is lifted.
-        if (glassShadow.on()) {
-            Render.glow(x1, y1 + 1, x2, y2 + 1, 0xFF000000, 3, 0.10f + 0.08f * lit);
-        }
-        // Apple's variants: Regular frosts a little, Clear lets nearly everything through, Tinted is coloured glass.
-        int style = glassStyle.index();
-        int top = style == 1 ? Render.withAlpha(0xFFFFFF, Math.round(0x10 + 0x14 * lit))
-                : style == 2 ? Render.withAlpha(Render.mix(0xFFFFFFFF, accent(), 0.55f), Math.round(0x48 + 0x20 * lit))
-                : style == 3 ? Render.withAlpha(0xD8DCE4, Math.round(0x40 + 0x18 * lit))
-                : Render.withAlpha(0xFFFFFF, Math.round(0x2C + 0x18 * lit));
-        int bottom = style == 1 ? Render.withAlpha(0xFFFFFF, Math.round(0x04 + 0x0C * lit))
-                : style == 2 ? Render.withAlpha(accent(), Math.round(0x30 + 0x18 * lit))
-                : style == 3 ? Render.withAlpha(0xB8BCC8, Math.round(0x28 + 0x10 * lit))
-                : Render.withAlpha(0xFFFFFF, Math.round(0x10 + 0x10 * lit));
-        Render.box(x1, y1, x2, y2, top, bottom, true);
-        glassLight(x1, y1, x2, y2, lit);
-    }
-
-    /**
-     * Glass over the game itself (HUD, tab list, chat), where nothing behind is blurred: the body is `tint` (your
-     * background colour, so text stays readable), with the same light as glass().
-     */
-    public void glassTinted(float x1, float y1, float x2, float y2, int tint) {
-        if (Frost.draw(x1, y1, x2, y2)) {
-            // Over the blur the pane is a grey veil like frosted glass, a little of your background colour in it.
-            Render.roundRect(x1, y1, x2, y2, 3, Render.mix(Render.withAlpha(0x2A2C33, 0x70), Render.withAlpha(tint, 0x70), 0.35f));
-            glassLight(Math.round(x1), Math.round(y1), Math.round(x2), Math.round(y2), 0);
-            return;
-        }
-        Render.roundRect(x1, y1, x2, y2, 3, Render.mix(tint, Render.withAlpha(0xFFFFFF, tint >>> 24), 0.12f));
-        glassLight(Math.round(x1), Math.round(y1), Math.round(x2), Math.round(y2), 0);
-    }
-
-    /**
-     * 0 to 1 while a pane materializes (ThemedButtons sets it as buttons appear): Apple's glass does not just fade in,
-     * its light does, so the rims grow out from the middle.
-     */
-    public static float materialize = 1;
-
-    /** Where drawing is moved to (a Corvid window's corner), so the pointer's light lands under the mouse. */
-    public static float offsetX, offsetY;
-    private static long downAt;
-    private static boolean wasDown;
-
-    /** An alpha scaled by Glass shine. */
-    private int shine(float alpha) {
-        return Math.max(0, Math.min(255, Math.round(alpha * (float) glassShine.get() / 100)));
-    }
-
-    private void glassLight(int x1, int y1, int x2, int y2, float lit) {
-        int accent = accent();
-        int h = Math.max(2, (y2 - y1) * 2 / 5);
-        Render.gradient(x1 + 2, y1 + 1, x2 - 2, y1 + h, Render.withAlpha(0xFFFFFF, shine(0x30 + 0x18 * lit)), 0x00FFFFFF);
-        Render.outline(x1, y1, x2, y2, Render.alpha(Render.mix(0xFFFFFFFF, accent, 0.25f), Math.min(1, (0.35f + 0.35f * lit) * materialize * (float) glassShine.get() / 100)), true);
-        // Lensing: the sides of a thick pane catch light, brightest near the top.
-        int side = Render.withAlpha(0xFFFFFF, shine(0x40)), sideEnd = Render.withAlpha(0xFFFFFF, shine(0x08));
-        Render.gradient(x1, y1 + 2, x1 + 1, y2 - 2, side, sideEnd);
-        Render.gradient(x2 - 1, y1 + 2, x2, y2 - 2, side, sideEnd);
-        float cx = (x1 + x2) / 2f, half = (x2 - x1 - 6) / 2f * materialize;
-        int rim = Render.withAlpha(0xFFFFFF, shine(0x90 + 0x50 * lit));
-        Render.rect(Math.round(cx - half), y1, Math.round(cx + half), y1 + 1, rim);
-        Render.rect(Math.round(cx - half), y2 - 1, Math.round(cx + half), y2, Render.withAlpha(0xFFFFFF, shine(0x30)));
-        if (lit > 0.01f && glassPointer.on()) {
-            pointerLight(x1, y1, x2, y2, lit);
-        }
-    }
-
-    /**
-     * Glass under the mouse lights up from within, where the pointer is (Apple's glow from the fingertip), and the
-     * top rim's highlight gathers above it.
-     */
-    private void pointerLight(int x1, int y1, int x2, int y2, float lit) {
-        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getMinecraft();
-        net.minecraft.client.gui.ScaledResolution sr = new net.minecraft.client.gui.ScaledResolution(mc);
-        float mx = org.lwjgl.input.Mouse.getX() * sr.getScaledWidth() / (float) mc.displayWidth;
-        float my = sr.getScaledHeight() - org.lwjgl.input.Mouse.getY() * sr.getScaledHeight() / (float) mc.displayHeight - 1 - offsetY;
-        mx -= offsetX;
-        boolean down = org.lwjgl.input.Mouse.isButtonDown(0);
-        if (down && !wasDown) {
-            downAt = System.currentTimeMillis();
-        }
-        wasDown = down;
-        float ry = (y2 - y1) / 2f - 1, rx = Math.min((x2 - x1) / 2f - 2, ry * 2.5f);
-        if (rx <= 1 || ry <= 1) {
-            return;
-        }
-        float cx = Math.max(x1 + rx + 1, Math.min(x2 - rx - 1, mx)), cy = Math.max(y1 + ry + 1, Math.min(y2 - ry - 1, my));
-        Render.radial(cx, cy, rx, ry, Render.withAlpha(0xFFFFFF, Math.round(0x38 * lit)), 0x00FFFFFF);
-        // A click energizes the glass: a light spreads out from under the pointer across the pane and fades.
-        long age = System.currentTimeMillis() - downAt;
-        if (age < 450) {
-            float p = corvid.gui.Draw.apple(age / 450f), wide = rx + ((x2 - x1) / 2f - 1 - rx) * p;
-            float px = Math.max(x1 + wide + 1, Math.min(x2 - wide - 1, mx));
-            Render.radial(px, cy, wide, ry, Render.withAlpha(0xFFFFFF, Math.round(0x70 * (1 - p))), 0x00FFFFFF);
-        }
-        float sx = Math.max(x1 + 3, Math.min(x2 - 3, mx)), spread = Math.min(24, (x2 - x1) / 3f);
-        Render.gradientH(Math.round(Math.max(x1 + 3, sx - spread)), y1, Math.round(sx), y1 + 1, 0x00FFFFFF, Render.withAlpha(0xFFFFFF, Math.round(0xFF * lit)));
-        Render.gradientH(Math.round(sx), y1, Math.round(Math.min(x2 - 3, sx + spread)), y1 + 1, Render.withAlpha(0xFFFFFF, Math.round(0xFF * lit)), 0x00FFFFFF);
-    }
-
     public boolean styleButtons() {
         return enabled() && buttons.on();
     }
@@ -362,18 +229,6 @@ public final class Theme extends Module {
 
     public void slider(FontRenderer font, int x, int y, int w, int h, boolean hover, boolean active, String text, float value) {
         int accent = active ? accent() : 0xFF5A5A62;
-        if (glass()) {
-            glass(x, y, x + w, y + h, hover ? 1 : 0);
-            int fill = x + 1 + Math.round((w - 2) * Math.max(0, Math.min(1, value)));
-            Render.gradientH(x + 1, y + 1, fill, y + h - 1, Render.alpha(accent, 0.1f), Render.alpha(accent, 0.4f));
-            // Under the mouse the knob swells into a clear lens, as Liquid Glass sliders do while dragged.
-            float lens = corvid.gui.Draw.motion("slider-" + x + "-" + y, hover), kx = Math.max(x + 3, Math.min(x + w - 3, fill));
-            float kw = 2 + 3 * lens, kh = (h - 4) / 2f + 2 * lens, ky = y + h / 2f;
-            Render.roundRect(kx - kw, ky - kh, kx + kw, ky + kh, Math.min(kw, kh), Render.mix(0xF0FFFFFF, 0x50FFFFFF, lens));
-            Render.roundRect(kx - kw + 1, ky - kh + 0.5f, kx + kw - 1, ky - kh + 2.5f, 1, Render.withAlpha(0xFFFFFF, Math.round(0x50 + 0x90 * lens)));
-            label(font, text, x, y, w, h, textFade(!active ? 0xFF8A8A92 : 0xFFFFFFFF));
-            return;
-        }
         if (cleanSlider(x, y, w, h, corvid.gui.Draw.motion("slider-" + x + "-" + y, hover), active, value)) {
             // Room for the knob at either end.
             label(font, text, x + 3, y, w - 6, h, textFade(!active ? 0xFF8A8A92 : buttonText.color()), buttonShadow.on());
@@ -405,11 +260,13 @@ public final class Theme extends Module {
         Render.line(cx - r * 0.85f, cy + r * 0.5f, cx + r * 0.85f, cy + r * 0.5f, c);
     }
 
+    /** A whole screen's panel (Friends): as round as the menu windows. */
+    public void window(int x1, int y1, int x2, int y2) {
+        Render.smoothBox(x1, y1, x2, y2, windowCorner(), opacity(backgroundTop(), panelOpacity), clean() ? buttonEdge.color()
+                : Render.alpha(accent(), (float) outline.get() / 100), 1);
+    }
+
     public void panel(int x1, int y1, int x2, int y2) {
-        if (glass()) {
-            glass(x1, y1, x2, y2, 0);
-            return;
-        }
         if (clean()) {
             cleanBox(x1, y1, x2, y2, corner(), opacity(backgroundTop(), panelOpacity), buttonEdge.color());
             return;
@@ -423,10 +280,6 @@ public final class Theme extends Module {
 
     /** A panel without the glow, for the hotbar: a thin edge that stays inside its own bounds. */
     public void bar(int x1, int y1, int x2, int y2) {
-        if (glassHotbar()) {
-            glass(x1, y1, x2, y2, 0);
-            return;
-        }
         if (clean()) {
             cleanBox(x1, y1, x2, y2, corner(), opacity(backgroundTop(), panelOpacity), buttonEdge.color());
             return;
@@ -442,11 +295,6 @@ public final class Theme extends Module {
     /** `hover` from 0 to 1, so the mouse coming and going fades. */
     public void button(FontRenderer font, int x, int y, int w, int h, float hover, boolean active, String text) {
         int accent = active ? accent() : 0xFF5A5A62;
-        if (glass()) {
-            glass(x, y, x + w, y + h, active ? hover : 0);
-            label(font, text, x, y, w, h, textFade(!active ? 0xFF8A8A92 : 0xFFFFFFFF));
-            return;
-        }
         float lit = active ? hover : 0;
         if (clean(x, y, x + w, y + h, lit)) {
             label(font, text, x, y, w, h, textFade(!active ? 0xFF8A8A92 : buttonText.color()), buttonShadow.on());
