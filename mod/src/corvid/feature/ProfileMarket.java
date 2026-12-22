@@ -74,6 +74,7 @@ public final class ProfileMarket {
         Thread t = new Thread(() -> {
             try {
                 Map<String, Entry> all = new LinkedHashMap<String, Entry>();
+                boolean kept = false;
                 try {
                     for (JsonElement e : new JsonParser().parse(get(MARKET + "index.json")).getAsJsonArray()) {
                         Entry entry = entry(e.getAsJsonObject(), null);
@@ -81,10 +82,24 @@ public final class ProfileMarket {
                             all.put(entry.author.toLowerCase() + "/" + entry.name.toLowerCase(), entry);
                         }
                     }
+                    kept = true;
+                    show(all);
                 } catch (Exception e) {
                     System.out.println("[corvid] marketplace index: " + e);
                 }
-                for (String line : get(TOPIC + "/json?poll=1&since=12h").split("\n")) {
+                String recent;
+                try {
+                    recent = recent();
+                } catch (java.io.IOException e) {
+                    // ntfy.sh goes quiet now and then: the kept profiles still show.
+                    if (!kept) {
+                        throw e;
+                    }
+                    System.out.println("[corvid] marketplace, last hours: " + e);
+                    status = all.size() + " shared profiles (the newest could not be loaded, try again later)";
+                    return;
+                }
+                for (String line : recent.split("\n")) {
                     String[] delete = deleteMessage(line);
                     if (delete != null) {
                         // In the order posted: a profile deleted and then shared again stays.
@@ -96,9 +111,7 @@ public final class ProfileMarket {
                         put(all, entry);
                     }
                 }
-                List<Entry> list = new ArrayList<Entry>(all.values());
-                Collections.sort(list, (a, b) -> Long.compare(b.time, a.time));
-                entries = list;
+                List<Entry> list = show(all);
                 status = list.isEmpty() ? "Nobody has shared a profile yet: be the first (Share on a profile)." : list.size() + " shared profiles";
             } catch (Exception e) {
                 status = "Could not reach the marketplace: " + e.getMessage();
@@ -108,6 +121,22 @@ public final class ProfileMarket {
         }, "Corvid marketplace");
         t.setDaemon(true);
         t.start();
+    }
+
+    private static List<Entry> show(Map<String, Entry> all) {
+        List<Entry> list = new ArrayList<Entry>(all.values());
+        Collections.sort(list, (a, b) -> Long.compare(b.time, a.time));
+        entries = list;
+        return list;
+    }
+
+    /** The topic's last hours, asked for once more when ntfy does not answer. */
+    private static String recent() throws java.io.IOException {
+        try {
+            return get(topicRead + "/json?poll=1&since=12h");
+        } catch (java.net.SocketTimeoutException e) {
+            return get(topicRead + "/json?poll=1&since=12h");
+        }
     }
 
     /** A line of ntfy's poll: a shared profile, or null when it is anything else or not valid. */
@@ -198,7 +227,7 @@ public final class ProfileMarket {
         }
     }
 
-    /** config/corvid-market-keys.json: the secret key of each profile you shared, by lower-case name. */
+    /** config/corvid-market-keys.json: the last secret keys of each profile you shared, newest last, by lower-case name. */
     private static java.io.File keysFile() {
         return new java.io.File(Minecraft.getMinecraft().mcDataDir, "config/corvid-market-keys.json");
     }
@@ -217,8 +246,35 @@ public final class ProfileMarket {
         return keys;
     }
 
+    /**
+     * The key of yours that the share with this owner asks for, else the newest, or null. More than one is kept: when
+     * ntfy does not answer a share, it may or may not have been posted, so either key can be the one that counts.
+     */
+    static String pick(String kept, String owner) {
+        if (kept == null || kept.isEmpty()) {
+            return null;
+        }
+        String[] all = kept.split(" ");
+        for (String key : all) {
+            if (sha256(key).equals(owner)) {
+                return key;
+            }
+        }
+        return all[all.length - 1];
+    }
+
+    private static synchronized String kept(String name) {
+        JsonElement e = keys().get(name.toLowerCase());
+        return e == null ? null : e.getAsString();
+    }
+
+    /** Adds a key, keeping the 4 newest; null forgets them all. */
     private static synchronized void keepKey(String name, String key) {
         JsonObject all = keys();
+        if (key != null && kept(name) != null) {
+            String[] keys = (kept(name) + " " + key).split(" ");
+            key = String.join(" ", java.util.Arrays.copyOfRange(keys, Math.max(0, keys.length - 4), keys.length));
+        }
         if (key == null) {
             all.remove(name.toLowerCase());
         } else {
@@ -237,24 +293,20 @@ public final class ProfileMarket {
             return false;
         }
         if (e.yours == null) {
-            JsonElement key;
-            synchronized (ProfileMarket.class) {
-                // keys() is written by the share and delete threads.
-                key = keys().get(e.name.toLowerCase());
-            }
-            e.yours = e.owner == null || key != null && e.owner.equals(sha256(key.getAsString()));
+            String key = pick(kept(e.name), e.owner);
+            e.yours = e.owner == null || key != null && e.owner.equals(sha256(key));
         }
         return e.yours;
     }
 
     /** Deletes one of your shared profiles: a delete message on the topic, which the market workflow applies for good. */
     public static void delete(Entry entry, java.util.function.Consumer<String> done) {
-        JsonElement saved = keys().get(entry.name.toLowerCase());
+        String saved = pick(kept(entry.name), entry.owner);
         JsonObject o = new JsonObject();
         o.addProperty("v", 1);
         o.addProperty("delete", entry.name);
         o.addProperty("author", Minecraft.getMinecraft().getSession().getUsername());
-        o.addProperty("key", saved == null ? "" : saved.getAsString());
+        o.addProperty("key", saved == null ? "" : saved);
         Thread t = new Thread(() -> {
             String result;
             try {
@@ -319,10 +371,16 @@ public final class ProfileMarket {
         o.addProperty("author", Minecraft.getMinecraft().getSession().getUsername());
         if (key != null) {
             o.addProperty("owner", sha256(key));
-            JsonElement last = keys().get(name.toLowerCase());
+            String owner = null;
+            for (Entry e : entries) {
+                if (e.name.equalsIgnoreCase(name) && e.author.equalsIgnoreCase(Minecraft.getMinecraft().getSession().getUsername())) {
+                    owner = e.owner;
+                }
+            }
+            String last = pick(kept(name), owner);
             if (last != null) {
                 // Shared before: its key shows this one may take its place.
-                o.addProperty("key", last.getAsString());
+                o.addProperty("key", last);
             }
         }
         o.add("profile", profile);
@@ -357,6 +415,15 @@ public final class ProfileMarket {
         }
     }
 
+    /** Self-test: with two keys kept, the one the owner names is picked, else the newest. */
+    public static boolean pickCheck() {
+        return "a".equals(pick("a b", sha256("a"))) && "b".equals(pick("a b", sha256("b"))) && "b".equals(pick("a b", null))
+                && "a".equals(pick("a", sha256("x"))) && pick(null, null) == null;
+    }
+
+    /** Self-test: where the last hours are read from; an address that never answers stands in for ntfy being down. */
+    public static String topicRead = TOPIC;
+
     public static void share(String name, java.util.function.Consumer<String> done) {
         JsonObject profile = Config.shareable(name);
         byte[] secret = new byte[16];
@@ -377,6 +444,7 @@ public final class ProfileMarket {
         }
         Thread t = new Thread(() -> {
             String result;
+            keepKey(name, key);
             try {
                 HttpURLConnection c = open(TOPIC);
                 c.setRequestMethod("POST");
@@ -385,10 +453,9 @@ public final class ProfileMarket {
                     out.write(body.getBytes(StandardCharsets.UTF_8));
                 }
                 boolean ok = c.getResponseCode() == 200;
-                if (ok) {
-                    keepKey(name, key);
-                }
                 result = ok ? "Shared " + name + " on the marketplace" : "Could not share " + name + " (" + c.getResponseCode() + ")";
+            } catch (java.net.SocketTimeoutException e) {
+                result = "No answer: " + name + " may not have been shared, check the list";
             } catch (Exception e) {
                 result = "Could not share " + name + ": " + e.getMessage();
             }

@@ -5862,6 +5862,7 @@ final class SelfTest {
             case 3355:
             case 3356:
             case 3357:
+            case 3358:
                 menuSteps(step);
                 break;
             case 3328: {
@@ -6616,6 +6617,33 @@ final class SelfTest {
                     result("friends-join-and-text", false, e.toString());
                 }
                 break;
+            case 3358: {
+                // ntfy that takes the connection and never answers: the read gives up after 15 s, twice.
+                String topic = corvid.feature.ProfileMarket.topicRead;
+                try (java.net.ServerSocket silent = new java.net.ServerSocket(0, 5, java.net.InetAddress.getLoopbackAddress())) {
+                    corvid.feature.ProfileMarket.entries = java.util.Collections.emptyList();
+                    corvid.feature.ProfileMarket.topicRead = "http://127.0.0.1:" + silent.getLocalPort();
+                    corvid.feature.ProfileMarket.refresh();
+                    long from = System.currentTimeMillis();
+                    while (corvid.feature.ProfileMarket.entries.isEmpty() && System.currentTimeMillis() - from < 10_000) {
+                        Thread.sleep(20);
+                    }
+                    long shown = System.currentTimeMillis() - from;
+                    int listed = corvid.feature.ProfileMarket.entries.size();
+                    while (corvid.feature.ProfileMarket.status.startsWith("Loading") && System.currentTimeMillis() - from < 40_000) {
+                        Thread.sleep(50);
+                    }
+                    String status = corvid.feature.ProfileMarket.status;
+                    result("market-ntfy-silent", listed > 0 && shown < 10_000 && status.startsWith(listed + " shared") && status.contains("newest")
+                            && corvid.feature.ProfileMarket.pickCheck(), listed + " kept profiles shown after " + shown + " ms, then after "
+                            + (System.currentTimeMillis() - from) + " ms: " + status + "; keys picked by owner: " + corvid.feature.ProfileMarket.pickCheck());
+                } catch (Exception e) {
+                    result("market-ntfy-silent", false, e.toString());
+                } finally {
+                    corvid.feature.ProfileMarket.topicRead = topic;
+                }
+                break;
+            }
             case 3356: {
                 KeyBinding corvidKey = Keys.menu;
                 int corvidWas = corvidKey.getKeyCode();

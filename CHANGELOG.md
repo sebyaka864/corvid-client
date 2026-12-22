@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.217
+
+- The marketplace shows its profiles at once, even when ntfy.sh (where the newest ones come from) does not answer: it said "Read timed out" and showed nothing. ntfy.sh is asked a second time first.
+- A profile shared while ntfy.sh is not answering can still be updated and deleted by you: its key is saved before it is sent.
+
 ## 0.11.216
 
 - Marketplace: nobody else can take the place of a profile you shared. A new share under the same author and name needs the key of the one before, which Corvid sends by itself. A flood of posts no longer pushes older profiles out. Every author now says "(not verified)", as names are not checked.
