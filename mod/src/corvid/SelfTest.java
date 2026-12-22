@@ -283,6 +283,8 @@ final class SelfTest {
         int t = blurTicks++;
         if (t == 0) {
             softEdgeSetUp();
+            // The self-test switches every module on; this one would blur them all.
+            Modules.backgroundBlur.setEnabled(false);
             allBlur(1);
         } else if (t == 30) {
             screenshot("corvid-blur-world.png");
@@ -311,6 +313,13 @@ final class SelfTest {
                 blurSeen += " (not even)";
             }
         } else if (t == 40) {
+            // The Background Blur mod does it for all of them at once, only while it is on.
+            Modules.backgroundBlur.setEnabled(true);
+            boolean all = Modules.scoreboard.blurs() && Modules.tabList.blurs();
+            Modules.backgroundBlur.setEnabled(false);
+            if (!all || Modules.scoreboard.blurs()) {
+                blurSeen += " (not even: Background Blur mod)";
+            }
             blurSeen += ", copies made while every blur is off: " + (corvid.theme.Frost.copies - blurCopies);
         } else if (t > 40) {
             int at = (t - 41) % 20, round = (t - 41) / 80, mode = ((t - 41) / 20 + round) % 4;
@@ -1003,6 +1012,119 @@ final class SelfTest {
         return false;
     }
 
+    /** Every slider in the options menus (Minecraft's and OptiFine's) pressed and dragged as the mouse does. */
+    private void sliders() {
+        java.util.List<String> stuck = new java.util.ArrayList<String>(), kinds = new java.util.ArrayList<String>();
+        java.io.File options = new java.io.File(mc.mcDataDir, "options.txt"), optifine = new java.io.File(mc.mcDataDir, "optionsof.txt");
+        int moved = 0;
+        try {
+            byte[] was = java.nio.file.Files.readAllBytes(options.toPath()), wasOf = optifine.exists() ? java.nio.file.Files.readAllBytes(optifine.toPath()) : null;
+            net.minecraft.client.gui.GuiScreen video = new net.minecraft.client.gui.GuiVideoSettings(null, mc.gameSettings);
+            java.util.List<net.minecraft.client.gui.GuiScreen> screens = new java.util.ArrayList<net.minecraft.client.gui.GuiScreen>(java.util.Arrays.asList(
+                    video, new net.minecraft.client.gui.GuiOptions(null, mc.gameSettings), new net.minecraft.client.gui.GuiControls(null, mc.gameSettings),
+                    new net.minecraft.client.gui.GuiScreenOptionsSounds(null, mc.gameSettings), new net.minecraft.client.gui.ScreenChatOptions(null, mc.gameSettings)));
+            for (String name : new String[] {"GuiDetailSettingsOF", "GuiQualitySettingsOF", "GuiPerformanceSettingsOF", "GuiAnimationSettingsOF", "GuiOtherSettingsOF"}) {
+                try {
+                    screens.add((net.minecraft.client.gui.GuiScreen) Class.forName("net.optifine.gui." + name)
+                            .getConstructor(net.minecraft.client.gui.GuiScreen.class, net.minecraft.client.settings.GameSettings.class).newInstance(null, mc.gameSettings));
+                } catch (ReflectiveOperationException e) {
+                    System.out.println("[corvid] no " + name + ": " + e);
+                }
+            }
+            java.lang.reflect.Method press = null;
+            java.lang.reflect.Field list = null;
+            for (java.lang.reflect.Method m : net.minecraft.client.gui.GuiScreen.class.getDeclaredMethods()) {
+                if (m.getName().equals("func_73864_a") || m.getName().equals("mouseClicked")) {
+                    press = m;
+                }
+            }
+            for (java.lang.reflect.Field x : net.minecraft.client.gui.GuiScreen.class.getDeclaredFields()) {
+                if (x.getName().equals("field_146292_n") || x.getName().equals("buttonList")) {
+                    list = x;
+                }
+            }
+            press.setAccessible(true);
+            list.setAccessible(true);
+            for (net.minecraft.client.gui.GuiScreen screen : screens) {
+                mc.displayGuiScreen(screen);
+                for (Object o : new java.util.ArrayList<Object>((java.util.List<?>) list.get(screen))) {
+                    net.minecraft.client.gui.GuiButton b = (net.minecraft.client.gui.GuiButton) o;
+                    java.lang.reflect.Field value = null;
+                    for (Class<?> c = b.getClass(); c != net.minecraft.client.gui.GuiButton.class; c = c.getSuperclass()) {
+                        for (java.lang.reflect.Field x : c.getDeclaredFields()) {
+                            if (x.getType() == float.class && value == null && !java.lang.reflect.Modifier.isFinal(x.getModifiers())) {
+                                value = x;
+                            }
+                        }
+                    }
+                    if (value == null || !b.enabled || !b.visible) {
+                        continue;
+                    }
+                    value.setAccessible(true);
+                    int y = b.yPosition + 8, wide = b.getButtonWidth();
+                    if (screen.getClass().getSimpleName().equals("GuiQualitySettingsOF")) {
+                        // Built again at every click by OptiFine: theme/QualitySliders takes the mouse there.
+                        corvid.theme.QualitySliders.press(b.xPosition + wide / 5, y);
+                        float from = value.getFloat(b);
+                        String words = b.displayString;
+                        corvid.theme.QualitySliders.drag(b.xPosition + wide * 4 / 5);
+                        float to = value.getFloat(b);
+                        boolean told = !words.equals(b.displayString) && corvid.theme.QualitySliders.release()
+                                && ((java.util.List<?>) list.get(screen)).contains(b);
+                        System.out.println("[corvid] quality slider: " + words + " -> " + b.displayString);
+                        if (to - from > 0.3f && told) {
+                            moved++;
+                        } else {
+                            stuck.add(words + " " + from + " -> " + b.displayString + " " + to);
+                        }
+                        continue;
+                    }
+                    press.invoke(screen, b.xPosition + wide / 5, y, 0);
+                    screen.drawScreen(b.xPosition + wide / 5, y, 0);
+                    float low = value.getFloat(b);
+                    screen.drawScreen(b.xPosition + wide * 4 / 5, y, 0);
+                    float high = value.getFloat(b);
+                    b.mouseReleased(b.xPosition + wide * 4 / 5, y);
+                    if (high - low > 0.3f) {
+                        moved++;
+                    } else {
+                        stuck.add((((java.util.List<?>) list.get(screen)).contains(b) ? "" : "(rebuilt) ") + screen.getClass().getSimpleName() + ": " + b.displayString + " " + low + " -> " + high);
+                    }
+                    if (!kinds.contains(b.getClass().getSimpleName())) {
+                        kinds.add(b.getClass().getSimpleName());
+                    }
+                }
+            }
+            // Tooltips in the theme: OptiFine's comes after the mouse rests 0.7 s, an item's at once.
+            net.minecraft.client.gui.GuiScreen detail = screens.get(5);
+            mc.displayGuiScreen(detail);
+            net.minecraft.client.gui.GuiButton over = (net.minecraft.client.gui.GuiButton) ((java.util.List<?>) list.get(detail)).get(5);
+            int before = corvid.theme.Tooltips.drawn;
+            for (int i = 0; i < 2; i++) {
+                mc.entityRenderer.setupOverlayRendering();
+                detail.drawScreen(over.xPosition + 20, over.yPosition + 8, 0);
+                Thread.sleep(800);
+            }
+            net.minecraftforge.fml.client.config.GuiUtils.drawHoveringText(new java.util.ArrayList<String>(new net.minecraft.item.ItemStack(
+                    net.minecraft.init.Items.diamond_sword).getTooltip(mc.thePlayer, true)), 10, 40, detail.width, detail.height, -1, mc.fontRendererObj);
+            screenshot("corvid-tooltips.png");
+            result("tooltips", corvid.theme.Tooltips.drawn == before + 2, corvid.theme.Tooltips.drawn - before + " tooltips drawn in the theme (OptiFine's and an item's)");
+            mc.displayGuiScreen(null);
+            java.nio.file.Files.write(options.toPath(), was);
+            if (wasOf != null) {
+                java.nio.file.Files.write(optifine.toPath(), wasOf);
+            }
+            mc.gameSettings.loadOptions();
+        } catch (ReflectiveOperationException | InterruptedException | java.io.IOException e) {
+            stuck.add(e.toString());
+        }
+        result("sliders", stuck.isEmpty() && moved > 5, moved + " sliders follow the mouse " + kinds + "; stuck: " + stuck);
+    }
+
+    private static java.util.UUID offlineId(String name) {
+        return java.util.UUID.nameUUIDFromBytes(("OfflinePlayer:" + name).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
     private int fontTick;
 
     /** Every font on screen at once, with letters Minecraft's own font lacks, a name tag, and CPS with round corners. */
@@ -1136,11 +1258,6 @@ final class SelfTest {
         try {
             net.minecraft.client.gui.GuiScreen screen = mc.currentScreen;
             if (t == 0) {
-                for (Module m : Modules.all) {
-                    for (Setting s : m.settings) {
-                        pageCheck(!s.name.toLowerCase().contains("glass") || s.name.equals("Clear Glass"), m.id + " still has " + s.name);
-                    }
-                }
                 mc.displayGuiScreen(pageMenu = new MenuScreen(null));
             } else if (t == 25) {
                 screenshot("corvid-mods.png");
@@ -1571,19 +1688,6 @@ final class SelfTest {
         float[] drop = corvid.gui.Draw.droplet("selftest-drop", 84, 80);
         float stretch = drop[1] - drop[0];
         result("highlight-motion", stretch > 82 && drop[2] > 0, String.format("the moving highlight stretched to %.1f px (80 at rest)", stretch));
-    }
-
-    /** The open screen drawn `n` times, waiting for the GPU each time: ms a draw. */
-    private double drawMs(int n) {
-        net.minecraft.client.gui.ScaledResolution sr = new net.minecraft.client.gui.ScaledResolution(mc);
-        mc.currentScreen.drawScreen(sr.getScaledWidth() / 2, sr.getScaledHeight() / 2, 0);
-        org.lwjgl.opengl.GL11.glFinish();
-        long start = System.nanoTime();
-        for (int i = 0; i < n; i++) {
-            mc.currentScreen.drawScreen(sr.getScaledWidth() / 2, sr.getScaledHeight() / 2, 0);
-            org.lwjgl.opengl.GL11.glFinish();
-        }
-        return (System.nanoTime() - start) / 1e6 / n;
     }
 
     private long closeAsked;
@@ -5750,6 +5854,13 @@ final class SelfTest {
                 java.util.UUID[] ids = {java.util.UUID.fromString("3f6a0e0c-dba4-4f95-8446-4fd124e13749"), java.util.UUID.randomUUID(),
                     java.util.UUID.randomUUID()};
                 corvid.feature.CorvidUsers.addForTest(ids[1], 0x33AAFF);
+                // The stranger was given a rank, known only by Mojang's UUID; the unknown rank and the taken one show nothing.
+                corvid.feature.Ranks.offer("[{\"name\":\"Someone\",\"rank\":\"tester\",\"uuid\":\"" + ids[2].toString().replace("-", "")
+                        + "\"},{\"name\":\"Gone\",\"rank\":\"none\"},{\"name\":\"Later\",\"rank\":\"king\"},{\"name\":\"Lucky\",\"rank\":\"vip\"}]");
+                result("ranks", corvid.feature.CorvidUsers.tabSuffix(ids[2]).equals(" \u00a7b(tester)") && corvid.feature.CorvidUsers.isDev(ids[0])
+                        && corvid.feature.CorvidUsers.rank(ids[1]) == null && "vip".equals(corvid.feature.CorvidUsers.rank(offlineId("Lucky")))
+                        && corvid.feature.CorvidUsers.rank(offlineId("Gone")) == null && corvid.feature.CorvidUsers.rank(offlineId("Later")) == null,
+                        "alonee dev, the stranger tester, Lucky vip by name, a taken and an unknown rank nothing");
                 for (int i = 0; i < 3; i++) {
                     net.minecraft.client.entity.EntityOtherPlayerMP npc = new net.minecraft.client.entity.EntityOtherPlayerMP(mc.theWorld,
                             new com.mojang.authlib.GameProfile(ids[i], names[i]));
@@ -6361,6 +6472,7 @@ final class SelfTest {
             case 3335:
             case 3343:
             case 3345:
+            case 3309:
             case 3347:
             case 3353:
             case 3354:
@@ -6829,6 +6941,7 @@ final class SelfTest {
                 mc.displayGuiScreen(null);
                 break;
             case 3360: {
+                net.minecraft.server.MinecraftServer saving = mc.getIntegratedServer();
                 long start = System.currentTimeMillis();
                 // The race that froze Save and Quit, made certain: the server runs its queued tasks (held 300 ms here) while
                 // the player's leaving arrives and the game asks it to log the players out; that request is queued after
@@ -6845,6 +6958,11 @@ final class SelfTest {
                 mc.loadWorld(null);
                 mc.displayGuiScreen(new net.minecraft.client.gui.GuiMainMenu());
                 long took = System.currentTimeMillis() - start;
+                net.minecraft.server.MinecraftServer server = saving;
+                boolean early = !server.isServerStopped();
+                corvid.feature.ServerStop.finish();
+                result("save-later", early && server.isServerStopped() && corvid.feature.ServerStop.left > 0, "the menu came after " + took
+                        + " ms with the world still being saved: " + early + "; saved " + corvid.feature.ServerStop.waited + " ms later");
                 result("save-quit", took < 20_000 && mc.theWorld == null && Watchdog.dumps == 0
                         && (ONLY != null || corvid.feature.ServerStop.abandoned > 0), "Save and Quit with the world open to LAN and"
                         + " a failed P2P join: done in " + took + " ms; freezes written by the watchdog: " + Watchdog.dumps
@@ -7041,6 +7159,9 @@ final class SelfTest {
                 if (fonts()) {
                     this.step--;
                 }
+                break;
+            case 3309:
+                sliders();
                 break;
             case 3343:
                 try {

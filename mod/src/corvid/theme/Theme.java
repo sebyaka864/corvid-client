@@ -314,6 +314,11 @@ public final class Theme extends Module {
     }
 
     /** A label wider than its button (a bigger font, a longer translation) is drawn smaller so it stays inside. */
+    /** A button's words, over what was drawn on it. */
+    void label(FontRenderer font, String text, int x, int y, int w, int h, boolean active) {
+        label(font, text, x, y, w, h, textFade(!active ? 0xFF8A8A92 : clean() ? buttonText.color() : 0xFFF2F2F2), !clean() || buttonShadow.on());
+    }
+
     private static void label(FontRenderer font, String text, int x, int y, int w, int h, int color) {
         label(font, text, x, y, w, h, color, true);
     }

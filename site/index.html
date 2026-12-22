@@ -143,6 +143,7 @@
     <a href="#features">Features</a>
     <a href="#launcher">Launcher</a>
     <a href="#fps">FPS</a>
+    <a href="#team" hidden>Team</a>
     <a href="#faq">FAQ</a>
     <a href="https://github.com/sebyaka864/corvid-client/blob/main/CHANGELOG.md">Changelog</a>
     <a href="https://github.com/sebyaka864/corvid-client">GitHub</a>
@@ -297,6 +298,14 @@
     </div>
   </section>
 
+  <section id="team" style="padding-top:0" hidden>
+    <div class="wrap">
+      <h2 class="caps">The team</h2>
+      <p class="lead">Who makes and tests Corvid. In game their names carry the same rank.</p>
+      <div class="grid"></div>
+    </div>
+  </section>
+
   <section id="faq" style="padding-top:0">
     <div class="wrap">
       <h2 class="caps">FAQ</h2>
@@ -331,6 +340,23 @@
     .then(([r]) => {
       if (!r) return;
       document.getElementById("version").textContent = "Version " + r.tag_name.replace(/^v/, "") + " · Free and open source";
+    })
+    .catch(() => {});
+  // Ranks given with a license key or by a developer (tools/ranks.py); the team is the developers and testers.
+  fetch("https://raw.githubusercontent.com/sebyaka864/corvid-client/market/ranks.json")
+    .then(r => r.ok ? r.json() : [])
+    .then(ranks => {
+      const team = ranks.filter(r => r.rank === "dev" || r.rank === "tester");
+      if (!team.length) return;
+      for (const r of team) {
+        const card = document.createElement("div"), name = document.createElement("b"), role = document.createElement("p");
+        card.className = "card";
+        name.textContent = r.name;
+        role.textContent = r.rank === "dev" ? "Developer" : "Tester";
+        card.append(name, role);
+        document.querySelector("#team .grid").append(card);
+      }
+      document.querySelectorAll("#team, a[href='#team']").forEach(e => e.hidden = false);
     })
     .catch(() => {});
 </script>

@@ -11,6 +11,7 @@ mod java;
 mod launch;
 mod net;
 mod optifine;
+mod ranks;
 mod selfupdate;
 mod servers;
 mod system;
@@ -421,6 +422,11 @@ struct App {
     previews: HashMap<String, Option<egui::TextureHandle>>,
     /// The account whose capes and skin were asked for.
     wardrobe_asked: String,
+    /// The license key being typed, the one in use, and the rank being given with it.
+    license_text: String,
+    license: Option<ranks::License>,
+    gift_name: String,
+    gift_rank: usize,
 }
 
 
@@ -689,6 +695,7 @@ impl App {
         ctx.set_visuals(visuals());
         ctx.send_viewport_cmd(egui::ViewportCommand::SetTheme(title_bar()));
         let installed = (install::client_installed(&home), home.installed_version());
+        let license = ranks::parse(&settings.license).ok();
         let mut settings = settings;
         let updated = !settings.seen_launcher.is_empty() && settings.seen_launcher != selfupdate::VERSION;
         settings.seen_launcher = selfupdate::VERSION.to_string();
@@ -751,6 +758,7 @@ impl App {
             catalog: Arc::new(Mutex::new(Catalog::default())), source: Source::Modrinth, kind: Kind::Mod,
             query: String::new(), sort: Sort::Popularity, category: None, all_categories: false,
             server_name: String::new(), server_address: String::new(), editing: None, reset_armed: false,
+            license_text: String::new(), license, gift_name: String::new(), gift_rank: 0,
             wordmark: themed_texture(ctx, "wordmark", WORDMARK, &settings.theme), icon: themed_texture(ctx, "icon", ICON, &settings.theme),
             art: themed_texture(ctx, "art", ART, &settings.theme), theme_changed: None, shown: (page, SettingsTab::Game, std::time::Instant::now()), said: (String::new(), std::time::Instant::now()), faces: Default::default(), icons: HashMap::new(), presence_test: None, previews: HashMap::new(), wardrobe_asked: String::new(), home, settings,
         };
@@ -2338,6 +2346,8 @@ impl App {
             card(ui, |ui| self.presence_settings(ui, ctx));
         }
         ui.add_space(10.0);
+        card(ui, |ui| self.license_settings(ui, ctx));
+        ui.add_space(10.0);
         card(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.label(format!("Launcher {}", selfupdate::VERSION));
@@ -2363,15 +2373,76 @@ impl App {
             if ui.add(egui::Button::new(egui::RichText::new(text).color(RED_TEXT))).clicked() {
                 if self.reset_armed {
                     let keep = (self.settings.accounts.clone(), self.settings.selected, self.settings.install_dir.clone(),
-                                self.settings.language.clone());
+                                self.settings.language.clone(), self.settings.license.clone());
                     self.settings = Settings::default();
                     self.settings.setup_done = true;
-                    (self.settings.accounts, self.settings.selected, self.settings.install_dir, self.settings.language) = keep;
+                    (self.settings.accounts, self.settings.selected, self.settings.install_dir, self.settings.language,
+                     self.settings.license) = keep;
                     self.reset_armed = false;
                 } else {
                     self.reset_armed = true;
                 }
             }
+        });
+    }
+
+    /// The license key box; with a developer's key also a row that gives a rank to a player.
+    fn license_settings(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        heading(ui, tr("license"));
+        ui.label(egui::RichText::new(tr("license_about")).weak());
+        ui.add_space(6.0);
+        if let Some(license) = &self.license {
+            ui.label(egui::RichText::new(format!("✔ {} ({})", license.name, license.rank)).color(accent()));
+        }
+        ui.horizontal(|ui| {
+            ui.add(egui::TextEdit::singleline(&mut self.license_text).password(true).hint_text("CORVID.…").desired_width(300.0));
+            if ui.add_enabled(!self.license_text.trim().is_empty(), egui::Button::new(tr("activate"))).clicked() {
+                match ranks::parse(&self.license_text) {
+                    Ok(license) => {
+                        self.settings.license = self.license_text.trim().to_string();
+                        self.license_text.clear();
+                        self.send_rank(ctx, license.activation());
+                        self.license = Some(license);
+                    }
+                    Err(_) => self.status.lock().unwrap().text = tr("license_bad").into(),
+                }
+            }
+        });
+        if !self.license.as_ref().is_some_and(|l| l.can_give()) {
+            return;
+        }
+        ui.add_space(8.0);
+        ui.label(tr("gift"));
+        ui.horizontal(|ui| {
+            ui.add(egui::TextEdit::singleline(&mut self.gift_name).hint_text(tr("Name")).char_limit(16).desired_width(160.0));
+            let shown = |rank: &'static str| if rank == "none" { tr("gift_none") } else { rank };
+            egui::ComboBox::from_id_salt("gift").selected_text(shown(ranks::GIFTS[self.gift_rank])).show_ui(ui, |ui| {
+                for (i, rank) in ranks::GIFTS.into_iter().enumerate() {
+                    ui.selectable_value(&mut self.gift_rank, i, shown(rank));
+                }
+            });
+            if ui.add_enabled(ranks::valid_name(&self.gift_name), egui::Button::new(tr("give"))).clicked() {
+                let time = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
+                match self.license.as_ref().unwrap().gift(&self.gift_name, ranks::GIFTS[self.gift_rank], time) {
+                    Ok(message) => {
+                        self.send_rank(ctx, message);
+                        self.gift_name.clear();
+                    }
+                    Err(e) => self.status.lock().unwrap().text = format!("{e:#}"),
+                }
+            }
+        });
+    }
+
+    fn send_rank(&self, ctx: &egui::Context, message: String) {
+        let (status, ctx) = (self.status.clone(), ctx.clone());
+        std::thread::spawn(move || {
+            let text = match ranks::post(&net::agent(), &message) {
+                Ok(()) => tr("rank_sent").to_string(),
+                Err(e) => trf("Could not check: {0}", &[&e]),
+            };
+            status.lock().unwrap().text = text;
+            ctx.request_repaint();
         });
     }
 

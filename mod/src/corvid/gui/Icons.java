@@ -23,7 +23,7 @@ final class Icons {
             "discord", "noteblock", "durability", "anvil", "durabilitywarn", "iron_pickaxe", "fog", "web", "skinlayers", "leather_chestplate",
             "foodtooltip", "bread", "friends", "cake", "fullbright", "glowstone", "dynamiclights", "torch", "hdfont", "sign",
             "particles", "blaze_powder", "hitsounds", "jukebox", 
-            "menublur", "ice", "motionblur", "sugar", "nickhider", "name_tag",
+            "menublur", "ice", "backgroundblur", "packed_ice", "motionblur", "sugar", "nickhider", "name_tag",
             "oldanimations", "golden_sword", "ownnametag", "armor_stand", "reconnect", "ender_pearl",
             "roundedchat", "slime_ball", "scoreboard", "item_frame", "sharecoords", "map",
             "soundfilter", "record_cat", "staticfov", "fishing_rod", "tablist", "bookshelf", "time",

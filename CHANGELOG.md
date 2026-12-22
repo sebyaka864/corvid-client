@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.225
+
+- Fixed: Mipmap Levels, Mipmap Type, Anisotropic Filtering and Antialiasing in OptiFine's Quality settings worked like buttons. They now drag like the other sliders, and textures reload once, when you let go, instead of at every step. Sliders of other mods that Corvid did not know now drag too.
+- Tooltips are drawn in the theme everywhere: OptiFine's options, items, and other mods'. OptiFine's box is only as big as its text.
+- New mod: Background Blur. One switch and one strength for the blur behind every background (HUD, scoreboard, chat, tab list, F3, name tags); a module with its own Background blur on keeps its own strength.
+- Leaving a world no longer waits for it to be saved: the menu shows at once and the world is saved behind it. Opening the world list, another world or a server, or closing the game waits for the save if it is not done.
+- Ranks by the name in the tab list and above players, seen by everyone who uses Corvid: dev, tester, legend and vip. Decoration only, and never sold. A license key goes in the launcher, under Settings, General; developers can also give ranks there. Developers and testers are listed on the site.
+
 ## 0.11.224
 
 - Fixed: the player shown in your inventory could be see-through, with some resource packs or after another mod's drawing.

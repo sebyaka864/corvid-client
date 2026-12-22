@@ -62,6 +62,7 @@ in `config/corvid.json`. The keys are under **Corvid** in Controls.
 | Nick Hider | Your name in chat shows as You, Player or Me | |
 | Background FPS | Lower frame rate while the game window is in the background (15 by default) | yes |
 | Theme | The look of the menus and of Minecraft's buttons; see below | yes |
+| Background Blur | Blurs the game behind every background: HUD, scoreboard, chat, tab list, F3 and name tags | Blur strength |
 | Menu Blur | Blurs the world behind menus and the inventory (not chat) | |
 | Motion Blur | A short trail behind what moves on screen | |
 | Damage Tint | Red screen edges when your health is low; where it starts and how strong | |

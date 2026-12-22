@@ -181,6 +181,8 @@ pub struct Settings {
     /// The cape the game shows (corvid, yours, optifine or minecraft) and the Corvid cape's colour (RRGGBB).
     pub cape: String,
     pub cape_color: String,
+    /// The license key typed in (ranks.rs); a developer's holds their signing key.
+    pub license: String,
     /// Before accounts: a single offline name, moved into `accounts` on load.
     #[serde(skip_serializing)]
     name: Option<String>,
@@ -221,6 +223,7 @@ impl Default for Settings {
             servers: crate::servers::defaults(),
             last_server: String::new(),
             theme: "Red".into(),
+            license: String::new(),
             name: None,
             account: None,
         }

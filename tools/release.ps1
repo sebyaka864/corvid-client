@@ -25,6 +25,7 @@ $jar = Join-Path $root "build/corvid-$Version.jar"
 if (-not (Test-Path $jar)) { throw "mod build failed" }
 python tools/test_market.py; Check "test_market.py"
 python tools/test_capes.py; Check "test_capes.py"
+python tools/test_ranks.py; Check "test_ranks.py"
 
 $notes = $changelog -replace "(?s)^.*?\n## $([regex]::Escape($Version))\s*\n", "" -replace "(?s)\n## .*$", ""
 $notesFile = Join-Path $root "build/release-notes.md"

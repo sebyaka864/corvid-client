@@ -63,7 +63,7 @@ public final class CorvidUsers extends Module {
     public static volatile Boolean roundTrip;
 
     public CorvidUsers() {
-        super("corvidusers", "Corvid Users", "A badge on players who use Corvid (tab list and name tags), gold for developers", true);
+        super("corvidusers", "Corvid Users", "A badge on players who use Corvid (tab list and name tags), gold for developers, and the ranks they gave (dev, tester, legend, vip)", true);
         category = "Visual";
     }
 
@@ -72,6 +72,7 @@ public final class CorvidUsers extends Module {
         if (capes.on()) {
             SharedCapes.tick(mc);
         }
+        Ranks.tick();
         if (worker == null) {
             worker = new Thread(CorvidUsers::run, "Corvid users");
             worker.setDaemon(true);
@@ -159,7 +160,7 @@ public final class CorvidUsers extends Module {
         return corvid.Modules.theme.accentColor.argb() & 0xFFFFFF;
     }
 
-    private static UUID offline(String name) {
+    static UUID offline(String name) {
         return UUID.nameUUIDFromBytes(("OfflinePlayer:" + name).getBytes(StandardCharsets.UTF_8));
     }
 
@@ -273,7 +274,12 @@ public final class CorvidUsers extends Module {
     }
 
     public static boolean isDev(UUID id) {
-        return id != null && DEVS.contains(id);
+        return "dev".equals(rank(id));
+    }
+
+    /** dev, tester, legend, vip or null. */
+    public static String rank(UUID id) {
+        return id == null ? null : DEVS.contains(id) ? "dev" : Ranks.of(id);
     }
 
     /** The badge's colour: the player's theme (yours for you), white for the gold developer badge. */
@@ -292,9 +298,10 @@ public final class CorvidUsers extends Module {
         GlStateManager.color((rgb >> 16 & 0xFF) / 255f, (rgb >> 8 & 0xFF) / 255f, (rgb & 0xFF) / 255f, 1);
     }
 
-    /** TabList: " (dev)" after a developer's name, or nothing. */
+    /** TabList: " (dev)" or another rank after the name, or nothing. */
     public static String tabSuffix(UUID id) {
-        return m().enabled() && m().tab.on() && isDev(id) ? " \u00a76(dev)" : "";
+        String rank = m().enabled() && m().tab.on() ? rank(id) : null;
+        return rank == null ? "" : " " + Ranks.code(rank) + "(" + rank + ")";
     }
 
     /** The badge for this player, or null: gold for a developer, Corvid's for a user (and for you). */
@@ -302,8 +309,9 @@ public final class CorvidUsers extends Module {
         if (id == null) {
             return null;
         }
-        if (DEVS.contains(id)) {
-            return DEV;
+        String rank = rank(id);
+        if (rank != null) {
+            return rank.equals("dev") ? DEV : USER;
         }
         boolean self = mc.thePlayer != null && id.equals(mc.thePlayer.getUniqueID());
         return self || users.containsKey(id) ? USER : null;
@@ -328,7 +336,7 @@ public final class CorvidUsers extends Module {
 
     /**
      * Render.renderLivingLabel, for every name tag: a player's own tag (the one with their name) gets the badge left of
-     * its background, and a developer's "(dev)" right of it, in the tag's plane as vanilla lays it out.
+     * its background, and a rank such as "(dev)" right of it, in the tag's plane as vanilla lays it out.
      */
     public static void tag(Entity entity, String text, double x, double y, double z, int maxDistance) {
         if (!(entity instanceof EntityPlayer) || !m().enabled() || !m().tags.on() || !text.contains(entity.getName())) {
@@ -361,13 +369,14 @@ public final class CorvidUsers extends Module {
         w.pos(left + 9, -1, 0).tex(1, 0).endVertex();
         Tessellator.getInstance().draw();
         GlStateManager.color(1, 1, 1, 1);
-        if (badge == DEV) {
-            String dev = "(dev)";
-            int x0 = half + 2, x1 = x0 + mc.fontRendererObj.getStringWidth(dev) + 2;
+        String rank = rank(entity.getUniqueID());
+        if (rank != null) {
+            String word = "(" + rank + ")";
+            int x0 = half + 2, x1 = x0 + mc.fontRendererObj.getStringWidth(word) + 2;
             GlStateManager.depthMask(false);
             Gui.drawRect(x0, -1, x1, 8, 0x40000000);
             GlStateManager.depthMask(true);
-            mc.fontRendererObj.drawString(dev, x0 + 1, 0, 0xFFFFAA00);
+            mc.fontRendererObj.drawString(word, x0 + 1, 0, Ranks.color(rank));
             GlStateManager.enableBlend();
         }
         GlStateManager.enableLighting();

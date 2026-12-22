@@ -209,6 +209,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (transformedName.startsWith("net.minecraft.client.gui.")) {
             bytes = containerLabels(bytes);
         }
+        if (transformedName.equals("net.minecraftforge.fml.client.config.GuiUtils") || transformedName.equals("net.optifine.gui.TooltipManager")) {
+            bytes = tooltips(bytes);
+        }
         if (transformedName.equals("net.minecraft.client.gui.inventory.GuiInventory")) {
             bytes = playerOnScreen(bytes);
         }
@@ -2343,6 +2346,48 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         }
     }
 
+    /** The rectangles behind tooltips go through theme/Tooltips. */
+    private static byte[] tooltips(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, 0);
+            String to = "corvid/theme/Tooltips";
+            int changes = 0;
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                int lines = -1;
+                for (AbstractInsnNode insn : m.instructions.toArray()) {
+                    if (!(insn instanceof MethodInsnNode)) {
+                        continue;
+                    }
+                    MethodInsnNode call = (MethodInsnNode) insn;
+                    if (call.name.equals("getTooltipLines") && call.getNext().getOpcode() == ASTORE) {
+                        lines = ((VarInsnNode) call.getNext()).var;
+                    } else if (m.name.equals("drawHoveringText") && call.name.equals("drawGradientRect") && call.desc.equals("(IIIIIII)V")) {
+                        m.instructions.set(insn, new MethodInsnNode(INVOKESTATIC, to, "rect", "(IIIIIII)V", false));
+                        changes++;
+                    } else if (call.getOpcode() == INVOKESTATIC && call.desc.equals("(IIIII)V")) {
+                        if (m.name.equals("drawTooltips") && lines >= 0) {
+                            m.instructions.insertBefore(insn, new VarInsnNode(ALOAD, lines));
+                            m.instructions.set(insn, new MethodInsnNode(INVOKESTATIC, to, "optifine", "(IIIII[Ljava/lang/String;)V", false));
+                            changes++;
+                        } else if (m.name.equals("drawRectBorder")) {
+                            m.instructions.set(insn, new MethodInsnNode(INVOKESTATIC, to, "optifineEdge", "(IIIII)V", false));
+                            changes++;
+                        }
+                    }
+                }
+            }
+            System.out.println("[corvid] " + node.name + " tooltip hooks: " + changes);
+            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            node.accept(writer);
+            return writer.toByteArray();
+        } catch (Throwable t) {
+            System.out.println("[corvid] tooltips left as they were: " + t);
+            return bytes;
+        }
+    }
+
     /** GuiInventory.drawEntityOnScreen (inventories, the horse's too): SkinLayers.onScreen(true) first, onScreen(false) before it returns. */
     private static byte[] playerOnScreen(byte[] bytes) {
         try {
@@ -3126,6 +3171,16 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                     }
                 } else if (is(m, "func_71353_a", "loadWorld", "(Lnet/minecraft/client/multiplayer/WorldClient;Ljava/lang/String;)V")
                         && self.equals("net/minecraft/client/Minecraft")) {
+                    // Leaving a world waited until all of it was saved (feature/ServerStop.leave).
+                    m.instructions.insert(new MethodInsnNode(INVOKESTATIC, "corvid/feature/ServerStop", "finish", "()V", false));
+                    for (AbstractInsnNode insn : m.instructions.toArray()) {
+                        if (insn.getOpcode() == INVOKEVIRTUAL && ((MethodInsnNode) insn).desc.equals("()Z")
+                                && (((MethodInsnNode) insn).name.equals("func_71241_aa") || ((MethodInsnNode) insn).name.equals("isServerStopped"))) {
+                            m.instructions.set(insn, new MethodInsnNode(INVOKESTATIC, "corvid/feature/ServerStop", "leave",
+                                    "(Lnet/minecraft/server/MinecraftServer;)Z", false));
+                            changes++;
+                        }
+                    }
                     // Every world change (a lobby to a game) waited for a full System.gc(): skipped (feature/ServerStop.worldGc).
                     for (AbstractInsnNode insn : m.instructions.toArray()) {
                         if (insn instanceof MethodInsnNode && ((MethodInsnNode) insn).owner.equals("java/lang/System")

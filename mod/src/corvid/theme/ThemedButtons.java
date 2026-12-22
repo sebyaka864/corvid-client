@@ -158,6 +158,13 @@ public final class ThemedButtons {
                         corvid.gui.Draw.motion(button, hover), button.enabled, "");
                 padlock(button.xPosition + width / 2, button.yPosition + height / 2, ((net.minecraft.client.gui.GuiLockIconButton) button).func_175230_c(),
                         button.enabled ? 0xFFF2F2F2 : 0xFF8A8A92);
+            } else if (ownDrag(button.getClass())) {
+                // Another mod's slider: it moves and draws its knob in there, between the box and the words.
+                Modules.theme.button(mc.fontRendererObj, button.xPosition, button.yPosition, width, height,
+                        corvid.gui.Draw.motion(button, hover), button.enabled, "");
+                GlStateManager.color(1, 1, 1, 1);
+                drag().invoke(button, mc, mouseX, mouseY);
+                Modules.theme.label(mc.fontRendererObj, button.displayString, button.xPosition, button.yPosition, width, height, button.enabled);
             } else {
                 Modules.theme.button(mc.fontRendererObj, button.xPosition, button.yPosition, width, height,
                         corvid.gui.Draw.motion(button, hover), button.enabled, button.displayString);
@@ -165,17 +172,36 @@ public final class ThemedButtons {
         }
     }
 
+    private static Method drag() throws NoSuchMethodException {
+        if (dragged == null) {
+            dragged = method(GuiButton.class, new String[] {"func_146119_b", "mouseDragged"}, Minecraft.class, int.class, int.class);
+        }
+        return dragged;
+    }
+
+    private static final Map<Class<?>, Boolean> OWN_DRAG = new HashMap<Class<?>, Boolean>();
+
+    private static boolean ownDrag(Class<?> type) {
+        return OWN_DRAG.computeIfAbsent(type, t -> {
+            for (Class<?> c = t; c != GuiButton.class; c = c.getSuperclass()) {
+                for (Method m : c.getDeclaredMethods()) {
+                    if (m.getName().equals("func_146119_b") || m.getName().equals("mouseDragged")) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        });
+    }
+
     /**
      * A slider moves in its mouseDragged, which also draws Minecraft's knob: it runs with drawing masked, so the value
      * follows the mouse as before and only the themed knob shows.
      */
     private static float slide(GuiButton button, Minecraft mc, int mouseX, int mouseY) throws ReflectiveOperationException {
-        if (dragged == null) {
-            dragged = method(GuiButton.class, new String[] {"func_146119_b", "mouseDragged"}, Minecraft.class, int.class, int.class);
-        }
         GlStateManager.colorMask(false, false, false, false);
         try {
-            dragged.invoke(button, mc, mouseX, mouseY);
+            drag().invoke(button, mc, mouseX, mouseY);
         } finally {
             GlStateManager.colorMask(true, true, true, true);
         }
@@ -205,7 +231,7 @@ public final class ThemedButtons {
         throw new NoSuchMethodException(type.getName() + "." + names[1]);
     }
 
-    private static Field field(Class<?> type, String[] names) throws NoSuchFieldException {
+    static Field field(Class<?> type, String[] names) throws NoSuchFieldException {
         for (Class<?> c = type; c != null; c = c.getSuperclass()) {
             for (String name : names) {
                 try {
@@ -217,6 +243,6 @@ public final class ThemedButtons {
                 }
             }
         }
-        throw new NoSuchFieldException(type.getName() + "." + names[1]);
+        throw new NoSuchFieldException(type.getName() + "." + names[names.length - 1]);
     }
 }

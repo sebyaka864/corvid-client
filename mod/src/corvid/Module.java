@@ -87,7 +87,7 @@ public abstract class Module {
     }
 
     public boolean blurs() {
-        return blur != null && blur.on() && hasBackground.getAsBoolean();
+        return blur != null && (blur.on() || Modules.backgroundBlur.enabled()) && hasBackground.getAsBoolean();
     }
 
     /**
@@ -96,7 +96,7 @@ public abstract class Module {
      */
     protected void blur(float x1, float y1, float x2, float y2, float left, float right, int edge, boolean inside) {
         if (blurs()) {
-            corvid.theme.Frost.blur(x1, y1, x2, y2, left, right, edge, (float) blurStrength.get(), inside);
+            corvid.theme.Frost.blur(x1, y1, x2, y2, left, right, edge, (float) (blur.on() ? blurStrength : Modules.backgroundBlur.strength).get(), inside);
         }
     }
 

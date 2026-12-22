@@ -98,7 +98,7 @@ public final class SharedCapes {
         fetched = System.currentTimeMillis();
     }
 
-    private static void start(Runnable work) {
+    static void start(Runnable work) {
         Thread t = new Thread(work, "Corvid capes");
         t.setDaemon(true);
         t.start();
@@ -138,7 +138,7 @@ public final class SharedCapes {
         }
     }
 
-    private static byte[] get(String url, int limit) throws java.io.IOException {
+    static byte[] get(String url, int limit) throws java.io.IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(10_000);
         c.setReadTimeout(15_000);

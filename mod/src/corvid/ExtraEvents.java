@@ -265,6 +265,10 @@ public final class ExtraEvents {
 
     @SubscribeEvent
     public void onGuiMouse(GuiScreenEvent.MouseInputEvent.Pre event) {
+        if (corvid.theme.QualitySliders.mouse(event.gui)) {
+            event.setCanceled(true);
+            return;
+        }
         if (event.gui instanceof net.minecraft.client.gui.GuiMultiplayer && org.lwjgl.input.Mouse.getEventButtonState()
                 && org.lwjgl.input.Mouse.getEventButton() >= 0) {
             int x = org.lwjgl.input.Mouse.getEventX() * event.gui.width / Minecraft.getMinecraft().displayWidth;
@@ -321,6 +325,7 @@ public final class ExtraEvents {
         }
         corvid.theme.Menus.labels(event.buttonList);
         corvid.feature.Visuals.arrange(event.gui, event.buttonList);
+        corvid.theme.QualitySliders.init(event.gui, event.buttonList);
         if (event.gui instanceof net.minecraft.client.gui.GuiMultiplayer) {
             corvid.theme.ServerSearch.init((net.minecraft.client.gui.GuiMultiplayer) event.gui);
         }
@@ -333,8 +338,17 @@ public final class ExtraEvents {
         }
     }
 
+    @SubscribeEvent
+    public void onGuiInitStart(GuiScreenEvent.InitGuiEvent.Pre event) {
+        if (event.gui instanceof net.minecraft.client.gui.GuiSelectWorld) {
+            // The list reads the worlds' files, and one of them can be deleted there.
+            corvid.feature.ServerStop.finish();
+        }
+    }
+
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void onGuiDrawStart(GuiScreenEvent.DrawScreenEvent.Pre event) {
+        corvid.theme.QualitySliders.drag(event.mouseX);
         if (event.gui instanceof GuiChat && Modules.chatAnimations.enabled()) {
             Modules.chatAnimations.before((GuiChat) event.gui);
         }

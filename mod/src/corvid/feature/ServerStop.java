@@ -12,7 +12,7 @@ import net.minecraft.server.MinecraftServer;
  * IntegratedServer.initiateShutdown queues "log the players out" on the server thread and waits for it. Save and Quit
  * first tells the server the player left; the server then stops by itself, and when the world takes a moment to close
  * (mods unloading), its loop has ended before that task is queued: nothing ever runs it and the game waits forever.
- * Here the wait ends when the server thread has finished; stopping, the server saved and removed the players itself.
+ * Here the wait ends once the server is stopping: it saves and removes the players itself.
  */
 public final class ServerStop {
     /** Self-test: waits that ended because the server had already stopped. */
@@ -29,16 +29,57 @@ public final class ServerStop {
     private ServerStop() {
     }
 
+    private static volatile MinecraftServer leaving;
+    private static boolean hooked;
+    /** Self-test: worlds left before they were saved, and how long the last wait for one was. */
+    public static int left;
+    public static long waited;
+
+    /**
+     * In place of isServerStopped in the loop where Minecraft.loadWorld waited for the whole world to be saved: the server
+     * thread saves it on its own while the menu shows. Whatever needs it saved calls finish().
+     */
+    public static boolean leave(MinecraftServer server) {
+        if (!server.isServerStopped()) {
+            leaving = server;
+            left++;
+            if (!hooked) {
+                hooked = true;
+                Runtime.getRuntime().addShutdownHook(new Thread(ServerStop::finish, "Corvid world save"));
+            }
+        }
+        return true;
+    }
+
+    /** Waits until the world left last is saved: before another world or server, the world list, and closing the game. */
+    public static void finish() {
+        MinecraftServer server = leaving;
+        if (server == null) {
+            return;
+        }
+        long from = System.currentTimeMillis();
+        while (!server.isServerStopped() && serverThreadAlive()) {
+            try {
+                Thread.sleep(10);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+        }
+        waited = System.currentTimeMillis() - from;
+        leaving = null;
+    }
+
     /** In place of Futures.getUnchecked in IntegratedServer.initiateShutdown. */
     public static Object await(Future<?> task) {
         MinecraftServer server = Minecraft.getMinecraft().getIntegratedServer();
         while (true) {
             try {
-                return task.get(50, TimeUnit.MILLISECONDS);
+                return task.get(10, TimeUnit.MILLISECONDS);
             } catch (TimeoutException e) {
-                if (server == null || server.isServerStopped() || !server.isServerRunning() && !serverThreadAlive()) {
+                if (server == null || server.isServerStopped() || !server.isServerRunning()) {
                     abandoned++;
-                    System.out.println("[corvid] the integrated server stopped before logging the players out; not waiting for it");
+                    System.out.println("[corvid] the integrated server is stopping and logs the players out itself; not waiting for it");
                     return null;
                 }
             } catch (InterruptedException e) {
