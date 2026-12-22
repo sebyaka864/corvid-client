@@ -254,28 +254,6 @@ public final class Menus {
     private static java.lang.invoke.MethodHandle skybox;
     private static java.lang.reflect.Field skyTimer;
 
-    /**
-     * The title screen's panorama on the clock the other menus use: its own timer started at 0 with every new title
-     * screen, so the panorama jumped each time a menu opened or closed. timer + partial tick is what it turns by.
-     */
-    public static void sameSky(net.minecraft.client.gui.GuiMainMenu menu, float partialTicks) {
-        if (titleTimerFailed) {
-            return;
-        }
-        try {
-            if (titleTimer == null) {
-                titleTimer = field(net.minecraft.client.gui.GuiMainMenu.class, "field_73979_m", "panoramaTimer");
-            }
-            float now = (System.currentTimeMillis() - skyStart) / 50f;
-            titleTimer.setInt(menu, Math.round(now - partialTicks));
-            skyTime = now;
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            titleTimerFailed = true;
-            System.out.println("[corvid] title panorama clock: " + e);
-        }
-    }
-
-    private static java.lang.reflect.Field titleTimer;
     private static java.lang.reflect.Method cube, blur;
     private static ResourceLocation skyPicture;
     private static net.minecraft.client.shader.Framebuffer skyBuffer;
@@ -355,7 +333,6 @@ public final class Menus {
         }
         throw new NoSuchMethodException(mcp);
     }
-    private static boolean titleTimerFailed;
 
     /** The title screen's own panorama code, on a title screen that is never opened (its menu, Realms check and buttons never made). */
     private static boolean panorama(GuiScreen screen) {

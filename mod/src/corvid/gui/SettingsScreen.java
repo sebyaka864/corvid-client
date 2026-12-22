@@ -33,7 +33,7 @@ public class SettingsScreen extends GuiScreen {
     private static final int ROW = 20, SLIDER = 26, HEADING = 20, LIST = Header.TOP + 22, BUTTON = 80;
     private static final String GENERAL = "General", COLOR = "Color", ADVANCED = "Advanced";
     /** Settings of a look, kept apart from what the module does. */
-    private static final Set<String> LOOK = new HashSet<String>(Arrays.asList("radius", "softedge", "edgesize", "blur", "blurstrength",
+    private static final Set<String> LOOK = new HashSet<String>(Arrays.asList("softedge", "edgesize", "blur", "blurstrength",
             "borderwidth", "textshadow"));
     private final GuiScreen parent;
     private final Module module;

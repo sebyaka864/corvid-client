@@ -21,6 +21,15 @@ public final class CpsHud extends TextHud {
             "textcolor", "textshadow", "separatorcolor", "borderwidth", "textsize"};
     }
 
+    /** Corners were off by default here, and stayed square when the switch became a slider. */
+    @Override
+    protected void migrate(com.google.gson.JsonObject settings) {
+        super.migrate(settings);
+        if (!settings.has("font") && settings.has("radius") && settings.get("radius").getAsDouble() == 0) {
+            settings.addProperty("radius", 3);
+        }
+    }
+
     @Override
     protected String text(boolean editing) {
         int left = Combat.cps(0), right = Combat.cps(1);

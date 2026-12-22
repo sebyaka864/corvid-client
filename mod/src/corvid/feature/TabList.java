@@ -45,8 +45,7 @@ public final class TabList extends Module {
     private final Setting dynamic = add(Setting.bool("dynamicping", "Dynamic ping color", true).showIf(() -> numbers.on()));
     private final Setting nameShadow = add(Setting.bool("nameshadow", "Name text shadow", true));
     private final Setting pingShadow = add(Setting.bool("pingshadow", "Ping text shadow", true).showIf(() -> numbers.on()));
-    private final Setting corvidFont = add(Setting.bool("corvidfont", "Corvid font", false));
-    private final Setting vanillaFont = add(Setting.bool("vanillafont", "Vanilla font", false));
+    private final Setting font = add(HdFont.own());
     private final Setting selfTop = add(Setting.bool("selftop", "Move self to top", false));
     private final Setting borderWidth = add(Setting.number("borderwidth", "Border width", 0, 0, 10, 1));
     private final Setting scale = add(Setting.choice("scale", "Scale", 0, "Auto", "Small", "Normal", "Large", "Extra Large"));
@@ -73,6 +72,12 @@ public final class TabList extends Module {
     @Override
     protected void migrate(com.google.gson.JsonObject settings) {
         cornersFromSwitch(settings, 3);
+        com.google.gson.JsonElement corvid = settings.remove("corvidfont"), vanilla = settings.remove("vanillafont");
+        if (vanilla != null && vanilla.getAsDouble() > 0) {
+            settings.addProperty("font", 1);
+        } else if (corvid != null && corvid.getAsDouble() > 0) {
+            settings.addProperty("font", 2);
+        }
         if (settings.has("header") && !settings.has("noheader")) {
             settings.addProperty("noheader", settings.get("header").getAsDouble() == 0 ? 1 : 0);
         }
@@ -129,13 +134,13 @@ public final class TabList extends Module {
         if (!Menus.ready || !m.enabled() || mc.thePlayer == null) {
             return false;
         }
-        HdFont.override = m.vanillaFont.on() ? 2 : m.corvidFont.on() ? 1 : 0;
+        int was = HdFont.use(m.font);
         try {
             m.draw(tab, width, scoreboard, objective);
         } catch (ReflectiveOperationException | RuntimeException e) {
             Failures.report(m, e);
         } finally {
-            HdFont.override = 0;
+            HdFont.back(was);
         }
         return true;
     }

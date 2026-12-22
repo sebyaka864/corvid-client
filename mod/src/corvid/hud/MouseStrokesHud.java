@@ -18,6 +18,11 @@ public final class MouseStrokesHud extends HudModule {
     }
 
     @Override
+    protected void styled() {
+        font.showIf(() -> false);
+    }
+
+    @Override
     public int width() {
         return SIZE;
     }

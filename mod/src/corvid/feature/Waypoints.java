@@ -28,7 +28,7 @@ import corvid.Setting;
  */
 public final class Waypoints extends Module {
     private final Setting distance = add(Setting.bool("distance", "Show the distance", true));
-    private final Setting death = add(Setting.bool("death", "A waypoint where you die", true));
+    private final Setting death = add(Setting.bool("death", "A waypoint where you last died", true));
     private final Setting range = add(Setting.number("range", "Visible up to (blocks)", 2000, 50, 10000, 50));
     private final JsonObject all = new JsonObject();
     private File file;
@@ -49,7 +49,12 @@ public final class Waypoints extends Module {
                 all.add(e.getKey(), e.getValue());
             }
         } catch (Exception e) {
-            System.out.println("[corvid] " + file + " unreadable: " + e);
+            System.out.println("[corvid] " + file + " unreadable, kept as .broken: " + e);
+            try {
+                java.nio.file.Files.copy(file.toPath(), new File(file.getPath() + ".broken").toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            } catch (java.io.IOException copy) {
+                System.out.println("[corvid] " + copy);
+            }
         }
     }
 
@@ -142,6 +147,13 @@ public final class Waypoints extends Module {
     public void tick() {
         boolean now = mc.thePlayer != null && mc.thePlayer.getHealth() <= 0;
         if (now && !dead && death.on()) {
+            JsonArray kept = new JsonArray();
+            for (JsonElement e : here()) {
+                if (!e.getAsJsonObject().get("name").getAsString().equals("Death")) {
+                    kept.add(e);
+                }
+            }
+            all.add(place(), kept);
             addHere("Death");
         }
         dead = now;

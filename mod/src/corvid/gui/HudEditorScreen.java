@@ -49,7 +49,7 @@ public class HudEditorScreen extends GuiScreen {
     }
 
     private int w(HudModule m) {
-        return Math.round(m.width() * m.size());
+        return Math.round(m.fontedWidth() * m.size());
     }
 
     private int h(HudModule m) {
@@ -177,7 +177,7 @@ public class HudEditorScreen extends GuiScreen {
     private void resize(int mouseX, int mouseY) {
         HudModule m = resizing;
         float factor = m.size() / m.scale;
-        float wide = Math.abs(mouseX - anchorX) / (float) m.width(), tall = Math.abs(mouseY - anchorY) / (float) m.height();
+        float wide = Math.abs(mouseX - anchorX) / (float) m.fontedWidth(), tall = Math.abs(mouseY - anchorY) / (float) m.height();
         float size = Math.max(0.3f, Math.min(4f, Math.max(wide, tall)));
         m.scale = Math.round(size / factor * 20) / 20f;
         int left = corner % 2 == 0 ? anchorX - w(m) : anchorX, top = corner < 2 ? anchorY - h(m) : anchorY;

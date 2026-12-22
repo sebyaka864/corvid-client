@@ -52,7 +52,7 @@ public abstract class Module {
 
     /** How round the corners of a module's background are, in GUI pixels. */
     protected Setting addCorners(double start) {
-        return add(Setting.number("radius", "Rounded corners", start, 0, 10, 0.5).about("0 is square."));
+        return add(Setting.number("radius", "Rounded corners", start, 0, 10, 0.5).about("How round the background and the border are; 0 is square."));
     }
 
     /** Before 0.11.221 rounded corners were on, always `on` pixels, or off. */

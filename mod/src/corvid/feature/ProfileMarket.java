@@ -280,11 +280,14 @@ public final class ProfileMarket {
         } else {
             all.addProperty(name.toLowerCase(), key);
         }
-        try (java.io.Writer out = new java.io.OutputStreamWriter(new java.io.FileOutputStream(keysFile()), StandardCharsets.UTF_8)) {
+        java.io.File temp = new java.io.File(keysFile().getPath() + ".tmp");
+        try (java.io.Writer out = new java.io.OutputStreamWriter(new java.io.FileOutputStream(temp), StandardCharsets.UTF_8)) {
             out.write(all.toString());
         } catch (java.io.IOException e) {
             System.out.println("[corvid] marketplace keys: " + e);
+            return;
         }
+        Config.replace(temp, keysFile());
     }
 
     /** Whether you can delete it: you shared it, and it is an older share or you have its key. */
@@ -344,7 +347,7 @@ public final class ProfileMarket {
                     entry.profile = profile;
                 }
                 String name = entry.name;
-                for (int i = 2; Config.profiles().contains(name); i++) {
+                for (int i = 2; Config.profiles().stream().anyMatch(name::equalsIgnoreCase); i++) {
                     name = Config.profileName(entry.name.substring(0, Math.min(entry.name.length(), 28)) + " " + i);
                 }
                 String saved = name;

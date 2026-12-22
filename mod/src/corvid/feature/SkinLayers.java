@@ -101,6 +101,24 @@ public final class SkinLayers extends Module {
         }
     }
 
+    private static boolean onScreen;
+
+    /**
+     * Around the player drawn in an inventory. What drew before may have left the depth test off (the far side of the
+     * body then shows through the near one), and over a resource pack's clear inventory half clear pixels show the
+     * world, so there they are solid, as Minecraft draws them.
+     */
+    public static void onScreen(boolean now) {
+        onScreen = now;
+        if (now) {
+            GlStateManager.enableDepth();
+            GlStateManager.depthMask(true);
+            GlStateManager.depthFunc(GL11.GL_LEQUAL);
+            GlStateManager.disableBlend();
+            GlStateManager.color(1, 1, 1, 1);
+        }
+    }
+
     private static ModelRenderer[] base(ModelPlayer m) {
         return new ModelRenderer[] {m.bipedHead, m.bipedBody, m.bipedLeftArm, m.bipedRightArm, m.bipedLeftLeg, m.bipedRightLeg};
     }
@@ -168,7 +186,7 @@ public final class SkinLayers extends Module {
             }
             ModelBatch.flush();
             mc.getTextureManager().bindTexture(player.getLocationSkin());
-            boolean blend = transparent.on();
+            boolean blend = transparent.on() && !onScreen;
             if (blend) {
                 GlStateManager.enableBlend();
                 GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);

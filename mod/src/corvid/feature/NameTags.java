@@ -48,8 +48,9 @@ public final class NameTags {
     /** Tags in the last batch, for the self-test. */
     public static int lastTags;
     private static int tags;
-    /** The frame's tags come from: 1 the Custom Font, 2 Minecraft's font. */
+    /** The frame's tags come from: 1 the Smooth Font, 2 Minecraft's font. */
     private static int mode;
+    private static int fontTexture;
     /** While Minecraft's font lays out a tag: its letters come to vanillaQuad instead of being drawn. */
     static boolean capturing;
     private static boolean spoiled;
@@ -84,15 +85,15 @@ public final class NameTags {
         if (font == null) {
             return vanillaLabel(entity, text, x, y, z, maxDistance, rm);
         }
+        if (collecting && frame == Events.renderFrames && (mode != 1 || !font.equals(cacheFont))) {
+            return false;
+        }
         long now = System.currentTimeMillis();
         // Cleared now and then too: colours can change with a resource pack, and tags come and go.
         if (!font.equals(cacheFont) || now - cacheTime > 5000 || CACHE.size() > 512) {
             CACHE.clear();
             cacheFont = font;
             cacheTime = now;
-        }
-        if (collecting && frame == Events.renderFrames && mode != 1) {
-            return false;
         }
         String key = key(text);
         Tag cached = CACHE.get(key);
@@ -114,6 +115,7 @@ public final class NameTags {
             frame = Events.renderFrames;
             tags = 0;
             mode = 1;
+            fontTexture = HdFont.texture();
             seeThrough = walls;
         }
         tags++;
@@ -435,16 +437,9 @@ public final class NameTags {
     /** Time spent drawing entities (RenderGlobal.renderEntities, tags included), for the self-test. */
     public static long entityNanos, entityFrames;
     private static long entitiesStarted;
-    private static long entitiesFrame = -1;
 
     public static void entitiesStart() {
         entitiesStarted = System.nanoTime();
-        entitiesFrame = Events.renderFrames;
-    }
-
-    /** True while the world's entities draw: their name tags keep Minecraft's font, which every server's tags are made for. */
-    static boolean inEntities() {
-        return entitiesFrame == Events.renderFrames;
     }
 
     /** RenderGlobal.renderEntities, before it returns: draws what was collected, as vanilla's tags would have been. */
@@ -454,7 +449,6 @@ public final class NameTags {
         } finally {
             entityNanos += System.nanoTime() - entitiesStarted;
             entityFrames++;
-            entitiesFrame = -1;
         }
     }
 
@@ -484,7 +478,7 @@ public final class NameTags {
                 mc.getTextureManager().bindTexture((net.minecraft.util.ResourceLocation) vanillaTexture);
             }
         } else {
-            HdFont.bindTexture();
+            GlStateManager.bindTexture(fontTexture);
         }
         if (seeThrough) {
             SEE.draw();

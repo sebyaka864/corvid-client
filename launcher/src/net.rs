@@ -16,6 +16,8 @@ pub fn agent() -> ureq::Agent {
         .http_status_as_error(false)
         .user_agent(concat!("corvid-launcher/", env!("CARGO_PKG_VERSION")))
         .timeout_connect(Some(Duration::from_secs(20)))
+        // A server that stops sending mid-file must not hang the launcher.
+        .timeout_per_read(Some(Duration::from_secs(30)))
         .build();
     ureq::Agent::new_with_config(config)
 }
@@ -229,9 +231,9 @@ mod tests {
     }
 }
 
-/// Corvid games open now: the different ids they posted to ntfy.sh in the last six minutes (each posts every five).
+/// Corvid games open now: the different ids they posted to ntfy.sh in the last eleven minutes (each posts every ten).
 pub fn online_players(agent: &ureq::Agent) -> anyhow::Result<usize> {
-    let mut response = agent.get("https://ntfy.sh/corvid-client-online-v1/json?poll=1&since=6m").call()?;
+    let mut response = agent.get("https://ntfy.sh/corvid-client-online-v1/json?poll=1&since=11m").call()?;
     Ok(count_online(&response.body_mut().read_to_string()?))
 }
 

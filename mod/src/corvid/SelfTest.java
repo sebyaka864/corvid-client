@@ -936,6 +936,136 @@ final class SelfTest {
 
     /** The tab list as a server sends it: a header, a footer and many players, on one rounded panel. */
     @SuppressWarnings("unchecked")
+    private int invTick;
+
+    /**
+     * The player in the inventory hides what is behind: the screen drawn over red and over blue, a pixel that changes
+     * less than the bare background but still changes is a see-through player. 3D Skin's outer layer has half clear pixels.
+     */
+    private boolean inventoryPlayer() {
+        if (invTick == 0) {
+            if (System.getProperty("corvid.selftest.profile") != null) {
+                Config.loadProfile(System.getProperty("corvid.selftest.profile"));
+            }
+            java.awt.image.BufferedImage skin = new java.awt.image.BufferedImage(64, 64, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+            for (int y = 0; y < 64; y++) {
+                for (int x = 0; x < 64; x++) {
+                    boolean outer = y < 16 ? x >= 32 : y >= 32 && (y < 48 || x < 16 || x >= 48);
+                    skin.setRGB(x, y, outer ? (x + y & 3) == 0 ? 0x8040C040 : 0 : 0xFFC08040);
+                }
+            }
+            mc.getTextureManager().loadTexture(mc.thePlayer.getLocationSkin(), new net.minecraft.client.renderer.texture.DynamicTexture(skin));
+            Modules.get("skinlayers").setEnabled(true);
+            setting(Modules.get("skinlayers"), "transparent").set(1);
+            mc.playerController.setGameType(WorldSettings.GameType.SURVIVAL);
+            mc.displayGuiScreen(new net.minecraft.client.gui.inventory.GuiInventory(mc.thePlayer));
+        }
+        if (++invTick < 40) {
+            return true;
+        }
+        screenshot("corvid-inventory-player.png");
+        net.minecraft.client.gui.ScaledResolution sr = new net.minecraft.client.gui.ScaledResolution(mc);
+        int k = sr.getScaleFactor(), left = (sr.getScaledWidth() - 176) / 2, top = (sr.getScaledHeight() - 166) / 2;
+        int w = 50 * k, h = 70 * k, x = (left + 27) * k, y = mc.displayHeight - (top + 78) * k;
+        java.nio.ByteBuffer[] seen = new java.nio.ByteBuffer[2];
+        // The held sword's glint moves between the two draws.
+        mc.thePlayer.inventory.mainInventory[mc.thePlayer.inventory.currentItem] = null;
+        for (int i = 0; i < 2; i++) {
+            mc.getFramebuffer().bindFramebuffer(true);
+            mc.entityRenderer.setupOverlayRendering();
+            net.minecraft.client.renderer.GlStateManager.clearColor(i == 0 ? 1 : 0, 0, i, 1);
+            net.minecraft.client.renderer.GlStateManager.clear(16640);
+            // The player looks where the mouse was one draw ago, so the first draw only settles the pose.
+            for (int draw = i; draw < 2; draw++) {
+                net.minecraft.client.renderer.GlStateManager.clear(16640);
+                // What some mod before it left behind.
+                net.minecraft.client.renderer.GlStateManager.disableDepth();
+                mc.currentScreen.drawScreen(0, 0, 0);
+            }
+            mc.getFramebuffer().bindFramebuffer(true);
+            seen[i] = org.lwjgl.BufferUtils.createByteBuffer(w * h * 4);
+            org.lwjgl.opengl.GL11.glPixelStorei(org.lwjgl.opengl.GL11.GL_PACK_ALIGNMENT, 1);
+            org.lwjgl.opengl.GL11.glReadPixels(x, y, w, h, org.lwjgl.opengl.GL11.GL_RGBA, org.lwjgl.opengl.GL11.GL_UNSIGNED_BYTE, seen[i]);
+        }
+        int[] diff = new int[w * h];
+        int most = 0, solid = 0, through = 0;
+        for (int i = 0; i < diff.length; i++) {
+            diff[i] = Math.abs((seen[0].get(i * 4) & 255) - (seen[1].get(i * 4) & 255));
+            most = Math.max(most, diff[i]);
+        }
+        for (int d : diff) {
+            solid += d <= 2 ? 1 : 0;
+            through += d > 2 && d < most - 6 ? 1 : 0;
+        }
+        mc.displayGuiScreen(null);
+        result("inventory-player", most > 20 && solid > w * h / 10 && through < w * h / 200, "over red and blue: " + solid + " solid, " + through
+                + " see-through of " + w * h + " pixels (bare background changes by " + most + ")");
+        return false;
+    }
+
+    private int fontTick;
+
+    /** Every font on screen at once, with letters Minecraft's own font lacks, a name tag, and CPS with round corners. */
+    private boolean fonts() {
+        Module cps = Modules.get("cps");
+        if (fontTick == 0) {
+            if (System.getProperty("corvid.selftest.profile") != null) {
+                Config.loadProfile(System.getProperty("corvid.selftest.profile"));
+            }
+            Modules.hdFont.setEnabled(true);
+            cps.setEnabled(true);
+            setting(cps, "background").set(1);
+            setting(cps, "font").set(5);
+            net.minecraft.entity.item.EntityArmorStand tag = new net.minecraft.entity.item.EntityArmorStand(mc.theWorld);
+            net.minecraft.util.Vec3 look = mc.thePlayer.getLookVec();
+            tag.setPosition(mc.thePlayer.posX + look.xCoord * 3, mc.thePlayer.posY - 0.5, mc.thePlayer.posZ + look.zCoord * 3);
+            tag.setCustomNameTag("\u00a7bName tag \u0219\u021b\u0103 \u2764");
+            tag.setAlwaysRenderNameTag(true);
+            ((net.minecraft.client.multiplayer.WorldClient) mc.theWorld).addEntityToWorld(-777, tag);
+            mc.displayGuiScreen(new net.minecraft.client.gui.GuiScreen() {
+                @Override
+                public void drawScreen(int mouseX, int mouseY, float partialTicks) {
+                    corvid.Setting pick = corvid.feature.HdFont.own();
+                    drawRect(0, 20, 330, 150, 0xC0101014);
+                    for (int i = 0; i < 9; i++) {
+                        pick.set(i);
+                        int was = corvid.feature.HdFont.use(pick);
+                        String s = pick.display() + ": Quick 0123 \u0219\u021b\u0103\u00ee\u00e2 \u041f\u0440\u0438\u0432\u0435\u0442 \u03a9 \u2764 \u2605 \u279c \u2588\u2502";
+                        fontRendererObj.drawString(s, 4, 24 + i * 13, -1);
+                        drawRect(6 + fontRendererObj.getStringWidth(s), 24 + i * 13, 7 + fontRendererObj.getStringWidth(s), 32 + i * 13, 0xFFFF4040);
+                        corvid.feature.HdFont.back(was);
+                    }
+                }
+            });
+        }
+        if (++fontTick == 12) {
+            screenshot("corvid-fonts.png");
+            mc.displayGuiScreen(null);
+        }
+        if (fontTick < 40) {
+            return true;
+        }
+        screenshot("corvid-font-world.png");
+        mc.theWorld.removeEntityFromWorld(-777);
+        corvid.Setting pick = corvid.feature.HdFont.own();
+        int[] widths = new int[9];
+        for (int i = 0; i < 9; i++) {
+            pick.set(i);
+            int was = corvid.feature.HdFont.use(pick);
+            widths[i] = mc.fontRendererObj.getStringWidth("Smooth \u0219\u021b\u0103");
+            corvid.feature.HdFont.back(was);
+        }
+        boolean global = widths[0] == widths[2 + (int) setting(Modules.hdFont, "font").get()];
+        result("fonts", global && setting(cps, "radius").get() > 0 && widths[1] != widths[2] && widths[8] != widths[2], "widths: " + java.util.Arrays.toString(widths) + ", CPS corners " + setting(cps, "radius").get());
+        try {
+            String sealed = corvid.feature.FriendInvites.sealCheck();
+            result("friends-sealed", !sealed.contains("false"), sealed);
+        } catch (Exception e) {
+            result("friends-sealed", false, e.toString());
+        }
+        return false;
+    }
+
     private boolean tabCorners() {
         int t = tabTick++;
         try {
@@ -6245,6 +6375,7 @@ final class SelfTest {
             case 3346:
             case 3348:
             case 3349:
+            case 3351:
                 menuSteps(step);
                 break;
             case 3328: {
@@ -6906,31 +7037,11 @@ final class SelfTest {
                         fogLocked, fogFree, corvid.theme.Tint.startIcon & 0xFFFFFF, accent, shown));
                 break;
             }
-            case 3347: {
-                // A new title screen, as after closing a menu: its panorama must carry on where the menus left it.
-                float before = corvid.theme.Menus.skyTime;
-                net.minecraft.client.gui.GuiMainMenu title = new net.minecraft.client.gui.GuiMainMenu();
-                corvid.theme.Menus.sameSky(title, 0.4f);
-                int timer = -1;
-                try {
-                    java.lang.reflect.Field f = null;
-                    for (String n : new String[] {"field_73979_m", "panoramaTimer"}) {
-                        try {
-                            f = net.minecraft.client.gui.GuiMainMenu.class.getDeclaredField(n);
-                        } catch (NoSuchFieldException e) {
-                            continue;
-                        }
-                    }
-                    f.setAccessible(true);
-                    timer = f.getInt(title);
-                } catch (ReflectiveOperationException | RuntimeException e) {
-                    System.out.println("[corvid] title timer: " + e);
+            case 3347:
+                if (fonts()) {
+                    this.step--;
                 }
-                float turned = timer + 0.4f;
-                result("panorama-one-clock", timer > 0 && Math.abs(turned - corvid.theme.Menus.skyTime) <= 0.5f, String.format(
-                        "new title screen's panorama at %.1f ticks, the menus' clock at %.1f (it was %.1f before)", turned, corvid.theme.Menus.skyTime, before));
                 break;
-            }
             case 3343:
                 try {
                     java.lang.reflect.Field type = mc.gameSettings.getClass().getDeclaredField("ofFogType");
@@ -6995,6 +7106,11 @@ final class SelfTest {
                 break;
             case 3348:
                 if (modPage()) {
+                    this.step--;
+                }
+                break;
+            case 3351:
+                if (inventoryPlayer()) {
                     this.step--;
                 }
                 break;

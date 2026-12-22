@@ -18,7 +18,7 @@ public final class Chat extends Module {
     private final List<Boolean> last = new ArrayList<Boolean>();
     private final Setting infinite = add(Setting.bool("infinite", "Infinite history", false));
     private final Setting history = add(Setting.number("history", "History length", 100, 10, 500, 10).showIf(() -> !infinite.on()));
-    private final Setting vanillaFont = add(Setting.bool("vanillafont", "Force vanilla font", false));
+    private final Setting font = add(HdFont.own());
     private final Setting aboveHearts = add(Setting.bool("abovehearts", "Move chat above hearts", false));
     private final Setting noClose = add(Setting.bool("noclose", "No close my chat", false));
     private final Setting hypixelLength = add(Setting.bool("hypixellength", "1.11 chat length on 1.8.9 (Hypixel only)", false));
@@ -27,9 +27,8 @@ public final class Chat extends Module {
     private static final String[] ORDER = {"timestamps", "timestamps.twentyfour", "timestamps.bold", "compactchat", "infinite", "history",
         "roundedchat.bgcolor", "roundedchat.softedge", "roundedchat.edgesize", "roundedchat.blur", "roundedchat.blurstrength",
         "timestamps.color", "mentions", "mentions.bold", "mentions.underline", "mentions.italic", "mentions.sound",
-        "mentions.color", "vanillafont", "abovehearts", "noclose", "chatanimations", "chatanimations.messages", "chatanimations.smoothspeed",
+        "mentions.color", "font", "abovehearts", "noclose", "chatanimations", "chatanimations.messages", "chatanimations.smoothspeed",
         "hypixellength", "longlength"};
-    private static boolean drawing;
 
     public Chat(Module... parts) {
         super("chat", "Chat", "Everything for chat: rounded panel, timestamps, stacking, mentions, filter, copy, toggle key", true);
@@ -65,6 +64,10 @@ public final class Chat extends Module {
     /** Each part converts its own saved settings (kept here under "part.id"). */
     @Override
     protected void migrate(com.google.gson.JsonObject settings) {
+        com.google.gson.JsonElement vanilla = settings.remove("vanillafont");
+        if (vanilla != null && vanilla.getAsDouble() > 0) {
+            settings.addProperty("font", 1);
+        }
         for (Module part : parts) {
             String prefix = part.id + ".";
             com.google.gson.JsonObject own = new com.google.gson.JsonObject();
@@ -108,17 +111,12 @@ public final class Chat extends Module {
 
     /** GuiNewChat.drawChat and setChatLine begin (true) and end (false). */
     public static void drawing(boolean now) {
-        drawing = now;
-    }
-
-    /** True while chat is drawn or measured in Minecraft's own font. */
-    public static boolean vanillaFont() {
-        return drawing && m().enabled() && m().vanillaFont.on();
+        HdFont.use(now && m().enabled() ? m().font : null);
     }
 
     /** A new frame: nothing is drawing chat (in case a drawing ended in an exception). */
     public static void frame() {
-        drawing = false;
+        HdFont.use(null);
     }
 
     /** EntityPlayerSP.closeScreenAndDropStack (a server closing the open screen): true keeps chat open. */
@@ -138,8 +136,16 @@ public final class Chat extends Module {
         return Math.max(0, chatBottom - (top - 2));
     }
 
+    private int fontWas = -1;
+
     @Override
     public void tick() {
+        if (fontWas != font.index()) {
+            if (fontWas >= 0) {
+                HdFont.rewrapChat();
+            }
+            fontWas = font.index();
+        }
         for (int i = 0; i < parts.size(); i++) {
             Module part = parts.get(i);
             boolean on = part.enabled();

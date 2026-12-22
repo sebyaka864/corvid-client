@@ -82,7 +82,7 @@ public final class Groups {
         String body = "group " + own + " " + m.ownCode() + " " + id + " " + name + " " + String.join("|", everyone);
         for (String f : in) {
             String code = friends.get(f);
-            FriendInvites.background(() -> FriendInvites.post(code, body), null);
+            FriendInvites.background(() -> FriendInvites.tell(f, code, body), null);
         }
         FriendInvites.status("Group " + name + " made with " + String.join(", ", in));
         return true;
@@ -133,7 +133,7 @@ public final class Groups {
         String body = "group " + own + " " + Modules.friendInvites.ownCode() + " " + id + " " + g[0] + " " + g[1];
         for (String f : added) {
             String code = friends.get(f);
-            FriendInvites.background(() -> FriendInvites.post(code, body), null);
+            FriendInvites.background(() -> FriendInvites.tell(f, code, body), null);
         }
         String note = "gadd " + own + " " + g[1];
         FriendInvites.background(() -> FriendInvites.post(TOPIC, id, note), null);
@@ -205,7 +205,16 @@ public final class Groups {
                 }
             });
         } else if (w[0].equals("gleave")) {
-            Minecraft.getMinecraft().addScheduledTask(() -> FriendInvites.status(w[1] + " left " + g[0]));
+            Minecraft.getMinecraft().addScheduledTask(() -> {
+                Map<String, String[]> now = all();
+                if (now.containsKey(id)) {
+                    List<String> left = new ArrayList<String>(java.util.Arrays.asList(now.get(id)[1].split("\\|")));
+                    left.removeIf(w[1]::equalsIgnoreCase);
+                    now.get(id)[1] = String.join("|", left);
+                    save(now);
+                }
+                FriendInvites.status(w[1] + " left " + g[0]);
+            });
         }
     }
 }

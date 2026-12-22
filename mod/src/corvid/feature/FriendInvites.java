@@ -22,13 +22,15 @@ import net.minecraft.server.integrated.IntegratedServer;
 
 /**
  * Friends and world invites, without a Corvid server. Each player has a secret friend code; its ntfy.sh topic is their
- * inbox, so only people who know the code can write to it or read it. Friends are kept as name:code. Invite sends the
+ * inbox, so only people who know the code can write to it or read it. That is every friend of yours, so what friends send each
+ * other is sealed for the one it is meant for ("x1", see tell), and removing or blocking someone gives you a new code,
+ * which the other friends get. Friends are kept as name:code, their public keys as name:key. Invite sends the
  * server you are on, or opens your singleplayer world and lets the friend in through P2p (no port forwarding). All of it
  * is shown in the Friends menu and as notices, never in chat. Invites from anyone not in the list are dropped.
  */
 public final class FriendInvites extends Module {
     private static final String INBOX = "https://ntfy.sh/corvid-friends-v1-", PRESENCE = "corvid-presence-v1-";
-    private static final long PRESENCE_EVERY = 60_000, ONLINE_FOR = 150_000;
+    private static final long PRESENCE_EVERY = 5 * 60_000, ONLINE_FOR = 390_000;
     private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_]{1,16}"), CODE = Pattern.compile("[a-z0-9]{16}"),
             ADDRESS = Pattern.compile("[A-Za-z0-9.\\-]{1,80}(:\\d{1,5})?");
     /** The friend code and list live in their own file, so resetting settings or loading a profile keeps them. */
@@ -65,15 +67,22 @@ public final class FriendInvites extends Module {
         super("invites", "Friend Invites", "Friends by code and world invites: /cfriend, /cinvite", true);
         category = "Utility";
     }
+    private static String newCode() {
+        SecureRandom random = new SecureRandom();
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < 16; i++) {
+            b.append("abcdefghijklmnopqrstuvwxyz0123456789".charAt(random.nextInt(36)));
+        }
+        return b.toString();
+    }
+
     @Override
     public void tick() {
         if (!CODE.matcher(stored("code")).matches()) {
-            SecureRandom random = new SecureRandom();
-            StringBuilder b = new StringBuilder();
-            for (int i = 0; i < 16; i++) {
-                b.append("abcdefghijklmnopqrstuvwxyz0123456789".charAt(random.nextInt(36)));
+            if (unreadable) {
+                return;
             }
-            store("code", b.toString());
+            store("code", newCode());
         }
         if (worker == null) {
             worker = new Thread(FriendInvites::run, "Corvid friends");
@@ -114,25 +123,152 @@ public final class FriendInvites extends Module {
         return false;
     }
 
-    String stored(String key) {
+    /** The friends file is there but could not be read: nothing is written over it until the next start. */
+    private boolean unreadable;
+
+    synchronized String stored(String key) {
         if (store == null) {
             store = new java.util.Properties();
-            try (java.io.Reader in = new java.io.InputStreamReader(new java.io.FileInputStream(file()), StandardCharsets.UTF_8)) {
-                store.load(in);
-            } catch (java.io.IOException e) {
+            java.io.File file = file();
+            if (file.exists()) {
+                try (java.io.Reader in = new java.io.InputStreamReader(new java.io.FileInputStream(file), StandardCharsets.UTF_8)) {
+                    store.load(in);
+                } catch (java.io.IOException | RuntimeException e) {
+                    unreadable = true;
+                    System.out.println("[corvid] friends not read, left as they are: " + e);
+                }
             }
         }
         return store.getProperty(key, "");
     }
 
-    void store(String key, String value) {
+    synchronized void store(String key, String value) {
         stored(key);
         store.setProperty(key, value);
-        file().getParentFile().mkdirs();
-        try (java.io.Writer out = new java.io.OutputStreamWriter(new java.io.FileOutputStream(file()), StandardCharsets.UTF_8)) {
+        if (unreadable) {
+            return;
+        }
+        java.io.File file = file(), temp = new java.io.File(file.getPath() + ".tmp");
+        file.getParentFile().mkdirs();
+        try (java.io.Writer out = new java.io.OutputStreamWriter(new java.io.FileOutputStream(temp), StandardCharsets.UTF_8)) {
             store.store(out, "Corvid friends: your friend code and friends as name:code");
         } catch (java.io.IOException e) {
             System.out.println("[corvid] friends not saved: " + e);
+            return;
+        }
+        corvid.Config.replace(temp, file);
+    }
+
+    /** Friends' public keys, by lower-case name. */
+    private Map<String, String> keysOf() {
+        Map<String, String> map = new LinkedHashMap<String, String>();
+        for (String entry : stored("keys").split(",")) {
+            int colon = entry.indexOf(':');
+            if (colon > 0) {
+                map.put(entry.substring(0, colon), entry.substring(colon + 1));
+            }
+        }
+        return map;
+    }
+
+    /** Keeps a friend's public key, or forgets it when null. */
+    private void key(String name, String key) {
+        Map<String, String> map = keysOf();
+        if (key == null) {
+            map.remove(name.toLowerCase());
+        } else {
+            map.put(name.toLowerCase(), key);
+        }
+        StringBuilder b = new StringBuilder();
+        for (Map.Entry<String, String> e : map.entrySet()) {
+            b.append(b.length() == 0 ? "" : ",").append(e.getKey()).append(':').append(e.getValue());
+        }
+        store("keys", b.toString());
+    }
+
+    /**
+     * Posts to a friend's inbox, sealed when their key is known. Without it (a Corvid older than 0.11.224) it goes as
+     * those versions send and read it.
+     */
+    static void tell(String friend, String code, String body) throws Exception {
+        FriendInvites m = Modules.friendInvites;
+        String key = m.keysOf().get(friend.toLowerCase());
+        post(code, key == null ? body : "x1 " + NameRequests.box(m.keys().getPrivate(), NameRequests.publicKey(key), m.ownName() + ">" + friend, body));
+    }
+
+    /** What proves in a key message that its sender knows the code they are a friend by, without showing it. */
+    private static String proof(String code) {
+        return ProfileMarket.sha256(code);
+    }
+
+    /** Friends sent your key since the game started. */
+    private static final java.util.Set<String> keyed = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    /** When friends owed your new code were last sent it. */
+    private static final Map<String, Long> told = new java.util.concurrent.ConcurrentHashMap<String, Long>();
+
+    private void sendKey(String name, String code) {
+        if (keyed.add(name.toLowerCase())) {
+            quietly(() -> post(code, "key " + ownName() + " " + proof(ownCode()) + " " + NameRequests.b64(keys().getPublic().getEncoded())));
+        }
+    }
+
+    /** A friend is online: they get your key if you have none of theirs, and your new code if you changed it. */
+    private void greet(String name) {
+        String code = friends().get(name);
+        if (code == null) {
+            return;
+        }
+        boolean known = keysOf().containsKey(name.toLowerCase());
+        if (!known) {
+            sendKey(name, code);
+        }
+        Long last = told.get(name);
+        if (names("owed").contains(name.toLowerCase()) && (last == null || System.currentTimeMillis() - last > ONLINE_FOR)) {
+            told.put(name, System.currentTimeMillis());
+            // An older Corvid shows this as a request to add you back.
+            String body = (known ? "moved " : "add ") + ownName() + " " + ownCode();
+            quietly(() -> {
+                tell(name, code, body);
+                if (!known) {
+                    mc.addScheduledTask(() -> settled(name));
+                }
+            });
+        }
+    }
+
+    /** A friend has your new code; once all do, your old inbox is no longer read. */
+    private void settled(String name) {
+        java.util.Set<String> owed = names("owed");
+        if (owed.remove(name.toLowerCase())) {
+            names("owed", owed);
+            if (owed.isEmpty()) {
+                store("oldcode", "");
+            }
+        }
+    }
+
+    /**
+     * A new code, so someone no longer a friend cannot read your inbox or see where you play. The friends left get it
+     * when they are next online; until then the old inbox is read too, for what they still send there.
+     */
+    private void changeCode() {
+        if (friends().isEmpty()) {
+            store("owed", "");
+            store("oldcode", "");
+        } else {
+            java.util.Set<String> owed = new java.util.LinkedHashSet<String>();
+            for (String f : friends().keySet()) {
+                owed.add(f.toLowerCase());
+            }
+            names("owed", owed);
+            store("oldcode", ownCode());
+        }
+        store("code", newCode());
+        told.clear();
+        for (String f : friends().keySet()) {
+            if (online(f) != null) {
+                greet(f);
+            }
         }
     }
 
@@ -173,9 +309,10 @@ public final class FriendInvites extends Module {
                     long now = System.currentTimeMillis();
                     String where = where();
                     if (m.share.on() && !m.friends().isEmpty() && (!where.equals(posted) || now - postedAt > PRESENCE_EVERY)) {
-                        post(PRESENCE, m.ownCode(), "here " + where);
+                        // Before the post: one refused (ntfy.sh takes 250 a day from an address) is not tried again every round.
                         posted = where;
                         postedAt = now;
+                        post(PRESENCE, m.ownCode(), "here " + where);
                     }
                 }
             } catch (Exception e) {
@@ -201,7 +338,7 @@ public final class FriendInvites extends Module {
     }
 
     /** Reads the inbox from `since` (a message id or a time); returns where to read from next. */
-    static void post(String toCode, String body) throws java.io.IOException {
+    private static void post(String toCode, String body) throws java.io.IOException {
         post(INBOX.substring("https://ntfy.sh/".length()), toCode, body);
     }
 
@@ -240,9 +377,14 @@ public final class FriendInvites extends Module {
         if (old == null || (Long) old[1] <= when) {
             seen.put(name, new Object[] {where, when});
         }
-        if (when > lastSeen(name) + 60_000) {
-            mc.addScheduledTask(() -> saveLastSeen(name, when));
-        }
+        mc.addScheduledTask(() -> {
+            if (when > lastSeen(name) + 60_000) {
+                saveLastSeen(name, when);
+            }
+            if (online(name) != null) {
+                Modules.friendInvites.greet(name);
+            }
+        });
         if (!first && !wasOnline && online(name) != null) {
             mc.addScheduledTask(() -> {
                 if (!Modules.friendInvites.dnd.on()) {
@@ -291,6 +433,10 @@ public final class FriendInvites extends Module {
         if (nameTopic != null) {
             topics.append(',').append(nameTopic);
         }
+        String old = CODE.matcher(m.stored("oldcode")).matches() ? INBOX.substring("https://ntfy.sh/".length()) + m.stored("oldcode") : null;
+        if (old != null) {
+            topics.append(',').append(old);
+        }
         for (Map.Entry<String, String> f : m.friends().entrySet()) {
             byCode.put(f.getValue(), f.getKey());
             topics.append(',').append(PRESENCE).append(f.getValue());
@@ -319,11 +465,10 @@ public final class FriendInvites extends Module {
                 long t = e.get("time").getAsLong();
                 newest = Math.max(newest, t);
                 String topic = e.get("topic").getAsString(), message = e.get("message").getAsString();
-                if (topic.equals(inbox)) {
+                if (topic.equals(inbox) || topic.equals(old)) {
                     if (t >= start - 60) {
-                        String[] words = message.split(" ");
                         received++;
-                        mc.addScheduledTask(() -> Modules.friendInvites.message(words));
+                        mc.addScheduledTask(() -> Modules.friendInvites.inbox(message));
                     }
                 } else if (topic.equals(nameTopic)) {
                     String[] words = message.split(" ");
@@ -337,7 +482,7 @@ public final class FriendInvites extends Module {
                     }
                 } else if (topic.startsWith(PRESENCE)) {
                     String name = byCode.get(topic.substring(PRESENCE.length()));
-                    if (name != null && t >= start - 180) {
+                    if (name != null && t * 1000 >= System.currentTimeMillis() - ONLINE_FOR) {
                         presence(name, message, t * 1000, first);
                     }
                 } else if (topic.equals(CorvidUsers.TOPIC_NAME)) {
@@ -385,22 +530,73 @@ public final class FriendInvites extends Module {
         return min < 1 ? "just now" : min < 60 ? min + " min ago" : min < 48 * 60 ? min / 60 + " h ago" : min / 1440 + " days ago";
     }
 
-    /** Where a friend is playing ("menu" when online but not in a world), or null when not seen in the last 2.5 minutes. */
+    /** Where a friend is playing ("menu" when online but not in a world), or null when not seen lately. */
     public static String online(String friend) {
         Object[] s = seen.get(friend);
         return s == null || System.currentTimeMillis() - (Long) s[1] > ONLINE_FOR ? null : (String) s[0];
     }
 
-    /** A message from the inbox, on the game thread: "add name code" or "invite name code address". */
-    void message(String[] w) {
-        if (w.length < 3 || !NAME.matcher(w[1]).matches() || !CODE.matcher(w[2]).matches() || !enabled()) {
+    /** A post in the inbox, on the game thread. A sealed one opens with the key of the friend who sent it, and no other. */
+    void inbox(String post) {
+        if (!post.startsWith("x1 ")) {
+            message(post.split(" "), false);
             return;
         }
-        if (names("blocked").contains(w[1].toLowerCase())) {
+        for (Map.Entry<String, String> k : keysOf().entrySet()) {
+            try {
+                String[] w = NameRequests.unbox(keys().getPrivate(), NameRequests.publicKey(k.getValue()), k.getKey() + ">" + ownName(),
+                        post.substring(3)).split(" ");
+                // shortcut: a friend who reads your inbox can post a sealed message again; it only shows twice. Number them if that is abused.
+                if (w.length > 2 && w[1].equalsIgnoreCase(k.getKey())) {
+                    message(w, true);
+                }
+                return;
+            } catch (java.security.GeneralSecurityException | RuntimeException e) {
+                continue;
+            }
+        }
+    }
+
+    void message(String[] w) {
+        message(w, false);
+    }
+
+    /** A message from the inbox: "add name code" or "invite name code address"; `sealed` when only `name` can have sent it. */
+    private void message(String[] w, boolean sealed) {
+        if (w.length < 3 || !NAME.matcher(w[1]).matches() || !enabled() || names("blocked").contains(w[1].toLowerCase())) {
             return;
         }
         Map<String, String> friends = friends();
-        // Every friend knows your inbox, so a message never changes a friend's code: a new code comes as a request to add back.
+        boolean known = keysOf().containsKey(w[1].toLowerCase());
+        if (w[0].equals("key") && w.length == 4 && !known && friends.containsKey(w[1]) && proof(friends.get(w[1])).equals(w[2])) {
+            try {
+                NameRequests.publicKey(w[3]);
+            } catch (java.security.GeneralSecurityException | RuntimeException e) {
+                return;
+            }
+            key(w[1], w[3]);
+            sendKey(w[1], friends.get(w[1]));
+            return;
+        }
+        if (!CODE.matcher(w[2]).matches()) {
+            return;
+        }
+        if (sealed && friends.containsKey(w[1]) && !w[2].equals(friends.get(w[1]))) {
+            friends.put(w[1], w[2]);
+            save(friends);
+        }
+        if (sealed && w[0].equals("moved")) {
+            background(() -> tell(w[1], w[2], "heard " + ownName() + " " + ownCode()), null);
+            return;
+        }
+        if (sealed && w[0].equals("heard")) {
+            settled(w[1]);
+            return;
+        }
+        if (known && !sealed && (!w[0].equals("add") || names("accepted").contains(w[1].toLowerCase()))) {
+            return;
+        }
+        // Every friend knows your inbox, so an open message never changes a friend's code: a new code comes as a request to add back.
         if (w[0].equals("add") && w.length == 3) {
             if (w[2].equals(friends.get(w[1]))) {
                 return;
@@ -483,7 +679,8 @@ public final class FriendInvites extends Module {
         }
         String body;
         try {
-            body = "request " + ownName() + " " + NameRequests.b64(keys().getPublic().getEncoded());
+            // With its padding, which older versions read too: it says the answer may bring a key with the code.
+            body = "request " + ownName() + " " + java.util.Base64.getUrlEncoder().encodeToString(keys().getPublic().getEncoded());
         } catch (java.security.GeneralSecurityException e) {
             say("Failed: " + e);
             return;
@@ -516,8 +713,11 @@ public final class FriendInvites extends Module {
         accepted.add(name.toLowerCase());
         names("accepted", accepted);
         String own = ownName(), code = ownCode();
+        boolean seals = key.endsWith("=");
+        key(name, seals ? key : null);
         background(() -> {
-            String body = "accept " + own + " " + name + " " + NameRequests.seal(NameRequests.publicKey(key), code);
+            String body = "accept " + own + " " + name + " " + NameRequests.seal(NameRequests.publicKey(key),
+                    seals ? code + " " + NameRequests.b64(keys().getPublic().getEncoded()) : code);
             NameRequests.vouch(body);
             post(NameRequests.TOPIC, name.toLowerCase(), body);
         }, "You accepted " + name + "; they become your friend when their game answers");
@@ -542,10 +742,11 @@ public final class FriendInvites extends Module {
         return !names("unverified").contains(friend.toLowerCase());
     }
 
-    private void friendFromAnswer(String name, String code) {
+    private void friendFromAnswer(String name, String code, String key) {
         java.util.Set<String> asked = names("asked");
         asked.remove(name.toLowerCase());
         names("asked", asked);
+        key(name, key);
         add(name, code);
         notify("New friend", name + " accepted your request", 6000);
     }
@@ -561,8 +762,12 @@ public final class FriendInvites extends Module {
             names(key, set);
         }
         Map<String, String> friends = friends();
-        friends.keySet().removeIf(n -> n.equalsIgnoreCase(name));
+        boolean friend = friends.keySet().removeIf(n -> n.equalsIgnoreCase(name));
         save(friends);
+        key(name, null);
+        if (friend) {
+            changeCode();
+        }
         nameRequests.removeIf(r -> r[0].equalsIgnoreCase(name));
         requests.removeIf(r -> r[0].equalsIgnoreCase(name));
         invites.replaceAll(r -> r != null && r[0].equalsIgnoreCase(name) ? null : r);
@@ -609,11 +814,19 @@ public final class FriendInvites extends Module {
             } catch (Exception e) {
                 return;
             }
-            if (!CODE.matcher(code).matches()) {
+            String[] codeAndKey = code.split(" ");
+            if (!CODE.matcher(codeAndKey[0]).matches()) {
+                return;
+            }
+            try {
+                if (codeAndKey.length > 1) {
+                    NameRequests.publicKey(codeAndKey[1]);
+                }
+            } catch (java.security.GeneralSecurityException | RuntimeException e) {
                 return;
             }
             mark(w[1], vouched);
-            friendFromAnswer(w[1], code);
+            friendFromAnswer(w[1], codeAndKey[0], codeAndKey.length > 1 ? codeAndKey[1] : null);
         }
     }
 
@@ -626,7 +839,7 @@ public final class FriendInvites extends Module {
         }
         String body = "msg " + ownName() + " " + ownCode() + " " + (clean.length() > 256 ? clean.substring(0, 256) : clean);
         Chats.add("f:" + friend.toLowerCase(), ownName(), clean, false);
-        background(() -> post(friendCode, body), null);
+        background(() -> tell(friend, friendCode, body), null);
     }
 
     /** What happened goes to the line at the bottom of the Friends menu, never to chat. */
@@ -657,6 +870,19 @@ public final class FriendInvites extends Module {
         t.start();
     }
 
+    /** Work nobody asked for (keys, a new code): a failure is only logged, and tried again when the friend is next online. */
+    private static void quietly(Job job) {
+        Thread t = new Thread(() -> {
+            try {
+                job.run();
+            } catch (Exception e) {
+                System.out.println("[corvid] friends: " + e);
+            }
+        }, "Corvid friends");
+        t.setDaemon(true);
+        t.start();
+    }
+
     private String ownName() {
         return mc.getSession().getUsername();
     }
@@ -671,11 +897,15 @@ public final class FriendInvites extends Module {
             return false;
         }
         Map<String, String> friends = friends();
+        if (friends.containsKey(name) && !friendCode.equals(friends.get(name))) {
+            // Asked to be added again with a new code: their game made new keys too.
+            key(name, null);
+        }
         friends.put(name, friendCode);
         save(friends);
         requests.removeIf(r -> r[0].equals(name));
         String body = "add " + ownName() + " " + ownCode();
-        background(() -> post(friendCode, body), name + " added; they were told, with a button to add you back");
+        background(() -> tell(name, friendCode, body), name + " added; they were told, with a button to add you back");
         return true;
     }
 
@@ -683,6 +913,8 @@ public final class FriendInvites extends Module {
         Map<String, String> friends = friends();
         friends.remove(name);
         save(friends);
+        key(name, null);
+        changeCode();
         say(name + " removed");
     }
 
@@ -701,7 +933,7 @@ public final class FriendInvites extends Module {
         String friendCode = friends().get(friend);
         if (friendCode != null) {
             String body = "ask " + ownName() + " " + ownCode();
-            background(() -> post(friendCode, body), "Asked " + friend + " to invite you");
+            background(() -> tell(friend, friendCode, body), "Asked " + friend + " to invite you");
         }
     }
 
@@ -773,14 +1005,14 @@ public final class FriendInvites extends Module {
                 say("Join a world or a server first");
                 return;
             }
-            background(() -> post(friendCode, "invite " + from + " " + data.serverIP), friend + " invited to " + data.serverIP);
+            background(() -> tell(friend, friendCode, "invite " + from + " " + data.serverIP), friend + " invited to " + data.serverIP);
             return;
         }
         if (lanPort(server) <= 0 && server.shareToLAN(mc.playerController.getCurrentGameType(), false) == null) {
             say("The world could not be opened");
             return;
         }
-        background(() -> post(friendCode, "invite " + from + " p2p"), friend + " invited to your world");
+        background(() -> tell(friend, friendCode, "invite " + from + " p2p"), friend + " invited to your world");
     }
 
     /** A friend asks for a path into your world: let in when it is open and they were invited (or anyone friendly may join). */
@@ -798,7 +1030,7 @@ public final class FriendInvites extends Module {
         }
         String own = ownName(), ownCode = ownCode();
         say(friend + " is joining your world");
-        background(() -> P2p.host(code, own, ownCode, session, theirs, port), null);
+        background(() -> P2p.host(friend, code, own, ownCode, session, theirs, port), null);
     }
 
     /** The port the world is open on, or -1: ThreadLanServerPing keeps it as text, found by type to need no names. */
@@ -869,6 +1101,51 @@ public final class FriendInvites extends Module {
         }
         mc.displayGuiScreen(new GuiConnecting(new GuiMainMenu(), mc, new ServerData(title, address, false)));
     }
+    /**
+     * Self-test, offline: a sealed message from a friend is taken and brings their new code, an open one in their name is
+     * dropped, a key comes only from who knows the code, and removing a friend changes your code.
+     */
+    public static String sealCheck() throws Exception {
+        FriendInvites m = Modules.friendInvites;
+        String[] kept = {"list", "keys", "code", "owed", "oldcode", "lastseen"}, was = new String[kept.length];
+        for (int i = 0; i < kept.length; i++) {
+            was[i] = m.stored(kept[i]);
+        }
+        boolean on = m.enabled();
+        m.setEnabled(true);
+        try {
+            m.store("list", "Steve:abcdefghij012345,Alex:bcdefghij0123456");
+            m.store("keys", "");
+            java.security.KeyPair steve = NameRequests.newKeys(), other = NameRequests.newKeys();
+            String own = m.ownName(), key = NameRequests.b64(steve.getPublic().getEncoded());
+            keyed.add("steve");
+            m.inbox("key Steve " + proof("zzzzzzzzzzzzzzzz") + " " + NameRequests.b64(other.getPublic().getEncoded()));
+            boolean forged = m.keysOf().isEmpty();
+            m.inbox("key Steve " + proof("abcdefghij012345") + " " + key);
+            boolean taken = key.equals(m.keysOf().get("steve"));
+            asks.remove("Steve");
+            m.inbox("ask Steve abcdefghij012345");
+            boolean open = !asks.contains("Steve");
+            m.inbox("x1 " + NameRequests.box(other.getPrivate(), m.keys().getPublic(), "Steve>" + own, "ask Steve abcdefghij012345"));
+            open &= !asks.contains("Steve");
+            String sealed = "x1 " + NameRequests.box(steve.getPrivate(), m.keys().getPublic(), "Steve>" + own, "ask Steve cdefghij01234567");
+            m.inbox(sealed);
+            boolean heard = asks.remove("Steve") && "cdefghij01234567".equals(m.friends().get("Steve")) && !sealed.contains("Steve");
+            String code = m.ownCode();
+            m.remove("Alex");
+            boolean changed = !m.ownCode().equals(code) && m.stored("oldcode").equals(code) && m.names("owed").equals(java.util.Collections.singleton("steve"));
+            m.inbox("x1 " + NameRequests.box(steve.getPrivate(), m.keys().getPublic(), "Steve>" + own, "heard Steve cdefghij01234567"));
+            boolean settled = m.names("owed").isEmpty() && m.stored("oldcode").isEmpty();
+            return "forged key refused " + forged + ", key taken " + taken + ", open one dropped " + open + ", sealed one read " + heard
+                    + ", new code on removal " + changed + ", old inbox closed " + settled;
+        } finally {
+            m.setEnabled(on);
+            for (int i = 0; i < kept.length; i++) {
+                m.store(kept[i], was[i]);
+            }
+        }
+    }
+
     /** Self-test: a friend request posted to your own inbox, read back by the inbox thread. */
     public static void testPost() {
         background(() -> {
@@ -925,7 +1202,7 @@ public final class FriendInvites extends Module {
     /** Self-test: a host answer to a join request whose guest cannot be reached (TEST-NET address); fails after 25 s. */
     public static void failedHost(int lanPort) {
         FriendInvites m = Modules.friendInvites;
-        background(() -> P2p.host(m.ownCode(), m.ownName(), m.ownCode(), P2p.newSession(), "203.0.113.7:9", lanPort), null);
+        background(() -> P2p.host(m.ownName(), m.ownCode(), m.ownName(), m.ownCode(), P2p.newSession(), "203.0.113.7:9", lanPort), null);
     }
 
     public static boolean p2pCheck(double loss) {

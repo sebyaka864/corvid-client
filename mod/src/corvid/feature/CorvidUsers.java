@@ -38,14 +38,14 @@ public final class CorvidUsers extends Module {
      * folder: a game started again in those minutes is still counted once.
      */
     private static final String ONLINE = "https://ntfy.sh/corvid-client-online-v1";
-    private static final long BEAT_MS = 5 * 60_000L;
+    private static final long BEAT_MS = 10 * 60_000L;
     private static final ResourceLocation USER = new ResourceLocation("corvid", "textures/gui/badge_user.png");
     private static final ResourceLocation DEV = new ResourceLocation("corvid", "textures/gui/badge_dev.png");
     /** alonee: Mojang's UUID and the offline one (offline servers give the name's, which anyone named so gets). */
     private static final Set<UUID> DEVS = new HashSet<UUID>(java.util.Arrays.asList(UUID.fromString("3f6a0e0c-dba4-4f95-8446-4fd124e13749"),
             offline("alonee")));
     private static final long POLL_MS = 5 * 60_000L, ANNOUNCE_MS = 6 * 3_600_000L, QUICK_MS = 30_000L, STEP_MS = 2_000L,
-            SETTLE_MS = 5_000L;
+            SETTLE_MS = 5_000L, RETRY_MS = 5 * 60_000L;
     /** The id of the newest message read, so the reads between full ones fetch only what is new. */
     private static String lastId;
     private static final int MAX_USERS = 20000, MAX_BYTES = 4 << 20;
@@ -84,7 +84,7 @@ public final class CorvidUsers extends Module {
     }
 
     private static void run() {
-        long announced = 0, fullRead = 0, quickRead = 0, changedAt = 0, beat = 0;
+        long announced = 0, fullRead = 0, quickRead = 0, changedAt = 0, beat = 0, postAfter = 0;
         int announcedColor = -1, lastColor = -1;
         boolean logged = false;
         while (true) {
@@ -98,8 +98,11 @@ public final class CorvidUsers extends Module {
                     }
                     // A colour being dragged in the picker is announced once it settles, not at every step.
                     boolean settled = color != announcedColor && now - changedAt >= SETTLE_MS;
-                    if (m().announce.on() && (now - announced > ANNOUNCE_MS || settled)) {
+                    if (m().announce.on() && now >= postAfter && (now - announced > ANNOUNCE_MS || settled)) {
+                        // Until it goes through: a refused post is tried again in five minutes, not at every step.
+                        postAfter = now + RETRY_MS;
                         post(TOPIC, own() + String.format(" #%06x", color));
+                        postAfter = 0;
                         announced = now;
                         announcedColor = color;
                     }

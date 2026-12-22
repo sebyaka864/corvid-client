@@ -229,8 +229,15 @@ impl Default for Settings {
 
 impl Settings {
     pub fn load(home: &Home) -> Settings {
-        let mut settings: Settings = fs::read_to_string(home.path("launcher.json")).ok()
-            .and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+        let file = home.path("launcher.json");
+        let mut settings: Settings = fs::read_to_string(&file).ok()
+            .and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_else(|| {
+                if file.exists() {
+                    // The next save writes the defaults over it, accounts and all.
+                    let _ = fs::copy(&file, home.path("launcher.json.broken"));
+                }
+                Settings::default()
+            });
         if let Some(account) = settings.account.take() {
             settings.accounts.push(account);
         } else if let Some(name) = settings.name.take().filter(|n| !n.trim().is_empty()) {
@@ -245,7 +252,10 @@ impl Settings {
         for account in &mut saved.accounts {
             account.access_token.clear();
         }
-        fs::write(home.path("launcher.json"), serde_json::to_string_pretty(&saved)?)?;
+        // Written beside it first: a crash or a full disk mid-write would lose the accounts.
+        let temp = home.path("launcher.json.tmp");
+        fs::write(&temp, serde_json::to_string_pretty(&saved)?)?;
+        fs::rename(&temp, home.path("launcher.json"))?;
         Ok(())
     }
 
@@ -425,6 +435,17 @@ mod tests {
         let w = warnings("-XX:+UnlockExperimentalVMOptions -XX:MaxGCPauseMillis=50 -Dfoo=bar");
         assert_eq!(w.len(), 2);
         assert!(w[0].contains("UnlockExperimentalVMOptions"));
+    }
+
+    #[test]
+    fn unreadable_settings_are_kept() {
+        let home = Home(std::env::temp_dir().join(format!("corvid-settings-test-{}", std::process::id())));
+        Settings { memory_mb: 2345, ..Settings::default() }.save(&home).unwrap();
+        assert_eq!(Settings::load(&home).memory_mb, 2345);
+        fs::write(home.path("launcher.json"), "{\"memory_mb\": 23").unwrap();
+        Settings::load(&home).save(&home).unwrap();
+        assert_eq!(fs::read_to_string(home.path("launcher.json.broken")).unwrap(), "{\"memory_mb\": 23");
+        fs::remove_dir_all(&home.0).unwrap();
     }
 
     #[test]

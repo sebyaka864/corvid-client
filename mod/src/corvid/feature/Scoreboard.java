@@ -20,6 +20,7 @@ public final class Scoreboard extends Module {
     private final Setting numbers = add(Setting.bool("numbers", "Show the red numbers", false));
     private final Setting scale = add(Setting.number("scale", "Size (%)", 100, 50, 150, 5));
     private final Setting background = add(Setting.number("background", "Background (%)", 160, 0, 300, 10));
+    private final Setting font = add(HdFont.own());
     private final Setting shadow = add(Setting.bool("shadow", "Text shadow", true));
     private final Setting textColor = add(Setting.colorArgb("textcolor", "Text color", 0xFFFFFFFF));
     private final Setting titleColor = add(Setting.colorArgb("titlecolor", "Title color", 0xFFFFFFFF));
@@ -37,6 +38,7 @@ public final class Scoreboard extends Module {
     /** Self-test: the colour the last line was drawn in. */
     public static int lastColor;
     private static boolean scaled;
+    private static int fontWas;
     /** Sidebars drawn so far; the self test checks the hook works. */
     public static int drawn;
 
@@ -52,6 +54,7 @@ public final class Scoreboard extends Module {
     /** Before the sidebar is drawn: true to skip it. */
     public static boolean begin(ScaledResolution res) {
         scaled = false;
+        fontWas = 0;
         places.clear();
         lines.clear();
         if (!active()) {
@@ -62,6 +65,7 @@ public final class Scoreboard extends Module {
         if (s.hide.on()) {
             return true;
         }
+        fontWas = HdFont.use(s.font);
         float f = (float) s.scale.get() / 100, in = Animations.appearing("scoreboard", 260);
         if (f != 1 || in < 1) {
             GlStateManager.pushMatrix();
@@ -94,6 +98,7 @@ public final class Scoreboard extends Module {
                 Failures.report(s, e);
             }
         }
+        HdFont.back(fontWas);
         panelTop = Integer.MAX_VALUE;
         panelBottom = Integer.MIN_VALUE;
         if (scaled) {

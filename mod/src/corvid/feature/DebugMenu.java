@@ -24,6 +24,7 @@ public final class DebugMenu extends Module {
         addBlur(() -> background.argb() >>> 24 != 0);
     }
     private final Setting text = add(Setting.colorArgb("textcolor", "Text color", 0xFFE0E0E0));
+    private final Setting font = add(HdFont.own());
     private final Setting shadow = add(Setting.bool("shadow", "Text shadow", false));
     private List<String> left, right;
     private boolean shown;
@@ -70,8 +71,10 @@ public final class DebugMenu extends Module {
             GlStateManager.pushMatrix();
             GlStateManager.scale(f, f, 1);
             int width = (int) Math.ceil(res.getScaledWidth() / f);
+            int was = HdFont.use(font);
             lines(left, false, width);
             lines(right, true, width);
+            HdFont.back(was);
             GlStateManager.popMatrix();
         } finally {
             left = right = null;

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.11.224
+
+- Fixed: the player shown in your inventory could be see-through, with some resource packs or after another mod's drawing.
+- Smooth Font (was Custom Font) now works on everything: name tags and holograms too, and letters it used to leave to Minecraft (ș, ț, ă, Cyrillic, hearts, stars, arrows). Text is sharper and evenly spaced.
+- Every HUD module, the scoreboard, chat, tab list, F3 and name tags has its own Font: Global (the one picked in Settings, General), Minecraft, or any of the seven fonts. "Force vanilla font" in Chat and the two font switches in Tab List became this setting; what you had is kept.
+- The Custom font file option is gone.
+- CPS: Rounded corners is 3 where it had stayed at 0. The slider is now under General in every module; it shows with Background or Border on.
+- Friends: messages, invites and join requests are sealed so only the friend they are for can read them. With a friend on an older version they go as before until that friend updates. Removing or blocking someone gives you a new friend code, sent to the friends you keep, so the one removed no longer sees you online.
+- Friends, marketplace keys and chats are saved without a moment where a crash could lose them; a friends file that cannot be read is left alone.
+- Friends' online status and Corvid badges use far fewer messages, so they no longer stop working after a few hours of play. A friend going online or offline can take a few minutes longer to show.
+- Someone who left a group can be added again. Only the last Death waypoint is kept in each world. Getting a marketplace profile no longer replaces one of yours whose name differs only in capitals.
+
 ## 0.11.223
 
 - Tab list: Rounded corners now rounds the whole list. The header, the players and the footer are one panel instead of three rounded ones, names and heads no longer stick out of the corners, and rounding also works with Soft edge shadow on.

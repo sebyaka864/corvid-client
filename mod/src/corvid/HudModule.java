@@ -1,5 +1,6 @@
 package corvid;
 
+import corvid.feature.HdFont;
 import net.minecraft.client.renderer.GlStateManager;
 
 /**
@@ -9,7 +10,7 @@ import net.minecraft.client.renderer.GlStateManager;
 public abstract class HudModule extends Module {
     public float x, y, scale = 1;
     private final float defaultX, defaultY;
-    public Setting textColor, textShadow, background, backgroundColor, rounded, border, borderColor, borderWidth;
+    public Setting textColor, font, textShadow, background, backgroundColor, rounded, border, borderColor, borderWidth;
 
     public float defaultX() {
         return defaultX;
@@ -39,6 +40,7 @@ public abstract class HudModule extends Module {
 
     void addStyle() {
         textColor = add(Setting.color("textcolor", "Text color", 0));
+        font = add(HdFont.own());
         textShadow = add(Setting.bool("textshadow", "Text shadow", true));
         rounded = addCorners(3);
         background = add(Setting.bool("background", "Background", true));
@@ -55,7 +57,7 @@ public abstract class HudModule extends Module {
             java.util.List<Setting> kept = new java.util.ArrayList<Setting>();
             for (String id : layout) {
                 for (Setting s : settings) {
-                    if (s.id.equals(id) || id.equals("bgcolor") && UNDER_COLOR.contains(s.id)) {
+                    if (s.id.equals(id) || id.equals("bgcolor") && UNDER_COLOR.contains(s.id) || id.equals("textcolor") && s == font) {
                         kept.add(s);
                     }
                 }
@@ -154,6 +156,16 @@ public abstract class HudModule extends Module {
         mc.fontRendererObj.drawString(text, x, y, color, textShadow.on());
     }
 
+    /** The width in the module's own font. */
+    public int fontedWidth() {
+        int was = HdFont.use(settingsModule() instanceof HudModule ? ((HudModule) settingsModule()).font : font);
+        try {
+            return width();
+        } finally {
+            HdFont.back(was);
+        }
+    }
+
     /** Size before scaling, in GUI pixels. */
     public abstract int width();
 
@@ -181,7 +193,7 @@ public abstract class HudModule extends Module {
     }
 
     public int left(int screenWidth) {
-        return Math.round(x * Math.max(0, screenWidth - width() * size()));
+        return Math.round(x * Math.max(0, screenWidth - fontedWidth() * size()));
     }
 
     public int top(int screenHeight) {
@@ -189,7 +201,7 @@ public abstract class HudModule extends Module {
     }
 
     public void moveTo(int left, int top, int screenWidth, int screenHeight) {
-        float freeX = screenWidth - width() * size(), freeY = screenHeight - height() * size();
+        float freeX = screenWidth - fontedWidth() * size(), freeY = screenHeight - height() * size();
         x = freeX <= 0 ? 0 : Math.max(0, Math.min(1, left / freeX));
         y = freeY <= 0 ? 0 : Math.max(0, Math.min(1, top / freeY));
     }
@@ -198,7 +210,12 @@ public abstract class HudModule extends Module {
         GlStateManager.pushMatrix();
         GlStateManager.translate(left(screenWidth), top(screenHeight), 0);
         GlStateManager.scale(size(), size(), 1);
-        draw(editing);
+        int was = HdFont.use(settingsModule() instanceof HudModule ? ((HudModule) settingsModule()).font : font);
+        try {
+            draw(editing);
+        } finally {
+            HdFont.back(was);
+        }
         GlStateManager.popMatrix();
     }
 }

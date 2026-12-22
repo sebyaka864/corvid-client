@@ -426,7 +426,7 @@ public final class P2p {
         try {
             Object[] end = endpoint(session);
             Tunnel t = (Tunnel) end[0];
-            FriendInvites.post(friendCode, "punch " + ownName + " " + ownCode + " " + session + " " + end[1] + " " + (premium ? "m" : "o"));
+            FriendInvites.tell(friend, friendCode, "punch " + ownName + " " + ownCode + " " + session + " " + end[1] + " " + (premium ? "m" : "o"));
             FriendInvites.fastUntil = System.currentTimeMillis() + 45_000;
             String theirs = answer.poll(45, TimeUnit.SECONDS);
             if (theirs == null) {
@@ -456,10 +456,10 @@ public final class P2p {
     }
 
     /** Host: answers a friend's join request and carries their connection to the world's LAN port. */
-    static void host(String guestCode, String ownName, String ownCode, String session, String theirs, int lanPort) throws Exception {
+    static void host(String guest, String guestCode, String ownName, String ownCode, String session, String theirs, int lanPort) throws Exception {
         Object[] end = endpoint(session);
         Tunnel t = (Tunnel) end[0];
-        FriendInvites.post(guestCode, "punched " + ownName + " " + ownCode + " " + session + " " + end[1]);
+        FriendInvites.tell(guest, guestCode, "punched " + ownName + " " + ownCode + " " + session + " " + end[1]);
         if (!t.punch(parse(theirs), 25_000)) {
             t.close();
             throw new java.io.IOException("no direct path to your friend: both routers are strict (symmetric NAT)");

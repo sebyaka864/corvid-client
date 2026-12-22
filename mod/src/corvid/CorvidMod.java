@@ -79,7 +79,6 @@ public final class CorvidMod {
         } catch (RuntimeException | LinkageError e) {
             System.out.println("[corvid] window title and icon: " + e);
         }
-        corvid.feature.HdFont.makeFolder();
         SelfTest.registerIfAsked();
     }
 }

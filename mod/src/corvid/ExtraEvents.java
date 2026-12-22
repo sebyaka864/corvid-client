@@ -344,13 +344,6 @@ public final class ExtraEvents {
     }
 
     @SubscribeEvent
-    public void onGuiDrawPre(GuiScreenEvent.DrawScreenEvent.Pre event) {
-        if (event.gui instanceof GuiMainMenu) {
-            corvid.theme.Menus.sameSky((GuiMainMenu) event.gui, event.renderPartialTicks);
-        }
-    }
-
-    @SubscribeEvent
     public void onGuiDraw(GuiScreenEvent.DrawScreenEvent.Post event) {
         if (event.gui instanceof net.minecraft.client.gui.GuiMultiplayer) {
             corvid.theme.ServerSearch.after((net.minecraft.client.gui.GuiMultiplayer) event.gui);

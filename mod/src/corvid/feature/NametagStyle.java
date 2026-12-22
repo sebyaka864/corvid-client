@@ -22,6 +22,7 @@ public final class NametagStyle extends Module {
         addSoftEdge(() -> true);
         addBlur(() -> background.argb() >>> 24 != 0);
     }
+    private final Setting font = add(HdFont.own());
     private final Setting shadow = add(Setting.bool("shadow", "Text shadow", false));
     private final Setting walls = add(Setting.bool("walls", "Seen through walls", true));
     /**
@@ -75,6 +76,15 @@ public final class NametagStyle extends Module {
 
     /** Render.renderLivingLabel in its place, as vanilla draws it with the options; batched with the frame's other tags when it can be. */
     public boolean draw(Entity entity, String text, double x, double y, double z, int maxDistance, boolean batch) {
+        int was = HdFont.use(font);
+        try {
+            return styled(entity, text, x, y, z, maxDistance, batch);
+        } finally {
+            HdFont.back(was);
+        }
+    }
+
+    private boolean styled(Entity entity, String text, double x, double y, double z, int maxDistance, boolean batch) {
         RenderManager rm = mc.getRenderManager();
         if (rm.livingPlayer == null || entity.getDistanceSqToEntity(rm.livingPlayer) > maxDistance * maxDistance) {
             return true;

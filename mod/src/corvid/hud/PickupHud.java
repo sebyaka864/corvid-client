@@ -148,5 +148,6 @@ public final class PickupHud extends HudModule {
             int alpha = Math.max(8, Math.round(255 * left));
             text(label(p), pad + 18, y + 4, corvid.Render.withAlpha(textColor(), alpha));
         }
+        GlStateManager.enableDepth();
     }
 }

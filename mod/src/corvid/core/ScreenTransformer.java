@@ -209,6 +209,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (transformedName.startsWith("net.minecraft.client.gui.")) {
             bytes = containerLabels(bytes);
         }
+        if (transformedName.equals("net.minecraft.client.gui.inventory.GuiInventory")) {
+            bytes = playerOnScreen(bytes);
+        }
         if (CHAT_LIMITS.contains(transformedName)) {
             bytes = chatLimits(transformedName, bytes);
         }
@@ -334,7 +337,11 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                     changes++;
                 }
                 if (font && m.name.equals("func_78266_a") && m.desc.equals("(IZ)F")) {
-                    m.instructions.insert(fontDrawHook());
+                    m.instructions.insert(fontDrawHook("draw", "I"));
+                    changes++;
+                }
+                if (font && m.name.equals("func_78277_a") && m.desc.equals("(CZ)F")) {
+                    m.instructions.insert(fontDrawHook("drawChar", "C"));
                     changes++;
                 }
                 if (font && m.name.equals("func_180455_b") && m.desc.equals("(Ljava/lang/String;FFIZ)I")) {
@@ -387,9 +394,17 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                     // centred by Minecraft's widths and sits off to one side.
                     InsnList hook = fontWidthHook();
                     for (AbstractInsnNode insn : hook.toArray()) {
-                        if (insn.getOpcode() == IRETURN) {
-                            hook.insertBefore(insn, new InsnNode(I2F));
+                        if (insn instanceof MethodInsnNode) {
+                            hook.set(insn, new MethodInsnNode(INVOKESTATIC, "corvid/feature/HdFont", "widthFloat", "(L" + FONT + ";CZ)F", false));
+                        } else if (insn instanceof LdcInsnNode) {
+                            hook.set(insn, new LdcInsnNode((float) Integer.MIN_VALUE));
+                        } else if (insn.getOpcode() == IF_ICMPEQ) {
+                            hook.insertBefore(insn, new InsnNode(FCMPL));
+                            hook.set(insn, new JumpInsnNode(IFEQ, ((JumpInsnNode) insn).label));
+                        } else if (insn.getOpcode() == IRETURN) {
                             hook.set(insn, new InsnNode(FRETURN));
+                        } else if (insn instanceof FrameNode) {
+                            hook.set(insn, new FrameNode(F_NEW, 2, new Object[] {FONT, INTEGER}, 1, new Object[] {FLOAT}));
                         }
                     }
                     m.instructions.insert(hook);
@@ -2328,6 +2343,42 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         }
     }
 
+    /** GuiInventory.drawEntityOnScreen (inventories, the horse's too): SkinLayers.onScreen(true) first, onScreen(false) before it returns. */
+    private static byte[] playerOnScreen(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, 0);
+            int changes = 0;
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (!is(m, "func_147046_a", "drawEntityOnScreen", "(IIIFFLnet/minecraft/entity/EntityLivingBase;)V")) {
+                    continue;
+                }
+                for (AbstractInsnNode insn : m.instructions.toArray()) {
+                    if (insn.getOpcode() == RETURN) {
+                        m.instructions.insertBefore(insn, new InsnNode(ICONST_0));
+                        m.instructions.insertBefore(insn, new MethodInsnNode(INVOKESTATIC, "corvid/feature/SkinLayers", "onScreen", "(Z)V", false));
+                    }
+                }
+                InsnList start = new InsnList();
+                start.add(new InsnNode(ICONST_1));
+                start.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/SkinLayers", "onScreen", "(Z)V", false));
+                m.instructions.insert(start);
+                changes++;
+            }
+            System.out.println("[corvid] inventory player hooks: " + changes);
+            if (changes == 0) {
+                return bytes;
+            }
+            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            node.accept(writer);
+            return writer.toByteArray();
+        } catch (Throwable t) {
+            System.out.println("[corvid] inventory player left as it was: " + t);
+            return bytes;
+        }
+    }
+
     /** GuiSlot's dirt bands and list background: the menus' sky instead (theme/Menus.slotBand, slotBack). */
     private static byte[] slotSky(byte[] bytes) {
         try {
@@ -4140,8 +4191,8 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         return n;
     }
 
-    /** renderDefaultChar: {@code float w = HdFont.draw(this, posX, posY, ch, italic); if (w >= 0) return w;} */
-    private static InsnList fontDrawHook() {
+    /** renderDefaultChar and renderUnicodeChar: {@code float w = HdFont.draw(this, posX, posY, ch, italic); if (w >= 0) return w;} */
+    private static InsnList fontDrawHook(String method, String type) {
         InsnList list = new InsnList();
         LabelNode vanilla = new LabelNode();
         list.add(new VarInsnNode(ALOAD, 0));
@@ -4151,7 +4202,7 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         list.add(new FieldInsnNode(GETFIELD, FONT, "field_78296_k", "F"));
         list.add(new VarInsnNode(ILOAD, 1));
         list.add(new VarInsnNode(ILOAD, 2));
-        list.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/HdFont", "draw", "(L" + FONT + ";FFIZ)F", false));
+        list.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/HdFont", method, "(L" + FONT + ";FF" + type + "Z)F", false));
         list.add(new InsnNode(DUP));
         list.add(new InsnNode(FCONST_0));
         list.add(new InsnNode(FCMPL));

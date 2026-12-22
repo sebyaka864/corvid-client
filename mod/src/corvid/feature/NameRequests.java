@@ -93,6 +93,28 @@ final class NameRequests {
         return new String(c.doFinal(sealed), StandardCharsets.UTF_8);
     }
 
+    /**
+     * `text` between two friends: only they can make the key (each one's private key with the other's public one), so
+     * who opens it also knows who wrote it. `way` is "sender>receiver", so a message cannot be sent back as an answer.
+     */
+    static String box(PrivateKey own, PublicKey friend, String way, String text) throws java.security.GeneralSecurityException {
+        byte[] nonce = new byte[12];
+        new SecureRandom().nextBytes(nonce);
+        Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+        c.init(Cipher.ENCRYPT_MODE, shared(own, friend), new GCMParameterSpec(128, nonce));
+        c.updateAAD(way.toLowerCase().getBytes(StandardCharsets.UTF_8));
+        byte[] sealed = c.doFinal(text.getBytes(StandardCharsets.UTF_8));
+        return b64(ByteBuffer.allocate(12 + sealed.length).put(nonce).put(sealed).array());
+    }
+
+    static String unbox(PrivateKey own, PublicKey friend, String way, String b64) throws java.security.GeneralSecurityException {
+        byte[] b = unb64(b64);
+        Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+        c.init(Cipher.DECRYPT_MODE, shared(own, friend), new GCMParameterSpec(128, b, 0, 12));
+        c.updateAAD(way.toLowerCase().getBytes(StandardCharsets.UTF_8));
+        return new String(c.doFinal(b, 12, b.length - 12), StandardCharsets.UTF_8);
+    }
+
     private static String serverId(String message) {
         try {
             return new BigInteger(MessageDigest.getInstance("SHA-1").digest(message.getBytes(StandardCharsets.UTF_8))).toString(16);

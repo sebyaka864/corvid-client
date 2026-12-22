@@ -96,9 +96,7 @@ public final class Chats {
             tmp.delete();
             return;
         }
-        if (!f.delete() || !tmp.renameTo(f)) {
-            System.out.println("[corvid] chats not compacted");
-        }
+        corvid.Config.replace(tmp, f);
     }
 
     /** Self-test: a file with old lines is compacted on load. */
