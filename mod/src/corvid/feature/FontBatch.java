@@ -118,7 +118,8 @@ public final class FontBatch {
      * otherwise Integer.MIN_VALUE, and this call is recorded if it can be.
      */
     public static int cached(net.minecraft.client.gui.FontRenderer renderer, String text, float x, float y, int color, boolean shadow) {
-        if (!enabled || !replay || text == null || recording != null || NameTags.capturing || HdFont.wraps(renderer) || text.indexOf('\u00a7') >= 0
+        // A tag's letters in Corvid's font go to NameTags.target: recorded here, the string would be kept empty.
+        if (!enabled || !replay || text == null || recording != null || NameTags.capturing || NameTags.target != null || HdFont.wraps(renderer) || text.indexOf('\u00a7') >= 0
                 && (text.indexOf("\u00a7k") >= 0 || text.indexOf("\u00a7K") >= 0)) {
             if (recording != null) {
                 recordValid = false;

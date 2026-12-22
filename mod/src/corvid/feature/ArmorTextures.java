@@ -20,8 +20,6 @@ import net.minecraft.util.ResourceLocation;
 public final class ArmorTextures {
     private static final Map<String, Map<List<Object>, String>> names = new IdentityHashMap<String, Map<List<Object>, String>>();
     public static int reused;
-    /** Self-test: the FPS without the kept results. */
-    public static boolean off;
 
     private ArmorTextures() {
     }
@@ -49,7 +47,7 @@ public final class ArmorTextures {
 
     /** getArmorResource, first: the texture it returned before, or null to work it out. */
     public static ResourceLocation cached(ItemStack stack, int slot, String type) {
-        int i = off ? -1 : index(stack, slot, type);
+        int i = index(stack, slot, type);
         if (i < 0) {
             return null;
         }

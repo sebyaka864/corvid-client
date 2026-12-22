@@ -83,9 +83,60 @@ public final class ModelBatch {
         tileEntered = false;
     }
 
+    /** Self-test: false renders each glint's model again and pushes the matrix for every biped, as before. */
+    public static volatile boolean again = true;
+    public static long reused;
+    private static long flushes, refused, emitted;
+    private static net.minecraft.client.model.ModelBase worn;
+    private static int wornFrom, wornCount;
+    private static long wornAt;
+    private static boolean still;
+
+    /**
+     * ModelBiped's and ModelPlayer's pushMatrix. Unless the model is a child's or sneaks nothing moves until the pop, so
+     * both are left out and the parts drawn before and after stay in one batch.
+     */
+    public static void push(net.minecraft.client.model.ModelBase model, net.minecraft.entity.Entity entity) {
+        still = again && depth > 0 && !model.isChild && entity != null && !entity.isSneaking();
+        if (!still) {
+            net.minecraft.client.renderer.GlStateManager.pushMatrix();
+        }
+    }
+
+    public static void pop() {
+        if (!still) {
+            net.minecraft.client.renderer.GlStateManager.popMatrix();
+        }
+    }
+
+    /** LayerArmorBase.renderLayer's model.render: remembers where the piece is in the buffer, for its glint. */
+    public static void armor(net.minecraft.client.model.ModelBase model, net.minecraft.entity.Entity entity, float a, float b, float c, float d,
+            float e, float scale) {
+        long f = flushes, r = refused;
+        wornFrom = vertices;
+        model.render(entity, a, b, c, d, e, scale);
+        // Anything that reached OpenGL meanwhile (a sneaking player's shift, another mod's model) would be missing from it.
+        worn = again && f == flushes && r == refused && vertices > wornFrom ? model : null;
+        wornCount = vertices - wornFrom;
+        wornAt = emitted;
+    }
+
+    /** renderGlint's model.render: the same model in the same pose as the piece under it, drawn from the buffer once more. */
+    public static void glint(net.minecraft.client.model.ModelBase model, net.minecraft.entity.Entity entity, float a, float b, float c, float d,
+            float e, float scale) {
+        if (worn != model || wornAt != emitted || depth == 0) {
+            model.render(entity, a, b, c, d, e, scale);
+            return;
+        }
+        flush();
+        reused++;
+        draw(wornFrom, wornCount);
+    }
+
     /** ModelRenderer.render, first: true when the part and its children went into the buffer. */
     public static boolean take(ModelRenderer part, float scale) {
         if (depth == 0 || !enabled || !R.OK || NameTags.shaders() || !plain(part)) {
+            refused++;
             return false;
         }
         emit(part, scale, IDENTITY, 0);
@@ -198,6 +249,7 @@ public final class ModelBatch {
             buffer.position(vertices * FLOATS);
             buffer.put(out, 0, v.length);
             vertices += n;
+            emitted++;
         }
         parts++;
         if (part.childModels != null) {
@@ -292,15 +344,20 @@ public final class ModelBatch {
 
     /** Draws what is in the buffer, the way WorldVertexBufferUploader draws position, texture and normal vertices. */
     public static void flush() {
+        flushes++;
         int n = vertices;
         if (n == 0) {
             return;
         }
         vertices = 0;
+        draw(0, n);
+    }
+
+    private static void draw(int from, int n) {
         draws++;
         if (captured != null) {
             float[] all = new float[n * FLOATS];
-            buffer.position(0);
+            buffer.position(from * FLOATS);
             buffer.get(all);
             captured.add(all);
         }
@@ -315,7 +372,7 @@ public final class ModelBatch {
         bytes.position(20);
         GL11.glNormalPointer(GL11.GL_FLOAT, stride, bytes);
         GL11.glEnableClientState(GL11.GL_NORMAL_ARRAY);
-        GL11.glDrawArrays(GL11.GL_QUADS, 0, n);
+        GL11.glDrawArrays(GL11.GL_QUADS, from, n);
         GL11.glDisableClientState(GL11.GL_VERTEX_ARRAY);
         GL11.glDisableClientState(GL11.GL_TEXTURE_COORD_ARRAY);
         GL11.glDisableClientState(GL11.GL_NORMAL_ARRAY);

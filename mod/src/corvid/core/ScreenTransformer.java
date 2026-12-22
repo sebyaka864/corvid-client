@@ -209,6 +209,10 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (transformedName.startsWith("net.minecraft.client.gui.")) {
             bytes = containerLabels(bytes);
         }
+        if (transformedName.equals("net.minecraft.client.renderer.entity.layers.LayerArmorBase") || transformedName.equals("net.minecraft.client.model.ModelBiped")
+                || transformedName.equals("net.minecraft.client.model.ModelPlayer")) {
+            bytes = wornModels(bytes);
+        }
         if (transformedName.equals("net.minecraftforge.fml.client.config.GuiUtils") || transformedName.equals("net.optifine.gui.TooltipManager")) {
             bytes = tooltips(bytes);
         }
@@ -2075,6 +2079,42 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             return writer.toByteArray();
         } catch (Throwable t) {
             System.out.println("[corvid] " + className + " left as it was; entity models drawn part by part: " + t);
+            return bytes;
+        }
+    }
+
+    /** Armour glints and biped models through ModelBatch's armor, glint, push and pop. */
+    private static byte[] wornModels(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, 0);
+            String to = "corvid/feature/ModelBatch", gl = "net/minecraft/client/renderer/GlStateManager", model = "net/minecraft/client/model/ModelBase",
+                    args = "Lnet/minecraft/entity/Entity;FFFFFF)V";
+            int changes = 0;
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                boolean layer = m.name.equals("func_177182_a") || m.name.equals("renderLayer"), glint = m.name.equals("func_177183_a") || m.name.equals("renderGlint");
+                if (node.name.endsWith("LayerArmorBase") && (layer || glint)) {
+                    changes += redirect(m, INVOKEVIRTUAL, model, "func_78088_a", "render", to, layer ? "armor" : "glint", "(L" + model + ";" + args);
+                } else if (is(m, "func_78088_a", "render", "(" + args)) {
+                    changes += redirect(m, INVOKESTATIC, gl, "func_179121_F", "popMatrix", to, "pop", "()V");
+                    for (AbstractInsnNode insn : m.instructions.toArray()) {
+                        if (insn.getOpcode() == INVOKESTATIC && ((MethodInsnNode) insn).owner.equals(gl)
+                                && (((MethodInsnNode) insn).name.equals("func_179094_E") || ((MethodInsnNode) insn).name.equals("pushMatrix"))) {
+                            m.instructions.insertBefore(insn, new VarInsnNode(ALOAD, 0));
+                            m.instructions.insertBefore(insn, new VarInsnNode(ALOAD, 1));
+                            m.instructions.set(insn, new MethodInsnNode(INVOKESTATIC, to, "push", "(L" + model + ";Lnet/minecraft/entity/Entity;)V", false));
+                            changes++;
+                        }
+                    }
+                }
+            }
+            System.out.println("[corvid] " + node.name + " worn model hooks: " + changes);
+            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            node.accept(writer);
+            return writer.toByteArray();
+        } catch (Throwable t) {
+            System.out.println("[corvid] worn models left as they were: " + t);
             return bytes;
         }
     }

@@ -45,8 +45,8 @@ public final class NameTags {
         return tagInk == -1 && !tagShadow ? text : text + '\u0000' + tagInk + tagShadow;
     }
 
-    /** Tags in the last batch, for the self-test. */
-    public static int lastTags;
+    /** Tags in the last batch and their letters, for the self-test. */
+    public static int lastTags, lastLetters;
     private static int tags;
     /** The frame's tags come from: 1 the Smooth Font, 2 Minecraft's font. */
     private static int mode;
@@ -458,6 +458,7 @@ public final class NameTags {
         }
         collecting = false;
         lastTags = tags;
+        lastLetters = SOLID.getWorldRenderer().getVertexCount() / 4;
         boolean lighting = GL11.glIsEnabled(GL11.GL_LIGHTING), blend = GL11.glIsEnabled(GL11.GL_BLEND), depth = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
         GlStateManager.disableLighting();
         GlStateManager.disableCull();

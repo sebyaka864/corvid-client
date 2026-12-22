@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.227
+
+- Fixed: with Corvid's font on, the names above players could go blank after about 5 seconds, leaving only the gray box behind them.
+- Players and mobs in enchanted armor take 13-20% less of the processor's time to draw: the glint uses the armor's own shape instead of working it out again. It looks exactly the same. With 40 armored players in view that was between 1% and 11% more FPS, depending on the run and the modules switched on.
+
 ## 0.11.226
 
 - Time Changer: Freeze time and the other time settings show only with the Default sky. With the Nether or End sky they hide, and the time is the server's.

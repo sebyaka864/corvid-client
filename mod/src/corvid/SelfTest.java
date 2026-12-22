@@ -1121,6 +1121,71 @@ final class SelfTest {
         result("sliders", stuck.isEmpty() && moved > 5, moved + " sliders follow the mouse " + kinds + "; stuck: " + stuck);
     }
 
+    /** One armoured mob and a player in the same armour standing, then sneaking, drawn with its glints taken from the armour and modelled again: every vertex must agree. */
+    private String glintCheck() {
+        net.minecraft.entity.monster.EntityZombie z = null;
+        for (net.minecraft.entity.Entity e : mc.theWorld.loadedEntityList) {
+            if (e instanceof net.minecraft.entity.monster.EntityZombie && ((net.minecraft.entity.monster.EntityZombie) e).getEquipmentInSlot(4) != null) {
+                z = (net.minecraft.entity.monster.EntityZombie) e;
+            }
+        }
+        if (z == null) {
+            return "no mob";
+        }
+        String out = "same";
+        net.minecraft.client.entity.EntityOtherPlayerMP player = new net.minecraft.client.entity.EntityOtherPlayerMP(mc.theWorld,
+                new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "Armored"));
+        for (int slot = 0; slot < 5; slot++) {
+            player.setCurrentItemOrArmor(slot, z.getEquipmentInSlot(slot));
+        }
+        for (int sneak = 0; sneak < 4; sneak++) {
+            net.minecraft.entity.EntityLivingBase drawn = sneak < 2 ? z : player;
+            drawn.setSneaking(sneak % 2 == 1);
+            java.util.List<Float> made = new java.util.ArrayList<Float>();
+            int[] draws = new int[2];
+            for (int pass = 0; pass < 2; pass++) {
+                corvid.feature.ModelBatch.again = pass == 1;
+                corvid.feature.ModelBatch.captured = new java.util.ArrayList<float[]>();
+                mc.getRenderManager().renderEntityWithPosYaw(drawn, 0, 0, 0, 0, 1);
+                java.util.List<Float> all = new java.util.ArrayList<Float>();
+                for (float[] a : corvid.feature.ModelBatch.captured) {
+                    for (float v : a) {
+                        all.add(v);
+                    }
+                }
+                draws[pass] = corvid.feature.ModelBatch.captured.size();
+                corvid.feature.ModelBatch.captured = null;
+                if (pass == 0) {
+                    made = all;
+                } else if (made.isEmpty() || !made.equals(all)) {
+                    out = "DIFFERENT (" + made.size() + " and " + all.size() + ")";
+                }
+            }
+            out += ", " + made.size() / 8 + " vertices in " + draws[0] + " and " + draws[1] + " draws";
+        }
+        z.setSneaking(false);
+        // Client thread time and time with the GPU's work, six turns each, taking turns.
+        long[] cpu = new long[2], all = new long[2];
+        for (int turn = 0; turn < 14; turn++) {
+            int mode = turn % 2;
+            corvid.feature.ModelBatch.again = mode == 1;
+            org.lwjgl.opengl.GL11.glFinish();
+            long from = System.nanoTime();
+            for (int i = 0; i < 2000; i++) {
+                mc.getRenderManager().renderEntityWithPosYaw(z, 0, 0, 0, 0, 1);
+            }
+            long mid = System.nanoTime();
+            org.lwjgl.opengl.GL11.glFinish();
+            if (turn > 1) {
+                cpu[mode] += mid - from;
+                all[mode] += System.nanoTime() - from;
+            }
+        }
+        corvid.feature.ModelBatch.again = true;
+        out += String.format(", a mob %.2f and %.2f us (with the GPU %.2f and %.2f)", cpu[0] / 12e6, cpu[1] / 12e6, all[0] / 12e6, all[1] / 12e6);
+        return out + ", " + corvid.feature.ModelBatch.reused + " glints reused";
+    }
+
     private static java.util.UUID offlineId(String name) {
         return java.util.UUID.nameUUIDFromBytes(("OfflinePlayer:" + name).getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
@@ -2291,6 +2356,9 @@ final class SelfTest {
     }
 
     private static int lobbyTick;
+    private static boolean styledTags;
+    private static double batchedTags;
+    private static final double[] LOBBYFPS = new double[2];
     private static long lobbyFrames, lobbyTime;
     private static final java.util.List<net.minecraft.client.entity.EntityOtherPlayerMP> LOBBY = new java.util.ArrayList<>();
 
@@ -2299,7 +2367,17 @@ final class SelfTest {
         lobbyTick++;
         this.step--;
         if (lobbyTick == 1) {
-            mc.gameSettings.limitFramerate = 260;
+            // Its blurred tags are drawn one by one, past the batch counted below.
+            styledTags = Modules.get("nametags").enabled();
+            Modules.get("nametags").setEnabled(false);
+            batchedTags = Modules.visuals.fastTags.get();
+            Modules.visuals.fastTags.set(1);
+            if (System.getProperty("corvid.selftest.profile") != null) {
+                Config.loadProfile(System.getProperty("corvid.selftest.profile"));
+            }
+            mc.gameSettings.enableVsync = false;
+            org.lwjgl.opengl.Display.setVSyncEnabled(false);
+            mc.gameSettings.limitFramerate = Integer.getInteger("corvid.selftest.fpsCap", 260);
             mc.displayGuiScreen(null);
             mc.thePlayer.rotationYaw = 0;
             mc.thePlayer.rotationPitch = 10;
@@ -2328,17 +2406,37 @@ final class SelfTest {
             }
             npc.setPositionAndRotation2(npc.posX + Math.sin((lobbyTick + i * 7) * 0.1) * 0.2, npc.posY, npc.posZ, 180 + (lobbyTick * 3 + i * 20) % 90 - 45, 0, 3, false);
         }
-        if (lobbyTick == 60) {
+        if (lobbyTick == 40) {
+            screenshot("corvid-players.png");
+        }
+        if (lobbyTick >= 60 && (lobbyTick - 60) % 50 == 0) {
+            int at = (lobbyTick - 60) / 50;
+            if (at > 0) {
+                LOBBYFPS[(at - 1) % 2] += (frames() - lobbyFrames) * 1e9 / (System.nanoTime() - lobbyTime) / 5;
+            }
+            corvid.feature.ModelBatch.again = at % 2 == 0;
+            if (at == 0) {
+                profile = profileStart();
+            } else if (at == 1) {
+                profileEnd(profile, "corvid-players.jfr");
+            }
             lobbyFrames = frames();
             lobbyTime = System.nanoTime();
         }
-        if (lobbyTick == 260) {
-            double fps = (frames() - lobbyFrames) * 1e9 / (System.nanoTime() - lobbyTime);
+        if (lobbyTick == 560) {
             for (int i = 0; i < LOBBY.size(); i++) {
                 mc.theWorld.removeEntityFromWorld(-9100 - i);
             }
             LOBBY.clear();
-            result("lobby", true, String.format("40 players in enchanted diamond armour swinging swords: %.0f fps", fps));
+            corvid.feature.ModelBatch.again = true;
+            // Past the 5 seconds tags are kept: laid out again, they once came back empty.
+            int tags = corvid.feature.NameTags.lastTags, letters = corvid.feature.NameTags.lastLetters;
+            screenshot("corvid-players-names.png");
+            Modules.get("nametags").setEnabled(styledTags);
+            Modules.visuals.fastTags.set(batchedTags);
+            result("tag-letters", tags > 0 && letters >= tags * 7, letters + " letters on " + tags + " name tags after 25 s");
+            result("lobby", true, String.format("40 players in enchanted diamond armour swinging swords, all in view: glints from the armour's own"
+                    + " vertices %.0f fps, modelled again %.0f", LOBBYFPS[0], LOBBYFPS[1]));
             this.step++;
         }
     }
@@ -3668,6 +3766,9 @@ final class SelfTest {
             this.step--;
             net.minecraft.world.WorldServer ws = mc.getIntegratedServer().worldServerForDimension(mc.thePlayer.dimension);
             if (crowdTick == 1) {
+                if (System.getProperty("corvid.selftest.profile") != null) {
+                    Config.loadProfile(System.getProperty("corvid.selftest.profile"));
+                }
                 // A profile like a fight's: -Dcorvid.selftest.fpsCap=260 off (0 = unlimited) and the camera turning.
                 mc.gameSettings.limitFramerate = Integer.getInteger("corvid.selftest.fpsCap", 260);
                 Events.spin = Boolean.getBoolean("corvid.selftest.spin") ? 3 : 0;
@@ -3684,7 +3785,9 @@ final class SelfTest {
                     z.setCurrentItemOrArmor(2, new net.minecraft.item.ItemStack(net.minecraft.init.Items.diamond_leggings));
                     z.setCurrentItemOrArmor(3, new net.minecraft.item.ItemStack(net.minecraft.init.Items.diamond_chestplate));
                     z.setCurrentItemOrArmor(4, new net.minecraft.item.ItemStack(net.minecraft.init.Items.diamond_helmet));
-                    z.getEquipmentInSlot(3).addEnchantment(net.minecraft.enchantment.Enchantment.protection, 1);
+                    for (int slot = 1; slot < 5; slot++) {
+                        z.getEquipmentInSlot(slot).addEnchantment(net.minecraft.enchantment.Enchantment.protection, 1);
+                    }
                     z.setNoAI(true);
                     z.setAlwaysRenderNameTag(true);
                     z.setCustomNameTag("Player" + i);
@@ -3700,7 +3803,7 @@ final class SelfTest {
                 if (phase == 1) {
                     profileEnd(profile, "corvid-crowd.jfr");
                 }
-                corvid.feature.ArmorTextures.off = phase % 2 == 1;
+                corvid.feature.ModelBatch.again = phase % 2 == 0;
                 fpsStart();
                 if (phase == 0) {
                     profile = profileStart();
@@ -3708,7 +3811,8 @@ final class SelfTest {
             }
             if (crowdTick == 501) {
                 Events.spin = 0;
-                corvid.feature.ArmorTextures.off = false;
+                corvid.feature.ModelBatch.again = true;
+                String glints = glintCheck();
                 double fps = (crowdFps[0] + crowdFps[2]) / 2;
                 for (net.minecraft.entity.Entity e : crowd) {
                     e.setDead();
@@ -3717,8 +3821,8 @@ final class SelfTest {
                 net.minecraft.item.ItemStack chest = new net.minecraft.item.ItemStack(net.minecraft.init.Items.diamond_chestplate);
                 net.minecraft.item.ItemStack legs = new net.minecraft.item.ItemStack(net.minecraft.init.Items.leather_leggings);
                 Object c1 = corvid.feature.ArmorTextures.cached(chest, 1, null), c2 = corvid.feature.ArmorTextures.cached(legs, 2, "overlay");
-                boolean ok = c1 != null && c1.toString().equals("minecraft:textures/models/armor/diamond_layer_1.png") && c2 == null;
-                result("crowd-fps", ok, String.format("40 armored, named mobs around the player: %.0f fps (armor textures kept %.0f / %.0f, worked out %.0f / %.0f); diamond chest texture kept: %s, unseen leather overlay: %s", fps, crowdFps[0], crowdFps[2], crowdFps[1], crowdFps[3], c1, c2));
+                boolean ok = c1 != null && c1.toString().equals("minecraft:textures/models/armor/diamond_layer_1.png") && c2 == null && glints.startsWith("same");
+                result("crowd-fps", ok, String.format("40 armored, named mobs around the player: %.0f fps (glints from the armour's own vertices %.0f / %.0f, modelled again %.0f / %.0f; %s); diamond chest texture kept: %s, unseen leather overlay: %s", fps, crowdFps[0], crowdFps[2], crowdFps[1], crowdFps[3], glints, c1, c2));
                 this.step++;
             }
         }
