@@ -1,6 +1,6 @@
 {
-    "version":  "1.0.7",
-    "size":  13140480,
-    "sha256":  "cfb24bdd99e819e7f47dbd05a325219cd72062f564f66943f486e663ac7003f9",
-    "notes":  "Stalled downloads give up after 30 seconds, and accounts and settings can no longer be lost in a crash"
+    "version":  "1.0.8",
+    "size":  13180416,
+    "sha256":  "ba8c89d479df9f0cfa1c25522d724e70f743ed571915084c53f63e5404b15dcf",
+    "notes":  "license keys and ranks"
 }
