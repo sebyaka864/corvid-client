@@ -252,6 +252,16 @@ public final class FriendInvites extends Module {
         }
     }
 
+    /** Up to about 1 MB of UTF-8, decoded whole: a letter such as \u0219 can be cut in two by a read. */
+    static String text(InputStream in) throws java.io.IOException {
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        byte[] chunk = new byte[8192];
+        for (int n; (n = in.read(chunk)) > 0 && out.size() < 1 << 20;) {
+            out.write(chunk, 0, n);
+        }
+        return new String(out.toByteArray(), StandardCharsets.UTF_8);
+    }
+
     /** Ids of posts already handled, since rounds overlap. */
     private static final java.util.Set<String> handled = java.util.Collections.newSetFromMap(new java.util.LinkedHashMap<String, Boolean>() {
         @Override
@@ -295,15 +305,12 @@ public final class FriendInvites extends Module {
         }
         long from = since != 0 ? since : Math.min(nameTopic != null ? nameFloor : start, start - 600);
         HttpURLConnection c = open("https://ntfy.sh/" + topics + "/json?poll=1&since=" + from);
-        StringBuilder text = new StringBuilder();
+        String text;
         try (InputStream in = c.getInputStream()) {
-            byte[] chunk = new byte[8192];
-            for (int n; (n = in.read(chunk)) > 0 && text.length() < 1 << 20;) {
-                text.append(new String(chunk, 0, n, StandardCharsets.UTF_8));
-            }
+            text = text(in);
         }
         long newest = 0;
-        for (String line : text.toString().split("\n")) {
+        for (String line : text.split("\n")) {
             try {
                 com.google.gson.JsonObject e = new com.google.gson.JsonParser().parse(line).getAsJsonObject();
                 if (!"message".equals(e.get("event").getAsString()) || !handled.add(e.get("id").getAsString())) {
@@ -929,6 +936,21 @@ public final class FriendInvites extends Module {
     public static boolean p2pHoldCheck() {
         P2p.held = 0;
         return P2p.selfTest(0, 3000) && P2p.held > 0;
+    }
+
+    public static boolean waitsForAnswer() throws Exception {
+        return P2p.waitsForAnswer();
+    }
+
+    /** Self-test: text read one byte at a time comes out whole. */
+    public static boolean textCheck() throws java.io.IOException {
+        String sent = "\u0219i \u021b\u0103r\u0103";
+        return text(new java.io.ByteArrayInputStream(sent.getBytes(StandardCharsets.UTF_8)) {
+            @Override
+            public synchronized int read(byte[] b, int off, int len) {
+                return super.read(b, off, Math.min(len, 1));
+            }
+        }).equals(sent);
     }
 
     public static String stunCheck() {

@@ -109,6 +109,13 @@ final class SelfTest {
                 "{\"name\":\"Old\",\"author\":\"Seby\",\"profile\":{}}", 100L));
         all.put("seby/pvp", owned);
         all.put("seby/old", old);
+        String share = "{\"name\":\"PvP\",\"author\":\"Seby\",\"profile\":{},\"owner\":\"" + corvid.feature.ProfileMarket.sha256("next") + "\"";
+        java.util.Map<String, corvid.feature.ProfileMarket.Entry> taken = new java.util.LinkedHashMap<>(all);
+        corvid.feature.ProfileMarket.put(taken, corvid.feature.ProfileMarket.fromMessage(line.apply(share + "}", 150L)));
+        boolean safe = taken.get("seby/pvp") == owned;
+        corvid.feature.ProfileMarket.put(taken, corvid.feature.ProfileMarket.fromMessage(line.apply(share + ",\"key\":\"" + key + "\"}", 160L)));
+        result("market-takeover", safe && taken.get("seby/pvp") != owned, "a share without the key left the profile alone: " + safe
+                + ", its owner's update took its place: " + (taken.get("seby/pvp") != owned));
         java.util.List<String[]> wrong = new java.util.ArrayList<>();
         wrong.add(corvid.feature.ProfileMarket.deleteMessage(line.apply("{\"delete\":\"PvP\",\"author\":\"Seby\",\"key\":\"nope\"}", 200L)));
         corvid.feature.ProfileMarket.applyDeletes(all, wrong);
@@ -1381,7 +1388,8 @@ final class SelfTest {
     private void marketCheck() {
         Setting friends = setting(Modules.get("friends"), "names"), text = setting(Modules.get("customtext"), "text");
         String friendsWas = friends.text(), textWas = text.text();
-        boolean fogWas = Modules.fog.enabled();
+        boolean fogWas = Modules.fog.enabled(), starWas = Modules.fog.favourite;
+        Modules.fog.favourite = true;
         friends.setText("MarketFriend");
         text.setText("MarketText9");
         Modules.fog.setEnabled(!fogWas);
@@ -1398,12 +1406,14 @@ final class SelfTest {
         friends.setText("Kept");
         text.setText("kept");
         boolean got = entry != null && Config.saveShared("Market got", entry.profile);
-        boolean ok = shared != null && body != null && !shared.has("friends") && !shared.toString().contains("MarketText9")
+        boolean starKept = Modules.fog.favourite;
+        Modules.fog.favourite = starWas;
+        boolean ok = starKept && !shared.toString().contains("favourite") && body != null && !shared.has("friends") && !shared.toString().contains("MarketText9")
                 && got && Modules.fog.enabled() == !fogWas && friends.text().equals("Kept") && text.text().equals("kept")
                 && Config.profiles().contains("Default");
         result("marketplace", ok, "shared " + (shared == null ? "nothing" : shared.entrySet().size() + " changed modules") + " in "
                 + (body == null ? "-" : body.length()) + " bytes; got back: " + got + ", Fog as shared " + (Modules.fog.enabled() == !fogWas)
-                + ", friends and texts kept " + (friends.text().equals("Kept") && text.text().equals("kept")) + "; Default profile there "
+                + ", favourite kept " + starKept + ", friends and texts kept " + (friends.text().equals("Kept") && text.text().equals("kept")) + "; Default profile there "
                 + Config.profiles().contains("Default"));
         Config.deleteProfile("Market test");
         Config.deleteProfile("Market got");
@@ -5851,6 +5861,7 @@ final class SelfTest {
             case 3354:
             case 3355:
             case 3356:
+            case 3357:
                 menuSteps(step);
                 break;
             case 3328: {
@@ -6594,6 +6605,17 @@ final class SelfTest {
                         + "; label colour with the test home's own pack: " + Integer.toHexString(corvid.theme.Menus.label(0x404040)));
                 break;
             }
+            case 3357:
+                marketCheck();
+                marketDeleteCheck();
+                try {
+                    boolean waits = corvid.feature.FriendInvites.waitsForAnswer(), whole = corvid.feature.FriendInvites.textCheck();
+                    result("friends-join-and-text", waits && whole, "a join waits past 20 s for the answer: " + waits
+                            + ", letters cut by a read come out whole: " + whole);
+                } catch (Exception e) {
+                    result("friends-join-and-text", false, e.toString());
+                }
+                break;
             case 3356: {
                 KeyBinding corvidKey = Keys.menu;
                 int corvidWas = corvidKey.getKeyCode();

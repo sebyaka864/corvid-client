@@ -243,7 +243,8 @@ public final class P2p {
             long keepalive = 0;
             while (!closed) {
                 long now = System.currentTimeMillis();
-                if (now - lastHeard > 20_000) {
+                // Before the first packet: join() waits 45 s for the friend's answer, then punches for 20 s.
+                if (now - lastHeard > (peer == null ? 70_000 : 20_000)) {
                     close();
                     return;
                 }
@@ -464,6 +465,22 @@ public final class P2p {
             throw new java.io.IOException("no direct path to your friend: both routers are strict (symmetric NAT)");
         }
         t.carry(new Socket(InetAddress.getLoopbackAddress(), lanPort));
+    }
+
+    /** Self-test: a tunnel waits past 20 s of silence for the friend's answer, but not once it had a peer. */
+    static boolean waitsForAnswer() throws Exception {
+        Tunnel t = new Tunnel(new DatagramSocket(0), newSession());
+        t.lastHeard = System.currentTimeMillis() - 44_000;
+        Thread.sleep(700);
+        boolean waited = !t.closed;
+        t.peer = new InetSocketAddress(InetAddress.getLoopbackAddress(), t.sock.getLocalPort());
+        for (int i = 0; i < 20 && !t.closed; i++) {
+            t.lastHeard = System.currentTimeMillis() - 44_000;
+            Thread.sleep(100);
+        }
+        boolean ended = t.closed;
+        t.close();
+        return waited && ended;
     }
 
     /** Self-test: a STUN server gives this PC's public address; a made-up STUN answer is read right. */

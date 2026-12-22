@@ -536,7 +536,7 @@ public class OptionsScreen extends GuiScreen {
                 Render.box(x, y, x + w, y + MARKET_ROW - 4, fill, fill, true);
             }
             Draw.text(Draw.fit(e.name, w - 120), x + 6, y + 3, Draw.TEXT);
-            Draw.small("by " + e.author + (e.verified ? "" : " (not verified)") + "  ·  " + age(now - e.time), x + 6, y + 14, Draw.WEAK);
+            Draw.small("by " + e.author + " (not verified)  ·  " + age(now - e.time), x + 6, y + 14, Draw.WEAK);
             boolean get = hover && mouseX >= x + w - 46;
             Render.box(x + w - 46, y + 4, x + w - 6, y + 20, get ? accent : Render.alpha(accent, 0.6f),
                     Render.mix(accent, 0xFF000000, 0.25f), true);

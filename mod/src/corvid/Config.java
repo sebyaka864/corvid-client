@@ -301,7 +301,7 @@ public final class Config {
 
     /**
      * A shared profile, from anyone: every module it may change goes back to how Corvid starts, then gets the profile's
-     * values, all filtered first. Private modules and text stay yours. Saved under `name` and loaded.
+     * values, all filtered first. Private modules, text and favourites stay yours. Saved under `name` and loaded.
      */
     public static boolean saveShared(String name, JsonObject shared) {
         String clean = profileName(name);
@@ -319,6 +319,12 @@ public final class Config {
                 } else {
                     into.add(f.getKey(), f.getValue());
                 }
+            }
+        }
+        for (Module module : Modules.all) {
+            // A profile without them would clear yours when it loads.
+            if (module.favourite && base.has(module.id)) {
+                base.getAsJsonObject(module.id).addProperty("favourite", true);
             }
         }
         return write(new File(profiles, clean + ".json"), base) && loadProfile(clean);

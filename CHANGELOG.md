@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.216
+
+- Marketplace: nobody else can take the place of a profile you shared. A new share under the same author and name needs the key of the one before, which Corvid sends by itself. A flood of posts no longer pushes older profiles out. Every author now says "(not verified)", as names are not checked.
+- Joining a friend's world no longer fails with "both routers are strict" when the friend's answer takes more than 20 seconds.
+- Getting a profile from the marketplace keeps your favourite mods.
+- Letters such as ș and ț no longer break now and then in friends' messages.
+
 ## 0.11.215
 
 - The Difficulty padlock in Options is drawn on whole screen pixels at every GUI scale: at scale 3 its pixels came out 1 and 2 wide, so the shackle looked uneven.

@@ -1,7 +1,7 @@
 """Keeps the profiles shared on ntfy (corvid-profiles-v1) for good: run by .github/workflows/market.yml in a checkout of
 the market branch. Each valid profile goes to profiles/<id>.json and index.json lists them, newest first, one per author
-and name. A delete message takes one out: with the key whose SHA-256 the share named as its owner, or, for a share made
-before owners, from the same author name. ntfy only keeps messages for 12 hours, so this runs more often than that."""
+and name. A share takes the place of one with the same author and name, and a delete message takes one out, only with the
+key whose SHA-256 that share named as its owner, or, for a share made before owners, from the same author name. ntfy only keeps messages for 12 hours, so this runs more often than that."""
 import base64, gzip, hashlib, json, math, os, re, sys, urllib.request
 
 TOPIC = "https://ntfy.sh/corvid-profiles-v1/json?poll=1&since=13h"
@@ -63,6 +63,13 @@ def deleted(e, d):
     return "owner" not in e or hashlib.sha256(key.encode("utf-8")).hexdigest() == e["owner"]
 
 
+def replaces(e, key, old):
+    """Whether a share may take the place of `old`, the one kept under its author and name. The key is public once
+    posted, which is why each share names a new owner."""
+    return e["time"] > old["time"] and ("owner" not in old
+                                        or hashlib.sha256(key.encode("utf-8")).hexdigest() == old["owner"])
+
+
 def entry(message):
     if message.get("event") != "message" or not re.fullmatch(r"[A-Za-z0-9]{1,24}", message.get("id", "")):
         return None
@@ -81,7 +88,32 @@ def entry(message):
     owner = o.get("owner")
     if isinstance(owner, str) and re.fullmatch(r"[0-9a-f]{64}", owner):
         e["owner"] = owner
-    return e, profile
+    return e, profile, o["key"] if isinstance(o.get("key"), str) else ""
+
+
+def merge(index, lines):
+    """The index after ntfy's messages, oldest first, and the new profiles by id."""
+    kept = {(e["author"].lower(), e["name"].lower()): e for e in sorted(index, key=lambda e: e["time"])}
+    profiles = {}
+    for line in lines:
+        try:
+            message = json.loads(line)
+            d = delete(message)
+            got = entry(message) if d is None else None
+        except Exception:
+            continue
+        if d is not None:
+            old = kept.get(d[:2])
+            if old and deleted(old, d):
+                del kept[d[:2]]
+        elif got is not None:
+            e, profile, key = got
+            at = (e["author"].lower(), e["name"].lower())
+            # When full, new names are turned away: dropping the oldest let a flood of posts empty the marketplace.
+            if replaces(e, key, kept[at]) if at in kept else len(kept) < KEEP:
+                kept[at] = e
+                profiles[e["id"]] = profile
+    return sorted(kept.values(), key=lambda e: -e["time"]), profiles
 
 
 def main():
@@ -89,38 +121,17 @@ def main():
     req = urllib.request.Request(TOPIC, headers={"User-Agent": "Corvid market"})
     lines = urllib.request.urlopen(req, timeout=30).read().decode("utf-8").splitlines()
     os.makedirs("profiles", exist_ok=True)
-    known = {e["id"] for e in index}
-    added = 0
-    deletes = []
-    for line in lines:
-        try:
-            message = json.loads(line)
-            d = delete(message)
-            if d is not None:
-                deletes.append(d)
-                continue
-            got = entry(message)
-        except Exception:
-            continue
-        if got is None or got[0]["id"] in known:
-            continue
-        e, profile = got
-        with open("profiles/%s.json" % e["id"], "w") as f:
+    index, profiles = merge(index, lines)
+    for id, profile in profiles.items():
+        with open("profiles/%s.json" % id, "w") as f:
             json.dump(profile, f, separators=(",", ":"))
-        index.append(e)
-        known.add(e["id"])
-        added += 1
-    newest = {}
-    for e in sorted(index, key=lambda e: e["time"]):
-        newest[(e["author"].lower(), e["name"].lower())] = e
-    index = [e for e in sorted(newest.values(), key=lambda e: -e["time"]) if not any(deleted(e, d) for d in deletes)][:KEEP]
     kept = {e["id"] for e in index}
     for f in os.listdir("profiles"):
         if f.endswith(".json") and f[:-5] not in kept:
             os.remove(os.path.join("profiles", f))
     with open("index.json", "w") as f:
         json.dump(index, f, indent=1)
-    print("added", added, "kept", len(index))
+    print("read", len(profiles), "kept", len(index))
 
 
 if __name__ == "__main__":

@@ -44,8 +44,8 @@ public final class ProfileMarket {
         public String owner;
         /** Whether you can delete it, worked out once: the page asks on every frame. */
         Boolean yours;
-        /** From the market branch, whose posts are checked against the author's account; ntfy posts can name anyone. */
-        public boolean verified;
+        /** The key of the share this one takes the place of; null for a first share. */
+        String key;
         public JsonObject profile;
 
         Entry(String id, String name, String author, long time, JsonObject profile) {
@@ -78,27 +78,24 @@ public final class ProfileMarket {
                     for (JsonElement e : new JsonParser().parse(get(MARKET + "index.json")).getAsJsonArray()) {
                         Entry entry = entry(e.getAsJsonObject(), null);
                         if (entry != null) {
-                            entry.verified = true;
                             all.put(entry.author.toLowerCase() + "/" + entry.name.toLowerCase(), entry);
                         }
                     }
                 } catch (Exception e) {
                     System.out.println("[corvid] marketplace index: " + e);
                 }
-                List<String[]> deletes = new ArrayList<String[]>();
                 for (String line : get(TOPIC + "/json?poll=1&since=12h").split("\n")) {
                     String[] delete = deleteMessage(line);
                     if (delete != null) {
-                        deletes.add(delete);
+                        // In the order posted: a profile deleted and then shared again stays.
+                        applyDeletes(all, Collections.singletonList(delete));
                         continue;
                     }
                     Entry entry = fromMessage(line);
-                    Entry known = entry == null ? null : all.get(entry.author.toLowerCase() + "/" + entry.name.toLowerCase());
-                    if (entry != null && (known == null || !known.verified)) {
-                        all.put(entry.author.toLowerCase() + "/" + entry.name.toLowerCase(), entry);
+                    if (entry != null) {
+                        put(all, entry);
                     }
                 }
-                applyDeletes(all, deletes);
                 List<Entry> list = new ArrayList<Entry>(all.values());
                 Collections.sort(list, (a, b) -> Long.compare(b.time, a.time));
                 entries = list;
@@ -140,7 +137,20 @@ public final class ProfileMarket {
         Entry e = new Entry(id, name, author, o.get("time").getAsLong(), profile != null && profile.isJsonObject() ? profile.getAsJsonObject() : null);
         String owner = o.has("owner") ? o.get("owner").getAsString() : null;
         e.owner = owner != null && owner.matches("[0-9a-f]{64}") ? owner : null;
+        e.key = o.has("key") ? o.get("key").getAsString() : null;
         return e;
+    }
+
+    /**
+     * Adds a share. One with the same author and name gives way only to a later one that brings its key (as in
+     * tools/market.py): anyone can post under any name.
+     */
+    public static void put(Map<String, Entry> all, Entry e) {
+        String at = e.author.toLowerCase() + "/" + e.name.toLowerCase();
+        Entry known = all.get(at);
+        if (known == null || e.time > known.time && (known.owner == null || e.key != null && known.owner.equals(sha256(e.key)))) {
+            all.put(at, e);
+        }
     }
 
     /** A line of ntfy's poll that deletes a shared profile: author, name, key, time; null for anything else. */
@@ -309,6 +319,11 @@ public final class ProfileMarket {
         o.addProperty("author", Minecraft.getMinecraft().getSession().getUsername());
         if (key != null) {
             o.addProperty("owner", sha256(key));
+            JsonElement last = keys().get(name.toLowerCase());
+            if (last != null) {
+                // Shared before: its key shows this one may take its place.
+                o.addProperty("key", last.getAsString());
+            }
         }
         o.add("profile", profile);
         String text = o.toString();
