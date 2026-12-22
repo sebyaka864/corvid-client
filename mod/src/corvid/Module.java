@@ -63,6 +63,19 @@ public abstract class Module {
         return glass == null || glass.index() == 0 ? Modules.theme.glassAny() : glass.index() == 1;
     }
 
+    private Setting softEdge, edgeSize;
+
+    /** The settings of a background that fades out around its edge instead of ending in a line. */
+    protected void addSoftEdge(java.util.function.BooleanSupplier shown) {
+        softEdge = add(Setting.bool("softedge", "Soft edge shadow", false).showIf(shown));
+        edgeSize = add(Setting.number("edgesize", "Edge shadow size", 8, 2, 20, 1).showIf(() -> shown.getAsBoolean() && softEdge.on()));
+    }
+
+    /** How far the background fades out past its edge; 0 when it ends there. */
+    public int edge() {
+        return softEdge.on() ? (int) edgeSize.get() : 0;
+    }
+
     protected Setting add(Setting setting) {
         settings.add(setting);
         return setting;

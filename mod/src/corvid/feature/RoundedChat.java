@@ -19,6 +19,9 @@ import net.minecraft.client.renderer.GlStateManager;
  */
 public final class RoundedChat extends Module {
     private final Setting background = add(Setting.colorArgb("bgcolor", "Background color", 0x80000000));
+    {
+        addSoftEdge(() -> true);
+    }
     private final Setting glass = addGlass();
     private final Setting rounded = add(Setting.bool("rounded", "Rounded corners", true));
     private final Setting padding = add(Setting.number("padding", "Padding", 2, 0, 6, 1));
@@ -123,6 +126,8 @@ public final class RoundedChat extends Module {
                 float pad = (float) m.padding.get();
                 int bg = m.background.color();
                 int a = Math.min(255, (int) Math.round(alpha * (bg >>> 24) / 128.0));
+                Render.softEdge(left - pad, top - pad, right + pad, bottom + pad, m.glassy() ? 3 : 0, m.glassy() ? 3 : m.radius(), m.edge(),
+                        a << 24 | bg & 0xFFFFFF);
                 if (m.glassy() && a > 0) {
                     float was = Render.fade;
                     Render.fade = was * a / Math.max(1f, bg >>> 24);

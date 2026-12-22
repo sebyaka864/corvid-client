@@ -26,6 +26,9 @@ public final class Scoreboard extends Module {
     private final Setting titleColor = add(Setting.colorArgb("titlecolor", "Title color", 0xFFFFFFFF));
     private final Setting numberColor = add(Setting.colorArgb("numbercolor", "Number color", 0xFFFF5555));
     private final Setting backgroundColor = add(Setting.colorArgb("backgroundcolor", "Background color", 0xFF000000));
+    {
+        addSoftEdge(() -> background.get() > 0);
+    }
     /** Self-test: the colour the last line was drawn in. */
     public static int lastColor;
     private static boolean scaled;
@@ -64,9 +67,14 @@ public final class Scoreboard extends Module {
     }
 
     public static void end() {
-        if (glassBottom > glassTop && Modules.scoreboard.glassy()) {
-            // The lines' own backgrounds stay (text stays readable); Liquid Glass's light lies over them as one pane.
-            Modules.theme.glassTinted(glassLeft, glassTop, glassRight, glassBottom, 0);
+        if (glassBottom > glassTop) {
+            if (active()) {
+                Render.softEdge(glassLeft, glassTop, glassRight, glassBottom, 0, 0, Modules.scoreboard.edge(), panelColor);
+            }
+            if (Modules.scoreboard.glassy()) {
+                // The lines' own backgrounds stay (text stays readable); Liquid Glass's light lies over them as one pane.
+                Modules.theme.glassTinted(glassLeft, glassTop, glassRight, glassBottom, 0);
+            }
         }
         glassTop = Integer.MAX_VALUE;
         glassBottom = Integer.MIN_VALUE;
@@ -155,7 +163,7 @@ public final class Scoreboard extends Module {
         return side != null && text.equals(side.getDisplayName());
     }
 
-    private static int glassLeft, glassRight, glassTop = Integer.MAX_VALUE, glassBottom = Integer.MIN_VALUE;
+    private static int glassLeft, glassRight, glassTop = Integer.MAX_VALUE, glassBottom = Integer.MIN_VALUE, panelColor;
 
     public static void rect(int left, int top, int right, int bottom, int color) {
         glassLeft = left;
@@ -165,7 +173,10 @@ public final class Scoreboard extends Module {
         if (active()) {
             try {
                 float f = (float) Modules.scoreboard.background.get() / 100;
-                color = Render.withAlpha(Modules.scoreboard.backgroundColor.color(), Math.min(255, Math.round((color >>> 24) * f)));
+                // Minecraft's title strip is a little darker (0x60) than the lines; one soft edge needs one shade.
+                int line = Modules.scoreboard.edge() > 0 ? Math.min(0x50, color >>> 24) : color >>> 24;
+                color = Render.withAlpha(Modules.scoreboard.backgroundColor.color(), Math.min(255, Math.round(line * f)));
+                panelColor = color;
             } catch (RuntimeException e) {
                 Failures.report(Modules.scoreboard, e);
             }

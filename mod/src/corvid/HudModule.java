@@ -36,6 +36,7 @@ public abstract class HudModule extends Module {
         rounded = add(Setting.bool("rounded", "Rounded corners", true));
         background = add(Setting.bool("background", "Background", true));
         backgroundColor = add(Setting.colorArgb("bgcolor", "Background color", backgroundDefault()).showIf(() -> background.on()));
+        addSoftEdge(() -> background.on());
         addGlass().showIf(() -> background.on());
         border = add(Setting.bool("border", "Border", false));
         borderColor = add(Setting.colorArgb("bordercolor", "Border color", borderDefault()).showIf(() -> border.on()));
@@ -45,7 +46,7 @@ public abstract class HudModule extends Module {
             java.util.List<Setting> kept = new java.util.ArrayList<Setting>();
             for (String id : layout) {
                 for (Setting s : settings) {
-                    if (s.id.equals(id)) {
+                    if (s.id.equals(id) || id.equals("bgcolor") && (s.id.equals("softedge") || s.id.equals("edgesize"))) {
                         kept.add(s);
                     }
                 }
@@ -112,6 +113,10 @@ public abstract class HudModule extends Module {
     }
 
     public void background(int w, int h) {
+        if (background.on()) {
+            float r = rounded.on() || glassy() ? 3 : 0;
+            Render.softEdge(0, 0, w, h, r, r, edge(), backgroundArgb());
+        }
         if (background.on() && glassy()) {
             Modules.theme.glassTinted(0, 0, w, h, backgroundArgb());
             return;

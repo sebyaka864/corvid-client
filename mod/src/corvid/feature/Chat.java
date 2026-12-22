@@ -25,7 +25,7 @@ public final class Chat extends Module {
     private final Setting longLength = add(Setting.bool("longlength", "Super long chat length (singleplayer only)", false));
     /** The menu's order (ids as prefixed by their part); the rest follow in their own order. */
     private static final String[] ORDER = {"timestamps", "timestamps.twentyfour", "timestamps.bold", "compactchat", "infinite", "history",
-        "roundedchat.bgcolor", "timestamps.color", "mentions", "mentions.bold", "mentions.underline", "mentions.italic", "mentions.sound",
+        "roundedchat.bgcolor", "roundedchat.softedge", "roundedchat.edgesize", "timestamps.color", "mentions", "mentions.bold", "mentions.underline", "mentions.italic", "mentions.sound",
         "mentions.color", "vanillafont", "abovehearts", "noclose", "chatanimations", "chatanimations.messages", "chatanimations.smoothspeed",
         "hypixellength", "longlength"};
     private static boolean drawing;

@@ -90,6 +90,75 @@ final class SelfTest {
         }
     }
 
+    /** Every module with a background, its soft edge on, with something to show. */
+    private void softEdgeSetUp() {
+        java.util.List<Module> all = new java.util.ArrayList<Module>(Modules.hud());
+        all.addAll(java.util.Arrays.asList(Modules.scoreboard, Modules.roundedChat, Modules.tabList, Modules.debugMenu, Modules.nametags));
+        for (Module m : all) {
+            setting(m, m == Modules.roundedChat ? "roundedchat.softedge" : "softedge").set(1);
+        }
+        for (String id : new String[] {"scoreboard", "chat", "tablist", "debugmenu", "nametags", "keystrokes", "fps", "cps", "coords"}) {
+            Modules.get(id).setEnabled(true);
+        }
+        setting(Modules.scoreboard, "numbers").set(1);
+        net.minecraft.scoreboard.Scoreboard board = mc.theWorld.getScoreboard();
+        net.minecraft.scoreboard.ScoreObjective side = board.addScoreObjective("softedge", net.minecraft.scoreboard.IScoreObjectiveCriteria.DUMMY);
+        side.setDisplayName("\u00a7e\u00a7lSKYWARS");
+        board.setObjectiveInDisplaySlot(1, side);
+        String[] lines = {"\u00a7ewww.corvid.test", "\u00a71", "Mode: \u00a7cInsane", "Map: \u00a7aPlateau", "\u00a72", "Players left: \u00a7a12", "Next Event:"};
+        for (int i = 0; i < lines.length; i++) {
+            board.getValueFromObjective(lines[i], side).setScorePoints(i + 1);
+        }
+        for (int i = 1; i <= 4; i++) {
+            mc.ingameGUI.getChatGUI().printChatMessage(new net.minecraft.util.ChatComponentText("Soft edge chat line " + i));
+        }
+        net.minecraft.client.entity.EntityOtherPlayerMP npc = new net.minecraft.client.entity.EntityOtherPlayerMP(mc.theWorld,
+                new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "SoftEdge"));
+        npc.setPositionAndRotation(mc.thePlayer.posX, mc.thePlayer.posY, mc.thePlayer.posZ + 3, 180, 0);
+        mc.theWorld.addEntityToWorld(-9359, npc);
+        mc.thePlayer.rotationYaw = 0;
+        mc.thePlayer.rotationPitch = 0;
+        mc.displayGuiScreen(null);
+    }
+
+    private void softEdgeCheck() {
+        screenshot("corvid-soft-edge-world.png");
+        int errors = Failures.count;
+        mc.getFramebuffer().bindFramebuffer(true);
+        mc.entityRenderer.setupOverlayRendering();
+        net.minecraft.client.gui.ScaledResolution res = new net.minecraft.client.gui.ScaledResolution(mc);
+        int f = res.getScaleFactor(), size = 8;
+        // On white: a plain background from 40 to 80, its edge out to 88; read along its middle and down its corner.
+        net.minecraft.client.gui.Gui.drawRect(0, 0, res.getScaledWidth(), res.getScaledHeight(), -1);
+        net.minecraft.client.gui.Gui.drawRect(40, 40, 80, 80, 0x80000000);
+        Render.softEdge(40, 40, 80, 80, 0, 0, size, 0x80000000);
+        java.nio.ByteBuffer row = org.lwjgl.BufferUtils.createByteBuffer(4 * 40 * f);
+        org.lwjgl.opengl.GL11.glReadPixels(60 * f, mc.displayHeight - 60 * f, 40 * f, 1, org.lwjgl.opengl.GL11.GL_RGBA, org.lwjgl.opengl.GL11.GL_UNSIGNED_BYTE, row);
+        int step = 0, back = 0, inside = row.get(0) & 0xFF, outside = row.get(4 * (28 * f + 1)) & 0xFF;
+        for (int i = 1; i < 40 * f; i++) {
+            int d = (row.get(4 * i) & 0xFF) - (row.get(4 * i - 4) & 0xFF);
+            step = Math.max(step, d);
+            back = Math.max(back, -d);
+        }
+        // The fastest a smooth fade over 8 GUI pixels can change is 1.5 times its average.
+        int most = (int) Math.ceil(1.5 * (255 - inside) / (size * f)) + 2;
+        net.minecraft.client.gui.Gui.drawRect(0, 0, res.getScaledWidth(), res.getScaledHeight(), 0xFFB8C4CC);
+        mc.ingameGUI.renderGameOverlay(1);
+        screenshot("corvid-soft-edge-hud.png");
+        net.minecraft.client.gui.Gui.drawRect(0, 0, res.getScaledWidth(), res.getScaledHeight(), 0xFFB8C4CC);
+        mc.ingameGUI.getTabList().setHeader(new net.minecraft.util.ChatComponentText("Soft edge header"));
+        mc.ingameGUI.getTabList().setFooter(new net.minecraft.util.ChatComponentText("Soft edge footer"));
+        mc.gameSettings.showDebugInfo = true;
+        Modules.debugMenu.take(java.util.Arrays.asList("Minecraft 1.8.9", "250 fps", "", "XYZ: 1 / 2 / 3"), java.util.Arrays.asList("Java 25", "", "Mem: 40%"));
+        Modules.debugMenu.draw(false);
+        corvid.feature.TabList.render(mc.ingameGUI.getTabList(), res.getScaledWidth(), mc.theWorld.getScoreboard(), null);
+        mc.gameSettings.showDebugInfo = false;
+        screenshot("corvid-soft-edge-tab.png");
+        boolean ok = back == 0 && step <= most && outside == 255 && inside < 140 && Failures.count == errors;
+        result("soft-edge", ok, "from " + inside + " inside to " + outside + " outside, biggest step " + step + " (allowed " + most
+                + "), steps back " + back + ", modules failed " + (Failures.count - errors));
+    }
+
     private int pauseTitlesBefore;
     /** The marketplace deletes: a wrong key keeps a share, its key or (for an older share) its author takes it out. */
     private void marketDeleteCheck() {
@@ -5863,6 +5932,8 @@ final class SelfTest {
             case 3356:
             case 3357:
             case 3358:
+            case 3352:
+            case 3359:
                 menuSteps(step);
                 break;
             case 3328: {
@@ -6616,6 +6687,12 @@ final class SelfTest {
                 } catch (Exception e) {
                     result("friends-join-and-text", false, e.toString());
                 }
+                break;
+            case 3352:
+                softEdgeSetUp();
+                break;
+            case 3359:
+                softEdgeCheck();
                 break;
             case 3358: {
                 // ntfy that takes the connection and never answers: the read gives up after 15 s, twice.

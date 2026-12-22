@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.218
+
+- Soft edge shadow: a new setting on every module with a background (all the HUD modules, Scoreboard, Chat, Tab List, Nametags and F3 Menu). The background fades out around its edge instead of ending in a line; Edge shadow size sets how far (2 to 20). Off by default. The profile look in Corvid Options, Profiles has it too, for all the HUD modules at once.
+- With it on, the keys of Keystrokes share one background, and the F3 lines, the sidebar and the Tab list's header, players and footer each have one edge around the whole.
+
 ## 0.11.217
 
 - The marketplace shows its profiles at once, even when ntfy.sh (where the newest ones come from) does not answer: it said "Read timed out" and showed nothing. ntfy.sh is asked a second time first.

@@ -53,6 +53,9 @@ public final class TabList extends Module {
     private final Setting scale = add(Setting.choice("scale", "Scale", 0, "Auto", "Small", "Normal", "Large", "Extra Large"));
     private final Setting rounded = add(Setting.bool("rounded", "Rounded corners", false));
     private final Setting background = add(Setting.colorArgb("bgcolor", "Background color", 0x80000000));
+    {
+        addSoftEdge(() -> true);
+    }
     private final Setting borderColor = add(Setting.colorArgb("bordercolor", "Border color", 0xFFE8303A).showIf(() -> borderWidth.get() > 0));
     private final Setting rowColor = add(Setting.colorArgb("rowcolor", "Rows color", 0x20FFFFFF));
     private final Setting highlight = add(Setting.bool("highlight", "Highlight own name", false));
@@ -185,6 +188,10 @@ public final class TabList extends Module {
         for (String s : footer) {
             boxW = Math.max(boxW, fr.getStringWidth(s));
         }
+        // The three parts touch: one edge around them all.
+        float round = glassy() ? 3 : 0;
+        Render.softEdge(width / 2 - boxW / 2 - 1, top - 1, width / 2 + boxW / 2 + 1, top + rows * 9 + (header.isEmpty() ? 0 : header.size() * fr.FONT_HEIGHT + 1)
+                + (footer.isEmpty() ? 0 : footer.size() * fr.FONT_HEIGHT + 1), round, round, edge(), background.color());
         if (!header.isEmpty()) {
             panel(width / 2 - boxW / 2 - 1, top - 1, width / 2 + boxW / 2 + 1, top + header.size() * fr.FONT_HEIGHT);
             for (String s : header) {
@@ -261,7 +268,7 @@ public final class TabList extends Module {
             Modules.theme.glassTinted(x1, y1, x2, y2, background.color());
             return;
         }
-        float r = rounded.on() ? 3 : 0;
+        float r = rounded.on() && edge() == 0 ? 3 : 0;
         if (r > 0) {
             Render.roundRect(x1, y1, x2, y2, r, background.color());
         } else {

@@ -385,7 +385,7 @@ public final class ArmorHud extends HudModule {
             List<ItemStack> items = armor.items(true);
             int[] cuts = armor.cuts(items);
             boolean vertical = armor.orientation.index() == 0;
-            int cut = cuts[k], edge = armor.border.on() ? (int) armor.borderWidth.get() + 1 : 0;
+            int cut = cuts[k], edge = Math.max(armor.edge(), armor.border.on() ? (int) armor.borderWidth.get() + 1 : 0);
             int before = k == 0 ? edge : 0, after = k == items.size() - 1 ? edge : 0;
             clip(vertical ? -edge : -before, vertical ? -before : -edge, width() + (vertical ? 2 * edge : before + after),
                     height() + (vertical ? before + after : 2 * edge));

@@ -18,6 +18,9 @@ public final class NametagStyle extends Module {
     private final Setting size = add(Setting.number("size", "Size (%)", 100, 50, 200, 5));
     private final Setting height = add(Setting.number("height", "Height (blocks)", 0, -0.5, 1, 0.05));
     private final Setting background = add(Setting.colorArgb("background", "Background", 0x40000000));
+    {
+        addSoftEdge(() -> true);
+    }
     private final Setting shadow = add(Setting.bool("shadow", "Text shadow", false));
     private final Setting walls = add(Setting.bool("walls", "Seen through walls", true));
     /**
@@ -79,7 +82,7 @@ public final class NametagStyle extends Module {
         last = text;
         drawn++;
         int bg = background.color();
-        if (batch && NameTags.label(entity, text, x, y, z, maxDistance, size.get() / 100, height.get(), bg, ink(bg), shadow.on(), walls.on())) {
+        if (batch && edge() == 0 && NameTags.label(entity, text, x, y, z, maxDistance, size.get() / 100, height.get(), bg, ink(bg), shadow.on(), walls.on())) {
             batched++;
             return true;
         }
@@ -113,6 +116,8 @@ public final class NametagStyle extends Module {
             wr.pos(half + 1, -1 + shift, 0).color(r, g, b, a).endVertex();
             t.draw();
             GlStateManager.enableTexture2D();
+            corvid.Render.softEdge(-half - 1, -1 + shift, half + 1, 8 + shift, 0, 0, edge(), bg);
+            GlStateManager.enableBlend();
         }
         int ink = ink(bg);
         if (through) {

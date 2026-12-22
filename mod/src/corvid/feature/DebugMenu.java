@@ -19,6 +19,9 @@ public final class DebugMenu extends Module {
     private final Setting overMods = add(Setting.bool("overmods", "Render over mods", false));
     private final Setting mode = add(Setting.choice("mode", "Keybind mode", 0, "Toggle", "Hold"));
     private final Setting background = add(Setting.colorArgb("bgcolor", "Background color", 0x90505050));
+    {
+        addSoftEdge(() -> true);
+    }
     private final Setting text = add(Setting.colorArgb("textcolor", "Text color", 0xFFE0E0E0));
     private final Setting shadow = add(Setting.bool("shadow", "Text shadow", false));
     private List<String> left, right;
@@ -75,6 +78,21 @@ public final class DebugMenu extends Module {
     }
 
     private void lines(List<String> lines, boolean rightSide, int width) {
+        int widest = 0, last = 0;
+        if (edge() > 0) {
+            // One panel per side: an edge around each line would darken the lines next to it.
+            for (int i = 0; i < lines.size(); i++) {
+                if (lines.get(i) != null && !lines.get(i).isEmpty()) {
+                    widest = Math.max(widest, mc.fontRendererObj.getStringWidth(lines.get(i)));
+                    last = i;
+                }
+            }
+            if (widest > 0) {
+                int x1 = rightSide ? width - 3 - widest : 1, x2 = rightSide ? width - 1 : widest + 3, y2 = 10 + 9 * last;
+                Gui.drawRect(x1, 1, x2, y2, background.color());
+                corvid.Render.softEdge(x1, 1, x2, y2, 0, 0, edge(), background.color());
+            }
+        }
         for (int i = 0; i < lines.size(); i++) {
             String line = lines.get(i);
             if (line == null || line.isEmpty()) {
@@ -82,7 +100,9 @@ public final class DebugMenu extends Module {
             }
             int w = mc.fontRendererObj.getStringWidth(line), y = 2 + 9 * i;
             int x = rightSide ? width - 2 - w : 2;
-            Gui.drawRect(x - 1, y - 1, x + w + 1, y + 8, background.color());
+            if (widest == 0) {
+                Gui.drawRect(x - 1, y - 1, x + w + 1, y + 8, background.color());
+            }
             mc.fontRendererObj.drawString(line, x, y, text.color(), shadow.on());
         }
     }
