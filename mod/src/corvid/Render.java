@@ -264,7 +264,20 @@ public final class Render {
      * roundRect's rim, so it joins a roundRect (or with radius 0 a plain rectangle) of that colour without a seam.
      */
     public static void softEdge(float x1, float y1, float x2, float y2, float left, float right, int size, int c) {
-        if (size <= 0 || c >>> 24 == 0) {
+        if (size <= 0) {
+            return;
+        }
+        float[] past = new float[11], share = new float[11];
+        for (int i = 0; i <= 10; i++) {
+            past[i] = size * i / 10f;
+            share[i] = softness(past[i], size);
+        }
+        rim(x1, y1, x2, y2, left, right, past, share, c);
+    }
+
+    /** Bands around a box whose corners are rounded by left and right: `share` of c's alpha at each distance `past` its edge. */
+    private static void rim(float x1, float y1, float x2, float y2, float left, float right, float[] past, float[] share, int c) {
+        if (c >>> 24 == 0) {
             return;
         }
         float most = Math.min(x2 - x1, y2 - y1) / 2;
@@ -272,7 +285,7 @@ public final class Render {
         right = Math.max(0, Math.min(right, most));
         float[] radii = {right, left, left, right};
         float[][] corners = {{x2 - right, y1 + right}, {x1 + left, y1 + left}, {x1 + left, y2 - left}, {x2 - right, y2 - right}};
-        int steps = 6, around = 4 * (steps + 1), rings = 10;
+        int steps = 6, around = 4 * (steps + 1);
         GlStateManager.disableTexture2D();
         GlStateManager.enableBlend();
         // The alpha test would cut the faint end off.
@@ -287,10 +300,10 @@ public final class Render {
             int next = (k + 1) % around, ca = k / (steps + 1), cb = next / (steps + 1);
             double a = Math.PI / 2 * ca + Math.PI / 2 * (k % (steps + 1)) / steps, b = Math.PI / 2 * cb + Math.PI / 2 * (next % (steps + 1)) / steps;
             double ax = Math.cos(a), ay = Math.sin(a), bx = Math.cos(b), by = Math.sin(b);
-            for (int i = 0; i < rings; i++) {
-                float in = size * i / (float) rings, out = size * (i + 1) / (float) rings;
-                int from = Math.round(alpha * softness(in, size)), to = Math.round(alpha * softness(out, size));
-                float ra = radii[ca], rb = radii[cb];
+            float ra = radii[ca], rb = radii[cb];
+            for (int i = 0; i + 1 < past.length; i++) {
+                float in = past[i], out = past[i + 1];
+                int from = Math.round(alpha * share[i]), to = Math.round(alpha * share[i + 1]);
                 w.pos(corners[ca][0] + ax * (ra + in), corners[ca][1] - ay * (ra + in), 0).color(red, green, blue, from).endVertex();
                 w.pos(corners[ca][0] + ax * (ra + out), corners[ca][1] - ay * (ra + out), 0).color(red, green, blue, to).endVertex();
                 w.pos(corners[cb][0] + bx * (rb + out), corners[cb][1] - by * (rb + out), 0).color(red, green, blue, to).endVertex();
@@ -302,6 +315,23 @@ public final class Render {
         GlStateManager.disableBlend();
         GlStateManager.enableAlpha();
         GlStateManager.enableTexture2D();
+    }
+
+    /**
+     * A box with an outline `line` screen pixels wide just inside its edge, its corners smoothed: every edge fades over one
+     * screen pixel, which leaves straight sides on the pixel grid as sharp as a plain rectangle's.
+     */
+    public static void smoothBox(float x1, float y1, float x2, float y2, float r, int fill, int edge, int line) {
+        float px = 1f / new net.minecraft.client.gui.ScaledResolution(net.minecraft.client.Minecraft.getMinecraft()).getScaleFactor();
+        if (fill >>> 24 != 0) {
+            float in = px / 2, round = Math.max(0, r - in);
+            roundRect(x1 + in, y1 + in, x2 - in, y2 - in, round, fill);
+            rim(x1 + in, y1 + in, x2 - in, y2 - in, round, round, new float[] {0, px}, new float[] {1, 0}, fill);
+        }
+        if (line > 0) {
+            float in = (line + 0.5f) * px, round = Math.max(0, r - in);
+            rim(x1 + in, y1 + in, x2 - in, y2 - in, round, round, new float[] {0, px, line * px, (line + 1) * px}, new float[] {0, 1, 1, 0}, edge);
+        }
     }
 
     /** A round light: `center` in the middle fading to `edge` at the rim of an ellipse. */

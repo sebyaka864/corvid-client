@@ -73,8 +73,9 @@ public final class Visuals extends Module {
      * Option (GameSettings.Options name), the field holding it and the value kept: vanilla's VBO, then OptiFine's, skipped
      * without it. Smooth FPS waits for the graphics card to finish every frame; the debug profiler times every section of
      * every frame; GL errors fill the chat. Corvid has its own FPS display; the lagometer only shows with F3; Smooth World
-     * and Lazy Chunk Loading only change singleplayer. Fast Render is kept off: it turns post shaders off (menu blur, Motion Blur) and
-     * breaks mods that draw with their own GL state.
+     * and Lazy Chunk Loading only change singleplayer. Fast Render is kept off: all it does is draw without
+     * Minecraft's framebuffer (no menu blur, no Motion Blur, no mods that use it) and skip one clear; measured against it
+     * turn by turn, neither it nor its parts gave FPS beyond the noise.
      */
     private static final String[][] PRESET = {{"USE_VBO", "field_178881_t", "useVbo", "true"}, {"RENDER_REGIONS", "ofRenderRegions", "ofRenderRegions", "true"},
         {"FAST_MATH", "ofFastMath", "ofFastMath", "true"}, {"SMART_ANIMATIONS", "ofSmartAnimations", "ofSmartAnimations", "true"},

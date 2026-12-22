@@ -72,12 +72,14 @@ final class Header {
             Draw.centered(TABS[i], 12 + i * 84 + 40, 34, Draw.TEXT);
         }
         if (search != null) {
-            if (corvid.Modules.theme.glass()) {
-                corvid.Modules.theme.glassTinted(width - 140, 29, width - 10, 46, Render.withAlpha(0x101014, Math.round(0x50 + 0x30 * Draw.motion("header-search-glass", search.isFocused()))));
-            } else {
-                Render.box(width - 140, 29, width - 10, 46, 0x50000000, 0x50000000, true);
+            if (!corvid.Modules.theme.clean(width - 140, 29, width - 10, 46, 0, search.isFocused() ? accent : 0)) {
+                if (corvid.Modules.theme.glass()) {
+                    corvid.Modules.theme.glassTinted(width - 140, 29, width - 10, 46, Render.withAlpha(0x101014, Math.round(0x50 + 0x30 * Draw.motion("header-search-glass", search.isFocused()))));
+                } else {
+                    Render.box(width - 140, 29, width - 10, 46, 0x50000000, 0x50000000, true);
+                }
+                Render.outline(width - 140, 29, width - 10, 46, Render.mix(0x40FFFFFF, accent, Draw.motion("header-search", search.isFocused())), true);
             }
-            Render.outline(width - 140, 29, width - 10, 46, Render.mix(0x40FFFFFF, accent, Draw.motion("header-search", search.isFocused())), true);
             if (search.getText().isEmpty() && !search.isFocused()) {
                 Draw.text(hint, width - 136, 33, 0xFF6A6A72);
             }
@@ -109,6 +111,9 @@ final class Header {
     static void pane(int x1, int y1, int x2, int y2, float hover) {
         if (corvid.Modules.theme.glass()) {
             corvid.Modules.theme.glass(x1, y1, x2, y2, hover);
+            return;
+        }
+        if (corvid.Modules.theme.clean(x1, y1, x2, y2, hover)) {
             return;
         }
         int fill = Render.mix(0x30000000, 0x50FFFFFF, hover);

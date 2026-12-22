@@ -218,23 +218,31 @@ public class SettingsScreen extends GuiScreen {
                 case KEY:
                     String k = s == binding ? "> press a key <" : s.display();
                     int kw = Math.max(70, Draw.width(k) + 12), kx = cx + 115 - kw;
-                    Render.box(kx, y + 2, kx + kw, y + 18, 0x60000000, 0x60000000, true);
-                    Render.outline(kx, y + 2, kx + kw, y + 18, s == binding ? accent : hover ? 0x80FFFFFF : 0x40FFFFFF, true);
+                    if (!Modules.theme.clean(kx, y + 2, kx + kw, y + 18, hover ? 1 : 0, s == binding ? accent : 0)) {
+                        Render.box(kx, y + 2, kx + kw, y + 18, 0x60000000, 0x60000000, true);
+                        Render.outline(kx, y + 2, kx + kw, y + 18, s == binding ? accent : hover ? 0x80FFFFFF : 0x40FFFFFF, true);
+                    }
                     Draw.centered(k, kx + kw / 2, y + 6, s == binding ? accent : Draw.TEXT);
                     break;
                 case TEXT:
                     GuiTextField field = fields.get(s);
                     field.yPosition = y + 5;
-                    Render.box(field.xPosition - 3, y + 2, field.xPosition + field.getWidth() + 2, y + 18, 0x60000000,
+                    if (!Modules.theme.clean(field.xPosition - 3, y + 2, field.xPosition + field.getWidth() + 2, y + 18, 0, field.isFocused() ? accent : 0)) {
+                        Render.box(field.xPosition - 3, y + 2, field.xPosition + field.getWidth() + 2, y + 18, 0x60000000,
                             0x60000000, true);
-                    Render.outline(field.xPosition - 3, y + 2, field.xPosition + field.getWidth() + 2, y + 18,
+                        Render.outline(field.xPosition - 3, y + 2, field.xPosition + field.getWidth() + 2, y + 18,
                             field.isFocused() ? accent : 0x40FFFFFF, true);
+                    }
                     field.setEnableBackgroundDrawing(false);
                     field.drawTextBox();
                     break;
                 default:
                     int w = 80;
                     float f = (float) ((s.get() - s.min) / (s.max - s.min));
+                    if (Modules.theme.cleanSlider(cx, y + 5, w, 11, Draw.motion(s.id + "-slider", s == dragging || hover), true, f)) {
+                        Draw.text(s.display(), cx + w + 7, y + 6, Draw.WEAK);
+                        break;
+                    }
                     Render.box(cx, y + 9, cx + w, y + 12, Draw.OFF, Draw.OFF, true);
                     Render.gradientH(cx, y + 9, cx + (int) (w * f), y + 12, Render.mix(accent, 0xFF000000, 0.4f), accent);
                     int knob = cx + (int) (w * f);

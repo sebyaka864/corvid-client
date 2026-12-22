@@ -244,7 +244,7 @@ public class MenuScreen extends GuiScreen {
             float hover = Draw.motion(m.name, i == hovered);
             if (Modules.theme.glass()) {
                 Modules.theme.glass(x, y, x + cardW, y + h, hover);
-            } else {
+            } else if (!Modules.theme.clean(x, y, x + cardW, y + h, hover, m.enabled() ? Render.alpha(accent, 0.45f + 0.45f * hover) : 0)) {
                 Render.box(x, y, x + cardW, y + h, Render.mix(0x40000000, 0x58FFFFFF, hover), Render.mix(0x50000000, 0x48FFFFFF, hover), true);
                 Render.outline(x, y, x + cardW, y + h, Render.mix(m.enabled() ? Render.alpha(accent, 0.35f) : 0x20FFFFFF,
                         Render.alpha(accent, 0.9f), hover), true);

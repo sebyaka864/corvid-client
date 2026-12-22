@@ -196,7 +196,7 @@ public final class ServerSearch {
         net.minecraft.client.renderer.GlStateManager.color(1, 1, 1, 1);
         if (Modules.theme.glass()) {
             Modules.theme.glassTinted(boxX, boxY, x2, y2, field.isFocused() ? 0xC0101014 : 0x90101014);
-        } else {
+        } else if (!Modules.theme.clean(boxX, boxY, x2, y2, 0, field.isFocused() ? accent : 0)) {
             Render.box(boxX, boxY, x2, y2, 0x60000000, 0x60000000, true);
             Render.outline(boxX, boxY, x2, y2, field.isFocused() ? accent : 0x50FFFFFF, true);
         }

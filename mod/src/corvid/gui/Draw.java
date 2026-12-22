@@ -160,6 +160,9 @@ public final class Draw {
             Modules.theme.glassTinted(x1, y1, x2, y2, Render.withAlpha(accent, 0xA0));
             return;
         }
+        if (Modules.theme.cleanAccent(x1, y1, x2, y2, 0)) {
+            return;
+        }
         Render.box(Math.round(x1), Math.round(y1), Math.round(x2), Math.round(y2), accent, Render.mix(accent, 0xFF000000, 0.25f), true);
     }
 
@@ -170,6 +173,9 @@ public final class Draw {
 
     static void toggle(Object key, int x, int y, boolean on) {
         float t = motion(key, on);
+        if (Modules.theme.cleanToggle(x, y, t)) {
+            return;
+        }
         int accent = accent();
         if (t > 0 && Modules.theme.enabled() && Modules.theme.glow.on()) {
             Render.glow(x, y, x + 20, y + 10, accent, 2, 0.35f * t * Modules.theme.pulse());

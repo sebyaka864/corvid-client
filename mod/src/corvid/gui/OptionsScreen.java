@@ -399,17 +399,21 @@ public class OptionsScreen extends GuiScreen {
                 Draw.text(v, x + w - 6 - Draw.width(v), y + 2, Draw.WEAK);
                 float f = Draw.glide(System.identityHashCode(r.setting) + "-fill", (float) ((r.setting.get() - r.setting.min) / (r.setting.max - r.setting.min)), 0.002f);
                 int bx = x + 4, bw = w - 12, by = y + 16;
-                Render.box(bx, by, bx + bw, by + 3, 0xFF3A3A40, 0xFF3A3A40, true);
-                Render.box(bx, by, bx + Math.round(bw * f), by + 3, accent, accent, true);
-                int kx = bx + Math.round(bw * f);
-                Render.roundRect(kx - 4, by - 3, kx + 4, by + 6, 4, 0xFFFFFFFF);
+                if (!Modules.theme.cleanSlider(bx, by - 3, bw, 9, 0, true, f)) {
+                    Render.box(bx, by, bx + bw, by + 3, 0xFF3A3A40, 0xFF3A3A40, true);
+                    Render.box(bx, by, bx + Math.round(bw * f), by + 3, accent, accent, true);
+                    int kx = bx + Math.round(bw * f);
+                    Render.roundRect(kx - 4, by - 3, kx + 4, by + 6, 4, 0xFFFFFFFF);
+                }
             } else if (r.key != null) {
                 Draw.text(r.label, x + 4, y + 5, Draw.TEXT);
                 String k = r == binding ? "> press a key <" : r.key.getKeyCode() == 0 ? "None"
                         : net.minecraft.client.settings.GameSettings.getKeyDisplayString(r.key.getKeyCode());
                 int kw = Math.max(70, Draw.width(k) + 12), kx = x + w - 6 - kw;
-                Render.box(kx, y + 1, kx + kw, y + 16, 0x50000000, 0x50000000, true);
-                Render.outline(kx, y + 1, kx + kw, y + 16, r == binding ? accent : 0x50FFFFFF, true);
+                if (!Modules.theme.clean(kx, y + 1, kx + kw, y + 16, 0, r == binding ? accent : 0)) {
+                    Render.box(kx, y + 1, kx + kw, y + 16, 0x50000000, 0x50000000, true);
+                    Render.outline(kx, y + 1, kx + kw, y + 16, r == binding ? accent : 0x50FFFFFF, true);
+                }
                 Draw.centered(k, kx + kw / 2, y + 5, Draw.TEXT);
             } else if (r.setting != null && r.setting.kind == Setting.Kind.CHOICE) {
                 Draw.text(r.label, x + 4, y + 5, Draw.TEXT);
@@ -482,7 +486,7 @@ public class OptionsScreen extends GuiScreen {
             boolean inUse = saved.get(i).equals(Config.active);
             if (Modules.theme.glass()) {
                 Modules.theme.glass(x, y, x + CARD_W, y + CARD_H, Draw.motion(saved.get(i) + "-card", hover));
-            } else {
+            } else if (!Modules.theme.clean(x, y, x + CARD_W, y + CARD_H, Draw.motion(saved.get(i) + "-card", hover), inUse ? accent : 0)) {
                 Render.box(x, y, x + CARD_W, y + CARD_H, 0x60000000, 0x60000000, true);
                 Render.outline(x, y, x + CARD_W, y + CARD_H, hover || inUse ? accent : Render.alpha(accent, 0.5f), true);
             }
@@ -531,19 +535,23 @@ public class OptionsScreen extends GuiScreen {
             float lit = Draw.motion(e, hover);
             if (Modules.theme.glass()) {
                 Modules.theme.glass(x, y, x + w, y + MARKET_ROW - 4, lit);
-            } else {
+            } else if (!Modules.theme.clean(x, y, x + w, y + MARKET_ROW - 4, lit)) {
                 int fill = Render.mix(0x50000000, 0x30FFFFFF, lit);
                 Render.box(x, y, x + w, y + MARKET_ROW - 4, fill, fill, true);
             }
             Draw.text(Draw.fit(e.name, w - 120), x + 6, y + 3, Draw.TEXT);
             Draw.small("by " + e.author + " (not verified)  ·  " + age(now - e.time), x + 6, y + 14, Draw.WEAK);
             boolean get = hover && mouseX >= x + w - 46;
-            Render.box(x + w - 46, y + 4, x + w - 6, y + 20, get ? accent : Render.alpha(accent, 0.6f),
-                    Render.mix(accent, 0xFF000000, 0.25f), true);
+            if (!Modules.theme.cleanAccent(x + w - 46, y + 4, x + w - 6, y + 20, get ? 1 : 0)) {
+                Render.box(x + w - 46, y + 4, x + w - 6, y + 20, get ? accent : Render.alpha(accent, 0.6f),
+                        Render.mix(accent, 0xFF000000, 0.25f), true);
+            }
             Draw.centered("Get", x + w - 26, y + 8, Draw.TEXT);
             if (corvid.feature.ProfileMarket.yours(e)) {
                 boolean del = hover && mouseX >= x + w - 96 && mouseX < x + w - 52;
-                Render.box(x + w - 96, y + 4, x + w - 52, y + 20, del ? 0xFFB02030 : 0x60B02030, 0x80601018, true);
+                if (!Modules.theme.clean(x + w - 96, y + 4, x + w - 52, y + 20, del ? 1 : 0, del ? 0xFFE04050 : 0x90B02030)) {
+                    Render.box(x + w - 96, y + 4, x + w - 52, y + 20, del ? 0xFFB02030 : 0x60B02030, 0x80601018, true);
+                }
                 Draw.centered("Delete", x + w - 74, y + 8, Draw.TEXT);
             }
         }
@@ -585,14 +593,18 @@ public class OptionsScreen extends GuiScreen {
     private void drawNewProfile(int accent) {
         int x = contentX();
         Draw.text("Save everything you have set up now (modules, HUD places, options) under a name.", x, HEADER + 4, Draw.WEAK);
-        Render.box(x, HEADER + 18, x + 172, HEADER + 34, 0x50000000, 0x50000000, true);
-        Render.outline(x, HEADER + 18, x + 172, HEADER + 34, name.isFocused() ? accent : 0x40FFFFFF, true);
+        if (!Modules.theme.clean(x, HEADER + 18, x + 172, HEADER + 34, 0, name.isFocused() ? accent : 0)) {
+            Render.box(x, HEADER + 18, x + 172, HEADER + 34, 0x50000000, 0x50000000, true);
+            Render.outline(x, HEADER + 18, x + 172, HEADER + 34, name.isFocused() ? accent : 0x40FFFFFF, true);
+        }
         if (name.getText().isEmpty() && !name.isFocused()) {
             Draw.text("Name (PvP, Bedwars ...)", x + 6, HEADER + 22, 0xFF6A6A72);
         }
         name.xPosition = x + 6;
         name.drawTextBox();
-        Render.box(x + 178, HEADER + 18, x + 238, HEADER + 34, accent, Render.mix(accent, 0xFF000000, 0.25f), true);
+        if (!Modules.theme.cleanAccent(x + 178, HEADER + 18, x + 238, HEADER + 34, 0)) {
+            Render.box(x + 178, HEADER + 18, x + 238, HEADER + 34, accent, Render.mix(accent, 0xFF000000, 0.25f), true);
+        }
         Draw.centered("Save", x + 208, HEADER + 22, Draw.TEXT);
     }
 

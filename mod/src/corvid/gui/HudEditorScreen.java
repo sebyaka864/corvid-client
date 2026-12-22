@@ -149,7 +149,7 @@ public class HudEditorScreen extends GuiScreen {
     private void button(String icon, int bx, int by, boolean hover) {
         if (corvid.Modules.theme.glass()) {
             corvid.Modules.theme.glassTinted(bx, by, bx + BUTTON, by + BUTTON, hover ? 0xA0FFFFFF : 0xB0101014);
-        } else {
+        } else if (!corvid.Modules.theme.clean(bx, by, bx + BUTTON, by + BUTTON, hover ? 1 : 0)) {
             Render.box(bx, by, bx + BUTTON, by + BUTTON, hover ? 0xE0FFFFFF : 0xC0101014, hover ? 0xE0FFFFFF : 0xC0101014, true);
         }
         Icons.draw(icon, bx + BUTTON / 2, by + BUTTON / 2, 8);

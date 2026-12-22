@@ -159,6 +159,34 @@ final class SelfTest {
                 + "), steps back " + back + ", modules failed " + (Failures.count - errors));
     }
 
+    private int lookAt, lookTicks;
+
+    /** The clean look on a screen of each kind, one after another; true while there is more. */
+    private boolean cleanLook() {
+        if (lookTicks++ == 0) {
+            Modules.theme.liquidGlass.set(0);
+            Modules.theme.buttonStyle.set(lookAt == 5 ? 1 : 0);
+            net.minecraft.client.gui.GuiScreen screen = lookAt == 0 || lookAt == 5 ? new net.minecraft.client.gui.GuiIngameMenu()
+                    : lookAt == 1 ? new net.minecraft.client.gui.GuiScreenOptionsSounds(null, mc.gameSettings)
+                    : lookAt == 2 ? new corvid.gui.SettingsScreen(null, Modules.theme) : lookAt == 3 ? new corvid.gui.MenuScreen(null)
+                    : new corvid.gui.OptionsScreen(null, false);
+            mc.displayGuiScreen(screen);
+            return true;
+        }
+        if (lookTicks < 20) {
+            return true;
+        }
+        screenshot("corvid-clean-" + lookAt + ".png");
+        lookTicks = 0;
+        if (++lookAt < 6) {
+            return true;
+        }
+        mc.displayGuiScreen(null);
+        Modules.theme.buttonStyle.set(0);
+        result("clean-look", Modules.theme.clean() && Failures.count == 0, "pause menu, sound sliders, Theme, mods and settings drawn in the clean look");
+        return false;
+    }
+
     private int pauseTitlesBefore;
     /** The marketplace deletes: a wrong key keeps a share, its key or (for an older share) its author takes it out. */
     private void marketDeleteCheck() {
@@ -5934,6 +5962,7 @@ final class SelfTest {
             case 3358:
             case 3352:
             case 3359:
+            case 3342:
                 menuSteps(step);
                 break;
             case 3328: {
@@ -6686,6 +6715,11 @@ final class SelfTest {
                             + ", letters cut by a read come out whole: " + whole);
                 } catch (Exception e) {
                     result("friends-join-and-text", false, e.toString());
+                }
+                break;
+            case 3342:
+                if (cleanLook()) {
+                    this.step--;
                 }
                 break;
             case 3352:

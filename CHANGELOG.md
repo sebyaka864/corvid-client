@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.219
+
+- A new look for buttons, sliders, switches, text boxes, cards and panels, in Minecraft's menus and Corvid's own: see-through and dark, with a thin light outline and smooth corners. It is on for everyone; Button style in Theme brings the glowing one back. Liquid Glass, when on, still goes first.
+- Theme has settings for it: button color, outline color and text color, the first two also under the mouse, outline width, corner size and text shadow. Sliders and switches fill with the accent color.
+
 ## 0.11.218
 
 - Soft edge shadow: a new setting on every module with a background (all the HUD modules, Scoreboard, Chat, Tab List, Nametags and F3 Menu). The background fades out around its edge instead of ending in a line; Edge shadow size sets how far (2 to 20). Off by default. The profile look in Corvid Options, Profiles has it too, for all the HUD modules at once.
