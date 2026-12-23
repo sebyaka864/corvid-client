@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.11.245
+
+- Closing the pause menu, an inventory or another menu to the game now plays a short animation: it shrinks and fades. You have
+  the mouse and keys at once, as before. Off in Settings, Animations, Close Animation.
+- Fixed: with Menu Blur, enchanted items in the hotbar filled their whole slot with purple while a menu was open. The blur left
+  OpenGL's depth test off, and it is what keeps the glint on the item.
+- Fixed: after deleting a crosshair preset, the word "Delete" stayed on the page once it was scrolled.
+- The Glow button style is gone, with the settings only it used. Whoever had it gets the clean style in their own colours.
+- The hotbar's selected slot has smooth round corners that follow the hotbar's, and a fine outline.
+- Every setting checked: each is saved and read back, can be reached and changed on its page, and is used by the code. Mouse
+  Strokes and Inventory no longer show Text color and Text shadow, which had nothing to change there.
+
 ## 0.11.244
 
 - Marketplace: a shared profile brings its crosshair. One drawn on the canvas came out empty for whoever got the profile,

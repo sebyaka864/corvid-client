@@ -246,7 +246,7 @@ public class Check {
             for (int way = 1; way < 3; way++) { if (!after[way].equals(after[0])) states++; for (int i = 0; i < seen[0].length; i++) { if (seen[0][i] != seen[0][0]) lit++; if (seen[way][i] != seen[0][i]) differ++; } }
         }
         System.out.println("CHECK text: some drawn " + (lit > 100000) + ", " + differ + " pixels differ, " + states + " other results or states, some kept " + (corvid.feature.FontBatch.replays - kept > 60) + ", GL error " + GL11.glGetError());
-        lists(mc, fr, meta, res); market(mc); org.lwjgl.glfw.GLFW.glfwDestroyWindow(win);
+        lists(mc, fr, meta, res); market(mc); closing(mc); org.lwjgl.glfw.GLFW.glfwDestroyWindow(win);
     }
     /** A character the game's font has no picture of, and both kinds of lists moved 40 down, then watched frame by frame. */
     static void lists(net.minecraft.client.Minecraft mc, net.minecraft.client.gui.FontRenderer fr, net.minecraft.client.resources.data.IMetadataSerializer meta, net.minecraft.client.resources.IResourceManager res) throws Exception {
@@ -277,6 +277,22 @@ public class Check {
         boolean preset = c.mode.index() == 1 && Arrays.equals(c.presetPicture().argb, saved.argb); c.presetFile.setText(""); c.preset.set(4); around(c, () -> c.presetFile.setText(corvid.feature.CrosshairPicture.saved().get(0).file.getName())); boolean builtIn = c.presetPicture() == corvid.feature.CrosshairPicture.OWN.get(4);
         String big = drawn(64, 4).text(); byte[] wide = Base64.getDecoder().decode(big); wide[18] = 1; int bad = 0; for (String t : new String[] {"SECRET words", "", "iVBORw0KGgo=", Base64.getEncoder().encodeToString(wide)}) if (corvid.feature.CrosshairPicture.shared(t) != null) bad++;
         System.out.println("CHECK market: drawing " + canvas + ", own drawing kept " + kept + ", saved preset " + preset + ", built in " + builtIn + ", bad pictures let in " + bad + ", texts " + (body + second).contains("SECRET") + ", fits " + (body.length() < 4000));
+    }
+    static int pixel(int x, int y) { java.nio.ByteBuffer b = org.lwjgl.BufferUtils.createByteBuffer(4); GL11.glReadPixels(x, y, 1, 1, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, b); return (b.get(0) & 255) << 16 | (b.get(1) & 255) << 8 | b.get(2) & 255; }
+    static final boolean[] DEPTH = new boolean[1];
+    static final class Overlay extends net.minecraft.client.gui.GuiIngame { Overlay() { super(null); } public void renderGameOverlay(float t) { DEPTH[0] = GL11.glIsEnabled(GL11.GL_DEPTH_TEST); } }
+    /** A screen closed to the game fades away to exactly the game; the HUD is drawn with the depth test on after a blur left it off; no words stay from parts of the crosshair page out of view. */
+    static void closing(net.minecraft.client.Minecraft mc) throws Exception {
+        mc.gameSettings.guiScale = 2; mc.theWorld = (net.minecraft.client.multiplayer.WorldClient) raw(net.minecraft.client.multiplayer.WorldClient.class); mc.thePlayer = (net.minecraft.client.entity.EntityPlayerSP) raw(net.minecraft.client.entity.EntityPlayerSP.class);
+        mc.entityRenderer = (net.minecraft.client.renderer.EntityRenderer) raw(net.minecraft.client.renderer.EntityRenderer.class); set(mc.entityRenderer, net.minecraft.client.renderer.EntityRenderer.class, net.minecraft.client.Minecraft.class, 0, mc);
+        net.minecraft.client.gui.GuiScreen screen = new net.minecraft.client.gui.GuiScreen() { public void drawScreen(int x, int y, float t) { drawDefaultBackground(); drawRect(200, 150, 300, 250, 0xFFFF0000); } }; screen.setWorldAndResolution(mc, 512, 384); GL11.glViewport(0, 0, 1024, 768); GL11.glDisable(GL11.GL_SCISSOR_TEST); GL11.glGetError(); net.minecraft.client.renderer.GlStateManager.depthFunc(515);
+        GL11.glClearColor(0, 0, 1, 1); GL11.glClear(16640); corvid.theme.Closing.screen(screen, null); boolean apart = pixel(500, 384) == 0xFF && pixel(5, 5) == 0xFF; int first = 0, corner = 0, back = 0, was = -1, steps = 0;
+        for (int i = 0; i < 60; i++) { GL11.glClearColor(0, 1, 0, 1); GL11.glClear(16640); corvid.theme.Closing.draw(); int now = pixel(500, 384), green = now >> 8 & 255; if (i == 0) { first = now; corner = pixel(5, 5); } if (green < was) back++; if (green > was) steps++; was = green; Thread.sleep(5); }
+        boolean gone = pixel(500, 384) == 0xFF00 && pixel(5, 5) == 0xFF00; corvid.theme.Closing.screen(screen, null); corvid.theme.Closing.screen(null, screen); corvid.theme.Closing.draw(); boolean dropped = pixel(500, 384) == 0xFF00;
+        net.minecraft.client.renderer.GlStateManager.disableDepth(); corvid.feature.Visuals.overlay((net.minecraft.client.gui.GuiIngame) raw(Overlay.class), 0);
+        corvid.gui.SettingsScreen page = new corvid.gui.SettingsScreen(null, corvid.Modules.crosshair); net.minecraft.client.gui.GuiScreen shown = page; shown.setWorldAndResolution(mc, 512, 384); Field part = corvid.gui.SettingsScreen.class.getDeclaredField("crosshair"), scroll = corvid.gui.SettingsScreen.class.getDeclaredField("scroll"); part.setAccessible(true); scroll.setAccessible(true); Object p = part.get(page); Field tip = p.getClass().getDeclaredField("tip"); tip.setAccessible(true);
+        corvid.Modules.crosshair.mode.set(1); shown.drawScreen(0, 0, 0); scroll.setInt(page, 10000); for (int i = 0; i < 60; i++) { shown.drawScreen(0, 0, 0); Thread.sleep(5); } tip.set(p, "Delete"); shown.drawScreen(0, 0, 0);
+        System.out.println("CHECK closing: starts as the screen " + ((first >> 16) > 200) + ", the game darkened " + ((corner >> 8 & 255) < 120) + ", over the game only when drawn " + apart + ", goes back " + back + ", in steps " + (steps > 5) + ", ends as the game " + gone + ", dropped for another screen " + dropped + ", depth test " + DEPTH[0] + ", words left " + tip.get(p));
     }
     static void unload() throws Exception {
         for (int run = 0; run < 3; run++) for (final int chunks : new int[] {1, 100}) {

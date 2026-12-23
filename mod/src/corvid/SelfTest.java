@@ -367,8 +367,7 @@ final class SelfTest {
     /** The clean look on a screen of each kind, one after another; true while there is more. */
     private boolean cleanLook() {
         if (lookTicks++ == 0) {
-            Modules.theme.buttonStyle.set(lookAt == 5 ? 1 : 0);
-            net.minecraft.client.gui.GuiScreen screen = lookAt == 0 || lookAt == 5 ? new net.minecraft.client.gui.GuiIngameMenu()
+            net.minecraft.client.gui.GuiScreen screen = lookAt == 0 ? new net.minecraft.client.gui.GuiIngameMenu()
                     : lookAt == 1 ? new net.minecraft.client.gui.GuiScreenOptionsSounds(null, mc.gameSettings)
                     : lookAt == 2 ? new corvid.gui.SettingsScreen(null, Modules.theme) : lookAt == 3 ? new corvid.gui.MenuScreen(null)
                     : new corvid.gui.OptionsScreen(null, false);
@@ -380,12 +379,11 @@ final class SelfTest {
         }
         screenshot("corvid-clean-" + lookAt + ".png");
         lookTicks = 0;
-        if (++lookAt < 6) {
+        if (++lookAt < 5) {
             return true;
         }
         mc.displayGuiScreen(null);
-        Modules.theme.buttonStyle.set(0);
-        result("clean-look", Modules.theme.clean() && Failures.count == 0, "pause menu, sound sliders, Theme, mods and settings drawn in the clean look");
+        result("clean-look", Modules.theme.enabled() && Failures.count == 0, "pause menu, sound sliders, Theme, mods and settings drawn in the clean look");
         return false;
     }
 

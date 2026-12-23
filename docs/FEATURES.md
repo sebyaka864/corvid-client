@@ -90,18 +90,10 @@ in `config/corvid.json`. The keys are under **Corvid** in Controls.
 
 ## Theme
 
-By default: black buttons and panels, a red outline with a soft glow, a gradient towards red at the bottom, a slow
-pulse. Everything is a setting: accent colour (any hue) and saturation, background brightness, gradient on/off and
-strength, glow on/off and size, outline opacity, panel opacity and button and slider opacity, animation (none, pulse, rainbow, wave) and its speed, rounded
-corners, whether Minecraft's own buttons and sliders (title screen, pause menu, options, the language button) use it
-too, and whether the menus get Corvid's art: a night panorama with a red moon on the title screen, the CORVID logo,
-a background picture instead of dirt in menus outside a world, and a dark weave instead of dirt behind lists. The
-art is drawn by `tools/MenuArt.java` (`java tools/MenuArt.java mod/resources/assets/corvid/textures/gui`); a resource
-pack can replace it (`assets/corvid/textures/gui/`). With the menu art on, the title screen gets Corvid's layout: the crow emblem,
-the CORVID wordmark and a Corvid splash line under it, Singleplayer, Multiplayer, Corvid Options beside Mods, Options
-beside Quit, your head and name top right and "Corvid Client 1.8.9" bottom left instead of the version lines and the
-copyright. Buttons and text other mods add stay. Loading a world shows the background picture instead of dirt, and
-buttons lose Minecraft's trailing "...".
+By default: see-through buttons, sliders and panels with a thin outline and rounded corners, and an accent colour with a slow
+pulse. Settings: accent colour; button colour, outline and text, also under the mouse; outline width; corner roundness; background
+brightness; panel and menu opacity; animation (none, pulse, rainbow, wave) and its speed; themed buttons, hotbar and menus on or off.
+Menus and inventories open and close with a short animation (Settings, Animations).
 
 The multiplayer screen gets a **server search** box under its title (or just start typing): the list keeps only the
 servers whose name or address has the text; Esc clears it. Delete and moving servers wait until it is cleared.

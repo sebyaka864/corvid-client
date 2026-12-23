@@ -6,8 +6,8 @@ import corvid.Setting;
 import net.minecraft.client.gui.FontRenderer;
 
 /**
- * The look of Corvid's screens and, if wanted, of every plain Minecraft button: a dark gradient, an accent outline
- * with a glow, and an optional animation. Off: Minecraft's buttons and a plain red accent.
+ * The look of Corvid's screens and, if wanted, of every plain Minecraft button: see-through boxes with a thin outline and
+ * an accent colour with an optional animation. Off: Minecraft's buttons and a plain red accent.
  */
 public final class Theme extends Module {
     private static final int DEFAULT_ACCENT = 0xFFE5263C;
@@ -39,28 +39,21 @@ public final class Theme extends Module {
         }
     }
     public final Setting accentColor = add(Setting.colorArgb("accent", "Accent color", Render.hsb(355, 0.85f, 1)));
-    public final Setting buttonStyle = add(Setting.choice("buttonstyle", "Button style", 0, "Clean", "Glow"));
-    private final Setting buttonColor = add(Setting.colorArgb("buttoncolor", "Button color", 0x8C0B0F18).showIf(this::cleanShown));
-    private final Setting buttonHover = add(Setting.colorArgb("buttonhover", "Button color under the mouse", 0xA62A3448).showIf(this::cleanShown));
-    private final Setting buttonEdge = add(Setting.colorArgb("buttonedge", "Button outline color", 0x46FFFFFF).showIf(this::cleanShown));
-    private final Setting buttonEdgeHover = add(Setting.colorArgb("buttonedgehover", "Button outline under the mouse", 0xA0FFFFFF).showIf(this::cleanShown));
-    private final Setting buttonLine = add(Setting.number("buttonline", "Button outline width", 1, 0, 4, 1).showIf(this::cleanShown));
+    private final Setting buttonColor = add(Setting.colorArgb("buttoncolor", "Button color", 0x8C0B0F18));
+    private final Setting buttonHover = add(Setting.colorArgb("buttonhover", "Button color under the mouse", 0xA62A3448));
+    private final Setting buttonEdge = add(Setting.colorArgb("buttonedge", "Button outline color", 0x46FFFFFF));
+    private final Setting buttonEdgeHover = add(Setting.colorArgb("buttonedgehover", "Button outline under the mouse", 0xA0FFFFFF));
+    private final Setting buttonLine = add(Setting.number("buttonline", "Button outline width", 1, 0, 4, 1));
     private final Setting buttonRadius = add(Setting.number("buttonradius", "Rounded corners", 2, 0, 10, 0.5)
-            .about("For buttons, boxes and cards; 0 is square. The Glow style has one size: any above 0."));
-    private final Setting buttonText = add(Setting.colorArgb("buttontext", "Button text color", 0xFFFFFFFF).showIf(this::cleanShown));
-    private final Setting buttonShadow = add(Setting.bool("buttontextshadow", "Button text shadow", false).showIf(this::cleanShown));
+            .about("For buttons, boxes and cards; 0 is square."));
+    private final Setting buttonText = add(Setting.colorArgb("buttontext", "Button text color", 0xFFFFFFFF));
+    private final Setting buttonShadow = add(Setting.bool("buttontextshadow", "Button text shadow", false));
     public final Setting background = add(Setting.number("background", "Background brightness", 4, 0, 40, 1));
-    public final Setting gradient = add(Setting.bool("gradient", "Gradient", true).showIf(() -> !cleanShown()));
-    public final Setting gradientStrength = add(Setting.number("gradientstrength", "Gradient strength", 40, 0, 100, 5).showIf(() -> !cleanShown()));
-    public final Setting glow = add(Setting.bool("glow", "Glow", true).showIf(() -> !cleanShown()));
-    public final Setting glowSize = add(Setting.number("glowsize", "Glow size", 4, 1, 8, 1).showIf(() -> !cleanShown()));
-    public final Setting outline = add(Setting.number("outline", "Outline opacity", 85, 0, 100, 5).showIf(() -> !cleanShown()));
     public final Setting animation = add(Setting.choice("animation", "Animation", 1, "None", "Pulse", "Rainbow", "Wave"));
     public final Setting speed = add(Setting.number("speed", "Animation speed", 1, 0.25, 3, 0.25));
     /** The Mods and Settings window; at 85 as it always was. */
     public final Setting menuOpacity = add(Setting.number("menuopacity", "Corvid menu background opacity (%)", 85, 0, 100, 1));
     public final Setting panelOpacity = add(Setting.number("panelopacity", "Panel opacity (%)", 94, 10, 100, 2));
-    public final Setting buttonOpacity = add(Setting.number("buttonopacity", "Button and slider opacity (%)", 94, 10, 100, 2).showIf(() -> !cleanShown()));
     public final Setting buttons = add(Setting.bool("buttons", "Theme buttons and sliders", true));
     public final Setting hotbar = add(Setting.bool("hotbar", "Themed hotbar", true));
     public final Setting hotbarNumbers = add(Setting.bool("hotbarnumbers", "Hotbar slot numbers", false));
@@ -72,15 +65,7 @@ public final class Theme extends Module {
             .showIf(() -> menuAnimations.on()));
 
     public Theme() {
-        super("theme", "Theme", "Clean see-through buttons and sliders with a thin outline, or glowing ones; every color is yours to pick", true);
-    }
-
-    private boolean cleanShown() {
-        return buttonStyle.index() == 0;
-    }
-
-    public boolean clean() {
-        return enabled() && buttonStyle.index() == 0;
+        super("theme", "Theme", "Clean see-through buttons and sliders with a thin outline; every color is yours to pick", true);
     }
 
     /** How round the big menu windows are: always a little more than what is inside them. */
@@ -92,14 +77,14 @@ public final class Theme extends Module {
         return (float) buttonRadius.get();
     }
 
-    /** A button, box or card in the clean look, lit from 0 to 1 under the mouse; false when another look is on. */
+    /** A button, box or card in the clean look, lit from 0 to 1 under the mouse; false when the theme is off. */
     public boolean clean(float x1, float y1, float x2, float y2, float lit) {
         return clean(x1, y1, x2, y2, lit, 0);
     }
 
     /** As above with an outline colour of its own (a focused field), 0 for the usual one. */
     public boolean clean(float x1, float y1, float x2, float y2, float lit, int edge) {
-        if (!clean()) {
+        if (!enabled()) {
             return false;
         }
         cleanBox(x1, y1, x2, y2, corner(), Render.mix(buttonColor.color(), buttonHover.color(), lit),
@@ -109,7 +94,7 @@ public final class Theme extends Module {
 
     /** The main action or the chosen item: filled with the accent. */
     public boolean cleanAccent(float x1, float y1, float x2, float y2, float lit) {
-        if (!clean()) {
+        if (!enabled()) {
             return false;
         }
         cleanBox(x1, y1, x2, y2, corner(), Render.alpha(accent(), 0.45f + 0.25f * lit), Render.alpha(accent(), 0.9f));
@@ -155,7 +140,7 @@ public final class Theme extends Module {
 
     /** An on/off switch, `on` from 0 to 1 as it moves. */
     public boolean cleanToggle(int x, int y, float on) {
-        if (!clean()) {
+        if (!enabled()) {
             return false;
         }
         // Always a pill, whatever the corners of the rest: its knob slides along it.
@@ -185,7 +170,7 @@ public final class Theme extends Module {
     }
 
     /**
-     * The accent colour with the animation applied, so every outline, toggle, slider and glow that uses it moves:
+     * The accent colour with the animation applied, so every outline, toggle and slider that uses it moves:
      * Pulse breathes it darker and back, Rainbow turns its hue all the way round, Wave sways the hue to either side.
      */
     public int accent() {
@@ -210,34 +195,13 @@ public final class Theme extends Module {
         return c & 0xFF000000 | java.awt.Color.HSBtoRGB(hsb[0] + degrees / 360, hsb[1], hsb[2]) & 0xFFFFFF;
     }
 
-    /** 0.7 to 1 and back with Pulse, 1 otherwise: how strong the glow is now. */
-    public float pulse() {
-        return enabled() && animation.index() == 1 ? (float) (0.85 + 0.15 * Math.sin(seconds() * Math.PI)) : 1;
-    }
-
     public int backgroundTop() {
         int b = (int) Math.round(background.get() * 2.55);
         return 0xF0000000 | b << 16 | b << 8 | b;
     }
 
-    public int backgroundBottom() {
-        if (!enabled() || !gradient.on()) {
-            return backgroundTop();
-        }
-        float strength = (float) gradientStrength.get() / 100 * 0.45f;
-        if (animation.index() == 3) {
-            strength *= (float) (0.6 + 0.4 * Math.sin(seconds() * 2));
-        }
-        return Render.mix(backgroundTop(), Render.withAlpha(accent(), 0xF0), strength);
-    }
-
-    /** The colour with the chosen opacity (panels or buttons); Minecraft's own when the theme is off. */
-    private int opacity(int color, Setting setting) {
-        return enabled() ? Render.withAlpha(color, (int) Math.round(setting.get() * 2.55)) : color;
-    }
-
-    public boolean round() {
-        return !enabled() || buttonRadius.get() > 0;
+    private int panelColor() {
+        return enabled() ? Render.withAlpha(backgroundTop(), (int) Math.round(panelOpacity.get() * 2.55)) : backgroundTop();
     }
 
     public boolean styleButtons() {
@@ -251,7 +215,7 @@ public final class Theme extends Module {
     public void slider(FontRenderer font, int x, int y, int w, int h, boolean hover, boolean active, String text, float value) {
         boolean clean = cleanSlider(x, y, w, h, corvid.gui.Draw.motion("slider-" + x + "-" + y, hover), active, value);
         if (!clean) {
-            glowSlider(x, y, w, h, hover, active, value);
+            plainSlider(x, y, w, h, hover, active, value);
         }
         // Room for the knob at either end.
         int in = clean ? 3 : 0, color = textFade(!active ? 0xFF8A8A92 : clean ? buttonText.color() : 0xFFF2F2F2);
@@ -266,15 +230,12 @@ public final class Theme extends Module {
         org.lwjgl.opengl.GL11.glDisable(org.lwjgl.opengl.GL11.GL_CLIP_PLANE0 + 1);
     }
 
-    private void glowSlider(int x, int y, int w, int h, boolean hover, boolean active, float value) {
+    private void plainSlider(int x, int y, int w, int h, boolean hover, boolean active, float value) {
         int accent = active ? accent() : 0xFF5A5A62;
-        if (enabled() && glow.on() && active && hover) {
-            Render.glow(x, y, x + w, y + h, accent, (int) glowSize.get(), 0.4f * pulse());
-        }
-        Render.box(x, y, x + w, y + h, opacity(backgroundTop(), buttonOpacity), opacity(backgroundBottom(), buttonOpacity), round());
+        Render.box(x, y, x + w, y + h, backgroundTop(), backgroundTop(), true);
         int fill = x + 1 + Math.round((w - 2) * Math.max(0, Math.min(1, value)));
         Render.gradientH(x + 1, y + 1, fill, y + h - 1, Render.alpha(accent, 0.15f), Render.alpha(accent, 0.55f));
-        Render.outline(x, y, x + w, y + h, Render.alpha(accent, hover ? 1 : (float) (enabled() ? outline.get() / 100 : 0.85)), round());
+        Render.outline(x, y, x + w, y + h, Render.alpha(accent, hover ? 1 : 0.85f), true);
     }
 
     /** The language button: a themed button with a drawn globe. */
@@ -292,30 +253,22 @@ public final class Theme extends Module {
 
     /** A whole screen's panel (Friends): as round as the menu windows. */
     public void window(int x1, int y1, int x2, int y2) {
-        Render.smoothBox(x1, y1, x2, y2, windowCorner(), opacity(backgroundTop(), panelOpacity), clean() ? buttonEdge.color()
-                : Render.alpha(accent(), (float) outline.get() / 100), 1);
+        Render.smoothBox(x1, y1, x2, y2, windowCorner(), panelColor(), enabled() ? buttonEdge.color() : Render.alpha(accent(), 0.85f), 1);
     }
 
     public void panel(int x1, int y1, int x2, int y2) {
-        if (clean()) {
-            cleanBox(x1, y1, x2, y2, corner(), opacity(backgroundTop(), panelOpacity), buttonEdge.color());
+        if (enabled()) {
+            cleanBox(x1, y1, x2, y2, corner(), panelColor(), buttonEdge.color());
             return;
         }
-        if (enabled() && glow.on()) {
-            Render.glow(x1, y1, x2, y2, accent(), (int) glowSize.get() + 2, 0.35f * pulse());
-        }
-        Render.box(x1, y1, x2, y2, opacity(backgroundTop(), panelOpacity), opacity(backgroundBottom(), panelOpacity), round());
-        Render.outline(x1, y1, x2, y2, Render.alpha(accent(), (float) outline.get() / 100), round());
+        Render.box(x1, y1, x2, y2, panelColor(), panelColor(), true);
+        Render.outline(x1, y1, x2, y2, Render.alpha(accent(), 0.85f), true);
     }
 
-    /** A panel without the glow, for the hotbar: a thin edge that stays inside its own bounds. */
-    public void bar(int x1, int y1, int x2, int y2) {
-        if (clean()) {
-            cleanBox(x1, y1, x2, y2, corner(), opacity(backgroundTop(), panelOpacity), buttonEdge.color());
-            return;
-        }
-        Render.box(x1, y1, x2, y2, opacity(backgroundTop(), panelOpacity), opacity(backgroundBottom(), panelOpacity), round());
-        Render.outline(x1, y1, x2, y2, Render.alpha(accent(), (float) outline.get() / 200), round());
+    /** The hotbar's selected slot, one pixel inside the panel under it, its corners bent along the panel's. */
+    public void selected(float x1, float y1, float x2, float y2) {
+        float r = Math.max(0, corner() - 1);
+        Render.smoothBox(x1, y1, x2, y2, r, Render.alpha(accent(), 0.3f), Render.alpha(accent(), 0.95f), Math.max(1, (int) buttonLine.get()));
     }
 
     public void button(FontRenderer font, int x, int y, int w, int h, boolean hover, boolean active, String text) {
@@ -330,15 +283,9 @@ public final class Theme extends Module {
             label(font, text, x, y, w, h, textFade(!active ? 0xFF8A8A92 : buttonText.color()), buttonShadow.on());
             return;
         }
-        int top = backgroundTop(), bottom = backgroundBottom();
-        top = Render.mix(top, Render.withAlpha(accent, 0xF0), 0.12f * lit);
-        bottom = Render.mix(bottom, Render.withAlpha(accent, 0xF0), 0.18f * lit);
-        if (enabled() && glow.on() && active) {
-            Render.glow(x, y, x + w, y + h, accent, (int) glowSize.get(), (0.3f + 0.25f * lit) * pulse());
-        }
-        Render.box(x, y, x + w, y + h, opacity(top, buttonOpacity), opacity(bottom, buttonOpacity), round());
-        float edge = (float) (enabled() ? outline.get() / 100 : 0.85);
-        Render.outline(x, y, x + w, y + h, Render.alpha(accent, edge + (1 - edge) * hover), round());
+        Render.box(x, y, x + w, y + h, Render.mix(backgroundTop(), Render.withAlpha(accent, 0xF0), 0.12f * lit),
+                Render.mix(backgroundTop(), Render.withAlpha(accent, 0xF0), 0.18f * lit), true);
+        Render.outline(x, y, x + w, y + h, Render.alpha(accent, 0.85f + 0.15f * hover), true);
         int color = !active ? 0xFF8A8A92 : Render.mix(0xFFF2F2F2, Render.mix(0xFFFFFFFF, accent, 0.25f), lit);
         label(font, text, x, y, w, h, textFade(color));
     }
@@ -346,7 +293,7 @@ public final class Theme extends Module {
     /** A label wider than its button (a bigger font, a longer translation) is drawn smaller so it stays inside. */
     /** A button's words, over what was drawn on it. */
     void label(FontRenderer font, String text, int x, int y, int w, int h, boolean active) {
-        label(font, text, x, y, w, h, textFade(!active ? 0xFF8A8A92 : clean() ? buttonText.color() : 0xFFF2F2F2), !clean() || buttonShadow.on());
+        label(font, text, x, y, w, h, textFade(!active ? 0xFF8A8A92 : enabled() ? buttonText.color() : 0xFFF2F2F2), !enabled() || buttonShadow.on());
     }
 
     private static void label(FontRenderer font, String text, int x, int y, int w, int h, int color) {

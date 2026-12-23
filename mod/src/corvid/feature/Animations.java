@@ -7,11 +7,12 @@ import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.gui.inventory.GuiContainer;
 import net.minecraft.client.renderer.GlStateManager;
 
-/** Smooth hotbar selection, a bounce on the newly selected item, and inventories that spring open; each can be off. */
+/** Smooth hotbar selection, a bounce on the newly selected item, inventories that spring open and menus that fade away; each can be off. */
 public final class Animations extends Module {
     private final Setting hotbarSlide = add(Setting.bool("hotbarslide", "Smooth hotbar selection", true));
     private final Setting hotbarBounce = add(Setting.bool("hotbarbounce", "Hotbar item bounce", true));
     private final Setting inventoryOpen = add(Setting.bool("inventoryopen", "Inventory open animation", true));
+    public final Setting closing = add(Setting.bool("closing", "Menu and inventory close animation", true));
     private final Setting tabOpen = add(Setting.bool("tabopen", "Tab list drop-down", true));
     private final Setting backgroundFade = add(Setting.bool("backgroundfade", "Menu background fades in", true));
     private final Setting appearing = add(Setting.bool("appear", "Scoreboard, boss bar and title screen slide in", true));
@@ -124,6 +125,9 @@ public final class Animations extends Module {
     public static int faded;
 
     public static boolean worldBackground(GuiScreen screen) {
+        if (corvid.theme.Closing.background(!corvid.theme.Menus.ownBackground(screen))) {
+            return true;
+        }
         if (corvid.theme.Menus.screenBackground(screen)) {
             return true;
         }

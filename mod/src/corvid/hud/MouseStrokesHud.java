@@ -20,6 +20,8 @@ public final class MouseStrokesHud extends HudModule {
     @Override
     protected void styled() {
         font.showIf(() -> false);
+        textColor.showIf(() -> false);
+        textShadow.showIf(() -> false);
     }
 
     @Override

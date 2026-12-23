@@ -210,16 +210,10 @@ public final class Menus {
         if (!ready || screen == null) {
             return false;
         }
-        String name = screen.getClass().getName();
-        if (Minecraft.getMinecraft().theWorld == null || screen instanceof net.minecraft.client.gui.GuiLanguage
-                || screen instanceof net.minecraft.client.gui.GuiControls || screen instanceof net.minecraft.client.gui.GuiScreenResourcePacks) {
+        if (Minecraft.getMinecraft().theWorld == null || overPanorama(screen)) {
             return !skyFailed && panorama(screen);
         }
-        boolean clear = screen instanceof net.minecraft.client.gui.GuiIngameMenu || screen instanceof net.minecraft.client.gui.GuiOptions
-                || screen instanceof net.minecraft.client.gui.GuiCustomizeSkin || screen instanceof net.minecraft.client.gui.GuiScreenOptionsSounds
-                || screen instanceof net.minecraft.client.gui.GuiVideoSettings || screen instanceof net.minecraft.client.gui.ScreenChatOptions
-                || name.startsWith("net.optifine.gui.Gui") && name.endsWith("SettingsOF");
-        if (clear && Minecraft.getMinecraft().theWorld != null) {
+        if (clear(screen)) {
             Frost.menu(screen.width, screen.height);
             lastBackground = "clear";
             return true;
@@ -227,12 +221,29 @@ public final class Menus {
         return false;
     }
 
+    /** Whether the screen in a world has a background of Corvid's instead of Minecraft's dimming. */
+    public static boolean ownBackground(GuiScreen screen) {
+        return ready && (clear(screen) || overPanorama(screen) && !skyFailed);
+    }
+
+    private static boolean overPanorama(GuiScreen screen) {
+        return screen instanceof net.minecraft.client.gui.GuiLanguage || screen instanceof net.minecraft.client.gui.GuiControls
+                || screen instanceof net.minecraft.client.gui.GuiScreenResourcePacks;
+    }
+
+    private static boolean clear(GuiScreen screen) {
+        String name = screen.getClass().getName();
+        return screen instanceof net.minecraft.client.gui.GuiIngameMenu || screen instanceof net.minecraft.client.gui.GuiOptions
+                || screen instanceof net.minecraft.client.gui.GuiCustomizeSkin || screen instanceof net.minecraft.client.gui.GuiScreenOptionsSounds
+                || screen instanceof net.minecraft.client.gui.GuiVideoSettings || screen instanceof net.minecraft.client.gui.ScreenChatOptions
+                || name.startsWith("net.optifine.gui.Gui") && name.endsWith("SettingsOF");
+    }
+
     /** Lists over the panorama (Language, Controls, Resource Packs) leave it showing: no dimming behind them, light bars. */
     private static boolean panoramaShown() {
         Minecraft mc = Minecraft.getMinecraft();
         GuiScreen s = mc.currentScreen;
-        return ready && !skyFailed && s != null && (mc.theWorld == null || s instanceof net.minecraft.client.gui.GuiLanguage
-                || s instanceof net.minecraft.client.gui.GuiControls || s instanceof net.minecraft.client.gui.GuiScreenResourcePacks);
+        return ready && !skyFailed && s != null && (mc.theWorld == null || overPanorama(s));
     }
 
     private static boolean clipping;

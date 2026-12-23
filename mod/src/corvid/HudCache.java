@@ -17,7 +17,9 @@ import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
  * off (Use Framebuffers off, or OptiFine's Fast Render), and the HUD costs just as much then.
  */
 public final class HudCache {
-    private static int fbo = -1, texture = -1, depth = -1, width, height;
+    private static final Picture HUD = new Picture();
+    /** The picture being drawn into while capturing. */
+    private static Picture current;
     private static long drawnAt;
     /** Pictures drawn and frames shown through them, for the self-test. */
     public static int pictures, frames;
@@ -56,7 +58,7 @@ public final class HudCache {
     public static int bindTarget(int framebuffer) {
         if (capturing && (framebuffer == screen || framebuffer == 0)) {
             redirects++;
-            return fbo;
+            return current.fbo;
         }
         return framebuffer;
     }
@@ -83,17 +85,39 @@ public final class HudCache {
             return false;
         }
         long now = System.nanoTime();
-        boolean resized = fbo < 0 || width != mc.displayWidth || height != mc.displayHeight;
-        if (resized) {
-            create(mc.displayWidth, mc.displayHeight);
-        }
+        boolean resized = HUD.resize(mc.displayWidth, mc.displayHeight);
         if (resized || now - drawnAt >= 1e9 / refreshRate) {
             drawnAt = now;
             pictures++;
+            HUD.fill(hud);
+        }
+        if (under != null) {
+            under.run();
+        }
+        HUD.draw(1, 1);
+        frames++;
+        return true;
+    }
+
+    /** A see-through picture the size of the window that anything can be drawn into, then drawn on the screen as one square. */
+    public static final class Picture {
+        private int fbo = -1, texture = -1, depth = -1, width, height;
+
+        /** Makes it, or makes it again at the window's new size; true when it is new and so empty. */
+        public boolean resize(int w, int h) {
+            if (fbo >= 0 && width == w && height == h) {
+                return false;
+            }
+            create(w, h);
+            return true;
+        }
+
+        public void fill(Runnable drawing) {
             // With OptiFine's Fast Render the game draws straight to the screen, not into Minecraft's framebuffer, so
             // whatever was bound before is what gets bound back.
             int previous = GL11.glGetInteger(0x8CA6);
             screen = previous;
+            current = this;
             OpenGlHelper.glBindFramebuffer(OpenGlHelper.GL_FRAMEBUFFER, fbo);
             GlStateManager.clearColor(0, 0, 0, 0);
             GlStateManager.clearDepth(1);
@@ -103,7 +127,7 @@ public final class HudCache {
             capturing = true;
             try {
                 GlStateManager.tryBlendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
-                hud.run();
+                drawing.run();
                 if (GL11.glGetInteger(0x8CA6) != fbo) {
                     leaks++;
                 }
@@ -112,67 +136,65 @@ public final class HudCache {
                 OpenGlHelper.glBindFramebuffer(OpenGlHelper.GL_FRAMEBUFFER, previous);
             }
         }
-        if (under != null) {
-            under.run();
-        }
-        drawPicture(mc);
-        frames++;
-        return true;
-    }
 
-    /** The picture's texture with a depth buffer (items in the hotbar are drawn in 3D), at the window's size. */
-    private static void create(int w, int h) {
-        if (fbo >= 0) {
-            OpenGlHelper.glDeleteFramebuffers(fbo);
-            OpenGlHelper.glDeleteRenderbuffers(depth);
-            net.minecraft.client.renderer.texture.TextureUtil.deleteTexture(texture);
+        /** The picture's texture with a depth buffer (items in the hotbar are drawn in 3D), at the window's size. */
+        private void create(int w, int h) {
+            if (fbo >= 0) {
+                OpenGlHelper.glDeleteFramebuffers(fbo);
+                OpenGlHelper.glDeleteRenderbuffers(depth);
+                net.minecraft.client.renderer.texture.TextureUtil.deleteTexture(texture);
+            }
+            width = w;
+            height = h;
+            int previous = GL11.glGetInteger(0x8CA6);
+            texture = net.minecraft.client.renderer.texture.TextureUtil.glGenTextures();
+            GlStateManager.bindTexture(texture);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, 0x812F);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, 0x812F);
+            GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, 0x8058, w, h, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, (java.nio.ByteBuffer) null);
+            GlStateManager.bindTexture(0);
+            fbo = OpenGlHelper.glGenFramebuffers();
+            depth = OpenGlHelper.glGenRenderbuffers();
+            OpenGlHelper.glBindFramebuffer(OpenGlHelper.GL_FRAMEBUFFER, fbo);
+            OpenGlHelper.glFramebufferTexture2D(OpenGlHelper.GL_FRAMEBUFFER, OpenGlHelper.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, texture, 0);
+            OpenGlHelper.glBindRenderbuffer(OpenGlHelper.GL_RENDERBUFFER, depth);
+            OpenGlHelper.glRenderbufferStorage(OpenGlHelper.GL_RENDERBUFFER, 0x81A6, w, h);
+            OpenGlHelper.glFramebufferRenderbuffer(OpenGlHelper.GL_FRAMEBUFFER, OpenGlHelper.GL_DEPTH_ATTACHMENT, OpenGlHelper.GL_RENDERBUFFER, depth);
+            OpenGlHelper.glBindFramebuffer(OpenGlHelper.GL_FRAMEBUFFER, previous);
         }
-        width = w;
-        height = h;
-        int previous = GL11.glGetInteger(0x8CA6);
-        texture = net.minecraft.client.renderer.texture.TextureUtil.glGenTextures();
-        GlStateManager.bindTexture(texture);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, 0x812F);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, 0x812F);
-        GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, 0x8058, w, h, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, (java.nio.ByteBuffer) null);
-        GlStateManager.bindTexture(0);
-        fbo = OpenGlHelper.glGenFramebuffers();
-        depth = OpenGlHelper.glGenRenderbuffers();
-        OpenGlHelper.glBindFramebuffer(OpenGlHelper.GL_FRAMEBUFFER, fbo);
-        OpenGlHelper.glFramebufferTexture2D(OpenGlHelper.GL_FRAMEBUFFER, OpenGlHelper.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, texture, 0);
-        OpenGlHelper.glBindRenderbuffer(OpenGlHelper.GL_RENDERBUFFER, depth);
-        OpenGlHelper.glRenderbufferStorage(OpenGlHelper.GL_RENDERBUFFER, 0x81A6, w, h);
-        OpenGlHelper.glFramebufferRenderbuffer(OpenGlHelper.GL_FRAMEBUFFER, OpenGlHelper.GL_DEPTH_ATTACHMENT, OpenGlHelper.GL_RENDERBUFFER, depth);
-        OpenGlHelper.glBindFramebuffer(OpenGlHelper.GL_FRAMEBUFFER, previous);
-    }
 
-    private static void drawPicture(Minecraft mc) {
-        net.minecraft.client.gui.ScaledResolution res = new net.minecraft.client.gui.ScaledResolution(mc);
-        double w = res.getScaledWidth_double(), h = res.getScaledHeight_double();
-        GlStateManager.enableTexture2D();
-        GlStateManager.enableBlend();
-        GlStateManager.blendFunc(GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
-        GlStateManager.disableAlpha();
-        // A draw with vertex colours (the purple enchantment glint of the held item) leaves OpenGL's colour changed on
-        // some drivers (seen on NVIDIA) while GlStateManager still remembers white, so its color() would skip the call.
-        GlStateManager.resetColor();
-        GlStateManager.color(1, 1, 1, 1);
-        GlStateManager.bindTexture(texture);
-        // Drawn after it, the vanilla crosshair sits at zLevel -90, behind the picture's depth: it would be hidden.
-        GlStateManager.depthMask(false);
-        Tessellator tessellator = Tessellator.getInstance();
-        WorldRenderer wr = tessellator.getWorldRenderer();
-        wr.begin(7, DefaultVertexFormats.POSITION_TEX);
-        wr.pos(0, h, 0).tex(0, 0).endVertex();
-        wr.pos(w, h, 0).tex(1, 0).endVertex();
-        wr.pos(w, 0, 0).tex(1, 1).endVertex();
-        wr.pos(0, 0, 0).tex(0, 1).endVertex();
-        tessellator.draw();
-        GlStateManager.depthMask(true);
-        GlStateManager.bindTexture(0);
-        GlStateManager.enableAlpha();
-        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+        /** `size` 1 fills the window, less shrinks it about the middle; `shown` 1 is as drawn, 0 gone. */
+        public void draw(float size, float shown) {
+            net.minecraft.client.gui.ScaledResolution res = new net.minecraft.client.gui.ScaledResolution(Minecraft.getMinecraft());
+            double w = res.getScaledWidth_double(), h = res.getScaledHeight_double(), x = w * (1 - size) / 2, y = h * (1 - size) / 2;
+            GlStateManager.enableTexture2D();
+            GlStateManager.enableBlend();
+            GlStateManager.blendFunc(GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
+            GlStateManager.disableAlpha();
+            // A draw with vertex colours (the purple enchantment glint of the held item) leaves OpenGL's colour changed on
+            // some drivers (seen on NVIDIA) while GlStateManager still remembers white, so its color() would skip the call.
+            GlStateManager.resetColor();
+            GlStateManager.color(shown, shown, shown, shown);
+            GlStateManager.bindTexture(texture);
+            if (size != 1) {
+                GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
+            }
+            // Drawn after it, the vanilla crosshair sits at zLevel -90, behind the picture's depth: it would be hidden.
+            GlStateManager.depthMask(false);
+            Tessellator tessellator = Tessellator.getInstance();
+            WorldRenderer wr = tessellator.getWorldRenderer();
+            wr.begin(7, DefaultVertexFormats.POSITION_TEX);
+            wr.pos(x, h - y, 0).tex(0, 0).endVertex();
+            wr.pos(w - x, h - y, 0).tex(1, 0).endVertex();
+            wr.pos(w - x, y, 0).tex(1, 1).endVertex();
+            wr.pos(x, y, 0).tex(0, 1).endVertex();
+            tessellator.draw();
+            GlStateManager.depthMask(true);
+            GlStateManager.bindTexture(0);
+            GlStateManager.enableAlpha();
+            GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+        }
     }
 }

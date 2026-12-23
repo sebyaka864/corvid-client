@@ -123,6 +123,12 @@ final class CrosshairPage {
         }
     }
 
+    /** Before a frame's parts: those scrolled out of view are not drawn, and must leave no text or place to press behind. */
+    void begin() {
+        tip = null;
+        tabsY = filesY = presetsY = pictureY = Integer.MIN_VALUE / 2;
+    }
+
     /** Draws a part at x, y; the page shows only from `top`, `tall` high. */
     void draw(Part part, int x, int y, int w, int mouseX, int mouseY, Window window, int top, int tall) {
         this.x = x;
@@ -130,8 +136,6 @@ final class CrosshairPage {
         boolean inside = mouseY >= top && mouseY < top + tall;
         switch (part) {
             case TABS:
-                tip = null;
-                filesY = presetsY = pictureY = Integer.MIN_VALUE / 2;
                 tabsY = y;
                 for (int i = 0; i < 3; i++) {
                     int from = x + w * i / 3, to = x + w * (i + 1) / 3;

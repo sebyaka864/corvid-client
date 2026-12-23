@@ -110,6 +110,7 @@ public final class ExtraEvents {
     @SubscribeEvent
     public void onRenderTickEnd(TickEvent.RenderTickEvent event) {
         if (event.phase == TickEvent.Phase.END) {
+            corvid.theme.Closing.draw();
             try {
                 if (HudOverlay.cachedFrame != Events.renderFrames || net.minecraft.client.Minecraft.getMinecraft().currentScreen != null) {
                     Toasts.draw();
@@ -135,6 +136,12 @@ public final class ExtraEvents {
                 System.out.println("[corvid] key categories: " + e);
             }
         }
+    }
+
+    /** Last: another mod may cancel it or put another screen in its place. */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void onScreenChange(GuiOpenEvent event) {
+        corvid.theme.Closing.screen(mc.currentScreen, event.gui);
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)

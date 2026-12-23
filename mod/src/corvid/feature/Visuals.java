@@ -630,6 +630,9 @@ public final class Visuals extends Module {
 
     /** EntityRenderer.updateCameraAndRender's renderGameOverlay call: the whole overlay through GUI Pre Render. */
     public static void overlay(net.minecraft.client.gui.GuiIngame gui, float partialTicks) {
+        // Menu Blur's shader leaves it off, and only the vignette (drawn apart, or not at all) turned it on again: an
+        // enchanted item's glint then filled its whole slot.
+        net.minecraft.client.renderer.GlStateManager.enableDepth();
         if (ready() && m().hudCache.on()) {
             corvid.HudOverlay.render(gui, partialTicks, m().hudRate.get());
         } else {

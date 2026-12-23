@@ -1,7 +1,6 @@
 package corvid.theme;
 
 import corvid.Modules;
-import corvid.Render;
 import corvid.feature.Animations;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
@@ -62,13 +61,10 @@ public final class Hotbar {
         GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
         if (themed) {
             Theme theme = Modules.theme;
-            theme.bar(middle - 91, bottom - 22, middle + 91, bottom);
-            int accent = theme.accent();
+            theme.panel(middle - 91, bottom - 22, middle + 91, bottom);
             GlStateManager.pushMatrix();
             GlStateManager.translate(slide, 0, 0);
-            int x = middle - 91;
-            Render.box(x + 2, bottom - 20, x + 20, bottom - 2, Render.withAlpha(accent, 30), Render.withAlpha(accent, 80), theme.round());
-            Render.outline(x + 2, bottom - 20, x + 20, bottom - 2, Render.withAlpha(accent, 200), theme.round());
+            theme.selected(middle - 90, bottom - 21, middle - 70, bottom - 1);
             GlStateManager.popMatrix();
         } else {
             GlStateManager.color(1, 1, 1, 1);

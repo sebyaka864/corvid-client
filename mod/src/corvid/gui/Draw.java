@@ -128,9 +128,6 @@ public final class Draw {
             return;
         }
         int accent = accent();
-        if (t > 0 && Modules.theme.enabled() && Modules.theme.glow.on()) {
-            Render.glow(x, y, x + 20, y + 10, accent, 2, 0.35f * t * Modules.theme.pulse());
-        }
         int top = Render.mix(OFF, accent, t), bottom = Render.mix(0xFF3A3A40, Render.mix(accent, 0xFF000000, 0.3f), t);
         Render.box(x, y, x + 20, y + 10, top, bottom, true);
         float knob = x + 1 + 10 * t, grow = 1.5f * (float) Math.sin(Math.PI * t);

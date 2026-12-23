@@ -292,6 +292,9 @@ public class SettingsScreen extends GuiScreen {
         Object hovered = rowAt(mouseX, mouseY);
         String cut = null;
         window.scissor(x - 2, LIST, w + 14, listH());
+        if (crosshair != null) {
+            crosshair.begin();
+        }
         int y = LIST - view;
         for (Object row : rows) {
             int h = rowH(row);
