@@ -23,7 +23,9 @@ public final class RoundedChat extends Module {
         addSoftEdge(() -> true);
         addBlur(() -> background.argb() >>> 24 != 0);
     }
-    private final Setting rounded = addCorners(4);
+    {
+        addCorners(4);
+    }
     private final Setting padding = add(Setting.number("padding", "Padding", 2, 0, 6, 1));
     private final Setting outline = add(Setting.bool("outline", "Accent outline", false));
     private final Setting shadow = add(Setting.bool("shadow", "Text shadow", true));
@@ -50,11 +52,11 @@ public final class RoundedChat extends Module {
             settings.addProperty("bgcolor", (double) (alpha << 24));
         }
         settings.remove("opacity");
-        cornersFromSwitch(settings, 4);
+        cornersToSwitch(settings);
     }
 
     private float radius() {
-        return (float) rounded.get();
+        return roundness();
     }
 
     private static boolean active() {

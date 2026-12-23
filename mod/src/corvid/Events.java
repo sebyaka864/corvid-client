@@ -130,7 +130,8 @@ public final class Events {
     }
 
     /** After the F3 text and before the scoreboard, chat and tab list, so those stay on top of the HUD. */
-    @SubscribeEvent(priority = EventPriority.LOWEST)
+    // Not LOWEST: modern189's FastDebugText is there, and what it draws it takes from everyone after it.
+    @SubscribeEvent(priority = EventPriority.LOW)
     public void onDebugText(RenderGameOverlayEvent.Text event) {
         if (Modules.debugMenu.take(event.left, event.right)) {
             event.setCanceled(true);

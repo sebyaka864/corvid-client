@@ -229,31 +229,7 @@ public final class ModelBatch {
             float[] out = scratch(v.length);
             boolean once = quick && shared;
             if (once) {
-                float[] c = mesh.corners;
-                float[] turned = cornerScratch(c.length);
-                for (int i = 0; i < c.length; i += 3) {
-                    double x = c[i], y = c[i + 1], z = c[i + 2];
-                    turned[i] = (float) (m[0] * x + m[1] * y + m[2] * z + m[3]);
-                    turned[i + 1] = (float) (m[4] * x + m[5] * y + m[6] * z + m[7]);
-                    turned[i + 2] = (float) (m[8] * x + m[9] * y + m[10] * z + m[11]);
-                }
-                int[] of = mesh.cornerOf;
-                for (int q = 0, vtx = 0; q < v.length; q += FLOATS * 4) {
-                    double nx = v[q + 5], ny = v[q + 6], nz = v[q + 7];
-                    float tx = (float) (m[0] * nx + m[1] * ny + m[2] * nz), ty = (float) (m[4] * nx + m[5] * ny + m[6] * nz),
-                            tz = (float) (m[8] * nx + m[9] * ny + m[10] * nz);
-                    for (int i = q, end = q + FLOATS * 4; i < end; i += FLOATS, vtx++) {
-                        int k = of[vtx] * 3;
-                        out[i] = turned[k];
-                        out[i + 1] = turned[k + 1];
-                        out[i + 2] = turned[k + 2];
-                        out[i + 3] = v[i + 3];
-                        out[i + 4] = v[i + 4];
-                        out[i + 5] = tx;
-                        out[i + 6] = ty;
-                        out[i + 7] = tz;
-                    }
-                }
+                turn(mesh, m, out);
             }
             // A quad's four corners share one normal (TexturedQuad's): it is turned once per quad.
             for (int q = 0; quick && !once && q < v.length; q += FLOATS * 4) {
@@ -292,6 +268,38 @@ public final class ModelBatch {
         if (part.childModels != null) {
             for (ModelRenderer child : part.childModels) {
                 emit(child, scale, m, level + 1);
+            }
+        }
+    }
+
+    /**
+     * The mesh turned by m into out. Floats, and the matrix in locals: OpenGL gets floats anyway, and a conversion per
+     * value and a bounds check per matrix read were most of the work.
+     */
+    private static void turn(Mesh mesh, double[] m, float[] out) {
+        float a = (float) m[0], b = (float) m[1], c = (float) m[2], d = (float) m[3], e = (float) m[4], f = (float) m[5], g = (float) m[6],
+                h = (float) m[7], i = (float) m[8], j = (float) m[9], k = (float) m[10], l = (float) m[11];
+        float[] from = mesh.corners, turned = cornerScratch(from.length), v = mesh.data;
+        for (int n = 0; n + 2 < from.length; n += 3) {
+            float x = from[n], y = from[n + 1], z = from[n + 2];
+            turned[n] = a * x + b * y + c * z + d;
+            turned[n + 1] = e * x + f * y + g * z + h;
+            turned[n + 2] = i * x + j * y + k * z + l;
+        }
+        int[] of = mesh.cornerOf;
+        for (int q = 0, vtx = 0; q < v.length; q += FLOATS * 4) {
+            float nx = v[q + 5], ny = v[q + 6], nz = v[q + 7];
+            float tx = a * nx + b * ny + c * nz, ty = e * nx + f * ny + g * nz, tz = i * nx + j * ny + k * nz;
+            for (int o = q, end = q + FLOATS * 4; o < end; o += FLOATS, vtx++) {
+                int at = of[vtx] * 3;
+                out[o] = turned[at];
+                out[o + 1] = turned[at + 1];
+                out[o + 2] = turned[at + 2];
+                out[o + 3] = v[o + 3];
+                out[o + 4] = v[o + 4];
+                out[o + 5] = tx;
+                out[o + 6] = ty;
+                out[o + 7] = tz;
             }
         }
     }

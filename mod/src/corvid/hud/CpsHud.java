@@ -17,16 +17,16 @@ public final class CpsHud extends TextHud {
 
     @Override
     protected String[] layout() {
-        return new String[] {"mode", "radius", "background", "bgcolor", "border", "bordercolor", "brackets", "bracketcolor",
+        return new String[] {"mode", "rounded", "radius", "background", "bgcolor", "border", "bordercolor", "brackets", "bracketcolor",
             "textcolor", "textshadow", "separatorcolor", "borderwidth", "textsize"};
     }
 
-    /** Corners were off by default here, and stayed square when the switch became a slider. */
+    /** Corners were off by default here, and stayed so in old configs. */
     @Override
     protected void migrate(com.google.gson.JsonObject settings) {
         super.migrate(settings);
-        if (!settings.has("font") && settings.has("radius") && settings.get("radius").getAsDouble() == 0) {
-            settings.addProperty("radius", 3);
+        if (!settings.has("font") && settings.has("rounded") && settings.get("rounded").getAsDouble() == 0) {
+            settings.addProperty("rounded", 1);
         }
     }
 

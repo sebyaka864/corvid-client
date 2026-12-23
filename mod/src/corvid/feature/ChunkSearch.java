@@ -875,7 +875,9 @@ public final class ChunkSearch {
         }
         try {
             list.clear();
-            if (byEntities && net.minecraft.client.Minecraft.getMinecraft().theWorld != null) {
+            net.minecraft.client.multiplayer.WorldClient world = net.minecraft.client.Minecraft.getMinecraft().theWorld;
+            // Few sections in view (a small render distance) and a crowd: asking the sections is the shorter way.
+            if (byEntities && world != null && (verify || keptCount > world.loadedEntityList.size())) {
                 long start = verify ? System.nanoTime() : 0;
                 fromEntities(list);
                 if (verify) {

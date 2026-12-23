@@ -78,19 +78,11 @@ public final class FastShadows {
         for (int bx = x0; bx <= x1; bx++) {
             for (int by = y0; by <= y1; by++) {
                 for (int bz = z0; bz <= z1; bz++) {
-                    if (chunk == null || chunkX != bx >> 4 || chunkZ != bz >> 4) {
-                        chunkX = bx >> 4;
-                        chunkZ = bz >> 4;
-                        chunk = world.getChunkFromChunkCoords(chunkX, chunkZ);
-                    }
-                    Block block = by < 1 || by > 256 ? null : chunk.getBlockState(pos.set(bx, by - 1, bz)).getBlock();
-                    if (block == null || block.getRenderType() == -1 || !block.isFullCube()) {
+                    Block block = ground(world, bx, by, bz);
+                    if (block == null) {
                         continue;
                     }
-                    int light = world.getLightFromNeighbors(pos.set(bx, by, bz));
-                    if (light <= 3) {
-                        continue;
-                    }
+                    int light = groundLight;
                     double a = (alpha - (y - (by + oy)) / 2.0) * 0.5 * brightness[light];
                     if (a < 0) {
                         continue;
@@ -113,6 +105,69 @@ public final class FastShadows {
             }
         }
         return true;
+    }
+
+    /** Self-test: false looks every block and its light up on every frame. */
+    public static volatile boolean kept = true;
+    private static final int KEPT = 2048;
+    private static final long[] KEYS = new long[KEPT];
+    private static final int[] TICKS = new int[KEPT];
+    private static final Block[] BLOCKS = new Block[KEPT];
+    private static final byte[] LIGHTS = new byte[KEPT];
+    private static World keptWorld;
+    private static int groundLight;
+
+    /**
+     * The block a shadow at x, y, z falls on, null for none, its light in groundLight. Kept until the next tick: a crowd
+     * stands on the same few blocks, and each was looked up with its light for every mob on every frame.
+     */
+    private static Block ground(World world, int x, int y, int z) {
+        if (!kept) {
+            return look(world, x, y, z);
+        }
+        if (keptWorld != world) {
+            keptWorld = world;
+            java.util.Arrays.fill(TICKS, -1);
+        }
+        long key = (long) (x & 0x3FFFFFF) << 38 | (long) (z & 0x3FFFFFF) << 12 | y & 0xFFF;
+        int at = (x * 31 + z) * 31 + y & KEPT - 1;
+        if (TICKS[at] != Culling.ticks || KEYS[at] != key) {
+            BLOCKS[at] = look(world, x, y, z);
+            LIGHTS[at] = (byte) groundLight;
+            KEYS[at] = key;
+            TICKS[at] = Culling.ticks;
+        }
+        groundLight = LIGHTS[at];
+        return BLOCKS[at];
+    }
+
+    private static Block look(World world, int x, int y, int z) {
+        if (chunk == null || chunkX != x >> 4 || chunkZ != z >> 4) {
+            chunkX = x >> 4;
+            chunkZ = z >> 4;
+            chunk = world.getChunkFromChunkCoords(chunkX, chunkZ);
+        }
+        Block block = y < 1 || y > 256 ? null : chunk.getBlockState(pos.set(x, y - 1, z)).getBlock();
+        if (block == null || block.getRenderType() == -1 || !block.isFullCube()) {
+            return null;
+        }
+        groundLight = world.getLightFromNeighbors(pos.set(x, y, z));
+        return groundLight <= 3 ? null : block;
+    }
+
+    /** Self-test: {answers kept this tick or the last, those that differ from the world}. */
+    public static int[] check() {
+        int[] out = new int[2];
+        chunk = null;
+        for (int i = 0; i < KEPT; i++) {
+            if (keptWorld != null && TICKS[i] >= Culling.ticks - 1) {
+                int x = (int) (KEYS[i] >> 38), z = (int) (KEYS[i] << 26 >> 38), y = (int) (KEYS[i] & 0xFFF);
+                Block now = look(keptWorld, x, y, z);
+                out[0]++;
+                out[1] += now != BLOCKS[i] || now != null && groundLight != LIGHTS[i] ? 1 : 0;
+            }
+        }
+        return out;
     }
 
     private static final int[] QUAD = new int[24];

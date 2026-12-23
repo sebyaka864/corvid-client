@@ -23,7 +23,7 @@ public final class PingHud extends TextHud {
 
     @Override
     protected String[] layout() {
-        return new String[] {"prefix", "radius", "coloncolor", "background", "bgcolor", "border", "bordercolor", "brackets",
+        return new String[] {"prefix", "rounded", "radius", "coloncolor", "background", "bgcolor", "border", "bordercolor", "brackets",
             "bracketcolor", "textcolor", "textshadow", "serverping", "borderwidth", "textsize"};
     }
 

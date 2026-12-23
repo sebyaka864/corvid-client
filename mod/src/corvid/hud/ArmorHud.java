@@ -273,7 +273,7 @@ public final class ArmorHud extends HudModule {
 
     @Override
     protected String[] layout() {
-        return new String[] {"display", "orientation", "position", "locked", "max", "percent", "names", "radius", "background",
+        return new String[] {"display", "orientation", "position", "locked", "max", "percent", "names", "rounded", "radius", "background",
             "bgcolor", "border", "bordercolor", "borderwidth", "namecolor", "fullcolor", "color40", "color10", "color0", "helmet", "chestplate", "leggings", "boots", "held"};
     }
 

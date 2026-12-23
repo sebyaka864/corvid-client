@@ -49,7 +49,9 @@ public final class TabList extends Module {
     private final Setting selfTop = add(Setting.bool("selftop", "Move self to top", false));
     private final Setting borderWidth = add(Setting.number("borderwidth", "Border width", 0, 0, 10, 1));
     private final Setting scale = add(Setting.choice("scale", "Scale", 0, "Auto", "Small", "Normal", "Large", "Extra Large"));
-    private final Setting rounded = addCorners(0);
+    {
+        addCorners(0);
+    }
     private final Setting background = add(Setting.colorArgb("bgcolor", "Background color", 0x80000000));
     {
         addSoftEdge(() -> true);
@@ -71,7 +73,7 @@ public final class TabList extends Module {
     /** Before 0.11: header and footer were "show" switches. */
     @Override
     protected void migrate(com.google.gson.JsonObject settings) {
-        cornersFromSwitch(settings, 3);
+        cornersToSwitch(settings);
         com.google.gson.JsonElement corvid = settings.remove("corvidfont"), vanilla = settings.remove("vanillafont");
         if (vanilla != null && vanilla.getAsDouble() > 0) {
             settings.addProperty("font", 1);
@@ -195,7 +197,7 @@ public final class TabList extends Module {
             boxW = Math.max(boxW, fr.getStringWidth(s));
         }
         // Round corners need room, or the first and last rows stick out of them.
-        int pad = (int) Math.ceil(rounded.get() * 0.3);
+        int pad = (int) Math.ceil(roundness() * 0.3);
         panel(width / 2 - boxW / 2 - 1 - pad, top - 1 - pad, width / 2 + boxW / 2 + 1 + pad, top + rows * 9 + pad
                 + (header.isEmpty() ? 0 : header.size() * fr.FONT_HEIGHT + 1) + (footer.isEmpty() ? 0 : footer.size() * fr.FONT_HEIGHT + 1));
         if (!header.isEmpty()) {
@@ -267,7 +269,7 @@ public final class TabList extends Module {
 
     /** The background and border of the whole list: header, players and footer are one shape. */
     private void panel(int x1, int y1, int x2, int y2) {
-        float r = (float) rounded.get();
+        float r = roundness();
         blur(x1, y1, x2, y2, r, r, edge(), true);
         Render.softEdge(x1, y1, x2, y2, r, r, edge(), background.color());
         if (r > 0 && edge() == 0) {

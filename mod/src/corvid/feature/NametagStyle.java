@@ -6,10 +6,7 @@ import corvid.Module;
 import corvid.Setting;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.renderer.GlStateManager;
-import net.minecraft.client.renderer.Tessellator;
-import net.minecraft.client.renderer.WorldRenderer;
 import net.minecraft.client.renderer.entity.RenderManager;
-import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 
@@ -19,6 +16,7 @@ public final class NametagStyle extends Module {
     private final Setting height = add(Setting.number("height", "Height (blocks)", 0, -0.5, 1, 0.05));
     private final Setting background = add(Setting.colorArgb("background", "Background", 0x40000000));
     {
+        addCorners(0);
         addSoftEdge(() -> true);
         addBlur(() -> background.argb() >>> 24 != 0);
     }
@@ -93,7 +91,7 @@ public final class NametagStyle extends Module {
         last = text;
         drawn++;
         int bg = background.color();
-        if (batch && edge() == 0 && !blurs() && NameTags.label(entity, text, x, y, z, maxDistance, size.get() / 100, height.get(), bg, ink(bg), shadow.on(), walls.on())) {
+        if (batch && edge() == 0 && !blurs() && NameTags.label(entity, text, x, y, z, maxDistance, size.get() / 100, height.get(), bg, roundness(), ink(bg), shadow.on(), walls.on())) {
             batched++;
             return true;
         }
@@ -117,21 +115,11 @@ public final class NametagStyle extends Module {
         int half = width(fr, text) / 2;
         if (bg >>> 24 != 0) {
             if (blurs()) {
-                corvid.theme.Frost.inWorld(() -> blur(-half - 1, -1 + shift, half + 1, 8 + shift, 0, 0, edge(), true));
+                corvid.theme.Frost.inWorld(() -> blur(-half - 1, -1 + shift, half + 1, 8 + shift, roundness(), roundness(), edge(), true));
                 GlStateManager.enableBlend();
             }
-            GlStateManager.disableTexture2D();
-            Tessellator t = Tessellator.getInstance();
-            WorldRenderer wr = t.getWorldRenderer();
-            wr.begin(7, DefaultVertexFormats.POSITION_COLOR);
-            float a = (bg >>> 24) / 255f, r = (bg >> 16 & 0xFF) / 255f, g = (bg >> 8 & 0xFF) / 255f, b = (bg & 0xFF) / 255f;
-            wr.pos(-half - 1, -1 + shift, 0).color(r, g, b, a).endVertex();
-            wr.pos(-half - 1, 8 + shift, 0).color(r, g, b, a).endVertex();
-            wr.pos(half + 1, 8 + shift, 0).color(r, g, b, a).endVertex();
-            wr.pos(half + 1, -1 + shift, 0).color(r, g, b, a).endVertex();
-            t.draw();
-            GlStateManager.enableTexture2D();
-            corvid.Render.softEdge(-half - 1, -1 + shift, half + 1, 8 + shift, 0, 0, edge(), bg);
+            corvid.Render.roundRect(-half - 1, -1 + shift, half + 1, 8 + shift, roundness(), bg);
+            corvid.Render.softEdge(-half - 1, -1 + shift, half + 1, 8 + shift, roundness(), roundness(), edge(), bg);
             GlStateManager.enableBlend();
         }
         int ink = ink(bg);

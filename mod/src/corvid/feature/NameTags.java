@@ -65,12 +65,12 @@ public final class NameTags {
 
     /** Render.renderLivingLabel: true when the tag was collected (or is too far to draw), false to let vanilla draw it. */
     public static boolean label(Entity entity, String text, double x, double y, double z, int maxDistance) {
-        return label(entity, text, x, y, z, maxDistance, 1, 0, 0x3F000000, -1, false, true);
+        return label(entity, text, x, y, z, maxDistance, 1, 0, 0x3F000000, 0, -1, false, true);
     }
 
-    /** As label, in Nametags' style: size, lift in blocks, background, text colour, shadow and whether tags show through walls. */
+    /** As label, in Nametags' style: size, lift in blocks, background and its corners, text colour, shadow and whether tags show through walls. */
     public static boolean label(Entity entity, String text, double x, double y, double z, int maxDistance, double size, double lift,
-            int bg, int ink, boolean shadow, boolean walls) {
+            int bg, float corner, int ink, boolean shadow, boolean walls) {
         RenderManager rm = mc.getRenderManager();
         if (rm.livingPlayer == null || shaders() || collecting && frame == Events.renderFrames && seeThrough != walls) {
             return false;
@@ -78,6 +78,7 @@ public final class NameTags {
         tagSize = size;
         tagLift = lift;
         tagBg = bg;
+        tagCorner = corner;
         tagInk = ink;
         tagShadow = shadow;
         tagWalls = walls;
@@ -123,14 +124,7 @@ public final class NameTags {
         FontRenderer fr = mc.fontRendererObj;
         int shift = text.equals("deadmau5") ? -10 : 0;
         int half = cached != null ? cached.half : fr.getStringWidth(text) / 2;
-        WorldRenderer back = BACK.getWorldRenderer();
-        if (bg >>> 24 != 0) {
-            int r = bg >> 16 & 0xFF, g = bg >> 8 & 0xFF, b = bg & 0xFF, a = bg >>> 24;
-            vertex(back, -half - 1, -1 + shift).color(r, g, b, a).endVertex();
-            vertex(back, -half - 1, 8 + shift).color(r, g, b, a).endVertex();
-            vertex(back, half + 1, 8 + shift).color(r, g, b, a).endVertex();
-            vertex(back, half + 1, -1 + shift).color(r, g, b, a).endVertex();
-        }
+        back(half, shift);
         if (cached != null && cached.see.fits(SEE.getWorldRenderer()) && cached.solid.fits(SOLID.getWorldRenderer())) {
             cached.see.emit(SEE.getWorldRenderer());
             cached.solid.emit(SOLID.getWorldRenderer());
@@ -153,6 +147,42 @@ public final class NameTags {
         }
         GlStateManager.color(1, 1, 1, 1);
         return true;
+    }
+
+    private static final int ARC = 6;
+    private static float tagCorner;
+
+    /** The tag's background: a rectangle, or the quads of a rounded one's outline from its first point. */
+    private static void back(int half, int shift) {
+        int bg = tagBg, r = bg >> 16 & 0xFF, g = bg >> 8 & 0xFF, b = bg & 0xFF, a = bg >>> 24;
+        if (a == 0) {
+            return;
+        }
+        WorldRenderer w = BACK.getWorldRenderer();
+        float round = Math.min(tagCorner, Math.min(half + 1, 4.5f));
+        int each = round > 0 ? ARC + 1 : 1, points = 4 * each;
+        for (int i = 1; i + 2 < points; i += 2) {
+            for (int k = 0; k < 4; k++) {
+                int p = k == 0 ? 0 : i + k - 1, corner = p / each;
+                double x = corner == 1 || corner == 2 ? -half - 1 + round : half + 1 - round, y = corner < 2 ? -1 + round : 8 - round;
+                if (round > 0) {
+                    x += RIM[p * 2] * round;
+                    y -= RIM[p * 2 + 1] * round;
+                }
+                vertex(w, x, y + shift).color(r, g, b, a).endVertex();
+            }
+        }
+    }
+
+    /** Cosine and sine of each point of a rounded outline, corner by corner. */
+    private static final double[] RIM = new double[4 * (ARC + 1) * 2];
+
+    static {
+        for (int p = 0; p < RIM.length / 2; p++) {
+            double angle = Math.PI / 2 * (p / (ARC + 1)) + Math.PI / 2 * (p % (ARC + 1)) / ARC;
+            RIM[p * 2] = Math.cos(angle);
+            RIM[p * 2 + 1] = Math.sin(angle);
+        }
     }
 
     /** Vanilla's translate, rotate by the view and scale by -1/60 * 1.6, worked out once for the tag's plane. */
@@ -195,7 +225,6 @@ public final class NameTags {
             return false;
         }
         String tagKey = key(text);
-        int bg = tagBg;
         if (!collecting) {
             BACK.getWorldRenderer().begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_COLOR);
             SEE.getWorldRenderer().begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX_COLOR);
@@ -256,14 +285,7 @@ public final class NameTags {
             vanillaTexture = texture;
         }
         tags++;
-        WorldRenderer back = BACK.getWorldRenderer();
-        if (bg >>> 24 != 0) {
-            int r = bg >> 16 & 0xFF, g = bg >> 8 & 0xFF, b = bg & 0xFF, a = bg >>> 24;
-            vertex(back, -half - 1, -1 + shift).color(r, g, b, a).endVertex();
-            vertex(back, -half - 1, 8 + shift).color(r, g, b, a).endVertex();
-            vertex(back, half + 1, 8 + shift).color(r, g, b, a).endVertex();
-            vertex(back, half + 1, -1 + shift).color(r, g, b, a).endVertex();
-        }
+        back(half, shift);
         see.emit(SEE.getWorldRenderer());
         solid.emit(SOLID.getWorldRenderer());
         GlStateManager.color(1, 1, 1, 1);

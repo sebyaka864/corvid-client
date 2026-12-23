@@ -26,7 +26,7 @@ public final class HudStyle extends Module {
     @Override
     protected void migrate(com.google.gson.JsonObject settings) {
         foldAlpha(settings, "bgopacity", "bgcolor");
-        cornersFromSwitch(settings, 3);
+        cornersToSwitch(settings);
     }
 
     /** The HUD itself is always on: each HUD module has its own switch, and this has no place in the mod menu. */

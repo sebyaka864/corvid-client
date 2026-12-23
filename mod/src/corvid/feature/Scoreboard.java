@@ -28,10 +28,9 @@ public final class Scoreboard extends Module {
     private final Setting backgroundColor = add(Setting.colorArgb("backgroundcolor", "Background color", 0xFF000000));
     {
         addSoftEdge(() -> background.get() > 0);
-        corners = addCorners(3).showIf(() -> background.get() > 0);
+        addCorners(3, () -> background.get() > 0);
         addBlur(() -> background.get() > 0);
     }
-    private final Setting corners;
     /** Lines kept until the panel behind them is drawn, when it is one piece: x, y, colour. */
     private static final java.util.List<int[]> places = new java.util.ArrayList<int[]>();
     private static final java.util.List<String> lines = new java.util.ArrayList<String>();
@@ -79,14 +78,14 @@ public final class Scoreboard extends Module {
 
     /** The background is one shape (round corners, a soft edge) and not Minecraft's strip for each line. */
     private boolean onePiece() {
-        return corners.get() > 0 || edge() > 0;
+        return roundness() > 0 || edge() > 0;
     }
 
     public static void end() {
         if (panelBottom > panelTop && active() && Modules.scoreboard.onePiece()) {
             Scoreboard s = Modules.scoreboard;
             try {
-                float r = (float) s.corners.get();
+                float r = s.roundness();
                 s.blur(panelLeft, panelTop, panelRight, panelBottom, r, r, s.edge(), true);
                 Render.softEdge(panelLeft, panelTop, panelRight, panelBottom, r, r, s.edge(), panelColor);
                 Render.roundRect(panelLeft, panelTop, panelRight, panelBottom, r, panelColor);

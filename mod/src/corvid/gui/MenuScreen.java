@@ -58,10 +58,15 @@ public class MenuScreen extends GuiScreen {
         window.fit(this);
         Keyboard.enableRepeatEvents(true);
         search = Header.search(width, search == null ? "" : search.getText());
-        int min = 78;
+        int min = Modules.theme.smallMods.on() ? 54 : 78;
         columns = Math.max(1, (listW() + GAP) / (min + GAP));
         cardW = (listW() - (columns - 1) * GAP) / columns;
         filter();
+    }
+
+    /** Self-test: the middle of the square size button. */
+    public static int sizeButton(int width) {
+        return Header.searchX(width) - 12;
     }
 
     private int listX() {
@@ -209,6 +214,8 @@ public class MenuScreen extends GuiScreen {
         int accent = Draw.accent();
         Header.draw(width, mouseX, mouseY, Header.MODS, search, "Search " + Modules.all.stream().filter(m -> m.listed).count() + " mods...");
 
+        boolean onSize = Header.onSize(width, mouseX, mouseY);
+        Header.size(width, onSize);
         Draw.centered("Filter", 12 + Header.SIDE / 2, Header.TOP + 2, Draw.WEAK);
         int hoveredTab = tabAt(mouseX, mouseY);
         int selectedTab = search.getText().isEmpty() ? java.util.Arrays.asList(TABS).indexOf(tab) : -1;
@@ -253,7 +260,16 @@ public class MenuScreen extends GuiScreen {
                 Render.outline(x, y, x + cardW, y + h, Render.mix(m.enabled() ? Render.alpha(accent, 0.35f) : 0x20FFFFFF,
                         Render.alpha(accent, 0.9f), hover), true);
             }
-            Draw.centered(Draw.fit(m.name, cardW - 6), x + cardW / 2, y + 5, Draw.TEXT);
+            if (Modules.theme.smallMods.on()) {
+                float k = Math.min(0.75f, (cardW - 4f) / Draw.width(m.name));
+                GlStateManager.pushMatrix();
+                GlStateManager.translate(x + (cardW - Draw.width(m.name) * k) / 2, y + 5 + 4 * (1 - k), 0);
+                GlStateManager.scale(k, k, 1);
+                Draw.text(m.name, 0, 0, Draw.TEXT);
+                GlStateManager.popMatrix();
+            } else {
+                Draw.centered(Draw.fit(m.name, cardW - 6), x + cardW / 2, y + 5, Draw.TEXT);
+            }
             if (m.favourite || i == hovered) {
                 boolean onIt = i == hovered && onStar(i, mouseX, mouseY);
                 star(x + cardW - 9, y + h - 9, m.favourite, m.favourite ? accent : onIt ? Draw.TEXT : Draw.WEAK);
@@ -273,14 +289,15 @@ public class MenuScreen extends GuiScreen {
             int by = Header.TOP + (track - bar) * view / maxScroll();
             Render.box(width - 8, by, width - 5, by + bar, accent, accent, true);
         }
-        if (hovered != tipFor) {
-            tipFor = hovered;
+        int tipOf = onSize ? -2 : hovered;
+        if (tipOf != tipFor) {
+            tipFor = tipOf;
             tipAt = System.currentTimeMillis();
         }
-        if (hovered >= 0) {
+        if (tipOf != -1) {
             // The description fades in after the mouse rests a moment, as macOS tooltips do.
             float tip = Draw.ease(tipAt + 150, 180);
-            String d = shown.get(hovered).description;
+            String d = onSize ? "Toggle Mod Square Sizes" : shown.get(hovered).description;
             int w = Math.min(Draw.width(d), width / 2);
             // Moving to another card, the bubble glides there instead of jumping.
             int tx = Math.round(Draw.glide("menu-tip-x", Math.min(mouseX + 8, width - w - 10), 0.5f));
@@ -313,6 +330,10 @@ public class MenuScreen extends GuiScreen {
             window.close();
         } else if (h == Header.SETTINGS || h == Header.PROFILES) {
             Header.switchTo(() -> new OptionsScreen(parent, h == Header.PROFILES));
+        } else if (Header.onSize(width, mouseX, mouseY)) {
+            Modules.theme.smallMods.set(Modules.theme.smallMods.on() ? 0 : 1);
+            tabChanged = System.currentTimeMillis();
+            initGui();
         } else if (Header.sideAt(height, 0, mouseX, mouseY)) {
             mc.displayGuiScreen(new HudEditorScreen(this));
         } else if (Header.sideAt(height, 1, mouseX, mouseY)) {

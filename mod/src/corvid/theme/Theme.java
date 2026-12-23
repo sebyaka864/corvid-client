@@ -63,6 +63,7 @@ public final class Theme extends Module {
     public final Setting hotbar = add(Setting.bool("hotbar", "Themed hotbar", true));
     public final Setting hotbarNumbers = add(Setting.bool("hotbarnumbers", "Hotbar slot numbers", false));
     public final Setting menus = add(Setting.bool("menus", "Corvid panorama, logo and menu backgrounds", true));
+    public final Setting smallMods = add(Setting.bool("smallmods", "Small mod squares", false));
     public final Setting sorting = add(Setting.bool("sorting", "Enhanced mod sorting (switched-on modules first)", false));
     public final Setting menuAnimations = add(Setting.bool("menuanimations", "Menu animations", true));
     public final Setting menuSpeed = add(Setting.number("menuspeed", "Menu animation speed", 1, 0.25, 3, 0.25)

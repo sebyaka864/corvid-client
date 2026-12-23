@@ -13,7 +13,7 @@ public final class FpsHud extends TextHud {
 
     @Override
     protected String[] layout() {
-        return new String[] {"radius", "reversed", "background", "bgcolor", "border", "bordercolor", "brackets", "bracketcolor",
+        return new String[] {"rounded", "radius", "reversed", "background", "bgcolor", "border", "bordercolor", "brackets", "bracketcolor",
             "textcolor", "borderwidth", "textsize"};
     }
 

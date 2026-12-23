@@ -50,16 +50,34 @@ public abstract class Module {
         settings.remove(opacityId);
     }
 
-    /** How round the corners of a module's background are, in GUI pixels. */
+    private Setting corners, cornerSize;
+
+    /** The switch and the size of round corners, in GUI pixels; `start` 0: off until switched on. Returns the switch. */
     protected Setting addCorners(double start) {
-        return add(Setting.number("radius", "Rounded corners", start, 0, 10, 0.5).about("How round the background and the border are; 0 is square."));
+        return addCorners(start, () -> true);
     }
 
-    /** Before 0.11.221 rounded corners were on, always `on` pixels, or off. */
-    protected static void cornersFromSwitch(com.google.gson.JsonObject settings, double on) {
-        com.google.gson.JsonElement rounded = settings.remove("rounded");
-        if (rounded != null) {
-            settings.addProperty("radius", rounded.getAsDouble() > 0 ? on : 0);
+    protected Setting addCorners(double start, java.util.function.BooleanSupplier shown) {
+        corners = add(Setting.bool("rounded", "Rounded corners", start > 0).showIf(shown));
+        cornerSize = add(Setting.number("radius", "Corner roundness", start > 0 ? start : 3, 0.5, 10, 0.5)
+                .showIf(() -> shown.getAsBoolean() && corners.on()));
+        return corners;
+    }
+
+    /** How round the corners of the background are; 0 when they are square. */
+    protected float roundness() {
+        return corners != null && corners.on() ? (float) cornerSize.get() : 0;
+    }
+
+    /** From 0.11.221 to 0.11.228 there was only the size, 0 for square. */
+    protected static void cornersToSwitch(com.google.gson.JsonObject settings) {
+        com.google.gson.JsonElement size = settings.get("radius");
+        if (size != null && !settings.has("rounded")) {
+            boolean on = size.getAsDouble() > 0;
+            settings.addProperty("rounded", on ? 1 : 0);
+            if (!on) {
+                settings.remove("radius");
+            }
         }
     }
 

@@ -91,7 +91,7 @@ public abstract class HudModule extends Module {
     @Override
     protected void migrate(com.google.gson.JsonObject settings) {
         foldAlpha(settings, "bgopacity", "bgcolor");
-        cornersFromSwitch(settings, 3);
+        cornersToSwitch(settings);
     }
 
     /** The ids of the settings this module shows, in their order; null keeps them all, its own first, then the look. */
@@ -123,7 +123,7 @@ public abstract class HudModule extends Module {
 
     public void background(int w, int h) {
         if (background.on()) {
-            float r = (float) rounded.get();
+            float r = roundness();
             blur(0, 0, w, h, r, r, edge(), true);
             Render.softEdge(0, 0, w, h, r, r, edge(), backgroundArgb());
         }
@@ -131,7 +131,7 @@ public abstract class HudModule extends Module {
     }
 
     public void box(int x1, int y1, int x2, int y2, int argb) {
-        float r = Math.min((float) rounded.get(), Math.min(x2 - x1, y2 - y1) / 2f);
+        float r = Math.min(roundness(), Math.min(x2 - x1, y2 - y1) / 2f);
         if (argb >>> 24 == 0) {
         } else if (r > 0) {
             Render.roundRect(x1, y1, x2, y2, r, argb);

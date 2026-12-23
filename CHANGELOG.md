@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.229
+
+- The mod menu has a button beside the search box, "Toggle Mod Square Sizes": 6 small squares in a row or 4 big ones. Corvid remembers the choice.
+- Rounded corners is now a switch on everything with a background: Armor Status and the rest of the HUD, chat, scoreboard, tab list, and new for the F3 menu and nametags. Switching it on shows the Corner roundness slider. Your corners stay as you had them.
+- Fixed: the F3 Menu mod did nothing, as modern189 drew the F3 text before it. Its colors, size, background and place work again.
+- Players and mobs take a little less of the processor's time to draw: 1 to 5% less a frame with 40 armored players in view. On a PC where the graphics card is the limit the FPS stays the same.
+- With a small render distance, finding the mobs in view takes less time.
+
 ## 0.11.228
 
 - Much more FPS around players in enchanted armor: the glint of all four pieces is drawn at once instead of piece by piece. With 40 of them in view 654 FPS became 896-950, and 40 armored mobs went from 1420 to 1740; the picture is the same to the pixel. Sneaking players are drawn as before.

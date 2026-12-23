@@ -23,7 +23,7 @@ in `config/corvid.json`. The keys are under **Corvid** in Controls.
 
 | Module | What | On at first start |
 |---|---|---|
-| HUD | Shows the HUD modules, hidden with F3. Each HUD module has its own look in its settings: text colour and shadow, background on or off, its colour, opacity and corner radius, an accent border (and brackets for one-line modules) | yes |
+| HUD | Shows the HUD modules, hidden with F3. Each HUD module has its own look in its settings: text colour and shadow, background on or off, its colour, opacity, a rounded corners switch with its corner size, an accent border (and brackets for one-line modules) | yes |
 | FPS | Frames per second | yes |
 | CPS | Left (and right) clicks per second | yes |
 | Keystrokes | W A S D, mouse buttons with their CPS, space bar; pressed keys light up | yes |
@@ -78,7 +78,7 @@ in `config/corvid.json`. The keys are under **Corvid** in Controls.
 | Food Tooltip | Hunger and saturation food gives, in its tooltip | yes |
 | Durability Warning | A warning above the hotbar and a sound when armour or the held item is about to break | yes |
 | Scoreboard | Hide the sidebar, hide its red numbers (hidden by default), size 50 to 150%, background 0 to 300%, rounded corners | |
-| Tab List | The player list 50 to 150% in size, moved down, background opacity 0 to 200%, the server's header and footer hidden | |
+| Tab List | The player list 50 to 150% in size, moved down, background opacity 0 to 200%, rounded corners, the server's header and footer hidden | |
 | Boss Bar | Hide the boss bar (servers often use it for adverts), resize it or move it down | |
 | Low Fire | The fire on your screen when you burn sits lower, so it covers less | |
 | OptiFine Cape | Opens OptiFine's cape editor; replaces the button in Skin Customization. Listed only with OptiFine | |

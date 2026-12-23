@@ -36,8 +36,27 @@ final class Header {
         return now - switched < 300 ? now - 10000 : now;
     }
 
+    /** Left edge of the search box; on a narrow window it leaves room for the mod size button beside the tabs. */
+    static int searchX(int width) {
+        return Math.max(width - 140, 12 + 3 * 84 + 20);
+    }
+
+    /** The button between the tabs and the search box, on Mods only: big or small mod squares. */
+    static boolean onSize(int width, int mouseX, int mouseY) {
+        int x = searchX(width) - 20;
+        return mouseX >= x && mouseX < x + 16 && mouseY >= 30 && mouseY < 46;
+    }
+
+    static void size(int width, boolean hover) {
+        int x = searchX(width) - 20;
+        pane(x, 30, x + 16, 46, Draw.motion("header-size", hover));
+        for (int i = 0; i < 3; i++) {
+            Gui.drawRect(x + 3, 34 + i * 4 - 1, x + 13, 34 + i * 4, Draw.TEXT);
+        }
+    }
+
     static GuiTextField search(int width, String text) {
-        GuiTextField search = new GuiTextField(0, Minecraft.getMinecraft().fontRendererObj, width - 136, 33, 124, 12);
+        GuiTextField search = new GuiTextField(0, Minecraft.getMinecraft().fontRendererObj, searchX(width) + 4, 33, width - 16 - searchX(width), 12);
         search.setEnableBackgroundDrawing(false);
         search.setMaxStringLength(32);
         search.setText(text);
@@ -71,12 +90,12 @@ final class Header {
             Draw.centered(TABS[i], 12 + i * 84 + 40, 34, Draw.TEXT);
         }
         if (search != null) {
-            if (!corvid.Modules.theme.clean(width - 140, 29, width - 10, 46, 0, search.isFocused() ? accent : 0)) {
-                Render.box(width - 140, 29, width - 10, 46, 0x50000000, 0x50000000, true);
-                Render.outline(width - 140, 29, width - 10, 46, Render.mix(0x40FFFFFF, accent, Draw.motion("header-search", search.isFocused())), true);
+            if (!corvid.Modules.theme.clean(searchX(width), 29, width - 10, 46, 0, search.isFocused() ? accent : 0)) {
+                Render.box(searchX(width), 29, width - 10, 46, 0x50000000, 0x50000000, true);
+                Render.outline(searchX(width), 29, width - 10, 46, Render.mix(0x40FFFFFF, accent, Draw.motion("header-search", search.isFocused())), true);
             }
             if (search.getText().isEmpty() && !search.isFocused()) {
-                Draw.text(hint, width - 136, 33, 0xFF6A6A72);
+                Draw.text(hint, searchX(width) + 4, 33, 0xFF6A6A72);
             }
             search.drawTextBox();
         }

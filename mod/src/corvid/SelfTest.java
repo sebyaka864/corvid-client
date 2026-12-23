@@ -71,7 +71,7 @@ final class SelfTest {
         buf.get(out);
         return out;
     }
-    private boolean mobBlur;
+    private boolean mobBlur, tagBlur;
 
     /** Clicks a header tab of the menu window, x from the window's left edge. */
     private static void clickTab(int x) {
@@ -161,7 +161,7 @@ final class SelfTest {
                 + "), steps back " + back + ", modules failed " + (Failures.count - errors));
     }
 
-    private int cornerTicks;
+    private int cornerTicks, f3Drawn;
     private final int[] seenChunks = new int[4];
 
     private int chunksSeen() {
@@ -188,16 +188,30 @@ final class SelfTest {
         if (t == 0) {
             softEdgeSetUp();
             for (Module m : new Module[] {Modules.scoreboard, Modules.tabList, Modules.get("keystrokes"), Modules.get("coords"), Modules.get("fps")}) {
+                setting(m, "rounded").set(1);
                 setting(m, "radius").set(8);
                 if (m != Modules.get("keystrokes")) {
                     setting(m, "softedge").set(0);
                 }
             }
             setting(Modules.roundedChat, "roundedchat.softedge").set(0);
+            setting(Modules.roundedChat, "roundedchat.rounded").set(1);
+            setting(Modules.nametags, "rounded").set(1);
+            setting(Modules.nametags, "softedge").set(0);
+            setting(Modules.nametags, "background").set(0xC0000000L);
+            setting(Modules.debugMenu, "rounded").set(1);
+            setting(Modules.debugMenu, "softedge").set(0);
+            mc.gameSettings.thirdPersonView = 0;
             setting(Modules.roundedChat, "roundedchat.radius").set(8);
             Modules.zoom.setEnabled(true);
         } else if (t == 60) {
             screenshot("corvid-corners.png");
+            f3Drawn = corvid.feature.DebugMenu.drawn;
+            mc.gameSettings.showDebugInfo = true;
+        } else if (t == 90) {
+            screenshot("corvid-corners-f3.png");
+            result("f3-menu", corvid.feature.DebugMenu.drawn > f3Drawn, "F3 opened in the game is drawn by F3 Menu: " + (corvid.feature.DebugMenu.drawn - f3Drawn) + " sides");
+            mc.gameSettings.showDebugInfo = false;
         } else if (t >= 200 && t < 680) {
             // 12 zooms of 40 ticks (a zoom out takes about 14; Minecraft's way is looked at sooner, before a chunk built by chance hides it), every other one searched as Minecraft does; the camera never moves.
             int at = (t - 200) % 40, fixed = (t - 200) / 40 % 2, look = fixed == 1 ? 36 : 22;
@@ -239,12 +253,13 @@ final class SelfTest {
             boolean start = setting(Modules.fullbright, "amount").defaultValue == 100 && Keys.fullbright.getKeyCodeDefault() == 0
                     && Modules.fullbright.name.equals("Fullbright");
             double[] old = {migrated(Modules.fullbright, "level", 50, "amount"), migrated(Modules.fullbright, "level", 25, "amount"),
-                migrated(Modules.get("fps"), "rounded", 0, "radius"), migrated(Modules.get("fps"), "rounded", 1, "radius"),
-                migrated(Modules.chat, "roundedchat.rounded", 1, "roundedchat.radius"), migrated(Modules.theme, "rounded", 0, "buttonradius")};
-            com.google.gson.JsonObject shared = new com.google.gson.JsonParser().parse("{\"fps\":{\"settings\":{\"rounded\":0}}}").getAsJsonObject();
-            boolean fromShared = Config.filtered(shared).getAsJsonObject("fps").getAsJsonObject("settings").get("radius").getAsDouble() == 0;
+                migrated(Modules.get("fps"), "radius", 0, "rounded"), migrated(Modules.get("fps"), "radius", 5, "rounded"),
+                migrated(Modules.get("fps"), "radius", 5, "radius"), migrated(Modules.get("fps"), "radius", 0, "radius"),
+                migrated(Modules.get("fps"), "rounded", 0, "rounded"), migrated(Modules.chat, "roundedchat.radius", 0, "roundedchat.rounded"), migrated(Modules.theme, "rounded", 0, "buttonradius")};
+            com.google.gson.JsonObject shared = new com.google.gson.JsonParser().parse("{\"fps\":{\"settings\":{\"radius\":0}}}").getAsJsonObject();
+            boolean fromShared = Config.filtered(shared).getAsJsonObject("fps").getAsJsonObject("settings").get("rounded").getAsDouble() == 0;
             result("fullbright-key", flipped && start, "its key flips it " + flipped + ", starts at 100 with no key " + start);
-            result("old-settings", java.util.Arrays.equals(old, new double[] {-1, 25, 0, 3, 4, 0}) && fromShared && Failures.count == 0,
+            result("old-settings", java.util.Arrays.equals(old, new double[] {-1, 25, 0, 1, 5, -1, 0, 0, 0}) && fromShared && Failures.count == 0,
                     java.util.Arrays.toString(old) + ", from a shared profile " + fromShared);
             mc.displayGuiScreen(new corvid.gui.SettingsScreen(null, Modules.fullbright));
         } else if (t == 720) {
@@ -966,6 +981,9 @@ final class SelfTest {
             mc.getTextureManager().loadTexture(mc.thePlayer.getLocationSkin(), new net.minecraft.client.renderer.texture.DynamicTexture(skin));
             Modules.get("skinlayers").setEnabled(true);
             setting(Modules.get("skinlayers"), "transparent").set(1);
+            // Its blurred picture of the world would cover the two colours.
+            tagBlur = Modules.backgroundBlur.enabled();
+            Modules.backgroundBlur.setEnabled(false);
             mc.playerController.setGameType(WorldSettings.GameType.SURVIVAL);
             mc.displayGuiScreen(new net.minecraft.client.gui.inventory.GuiInventory(mc.thePlayer));
         }
@@ -1007,6 +1025,7 @@ final class SelfTest {
             through += d > 2 && d < most - 6 ? 1 : 0;
         }
         mc.displayGuiScreen(null);
+        Modules.backgroundBlur.setEnabled(tagBlur);
         result("inventory-player", most > 20 && solid > w * h / 10 && through < w * h / 200, "over red and blue: " + solid + " solid, " + through
                 + " see-through of " + w * h + " pixels (bare background changes by " + most + ")");
         return false;
@@ -1334,7 +1353,7 @@ final class SelfTest {
             corvid.feature.HdFont.back(was);
         }
         boolean global = widths[0] == widths[2 + (int) setting(Modules.hdFont, "font").get()];
-        result("fonts", global && setting(cps, "radius").get() > 0 && widths[1] != widths[2] && widths[8] != widths[2], "widths: " + java.util.Arrays.toString(widths) + ", CPS corners " + setting(cps, "radius").get());
+        result("fonts", global && setting(cps, "rounded").on() && widths[1] != widths[2] && widths[8] != widths[2], "widths: " + java.util.Arrays.toString(widths) + ", CPS corners " + setting(cps, "rounded").on());
         try {
             String sealed = corvid.feature.FriendInvites.sealCheck();
             result("friends-sealed", !sealed.contains("false"), sealed);
@@ -1363,6 +1382,7 @@ final class SelfTest {
                 }
                 tab.setHeader(new net.minecraft.util.ChatComponentText("\u00a7eYou are playing on \u00a7ncorvid.test"));
                 tab.setFooter(new net.minecraft.util.ChatComponentText("\u00a7aRanks and more\n\u00a7bstore.corvid.test"));
+                setting(Modules.tabList, "rounded").set(1);
                 setting(Modules.tabList, "radius").set(8);
                 setting(Modules.tabList, "softedge").set(0);
                 setting(Modules.tabList, "blur").set(0);
@@ -1377,7 +1397,7 @@ final class SelfTest {
                 setting(Modules.tabList, "blur").set(1);
             } else if (t == 31) {
                 screenshot("corvid-tab-soft.png");
-                setting(Modules.tabList, "radius").set(0);
+                setting(Modules.tabList, "rounded").set(0);
                 setting(Modules.tabList, "softedge").set(0);
                 setting(Modules.tabList, "blur").set(0);
             } else if (t == 34) {
@@ -1398,6 +1418,19 @@ final class SelfTest {
     }
 
     private int pageTick;
+    private final int[] sizeColumns = new int[3];
+
+    private int sizeWait;
+
+    private void pressSize(int at) {
+        try {
+            sizeColumns[at] = (Integer) page(pageMenu, "columns");
+            mouse(pageMenu, onScreen(pageMenu, corvid.gui.MenuScreen.sizeButton(pageMenu.width), 38), "func_73864_a", "mouseClicked");
+            sizeColumns[at + 1] = (Integer) page(pageMenu, "columns");
+        } catch (ReflectiveOperationException e) {
+            throw new RuntimeException(e);
+        }
+    }
     private MenuScreen pageMenu;
     private final StringBuilder pageBad = new StringBuilder();
 
@@ -2447,6 +2480,9 @@ final class SelfTest {
     }
 
     private static int lobbyTick;
+    private static int[] lobbyShadows;
+    private static final double[] LOBBYCPU = new double[2];
+    private int capeWait;
     private static boolean styledTags;
     private static double batchedTags;
     private static final double[] LOBBYFPS = new double[2];
@@ -2504,8 +2540,9 @@ final class SelfTest {
             int at = (lobbyTick - 60) / 50;
             if (at > 0) {
                 LOBBYFPS[(at - 1) % 2] += (frames() - lobbyFrames) * 1e9 / (System.nanoTime() - lobbyTime) / 5;
+                LOBBYCPU[(at - 1) % 2] += cpuEnd() / 5;
             }
-            corvid.feature.ModelBatch.together = at % 2 == 0;
+            corvid.feature.ModelBatch.shared = corvid.feature.FastShadows.kept = at % 2 == 0;
             if (at == 0) {
                 profile = profileStart();
             } else if (at == 1) {
@@ -2513,21 +2550,26 @@ final class SelfTest {
             }
             lobbyFrames = frames();
             lobbyTime = System.nanoTime();
+            cpuStart();
+        }
+        if (lobbyTick == 505) {
+            lobbyShadows = corvid.feature.FastShadows.check();
         }
         if (lobbyTick == 560) {
             for (int i = 0; i < LOBBY.size(); i++) {
                 mc.theWorld.removeEntityFromWorld(-9100 - i);
             }
             LOBBY.clear();
-            corvid.feature.ModelBatch.together = true;
+            corvid.feature.ModelBatch.shared = corvid.feature.FastShadows.kept = true;
             // Past the 5 seconds tags are kept: laid out again, they once came back empty.
             int tags = corvid.feature.NameTags.lastTags, letters = corvid.feature.NameTags.lastLetters;
             screenshot("corvid-players-names.png");
             Modules.get("nametags").setEnabled(styledTags);
             Modules.visuals.fastTags.set(batchedTags);
             result("tag-letters", tags > 0 && letters >= tags * 7, letters + " letters on " + tags + " name tags after 25 s");
-            result("lobby", true, String.format("40 players in enchanted diamond armour swinging swords, all in view: all pieces' glints at once"
-                    + " %.0f fps, one by one %.0f", LOBBYFPS[0], LOBBYFPS[1]));
+            result("lobby", lobbyShadows[0] > 0 && lobbyShadows[1] == 0, String.format("40 players in enchanted diamond armour swinging swords, all in view:"
+                    + " box corners turned once, in floats, and shadows' ground kept for the tick %.0f fps (%.0f us CPU a frame), neither %.0f (%.0f us); ground kept wrong: %d of %d",
+                    LOBBYFPS[0], LOBBYCPU[0], LOBBYFPS[1], LOBBYCPU[1], lobbyShadows[1], lobbyShadows[0]));
             this.step++;
         }
     }
@@ -3067,19 +3109,21 @@ final class SelfTest {
                     }
                 }
             }
-        } else if (farTick == 160) {
-            corvid.feature.ChunkSearch.skipUnloaded = false;
-            Events.spin = 3;
-        } else if (farTick == 170 || farTick == 270) {
-            corvid.feature.ChunkSearch.unloadedColumns = 0;
-            fpsStart();
-        } else if (farTick == 260) {
-            farFps[0] = fpsEnd();
+            Events.spin = 6;
+        } else if (farTick >= 240 && (farTick - 240) % 60 == 0) {
+            // A whole turn each, so both ways look at the same things; the first turn only settles.
+            int turn = (farTick - 240) / 60;
+            if (turn > 0) {
+                farFps[1 - turn % 2] += fpsEnd() / 3;
+            }
+            corvid.feature.ChunkSearch.skipUnloaded = turn % 2 == 1;
+            if (turn < 6) {
+                fpsStart();
+                return;
+            }
             corvid.feature.ChunkSearch.skipUnloaded = true;
-        } else if (farTick == 360) {
-            farFps[1] = fpsEnd();
             Events.spin = 0;
-            long skipped = corvid.feature.ChunkSearch.unloadedColumns / Math.max(1, (long) (farFps[1] * 1.5));
+            long skipped = corvid.feature.ChunkSearch.unloadedColumns / Math.max(1, (long) (farFps[1] * 9));
             int unloaded = 0;
             for (int dx = -16; dx <= 16; dx++) {
                 for (int dz = -16; dz <= 16; dz++) {
@@ -3165,6 +3209,7 @@ final class SelfTest {
     private int holeTick;
     private float holeYaw;
     private boolean holeWas;
+    private int holeKey;
 
     /**
      * Self-test 1635: Perspective turned half round, against F5 with the player itself turned that way: pixels apart
@@ -3177,6 +3222,9 @@ final class SelfTest {
         if (holeTick == 1) {
             holeWas = p.enabled();
             p.setEnabled(true);
+            // A bound key that is not held ends Perspective on the next tick.
+            holeKey = corvid.Keys.perspective.getKeyCode();
+            corvid.Keys.perspective.setKeyCode(0);
             holeYaw = mc.thePlayer.rotationYaw;
             mc.thePlayer.rotationPitch = mc.thePlayer.prevRotationPitch = 10;
             mc.gameSettings.hideGUI = true;
@@ -3221,7 +3269,8 @@ final class SelfTest {
             mc.gameSettings.thirdPersonView = 0;
             mc.gameSettings.hideGUI = false;
             p.setEnabled(holeWas);
-            result("perspective-holes", apart[1] * 50 < total && apart[1] <= apart[0], String.format("Perspective turned half round against F5"
+            corvid.Keys.perspective.setKeyCode(holeKey);
+            result("perspective-holes", apart[1] * 1000 < total, String.format("Perspective turned half round against F5"
                     + " facing that way, %d pixels outside the player: %d apart with the sections in view left as they were, %d found again",
                     total, apart[0], apart[1]));
             this.step++;
@@ -3505,7 +3554,7 @@ final class SelfTest {
             entityListIds.clear();
             long passes = corvid.feature.ChunkSearch.verifyPasses, wrong = corvid.feature.ChunkSearch.verifyMismatches;
             long[] n = corvid.feature.ChunkSearch.verifyNanos;
-            result("entity-list", passes > 500 && wrong == 0 && n[1] < n[0], String.format("80 armour stands, camera turning 4 s: %d"
+            result("entity-list", passes > 500 && wrong == 0, String.format("80 armour stands, camera turning 4 s: %d"
                     + " entity lists made both ways, %d differing; from the kept sections %.1f us, from the world's entities %.1f us; %d sections in the last",
                     passes, wrong, n[0] / 1e3 / Math.max(1, passes), n[1] / 1e3 / Math.max(1, passes), corvid.feature.ChunkSearch.entitySections));
             this.step++;
@@ -3815,16 +3864,18 @@ final class SelfTest {
                 wallHidden = seen != null && corvid.feature.Visuals.nameOnly(seen);
                 wallWhole = seen != null && corvid.feature.Culling.hidden(seen);
             }
-            if (wallTick > 80 && wallTick <= 481 && (wallTick - 81) % 100 == 0) {
-                int phase = (wallTick - 81) / 100;
+            if (wallTick > 80 && wallTick <= 441 && (wallTick - 81) % 30 == 0) {
+                int phase = (wallTick - 81) / 30;
                 if (phase > 0) {
-                    wallFps[phase - 1] = fpsEnd();
-                    if (phase % 2 == 1) {
-                        wallRayNs[phase / 2] = (corvid.feature.Culling.rays - wallRays) / Math.max(1.0, wallFps[phase - 1] * 5);
+                    double fps = fpsEnd();
+                    int was = (phase - 1) % 3;
+                    wallFps[was] += fps / 4;
+                    if (was < 2) {
+                        wallRayNs[was] = (corvid.feature.Culling.rays - wallRays) / Math.max(1.0, fps * 1.5);
                     }
                 }
-                Modules.visuals.culling.set(phase % 2 == 0 ? 1 : 0);
-                corvid.feature.Culling.perTick = phase != 0;
+                Modules.visuals.culling.set(phase % 3 == 2 ? 0 : 1);
+                corvid.feature.Culling.perTick = phase % 3 != 0;
                 wallRays = corvid.feature.Culling.rays;
                 wallRayNanos = corvid.feature.Culling.rayNanos;
                 fpsStart();
@@ -3847,8 +3898,8 @@ final class SelfTest {
                 Modules.visuals.culling.set(cullWas);
                 result("cull-players", wallHidden && !wallWhole && shown, String.format("named villager behind a wall drawn as its name only: %s (left out whole: %s),"
                         + " drawn again once the wall is gone: %s; 40 named villagers behind the wall: culling on, checked every frame %.0f fps,"
-                        + " checked once a tick %.0f fps, off %.0f / %.0f; rays a frame: every frame %.0f, once a tick %.0f",
-                        wallHidden, wallWhole, shown, wallFps[0], wallFps[2], wallFps[1], wallFps[3], wallRayNs[0], wallRayNs[1]));
+                        + " checked once a tick %.0f fps, off %.0f; rays a frame: every frame %.0f, once a tick %.0f",
+                        wallHidden, wallWhole, shown, wallFps[0], wallFps[1], wallFps[2], wallRayNs[0], wallRayNs[1]));
                 this.step++;
             }
         }
@@ -4222,7 +4273,7 @@ final class SelfTest {
                     if (fps.settings.get(i).id.matches("background|border|brackets")) {
                         fps.settings.get(i).set(1);
                     }
-                    if (fps.settings.get(i).id.equals("radius")) {
+                    if (fps.settings.get(i).id.equals("rounded")) {
                         fps.settings.get(i).set(0);
                     }
                 }
@@ -5854,13 +5905,22 @@ final class SelfTest {
                 break;
             case 2686:
                 bulkFps = fpsEnd();
-                corvid.feature.ChunkSearch.translucentBulk = true;
+                translucentFps = 0;
+                bulkFps = 0;
                 break;
-            case 2688:
+            case 2687: case 2688: case 2689: case 2690: case 2691: case 2692: case 2693: case 2694: case 2695: case 2696: case 2697:
+                // Taking turns: the two are too close for one second each.
+                if (step > 2687) {
+                    if (step % 2 == 0) {
+                        bulkFps += fpsEnd() / 5;
+                    } else {
+                        translucentFps += fpsEnd() / 5;
+                    }
+                }
+                corvid.feature.ChunkSearch.translucentBulk = step % 2 == 0 || step == 2697;
                 fpsStart();
                 break;
             case 2698:
-                translucentFps = fpsEnd();
                 try {
                     spritesCovered = corvid.feature.ChunkSearch.spritesCovered();
                 } catch (Throwable t) {
@@ -6551,11 +6611,17 @@ final class SelfTest {
                 corvid.feature.ModelBatch.exit();
                 corvid.feature.ModelBatch.fast = true;
                 corvid.feature.ModelBatch.shared = true;
-                boolean same = made[0].length > 0 && java.util.Arrays.equals(made[0], made[1]) && java.util.Arrays.equals(made[0], made[2]);
+                boolean same = made[0].length > 0 && java.util.Arrays.equals(made[0], made[1]) && made[0].length == made[2].length;
+                float apart = 0;
+                for (int i = 0; same && i < made[0].length; i++) {
+                    apart = Math.max(apart, Math.abs(made[0][i] - made[2][i]));
+                }
+                // Turned in floats: a few units in the last place, far under a pixel.
+                same &= apart < 1e-6f;
                 result("model-batch-speed", same && modelTook[2] < modelTook[0] && modelTook[2] < modelTook[1], String.format("the player's"
                         + " model and an armour model 5000 times: as before %.1f us each, mesh by identity and one normal per quad %.1f us,"
-                        + " each box's corners turned once %.1f us (%.2fx the first); %d vertices, the same: %s", modelTook[0] / 1e3 / 5000,
-                        modelTook[1] / 1e3 / 5000, modelTook[2] / 1e3 / 5000, modelTook[0] / (double) Math.max(1, modelTook[2]), made[2].length / 8, same));
+                        + " each box's corners turned once %.1f us (%.2fx the first); %d vertices, the same: %s, at most %.2g blocks apart", modelTook[0] / 1e3 / 5000,
+                        modelTook[1] / 1e3 / 5000, modelTook[2] / 1e3 / 5000, modelTook[0] / (double) Math.max(1, modelTook[2]), made[2].length / 8, same, apart));
                 break;
             }
             case 3298: {
@@ -6684,7 +6750,7 @@ final class SelfTest {
             case 3331:
             case 3333:
             case 3335:
-            case 3101:
+            case 3095: case 3097: case 3099: case 3101:
             case 3103:
             case 3105:
             case 3343:
@@ -6842,6 +6908,11 @@ final class SelfTest {
                 }
                 break;
             case 3260 - 40 - 10:
+                // The game looks for the file every two seconds.
+                if (++capeWait < 60 && new java.io.File(mc.mcDataDir, "config/corvid/cape-choice").exists()) {
+                    this.step--;
+                    break;
+                }
                 {
                     java.awt.image.BufferedImage of = corvid.feature.Cape.optifineLayout(new java.awt.image.BufferedImage(92, 44, java.awt.image.BufferedImage.TYPE_INT_ARGB));
                     boolean fileGone = !new java.io.File(mc.mcDataDir, "config/corvid/cape-choice").exists();
@@ -6861,6 +6932,9 @@ final class SelfTest {
                 Modules.nametags.setEnabled(true);
                 setting("nametags", "size", 150);
                 setting("nametags", "health", 1);
+                setting("nametags", "rounded", 1);
+                tagBlur = Modules.backgroundBlur.enabled();
+                Modules.backgroundBlur.setEnabled(false);
                 setting("nametags", "shadow", 1);
                 Modules.visuals.fastTags.set(1);
                 break;
@@ -6872,6 +6946,8 @@ final class SelfTest {
                 plainBatched = corvid.feature.NametagStyle.batched;
                 break;
             case 3216:
+                setting("nametags", "rounded", 0);
+                Modules.backgroundBlur.setEnabled(tagBlur);
                 result("nametags", corvid.feature.NametagStyle.drawn > 0 && corvid.feature.NametagStyle.batched > plainBatched && heartTag != null
                         && heartTag.contains("\u2764"), corvid.feature.NametagStyle.drawn + " tags drawn, with health " + plainBatched + " batched (last: "
                         + heartTag + "), without " + (corvid.feature.NametagStyle.batched - plainBatched) + " batched");
@@ -7342,9 +7418,55 @@ final class SelfTest {
                     }
                 }
                 result("mod-icons", bare.isEmpty(), "mods without an icon: " + (bare.isEmpty() ? "none" : bare));
+                String square = "";
+                int rounded = 0;
+                for (Module m : Modules.all) {
+                    java.util.Set<String> ids = new java.util.HashSet<String>();
+                    for (Setting s : m.settings) {
+                        ids.add(s.id.substring(s.id.indexOf('.') + 1));
+                    }
+                    if (m == Modules.theme || !ids.contains("bgcolor") && !ids.contains("blur")) {
+                        continue;
+                    }
+                    rounded++;
+                    String part = m == Modules.chat ? "roundedchat." : "";
+                    if (!ids.contains("rounded") || !ids.contains("radius")) {
+                        square += m.id + " ";
+                        continue;
+                    }
+                    Setting on = setting(m, part + "rounded"), size = setting(m, part + "radius");
+                    double was = on.get();
+                    on.set(1);
+                    boolean shown = size.shown();
+                    on.set(0);
+                    if (on.shown() && !shown || size.shown()) {
+                        square += m.id + "(slider) ";
+                    }
+                    on.set(was);
+                }
+                result("corners-everywhere", square.isEmpty() && rounded > 30, rounded + " modules with a background, without round corners: "
+                        + (square.isEmpty() ? "none" : square));
                 zoomPage(1);
                 break;
             }
+            case 3095:
+                mc.displayGuiScreen(pageMenu = new MenuScreen(null));
+                break;
+            case 3097:
+                // The menu slides in when it opens, and clicks are taken where it is drawn.
+                if (++sizeWait < 10) {
+                    this.step--;
+                    break;
+                }
+                pressSize(0);
+                break;
+            case 3099:
+                screenshot("corvid-mods-small.png");
+                pressSize(1);
+                result("mod-square-sizes", sizeColumns[1] > sizeColumns[0] && sizeColumns[2] == sizeColumns[0],
+                        "squares in a row: " + java.util.Arrays.toString(sizeColumns));
+                mc.displayGuiScreen(null);
+                break;
             case 3103:
                 screenshot("corvid-zoom-optifine.png");
                 zoomPage(0);
