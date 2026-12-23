@@ -33,6 +33,7 @@ public class Check {
         torches();
         text();
         near();
+        again();
     }
     /** Name tags about to be walked through are left out, and only those; so is a player around the camera. */
     static void near() throws Exception {
@@ -312,6 +313,23 @@ public class Check {
     static final boolean[] DEPTH = new boolean[1];
     static final class Overlay extends net.minecraft.client.gui.GuiIngame { Overlay() { super(null); } public void renderGameOverlay(float t) { DEPTH[0] = GL11.glIsEnabled(GL11.GL_DEPTH_TEST); } }
     /** A screen closed to the game fades away to exactly the game; the HUD is drawn with the depth test on after a blur left it off; no words stay from parts of the crosshair page out of view. */
+    static int loads; static Object group;
+    public static void load(ResourceLocation r) throws Exception { loads++; shader(group); }
+    static void shader(Object g) { set(net.minecraft.client.Minecraft.getMinecraft().entityRenderer, net.minecraft.client.renderer.EntityRenderer.class, net.minecraft.client.shader.ShaderGroup.class, 0, g); }
+    /** Motion Blur comes back after F5 but a shader that will not load is tried once; an inventory the server sends is no pickup; a lifted chat's links are where it is drawn. */
+    static void again() throws Exception {
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getMinecraft(); mc.currentScreen = null; StringBuilder tried = new StringBuilder(); net.minecraft.client.renderer.OpenGlHelper.shadersSupported = true;
+        Field load = corvid.feature.Shaders.class.getDeclaredField("load"); load.setAccessible(true); load.set(null, Check.class.getDeclaredMethod("load", ResourceLocation.class));
+        group = raw(net.minecraft.client.shader.ShaderGroup.class); set(group, net.minecraft.client.shader.ShaderGroup.class, List.class, 0, new ArrayList<Object>()); shader(null); corvid.Modules.motionBlur.setEnabled(true);
+        for (int i = 0; i < 3; i++) { if (i == 2) group = null; if (i > 0) shader(null); for (int k = 0; k < 3; k++) corvid.feature.Shaders.update(); tried.append(loads).append(' '); }
+        corvid.Modules.motionBlur.setEnabled(false);
+        mc.playerController = (net.minecraft.client.multiplayer.PlayerControllerMP) raw(net.minecraft.client.multiplayer.PlayerControllerMP.class); set(mc.playerController, net.minecraft.client.multiplayer.PlayerControllerMP.class, WorldSettings.GameType.class, 0, WorldSettings.GameType.SURVIVAL);
+        mc.thePlayer.inventory = new net.minecraft.entity.player.InventoryPlayer(mc.thePlayer); corvid.hud.PickupHud hud = new corvid.hud.PickupHud(); int seen = corvid.hud.PickupHud.seen; StringBuilder picked = new StringBuilder();
+        for (int count : new int[] {0, 5, 8}) { if (count > 0) mc.thePlayer.inventory.mainInventory[3] = new net.minecraft.item.ItemStack(Items.iron_ingot, count); for (int k = 0; k < (count == 5 ? 30 : 3); k++) hud.tick(); picked.append(corvid.hud.PickupHud.seen - seen).append(' '); }
+        net.minecraft.client.gui.GuiNewChat chat = new net.minecraft.client.gui.GuiNewChat(mc) { public boolean getChatOpen() { return true; } }; List<Object> drawn = new ArrayList<>(); drawn.add(new net.minecraft.client.gui.ChatLine(0, new ChatComponentText("a link"), 0)); set(chat, net.minecraft.client.gui.GuiNewChat.class, List.class, 2, drawn);
+        mc.gameSettings.chatScale = mc.gameSettings.chatWidth = mc.gameSettings.chatHeightFocused = 1; int f = new net.minecraft.client.gui.ScaledResolution(mc).getScaleFactor(); StringBuilder link = new StringBuilder(); for (int up : new int[] {0, 40}) { corvid.feature.Chat.lifted = up; link.append(chat.getChatComponent(6 * f, 31 * f) != null).append(' ').append(chat.getChatComponent(6 * f, 71 * f) != null).append(' '); }
+        corvid.feature.Chat.lifted = 0; System.out.println("CHECK again: shader loads " + tried + "pickups " + picked + "links " + link + "end");
+    }
     static void closing(net.minecraft.client.Minecraft mc) throws Exception {
         mc.gameSettings.guiScale = 2; mc.theWorld = (net.minecraft.client.multiplayer.WorldClient) raw(net.minecraft.client.multiplayer.WorldClient.class); mc.thePlayer = (net.minecraft.client.entity.EntityPlayerSP) raw(net.minecraft.client.entity.EntityPlayerSP.class);
         mc.entityRenderer = (net.minecraft.client.renderer.EntityRenderer) raw(net.minecraft.client.renderer.EntityRenderer.class); set(mc.entityRenderer, net.minecraft.client.renderer.EntityRenderer.class, net.minecraft.client.Minecraft.class, 0, mc);

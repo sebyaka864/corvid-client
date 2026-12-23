@@ -38,6 +38,8 @@ public final class FriendsScreen extends GuiScreen {
     /** The current tab's rows: each a list of up to four actions run by its buttons. */
     private final List<Runnable[]> actions = new ArrayList<Runnable[]>();
     private final List<String[]> lines = new ArrayList<String[]>();
+    /** Messages: the first conversation listed, and how many lines up the open one is scrolled. */
+    private int convTop, back;
     private int scroll, left, top, right, listTop, shownRows, signature;
 
     public FriendsScreen(GuiScreen parent) {
@@ -81,6 +83,7 @@ public final class FriendsScreen extends GuiScreen {
         buttonList.add(new GuiButton(DND, right - 44, top, 44, 18, Modules.friendInvites.dnd.on() ? "\u00a7cDND" : "DND"));
         buttonList.add(new GuiButton(DONE, width / 2 - 50, height - 24, 100, 20, "Done"));
         String a = first == null ? "" : first.getText(), b = second == null ? "" : second.getText();
+        boolean inFirst = first != null && first.isFocused(), inSecond = second != null && second.isFocused();
         first = second = null;
         int y = top + 26;
         if (tab == 0) {
@@ -109,6 +112,12 @@ public final class FriendsScreen extends GuiScreen {
             listTop = y + 36;
             worldRows();
         }
+        if (first != null && inFirst) {
+            first.setFocused(true);
+        }
+        if (second != null && inSecond) {
+            second.setFocused(true);
+        }
         shownRows = Math.max(1, (height - 46 - listTop) / 24);
         scroll = Math.max(0, Math.min(scroll, actions.size() - shownRows));
         for (int i = scroll; i < actions.size() && i < scroll + shownRows; i++) {
@@ -130,6 +139,7 @@ public final class FriendsScreen extends GuiScreen {
 
     private void open(String key) {
         conv = key;
+        back = 0;
         tab = 1;
         clearArmed = false;
         corvid.feature.Chats.read(key);
@@ -161,7 +171,8 @@ public final class FriendsScreen extends GuiScreen {
         }
         corvid.feature.Chats.read(conv);
         int y = top + 26;
-        for (int i = 0; i < convs.size() && y < height - 50; i++, y += 20) {
+        convTop = Math.max(0, Math.min(convTop, convs.size() - (height - 50 - y + 19) / 20));
+        for (int i = convTop; i < convs.size() && y < height - 50; i++, y += 20) {
             String key = convs.get(i);
             int n = corvid.feature.Chats.unread(key);
             GuiButton b = new GuiButton(CONV + i, left, y, 96, 18, (key.startsWith("g:") ? "\u00a7d" : "") + title(key) + (n > 0 ? " \u00a7c" + n : ""));
@@ -207,7 +218,8 @@ public final class FriendsScreen extends GuiScreen {
             }
         }
         int y = bottom - 10;
-        for (int i = wrapped.size() - 1; i >= 0 && y > top + 26; i--, y -= 10) {
+        back = Math.max(0, Math.min(back, wrapped.size() - (y - top - 26 + 9) / 10));
+        for (int i = wrapped.size() - 1 - back; i >= 0 && y > top + 26; i--, y -= 10) {
             fontRendererObj.drawStringWithShadow(wrapped.get(i), x, y, 0xFFFFFFFF);
         }
         if (wrapped.isEmpty()) {
@@ -431,7 +443,10 @@ public final class FriendsScreen extends GuiScreen {
     public void handleMouseInput() {
         super.handleMouseInput();
         int wheel = Mouse.getEventDWheel();
-        if (wheel != 0) {
+        if (wheel != 0 && tab == 1 && Mouse.getEventX() * width / mc.displayWidth >= left + 100) {
+            back += wheel > 0 ? 3 : -3;
+        } else if (wheel != 0) {
+            convTop += wheel > 0 ? -2 : 2;
             scroll += wheel > 0 ? -2 : 2;
             initGui();
         }

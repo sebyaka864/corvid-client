@@ -1,7 +1,8 @@
 # The launcher
 
 The launcher of Corvid, written in Rust (`launcher/`): one `.exe`, nothing else needed; it installs itself. A sidebar
-on the left: **Home**, **Quick play** (servers), **Mods**, **Accounts** and **Settings**. In 15 languages.
+on the left: **Home**, **Quick play** (servers), **Mods**, **Resource packs**, **Shaders**, **Browse**, **Accounts** and
+**Settings**. In 15 languages.
 
 ## First start
 
@@ -25,15 +26,14 @@ Add servers (name and address, `host` or `host:port`) or remove them. The player
 server itself (the server list ping, as in the game's server list). Hypixel, Minemen Club and PvP Legacy are there
 at first.
 
-## Mods
+## Mods, resource packs, shaders and Browse
 
-- **Installed**: mods, resource packs and shader packs, each with its folder and **Remove**. Drop files on the window
+- **Mods**, **Resource packs**, **Shaders**: what is installed, with the folder and **Remove**. Drop files on the window
   to add them: jars go to `mods`, zips to `resourcepacks`, or to `shaderpacks` when they hold a `shaders` folder.
   OptiFine goes through its own check (below).
-- **Discover**: search **Modrinth** or **CurseForge**, only what is made for 1.8.9 (and Forge, for mods): mods,
+- **Browse**: search **Modrinth** or **CurseForge**, only what is made for 1.8.9 (and Forge, for mods): mods,
   resource packs or shaders, by category, sorted by popularity, downloads, date published or date updated;
-  **Install** puts the newest 1.8.9 file in its folder. CurseForge needs an API key (free, from
-  console.curseforge.com): **Settings → Advanced**.
+  **Install** puts the newest 1.8.9 file in its folder.
 
 ## Settings
 
@@ -50,13 +50,13 @@ at first.
 launcher animations, automatic updates for the launcher and for the game, Discord Rich Presence, reset all settings
 (accounts stay; press twice).
 
-**Advanced**: Java path, Microsoft app ID, CurseForge API key, Discord application ID, launch options, folders, log.
+**Advanced**: memory, Java path, launch options, folders, log.
 
 **Discord Rich Presence** (General settings, when it is on): the first line, the line in the menus and the line on a
 server (`{server}`, `{name}` and `{version}` are filled in), whether to show the server, the time played and the logo,
 the logo's tooltip, and a button with a link. A preview shows how it looks; **Show in Discord for 15 s** tries it. The game itself shows the presence (it knows when you join a server), with these texts.
-It needs a Discord application: create one at discord.com/developers and paste its application ID in **Advanced** (or
-build with `CORVID_DISCORD_APP_ID`); the logo is linked from this repository, so nothing needs uploading. It is
+It needs a Discord application: the released launcher has one, your own build needs
+`CORVID_DISCORD_APP_ID`; the logo is linked from this repository, so nothing needs uploading. It is
 shown while the game runs and Discord is open.
 
 The launcher's art (`launcher/art/background.png`) is drawn by `tools/Art.java`: `java tools/Art.java out.png 1600 900`.
@@ -110,13 +110,11 @@ Everything is in `%APPDATA%\corvid` (`CORVID_HOME` picks another folder):
 
 - **Offline name**: singleplayer and offline-mode servers. The UUID is the one vanilla gives the name.
 - **Microsoft**: online servers need a Microsoft sign-in. The launcher uses its own Azure application, Corvid Launcher
-  (`259e845f-49f0-476a-b921-aae6a078775d`, personal accounts, public client), sent to Mojang for approval: until Mojang
-  approves it, signing in stops at the Minecraft step ("Invalid app registration", HTTP 403). **Sign in with Microsoft**
+  (`259e845f-49f0-476a-b921-aae6a078775d`, personal accounts, public client), approved by Mojang. **Sign in with Microsoft**
   shows a code to enter at microsoft.com/link. The refresh token is saved in `launcher.json` so later starts need no
   sign-in (Microsoft gives a new one each time, and the launcher saves it).
-- **Offline names and Microsoft**: Mojang approves only launchers that start the game for players who own it. Once a
-  Microsoft sign-in has worked in the launcher (so Mojang has approved it), an offline name can be added and played only
-  when a Microsoft account is signed in too (signing in checks that the account owns Minecraft: Java Edition).
+- **Offline names and Microsoft**: Mojang approves only launchers that start the game for players who own it. An
+  offline name can be added and played only when a Microsoft account is signed in too (signing in checks that the account owns Minecraft: Java Edition).
 
 ## Install and updates
 
@@ -130,10 +128,9 @@ modern189 update when the game is launched; with game updates off, the installed
 
 ## OptiFine
 
-OptiFine's license does not let other programs include it or download it for you, so Corvid does neither. **Get OptiFine** (Home) opens OptiFine's download page; download OptiFine for 1.8.9 (HD U M5), and the launcher
+OptiFine's license does not let other programs include it or download it for you, so Corvid does neither. **Get OptiFine** (Home) opens OptiFine's download page; download OptiFine for 1.8.9 (HD U M6 pre2 is the one Corvid is tested with), and the launcher
 adds it by itself (it watches Downloads for it), or drop the jar on the window. The launcher checks it is OptiFine for 1.8.9
-and copies it to the mods folder in place of any other OptiFine; **Remove** takes it out again. OptiFine is not
-tested with modern189 and Java 25: if the game does not start with it, remove it.
+and copies it to the mods folder in place of any other OptiFine; **Remove** takes it out again.
 
 ## Command line
 

@@ -50,7 +50,7 @@ public final class ChatCopy extends Module {
         int factor = new ScaledResolution(mc).getScaleFactor();
         float scale = chat.getChatScale();
         int x = MathHelper.floor_float((Mouse.getX() / factor - 3) / scale);
-        int y = MathHelper.floor_float((Mouse.getY() / factor - 27) / scale);
+        int y = MathHelper.floor_float((Mouse.getY() / factor - 27 - Chat.lifted) / scale);
         int shown = Math.min(chat.getLineCount(), drawn.size());
         int height = mc.fontRendererObj.FONT_HEIGHT;
         if (x < 0 || y < 0 || x > MathHelper.floor_float(chat.getChatWidth() / scale) || y >= height * shown + shown) {

@@ -54,10 +54,9 @@ in `config/corvid.json`. The keys are under **Corvid** in Controls.
 | Dynamic Lights | OptiFine's Dynamic Lights (fast, or fancy): held and dropped light sources light up the blocks around them | |
 | Custom Crosshair | Three tabs: Custom (type, width, height, gap, thickness, colour, outline, dot), Preset (36 crosshairs, scale and extra scaling), Canvas (draw your own with a mirror; right click erases). Saved ones are in `config/corvid-crosshairs` | |
 | Block Overlay | Colour, opacity, width, fill of the selected block's outline | |
-| Clean Screen | Hides fire on screen and the pumpkin overlay; optionally the underwater, portal/nausea overlays and the boss bar | |
+| Clean Screen | Hides fire on screen (or only lowers it) and the pumpkin overlay; optionally the underwater and portal/nausea overlays and the achievement pop-ups | |
 | Durability Tooltip | Durability left in item tooltips | yes |
-| Time Changer | Any time of day on your screen only: a slider from 0:00 to 24:00, in quarter hours | |
-| Weather Changer | Clear, rain or thunder on your screen only | |
+| Time Changer | Your own time of day (a preset, or a time and its speed) and sky type, on your screen only | |
 | Hit Particles | Sharpness and critical particles on every hit, up to 5 times | |
 | Nick Hider | Your name in chat shows as You, Player or Me | |
 | Background FPS | Lower frame rate while the game window is in the background (15 by default) | yes |
@@ -69,7 +68,7 @@ in `config/corvid.json`. The keys are under **Corvid** in Controls.
 | TNT Timer | Seconds until lit TNT explodes, above it, green to red | yes |
 | Share Coordinates | A key opens chat with your coordinates typed in, ready to send | yes |
 | Waypoints | B marks where you stand; a label with the distance, seen through walls; one where you die. Per server or world and dimension, in `config/corvid-waypoints.json`; another key removes the nearest | yes |
-| Fog | Fog starts further away (75 to 200%), or no fog, or in a colour you pick; water, lava and blindness keep theirs | |
+| Fog Customizer | Fog starts further away (75 to 200%), or no fog, or in a colour you pick; water, lava and blindness keep theirs | |
 | Hit Sounds | A sound for every hit you land: ding, tick, pling, click or arrow hit, with pitch | |
 | Sound Filter | Mutes rain, thunder, nether portals (on), and if you want explosions, pistons, mobs, note blocks | |
 | Friends | Messages from or about the names you list get a coloured star | |
@@ -80,13 +79,29 @@ in `config/corvid.json`. The keys are under **Corvid** in Controls.
 | Scoreboard | Hide the sidebar, hide its red numbers (hidden by default), size 50 to 150%, background 0 to 300%, rounded corners | |
 | Tab List | The player list 50 to 150% in size, moved down, background opacity 0 to 200%, rounded corners, the server's header and footer hidden | |
 | Boss Bar | Hide the boss bar (servers often use it for adverts), resize it or move it down | |
-| Low Fire | The fire on your screen when you burn sits lower, so it covers less | |
-| OptiFine Cape | Opens OptiFine's cape editor; replaces the button in Skin Customization. Listed only with OptiFine | |
 | Cape | A cape on yourself that only you see: Corvid's, or your own `config/corvid/cape.png` (64x32). Needs Skin Customization → Cape on | |
-| Hide Achievements | No achievement pop-ups in the corner | |
-| Old Animations | 1.7's look, each a switch: item and fishing rod positions, block hitting, swinging while eating, drinking or drawing a bow, always swing (punch while using an item), item switching, the third-person sword blocking pose, thrown potions, pearls and snowballs as flat pictures, hit tint on armour, the enchant glint's colour, smooth sneaking, hitboxes without the eye and look lines, a centered inventory with effects, hearts that blink only when hurt, and hurt shake (none, or 0 to 200%). Holding items in the left hand too. Only what you see; nothing extra is sent | |
+| Cooldowns | Seconds until you can throw a pearl or eat a golden apple again | |
+| Mouse Strokes | A dot showing how you move the mouse | |
+| Item Pickups | "+3 Iron Ingot" when items come into your inventory | |
+| Perspective | Look around your player in third person while it keeps facing ahead. Off on Hypixel and Gamster, which forbid it | |
+| Hitbox | F3 + B hitboxes: colour and size for each kind of entity | |
+| Hit Color | The colour an entity flashes when it is hit | |
+| Kill Effects | A sound and lightning when someone you hit dies | |
+| Item Physics | Dropped items lie on the ground, turning, and tumble while they fall | |
+| Item Size | Size and place of the item in your hand | |
+| Glint Color | Enchantment glint in your own colour | |
+| Shiny Pots | Potions glow over their whole slot, as in 1.7 | |
+| 3D Skin | Your skin's outer layer in 3D | |
+| Nametags | Size, background, shadow and more for the names above players | |
+| Chunk Borders | Lines on chunk edges, with a key | |
+| F3 Menu | The F3 screen: its size, colours, key and place over the mods | |
+| AutoGG | Says gg in chat when a game ends | |
+| Auto Text | Keys that send a chat message or a command | yes |
+| Corvid Users | A badge on players who use Corvid (tab list and name tags), and their ranks | yes |
+| Friend Invites | Friends by code and world invites: /cfriend, /cinvite | yes |
+| Animations | 1.7's look, each a switch: item and fishing rod positions, block hitting, swinging while eating, drinking or drawing a bow, always swing (punch while using an item), item switching, the third-person sword blocking pose, thrown potions, pearls and snowballs as flat pictures, hit tint on armour, the enchant glint's colour, smooth sneaking, hitboxes without the eye and look lines, a centered inventory with effects, hearts that blink only when hurt, and hurt shake (none, or 0 to 200%). Holding items in the left hand too. Only what you see; nothing extra is sent | |
 | Smooth Font | Smooth text everywhere Minecraft writes (menus, chat, HUD, name tags, holograms, signs, books), in Corvid's font (Montserrat, a clean rounded sans), Segoe UI, Arial, Verdana, Tahoma, Calibri or Consolas. Bold, size. Each HUD module, the scoreboard, chat, tab list, F3 and name tags can have its own font, or Minecraft's. The Unicode font option, blocks and box lines stay Minecraft's | yes |
-| Chat | Everything for chat in one module, each part a switch with its options under it: **Rounded** (one panel with rounded corners: opacity, corner size, padding, accent line, text shadow; on), **Timestamps** (`[HH:mm]`, optionally seconds), **Compact** (the same message again shows as (x2), (x3); on), **Mentions** (your name gets a coloured mark and a sound), **Filter** (hides messages with words you list; optionally join and leave messages), **Toggle** (a key hides chat and shows it again; on), **Copy** (with chat open, Ctrl + left click copies a line; on) | yes |
+| Chat | Everything for chat in one place, each part a switch with its options: **Rounded** (one panel with rounded corners: opacity, corner size, padding, accent line, text shadow; on), **Timestamps** (`[HH:mm]`, optionally seconds), **Compact** (the same message again shows as (x2), (x3); on), **Mentions** (your name gets a coloured mark and a sound), **Filter** (hides messages with words you list; optionally join and leave messages), **Toggle** (a key hides chat and shows it again; on), **Copy** (with chat open, Ctrl + left click copies a line; on) | yes |
 
 ## Theme
 
@@ -131,7 +146,8 @@ animations are off.
 ## Fair play
 
 Everything is client side and visual, or does what a player could do by hand (holding the sprint key): no reach,
-no aim help, no automatic clicking, no free look, no health of other players. A server sees a Forge client with one
+no aim help, no automatic clicking, no health of other players. Perspective (free look) turns itself off on Hypixel and Gamster, which
+forbid it. A server sees a Forge client with one
 more mod that it does not need to have (`acceptableRemoteVersions = *`). Rules differ between servers; check theirs.
 
 ## Stability

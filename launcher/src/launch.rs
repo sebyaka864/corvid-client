@@ -272,6 +272,23 @@ impl Settings {
         self.accounts.iter().any(|a| a.microsoft())
     }
 
+    /// Takes an account off the list; the chosen one stays chosen.
+    pub fn remove_account(&mut self, i: usize) {
+        self.accounts.remove(i);
+        if i < self.selected {
+            self.selected -= 1;
+        }
+        self.selected = self.selected.min(self.accounts.len().saturating_sub(1));
+    }
+
+    /// A worker's fresh sign-in: an account already listed is only brought up to date, as another may be chosen by now.
+    pub fn signed_in(&mut self, account: Account) {
+        match self.accounts.iter_mut().find(|a| a.uuid == account.uuid) {
+            Some(old) => *old = account,
+            None => self.add_account(account),
+        }
+    }
+
     /// Adds or replaces (same UUID) an account and selects it.
     pub fn add_account(&mut self, account: Account) {
         match self.accounts.iter().position(|a| a.uuid == account.uuid) {
@@ -398,6 +415,20 @@ mod tests {
         assert!(!s.offline_allowed());
         s.accounts.push(Account { refresh_token: Some("r".into()), ..Account::offline("Alex") });
         assert!(s.offline_allowed());
+    }
+
+    #[test]
+    fn the_chosen_account_stays_chosen() {
+        let mut s = Settings { accounts: ["A", "B", "C"].map(Account::offline).to_vec(), selected: 1, ..Settings::default() };
+        s.signed_in(Account { refresh_token: Some("r".into()), ..Account::offline("C") });
+        assert_eq!((s.account().unwrap().name.as_str(), s.accounts.len(), s.accounts[2].microsoft()), ("B", 3, true));
+        s.remove_account(0);
+        assert_eq!(s.account().unwrap().name, "B");
+        s.remove_account(1);
+        s.remove_account(0);
+        assert!(s.account().is_none());
+        s.signed_in(Account::offline("D"));
+        assert_eq!(s.account().unwrap().name, "D");
     }
 
     use super::*;

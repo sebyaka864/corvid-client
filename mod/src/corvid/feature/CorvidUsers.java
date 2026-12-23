@@ -111,10 +111,11 @@ public final class CorvidUsers extends Module {
                         beat = now;
                         post(ONLINE, onlineId());
                     }
-                    if (lastId == null || now - fullRead > POLL_MS) {
-                        users = read(TOPIC, "12h");
+                    if (now - fullRead > (lastId == null ? QUICK_MS : POLL_MS)) {
+                        // Before the read: one that fails (offline, too many requests) waits too, not asks at every step.
                         fullRead = quickRead = now;
-                    } else if (now - quickRead > QUICK_MS && !FriendInvites.polling()) {
+                        users = read(TOPIC, "12h");
+                    } else if (lastId != null && now - quickRead > QUICK_MS && !FriendInvites.polling()) {
                         quickRead = now;
                         java.util.Map<UUID, Integer> added = read(TOPIC, lastId);
                         if (!added.isEmpty()) {

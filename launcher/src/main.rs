@@ -181,6 +181,8 @@ struct Status {
     online: Option<usize>,
     /// Seconds played in all.
     played: u64,
+    /// A test of the Discord presence is showing.
+    presence_test: bool,
     /// The account's capes and skin, once loaded, and whose (UUID).
     wardrobe: Option<(String, cosmetics::Wardrobe)>,
 }
@@ -194,6 +196,8 @@ struct Catalog {
     categories: Option<Result<Vec<browse::Category>, String>>,
     hits: Option<Result<Vec<browse::Hit>, String>>,
     loading: bool,
+    /// Counts the searches: an answer to an older one (another source or kind) is thrown away.
+    asked: u64,
     message: Option<String>,
     /// Results being installed and installed this session, by id: their button says so.
     installing: std::collections::HashSet<String>,
@@ -416,8 +420,6 @@ struct App {
     faces: Arc<Mutex<std::collections::HashMap<String, Option<egui::TextureHandle>>>>,
     /// Server icons by address, made from the ping's PNG once.
     icons: HashMap<String, Option<egui::TextureHandle>>,
-    /// A test of the Discord presence, shown for a few seconds.
-    presence_test: Option<String>,
     /// Cape and skin pictures by what they show; None when there is nothing to show.
     previews: HashMap<String, Option<egui::TextureHandle>>,
     /// The account whose capes and skin were asked for.
@@ -760,7 +762,7 @@ impl App {
             server_name: String::new(), server_address: String::new(), editing: None, reset_armed: false,
             license_text: String::new(), license, gift_name: String::new(), gift_rank: 0,
             wordmark: themed_texture(ctx, "wordmark", WORDMARK, &settings.theme), icon: themed_texture(ctx, "icon", ICON, &settings.theme),
-            art: themed_texture(ctx, "art", ART, &settings.theme), theme_changed: None, shown: (page, SettingsTab::Game, std::time::Instant::now()), said: (String::new(), std::time::Instant::now()), faces: Default::default(), icons: HashMap::new(), presence_test: None, previews: HashMap::new(), wardrobe_asked: String::new(), home, settings,
+            art: themed_texture(ctx, "art", ART, &settings.theme), theme_changed: None, shown: (page, SettingsTab::Game, std::time::Instant::now()), said: (String::new(), std::time::Instant::now()), faces: Default::default(), icons: HashMap::new(), previews: HashMap::new(), wardrobe_asked: String::new(), home, settings,
         };
         app.settings.open_settings = false;
         app.ping_all(ctx);
@@ -825,6 +827,8 @@ impl App {
         let (mut width, mut height) = (settings.width, settings.height);
         if settings.maximized {
             if let Some(size) = ctx.input(|i| i.viewport().monitor_size) {
+                // The monitor's size comes in points; the game's window is in pixels.
+                let size = size * ctx.pixels_per_point();
                 width = size.x as u32;
                 height = (size.y as u32).saturating_sub(60);
             }
@@ -996,6 +1000,7 @@ impl App {
         let mut next = false;
         let mut back = false;
         let mut uninstall = false;
+        let failed = self.step == 2 && { let s = self.status.lock().unwrap(); !s.busy && s.error.is_some() };
         ui.scope_builder(egui::UiBuilder::new().max_rect(body), |ui| match self.step {
             0 if self.installed_here => {
                 ui.vertical_centered(|ui| {
@@ -1064,7 +1069,7 @@ impl App {
                             ui.selectable_value(&mut self.settings.language, code.to_string(), name);
                         }
                     });
-            } else if self.step == 1 {
+            } else if self.step == 1 || failed {
                 back = ui.button(i18n::t(lang, "back")).clicked();
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -1662,21 +1667,32 @@ impl App {
         let (catalog, ctx) = (self.catalog.clone(), ctx.clone());
         let (source, kind, query, sort, category, key) = (self.source, self.kind, self.query.clone(), self.sort,
             self.category.clone(), launch::CURSEFORGE_KEY.to_string());
-        {
+        let asked = {
             let mut c = catalog.lock().unwrap();
             c.loading = true;
+            c.asked += 1;
             if categories {
                 c.categories = None;
             }
-        }
+            c.asked
+        };
+        // Still None when a second search overtook the one that was to fill it.
+        let categories = categories || catalog.lock().unwrap().categories.is_none();
         std::thread::spawn(move || {
             let agent = net::agent();
             if categories {
                 let list = browse::categories(&agent, source, kind, &key).map_err(|e| format!("{e:#}"));
-                catalog.lock().unwrap().categories = Some(list);
+                let mut c = catalog.lock().unwrap();
+                if c.asked != asked {
+                    return;
+                }
+                c.categories = Some(list);
             }
             let hits = browse::search(&agent, source, kind, &query, sort, category.as_deref(), &key).map_err(|e| format!("{e:#}"));
             let mut c = catalog.lock().unwrap();
+            if c.asked != asked {
+                return;
+            }
             c.hits = Some(hits);
             c.loading = false;
             ctx.request_repaint();
@@ -1941,8 +1957,7 @@ impl App {
             ui.add_space(4.0);
         }
         if let Some(i) = remove {
-            self.settings.accounts.remove(i);
-            self.settings.selected = self.settings.selected.min(self.settings.accounts.len().saturating_sub(1));
+            self.settings.remove_account(i);
         }
     }
 
@@ -2379,6 +2394,12 @@ impl App {
                     (self.settings.accounts, self.settings.selected, self.settings.install_dir, self.settings.language,
                      self.settings.license) = keep;
                     self.reset_armed = false;
+                    let [r, g, b] = theme_rgb(&self.settings.theme);
+                    ACCENT_RGB.store(u32::from(r) << 16 | u32::from(g) << 8 | u32::from(b), Ordering::Relaxed);
+                    LIGHT.store(self.settings.light, Ordering::Relaxed);
+                    ctx.set_visuals(visuals());
+                    ctx.send_viewport_cmd(egui::ViewportCommand::SetTheme(title_bar()));
+                    self.theme_changed = Some(std::time::Instant::now());
                 } else {
                     self.reset_armed = true;
                 }
@@ -2501,10 +2522,11 @@ impl App {
         ui.add_space(6.0);
         ui.horizontal(|ui| {
             let ready = !launch::DISCORD_APP_ID.is_empty();
-            if ui.add_enabled(ready && self.presence_test.is_none(), egui::Button::new(tr("Show in Discord for 15 s"))).clicked() {
+            let testing = self.status.lock().unwrap().presence_test;
+            if ui.add_enabled(ready && !testing, egui::Button::new(tr("Show in Discord for 15 s"))).clicked() {
                 let (settings, ctx2) = (self.settings.clone(), ctx.clone());
                 let status = self.status.clone();
-                self.presence_test = Some(tr("Connecting to Discord").into());
+                status.lock().unwrap().presence_test = true;
                 std::thread::spawn(move || {
                     let version = install::client_installed(&Home::locate()).unwrap_or_default();
                     let name = settings.account().map(|a| a.name.clone()).unwrap_or_else(|| "Steve".into());
@@ -2517,19 +2539,18 @@ impl App {
                         }
                         Err(e) => format!("Discord: {e:#}"),
                     };
-                    status.lock().unwrap().text = text;
+                    let mut s = status.lock().unwrap();
+                    s.text = text;
+                    s.presence_test = false;
                     ctx2.request_repaint();
                 });
             }
             if !ready {
-                ui.label(egui::RichText::new(tr("Needs a Discord application ID: Advanced.")).weak().small());
-            } else if self.presence_test.is_some() {
+                ui.label(egui::RichText::new("Built without CORVID_DISCORD_APP_ID").weak().small());
+            } else if testing {
                 ui.label(egui::RichText::new(tr("Look at your Discord profile")).weak().small());
             }
         });
-        if self.presence_test.is_some() && self.status.lock().unwrap().text.starts_with("Discord") {
-            self.presence_test = None;
-        }
     }
 
     fn advanced_settings(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
@@ -2622,7 +2643,7 @@ impl eframe::App for App {
         let (busy, running, exit, hide, reveal) = {
             let mut s = self.status.lock().unwrap();
             if let Some(account) = s.account.take() {
-                self.settings.add_account(account);
+                self.settings.signed_in(account);
             }
             (s.busy, s.running, s.exit, std::mem::take(&mut s.hide), std::mem::take(&mut s.reveal))
         };

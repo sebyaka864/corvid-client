@@ -67,14 +67,6 @@ public final class ThemedButtons {
             GlStateManager.translate(cx, cy + (1 - in) * 4, 0);
             GlStateManager.scale(size, size, 1);
             GlStateManager.translate(-cx, -cy, 0);
-            float big = TitleScreen.big(button);
-            if (big != 1) {
-                GlStateManager.translate(button.xPosition, button.yPosition, 0);
-                GlStateManager.scale(big, big, 1);
-                GlStateManager.translate(-button.xPosition, -button.yPosition, 0);
-                width = Math.round(width / big);
-                height = Math.round(height / big);
-            }
             // From partly there, not from nothing: the screen never looks empty.
             corvid.Render.fade = 0.35f + 0.65f * in;
             try {

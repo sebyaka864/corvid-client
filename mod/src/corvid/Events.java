@@ -110,7 +110,8 @@ public final class Events {
         }
         if (event instanceof RenderGameOverlayEvent.Chat) {
             RenderGameOverlayEvent.Chat chat = (RenderGameOverlayEvent.Chat) event;
-            chat.posY -= Modules.chat.lift(chat.posY, event.resolution.getScaledHeight());
+            corvid.feature.Chat.lifted = Modules.chat.lift(chat.posY, event.resolution.getScaledHeight());
+            chat.posY -= corvid.feature.Chat.lifted;
         }
         if (event.type == RenderGameOverlayEvent.ElementType.CROSSHAIRS && net.minecraft.client.Minecraft.getMinecraft().currentScreen != null
                 && !(net.minecraft.client.Minecraft.getMinecraft().currentScreen instanceof net.minecraft.client.gui.GuiChat)) {
@@ -385,6 +386,12 @@ public final class Events {
         if (Keyboard.getEventKeyState()) {
             Modules.toggleSprint.pressed(Keyboard.getEventKey());
         }
+        keys();
+        Modules.toggleSprint.apply();
+    }
+
+    /** Corvid's own keys, after a key or a mouse button (Controls takes both). */
+    private void keys() {
         Modules.zoom.pressed();
         if (Keys.menu.isPressed() && mc.currentScreen == null) {
             mc.displayGuiScreen(new MenuScreen(null));
@@ -430,11 +437,13 @@ public final class Events {
                 Failures.report(Modules.autoText, e);
             }
         }
-        Modules.toggleSprint.apply();
     }
 
     @SubscribeEvent
     public void onMouseInput(InputEvent.MouseInputEvent event) {
+        if (org.lwjgl.input.Mouse.getEventButtonState()) {
+            keys();
+        }
         Modules.toggleSprint.apply();
         corvid.feature.OldAnimations.mouseClick();
     }

@@ -19,7 +19,9 @@ public final class SessionHud extends TextHud {
             world = null;
             return editing ? "Session 0:42:07" : null;
         }
-        Object now = mc.getCurrentServerData() != null ? mc.getCurrentServerData() : mc.theWorld;
+        // The server, not the world: going to the Nether is still the same session.
+        Object now = mc.getIntegratedServer() != null ? mc.getIntegratedServer()
+                : mc.getCurrentServerData() != null ? mc.getCurrentServerData() : mc.theWorld;
         if (now != world) {
             world = now;
             since = System.currentTimeMillis();

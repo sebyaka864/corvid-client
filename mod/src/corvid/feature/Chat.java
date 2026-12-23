@@ -124,6 +124,14 @@ public final class Chat extends Module {
         return m().enabled() && m().noClose.on() && mc.currentScreen instanceof GuiChat;
     }
 
+    /** How far up chat was last drawn, in GUI pixels. */
+    public static int lifted;
+
+    /** GuiNewChat.getChatComponent's mouse height (from the bottom, in screen pixels): links are where the lifted chat draws them. */
+    public static int mouse(int y) {
+        return lifted == 0 ? y : y - lifted * new net.minecraft.client.gui.ScaledResolution(mc).getScaleFactor();
+    }
+
     /** How far up chat moves so it starts above the hearts and armour bar. */
     public int lift(int chatBottom, int screenHeight) {
         if (!enabled() || !aboveHearts.on() || mc.thePlayer == null || mc.playerController == null

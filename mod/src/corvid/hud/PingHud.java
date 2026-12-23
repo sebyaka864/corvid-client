@@ -16,6 +16,7 @@ public final class PingHud extends TextHud {
     private final OldServerPinger pinger = new OldServerPinger();
     private volatile long measured = -1;
     private long askedAt;
+    private volatile String askedFor;
 
     public PingHud() {
         super("ping", "Ping", "Latency to the server, as the player list shows it", true, 0.0f, 0.11f);
@@ -32,6 +33,11 @@ public final class PingHud extends TextHud {
     public void tick() {
         pinger.pingPendingNetworks();
         ServerData server = mc.getCurrentServerData();
+        if (server != null && !server.serverIP.equals(askedFor)) {
+            askedFor = server.serverIP;
+            measured = -1;
+            askedAt = 0;
+        }
         if (serverPing.on() || server == null || mc.isSingleplayer() || System.currentTimeMillis() - askedAt < 5000) {
             return;
         }
@@ -44,8 +50,8 @@ public final class PingHud extends TextHud {
                 while (copy.pingToServer <= 0 && System.currentTimeMillis() - started < 5000) {
                     Thread.sleep(50);
                 }
-                if (copy.pingToServer > 0) {
-                    measured = copy.pingToServer;
+                if (copy.serverIP.equals(askedFor)) {
+                    measured = copy.pingToServer > 0 ? copy.pingToServer : -1;
                 }
             } catch (Exception e) {
                 measured = -1;

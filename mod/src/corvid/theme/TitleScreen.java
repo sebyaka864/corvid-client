@@ -28,7 +28,6 @@ public final class TitleScreen {
     private static String skinName;
     /** How much bigger than Minecraft's size the title screen is drawn, as on Badlion: 1.25 from 300 GUI pixels high. */
     private static float scale = 1;
-    private static final java.util.Map<GuiButton, Float> BIG = new java.util.WeakHashMap<GuiButton, Float>();
 
     private TitleScreen() {
     }
@@ -44,12 +43,6 @@ public final class TitleScreen {
     /** How much bigger the title and multiplayer screens are: only with themed buttons, as Minecraft's picture is 20 high. */
     static float scale(int height) {
         return corvid.Modules.theme.styleButtons() ? Math.max(1, Math.min(1.25f, height / 240f)) : 1;
-    }
-
-    /** The scale an enlarged button is drawn at: its real size, so the mouse hits what is drawn. */
-    public static float big(GuiButton b) {
-        Float s = BIG.get(b);
-        return s == null ? 1 : s;
     }
 
     private static int emblem(int height) {
@@ -196,14 +189,9 @@ public final class TitleScreen {
         }
     }
 
-    static void place(GuiButton b, int x, int y, int w, int h, float s) {
-        place(b, x, y, w);
-        BIG.put(b, s);
-        setHeight(b, h);
-    }
-
     private static void place(GuiButton b, int x, int y, int w, int h) {
-        place(b, x, y, w, h, 1);
+        place(b, x, y, w);
+        setHeight(b, h);
     }
 
     private static void setHeight(GuiButton b, int h) {

@@ -100,10 +100,11 @@ pub fn uninstall() -> Result<()> {
     powershell(&uninstall_script())?;
     if let Some(dir) = std::env::current_exe().ok().and_then(|e| e.parent().map(|p| p.to_path_buf())) {
         // Only the launcher's own files go: if the folder holds anything else, it is not Corvid's to delete.
-        let ours = |n: &str| n.starts_with("corvid-launcher") && n.ends_with(".exe");
+        // An update leaves its lock file there.
+        let ours = |n: &str| n.starts_with("corvid-launcher") && (n.ends_with(".exe") || n.ends_with(".lock"));
         let only_ours = fs::read_dir(&dir)?.flatten().all(|e| ours(&e.file_name().to_string_lossy()));
         let target = if only_ours { format!("rmdir /s /q \"{}\"", dir.display()) }
-                     else { format!("del /q \"{}\\corvid-launcher*.exe\"", dir.display()) };
+                     else { format!("del /q \"{0}\\corvid-launcher*.exe\" \"{0}\\corvid-launcher*.lock\"", dir.display()) };
         let mut command = Command::new("cmd");
         command.args(["/c", &format!("ping -n 3 127.0.0.1 >nul & {target}")]);
         #[cfg(windows)]

@@ -332,10 +332,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             boolean font = transformedName.equals("net.minecraft.client.gui.FontRenderer");
             boolean tab = transformedName.equals("net.minecraft.client.gui.GuiPlayerTabOverlay");
             boolean lan = transformedName.equals("net.minecraft.client.gui.ServerListEntryLanScan");
-            boolean multi = transformedName.equals("net.minecraft.client.gui.GuiMultiplayer");
             boolean servers = transformedName.equals("net.minecraft.client.gui.ServerSelectionList");
             boolean tiled = contains(bytes, "field_110325_k") || contains(bytes, "optionsBackground");
-            if (!button && !screen && !menu && !pause && !tiled && !ingame && !chat && !font && !tab && !lan && !multi && !servers) {
+            if (!button && !screen && !menu && !pause && !tiled && !ingame && !chat && !font && !tab && !lan && !servers) {
                 return bytes;
             }
             ClassNode node = new ClassNode();
@@ -481,16 +480,13 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                 if (tiled && !screen) {
                     changes += redirect(m, new String[] {"field_110325_k", "optionsBackground"}, RL, "tile");
                 }
-                if ((pause || multi) && (m.name.equals("func_73863_a") || m.name.equals("drawScreen"))) {
+                if (pause && (m.name.equals("func_73863_a") || m.name.equals("drawScreen"))) {
                     for (AbstractInsnNode insn : m.instructions.toArray()) {
                         if (insn instanceof MethodInsnNode && insn.getOpcode() == INVOKEVIRTUAL
                                 && (((MethodInsnNode) insn).name.equals("func_73732_a") || ((MethodInsnNode) insn).name.equals("drawCenteredString"))
                                 && ((MethodInsnNode) insn).desc.equals("(L" + FONT + ";Ljava/lang/String;III)V")) {
-                            m.instructions.set(insn, pause
-                                    ? new MethodInsnNode(INVOKESTATIC, "corvid/theme/TitleScreen", "pauseTitle",
-                                            "(Lnet/minecraft/client/gui/GuiIngameMenu;L" + FONT + ";Ljava/lang/String;III)V", false)
-                                    : new MethodInsnNode(INVOKESTATIC, "corvid/theme/ServerSearch", "title",
-                                            "(Lnet/minecraft/client/gui/GuiMultiplayer;L" + FONT + ";Ljava/lang/String;III)V", false));
+                            m.instructions.set(insn, new MethodInsnNode(INVOKESTATIC, "corvid/theme/TitleScreen", "pauseTitle",
+                                    "(Lnet/minecraft/client/gui/GuiIngameMenu;L" + FONT + ";Ljava/lang/String;III)V", false));
                             changes++;
                         }
                     }
@@ -2782,6 +2778,14 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                     start.add(new InsnNode(ICONST_1));
                     start.add(new MethodInsnNode(INVOKESTATIC, chat, "drawing", "(Z)V", false));
                     m.instructions.insert(start);
+                    changes++;
+                }
+                if (transformedName.endsWith("GuiNewChat") && m.name.equals("func_146236_a")) {
+                    InsnList list = new InsnList();
+                    list.add(new VarInsnNode(ILOAD, 2));
+                    list.add(new MethodInsnNode(INVOKESTATIC, chat, "mouse", "(I)I", false));
+                    list.add(new VarInsnNode(ISTORE, 2));
+                    m.instructions.insert(list);
                     changes++;
                 }
                 if (transformedName.endsWith("EntityPlayerSP") && m.name.equals("func_175159_q") && m.desc.equals("()V")) {

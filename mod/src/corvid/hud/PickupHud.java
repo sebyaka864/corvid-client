@@ -17,6 +17,8 @@ public final class PickupHud extends HudModule {
     private final Setting lines = add(Setting.number("lines", "At most", 5, 1, 10, 1));
     private final List<Pickup> shown = new ArrayList<>();
     private Map<String, Integer> counts;
+    private Object player;
+    private int settle;
     /** Self-test: pickups seen. */
     public static int seen;
 
@@ -46,7 +48,17 @@ public final class PickupHud extends HudModule {
     public void tick() {
         if (mc.thePlayer == null || mc.playerController.isInCreativeMode()) {
             counts = null;
+            player = mc.thePlayer;
             return;
+        }
+        // A new player (another world or server, a respawn) is empty until the server sends the inventory: not pickups.
+        if (mc.thePlayer != player) {
+            player = mc.thePlayer;
+            settle = 20;
+        }
+        if (settle > 0) {
+            settle--;
+            counts = null;
         }
         Map<String, Integer> now = new HashMap<>();
         Map<String, ItemStack> stacks = new HashMap<>();

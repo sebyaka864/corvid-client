@@ -105,7 +105,10 @@ pub fn refresh(agent: &ureq::Agent, client_id: &str, account: &Account) -> Resul
     if r["error"].is_string() {
         bail!("{}", crate::i18n::trf("sign in again: {0}", &[&r["error_description"].as_str().unwrap_or(crate::i18n::tr("Microsoft refused the saved sign-in"))]));
     }
-    minecraft(agent, &r)
+    let mut fresh = minecraft(agent, &r)?;
+    // An answer without a new refresh token leaves the old one good; without any, the account would turn into an offline one.
+    fresh.refresh_token = fresh.refresh_token.or_else(|| account.refresh_token.clone());
+    Ok(fresh)
 }
 
 /// Seconds until a Minecraft token runs out: its "exp", read (not checked) from the JWT; 0 when it is not one.

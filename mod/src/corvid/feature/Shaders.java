@@ -20,6 +20,7 @@ public final class Shaders {
     private static final ResourceLocation ACCUMULATION = new ResourceLocation("shaders/post/corvid_accumulation.json");
     private static java.lang.reflect.Field passes;
     private static ResourceLocation loaded;
+    private static boolean held;
     private static Method load;
 
     private Shaders() {
@@ -34,6 +35,12 @@ public final class Shaders {
             } else if (mc.currentScreen == null && Modules.motionBlur.enabled()) {
                 wanted = Modules.motionBlur.mode.index() == 1 ? ACCUMULATION : PHOSPHOR;
             }
+        }
+        // F5, a respawn and a resource reload throw the shader away (EntityRenderer.loadEntityShader): loaded again. Not when
+        // the load itself left none, or it would be tried every frame.
+        if (held && mc.entityRenderer.getShaderGroup() == null) {
+            loaded = null;
+            held = false;
         }
         if (wanted == loaded) {
             if (loaded == PHOSPHOR || loaded == ACCUMULATION) {
@@ -59,6 +66,7 @@ public final class Shaders {
             }
             load.invoke(renderer, wanted);
             loaded = wanted;
+            held = renderer.getShaderGroup() != null;
         } catch (Exception e) {
             Failures.report(wanted == BLUR ? Modules.menuBlur : Modules.motionBlur, new IllegalStateException(e));
         }

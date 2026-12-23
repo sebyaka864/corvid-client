@@ -21,7 +21,7 @@ public final class FontBatch {
     public static long letters, draws;
     private static final Tessellator BATCH = new Tessellator(0x40000);
     private static final float[] U = new float[4], V = new float[4], X = new float[4], Y = new float[4], Z = new float[4];
-    private static boolean active, open, pending, direct;
+    private static boolean active, pending, direct;
     private static int vertex, color;
     /** A triangle strip's corners in the order of a quad. */
     private static final int[] ORDER = {0, 1, 3, 2};
@@ -302,12 +302,10 @@ public final class FontBatch {
             return;
         }
         HdFont.flushLetters();
-        open = true;
         vertex = 0;
         color = corvid.GlCache.color();
         if (!corvid.GlCache.knowsColor()) {
             // The colour OpenGL has is not known here: this letter is drawn as Minecraft would.
-            open = false;
             direct = true;
             recordValid = false;
             if (NameTags.capturing) {
@@ -348,7 +346,6 @@ public final class FontBatch {
             direct = false;
             return;
         }
-        open = false;
         if (vertex != 4) {
             recordValid = false;
             if (NameTags.capturing) {

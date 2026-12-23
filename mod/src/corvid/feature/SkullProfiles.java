@@ -6,7 +6,6 @@ import java.lang.invoke.MethodType;
 import java.lang.reflect.Method;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -22,7 +21,8 @@ import net.minecraft.client.Minecraft;
  */
 public final class SkullProfiles {
     private static final Map<String, Object> found = new ConcurrentHashMap<String, Object>();
-    private static final Set<String> asked = ConcurrentHashMap.newKeySet();
+    private static final Map<String, Long> asked = new ConcurrentHashMap<String, Long>();
+    private static final long RETRY_MS = 5 * 60_000L;
     private static final ExecutorService lookups = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "Corvid skull lookup");
         t.setDaemon(true);
@@ -32,6 +32,17 @@ public final class SkullProfiles {
     private static boolean ready, failed;
 
     private SkullProfiles() {
+    }
+
+    /** True the first time, and again five minutes after a lookup that found nothing (offline, too many requests to Mojang). */
+    private static boolean ask(String key) {
+        long now = System.currentTimeMillis();
+        Long last = asked.get(key);
+        if (last != null && now - last < RETRY_MS) {
+            return false;
+        }
+        asked.put(key, now);
+        return true;
     }
 
     /** TileEntitySkull.updateGameProfile: the answer for the client thread, or null to let the method look it up here. */
@@ -47,7 +58,7 @@ public final class SkullProfiles {
         if (known != null) {
             return known;
         }
-        if (asked.add(key)) {
+        if (ask(key)) {
             lookups.execute(() -> {
                 try {
                     Object result = updateGameProfile.invoke(input);
@@ -77,7 +88,7 @@ public final class SkullProfiles {
         final String key = playerName.toLowerCase(Locale.ROOT);
         Object profile = found.get(key);
         if (profile == null) {
-            if (asked.add(key)) {
+            if (ask(key)) {
                 lookups.execute(() -> {
                     try {
                         Object result = updateGameProfile.invoke(newProfile.invoke((java.util.UUID) null, playerName));

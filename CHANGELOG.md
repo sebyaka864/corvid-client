@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.11.255
+
+A check of the whole project, line by line. Fixed in the client:
+
+- Motion Blur came back off after F5, a respawn or a resource reload; it loads again by itself.
+- Corvid's keys work at once when they are set to a mouse button.
+- With "Move chat above hearts", links and Ctrl + click copy hit the line under the mouse again.
+- Item Pickups no longer lists the whole inventory when you join a server or change worlds.
+- Session Time in singleplayer no longer starts over in the Nether and the End.
+- Ping no longer shows the last server's number on a new one.
+- Mouse Strokes moves at the same speed at any FPS (at 1000 it hardly moved).
+- Friends: text fields keep the cursor when the page changes, and the mouse wheel scrolls conversations and their list.
+- Heads whose skin could not be looked up are tried again after 5 minutes. A failed read of the Corvid users list waits 30 seconds
+  instead of trying every 2.
+- Code nothing used any more is gone; the feature list and the site say what is there now (75 mods).
+
+Fixed in the launcher (1.0.9):
+
+- Removing an account no longer switches to another one, and signing in again in the background no longer changes the chosen one.
+- A Microsoft account stays signed in when Microsoft does not send a new token.
+- Uninstall removes the folder also after the launcher has updated itself.
+- An install that failed can be tried again with Back.
+- Browse shows only the results of the last search when you switch quickly between CurseForge and Modrinth.
+- "Test" for Discord comes back in every language, "maximized" is right with Windows scaling, and Reset changes the look at once.
+
 ## 0.11.254
 
 - 3D Skin: no more plain grey strip across the screen when another player's head, arm or leg is right at the camera. The cubes of
