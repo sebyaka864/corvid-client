@@ -124,6 +124,9 @@ Only Minecraft's own buttons and sliders are restyled; buttons other mods draw t
 still move the same way (their own code runs, only the drawing is Corvid's). The hooks are a small coremod in the
 same jar (`corvid.core.ScreenTransformer`); a class that does not look as expected is left alone.
 
+Minecraft's lists (Controls, Language, worlds, servers, statistics) and Forge's mod list scroll smoothly, unless menu
+animations are off.
+
 ## Fair play
 
 Everything is client side and visual, or does what a player could do by hand (holding the sprint key): no reach,
