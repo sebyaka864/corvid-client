@@ -696,7 +696,11 @@ public final class ChunkSearch {
             vz = H.Z.getDouble(view);
         }
         int bx = camera.getX(), bz = camera.getZ();
+        reachedValid &= p != null && vx == lastX && vy == lastY && vz == lastZ;
         for (int i = 0; p != null && i < 6; i++) {
+            for (int j = 0; j < 4; j++) {
+                reachedValid &= p[i][j] == LAST[i][j];
+            }
             System.arraycopy(p[i], 0, LAST[i], 0, 4);
         }
         lastAll = p == null;
@@ -790,6 +794,9 @@ public final class ChunkSearch {
                 pass[k >> 6] |= 1L << k;
             }
         }
+        if (p != null) {
+            hide(p, vx, vy, vz, words);
+        }
         for (int w = 0; w < words; w++) {
             for (long bits = pass[w]; bits != 0; bits &= bits - 1) {
                 keep(w << 6 | Long.numberOfTrailingZeros(bits), infos, tiles, frame, layered);
@@ -821,12 +828,165 @@ public final class ChunkSearch {
         return layered;
     }
 
+    /** Off only to measure: sections OptiFine's walk would not come to are drawn too. */
+    public static volatile boolean hide = true;
+    // shortcut: with fewer sections in view (islands, a lobby) next to nothing is hidden and looking for it costs more; lower it if maps like that turn out to hide much.
+    private static final int HIDE_FROM = 512;
+    private static int linkLayout = -1;
+    private static boolean linked;
+    /** Above every section with something in it: a way that goes up there never comes back down. */
+    private static int top;
+    /** Per found section: the one after it on each side, where `goes` has that side's bit; its place in the grid. */
+    private static int[] ways = new int[0], links = new int[0], slot = new int[0], atSlot = new int[0];
+    /** Per place in the grid: for each side it is entered by, the sides that way goes on through (6 bits each), and for which compiled chunk. */
+    private static long[] sides = new long[0];
+    private static Object[] sidesFor = new Object[0];
+    /** Per column: 1 out of view, 2 wholly in it, 3 in part. */
+    private static byte[] goes = new byte[0], colView = new byte[0];
+
+    /**
+     * The walk is made once for every direction and follows every way into a section, so it finds more than OptiFine's walk
+     * for this view does: a quarter more sections on normal terrain, caves mostly, all of them drawn. What OptiFine would
+     * not come to is taken out of `pass`, so the picture is the one it would draw.
+     */
+    private static void hide(float[][] p, double vx, double vy, double vz, int words) {
+        int in = 0;
+        for (int w = 0; w < words; w++) {
+            in += Long.bitCount(pass[w]);
+        }
+        if (!hide || !wOcclusion || in < HIDE_FROM) {
+            return;
+        }
+        if (linkLayout != layout) {
+            linkLayout = layout;
+            linked = link();
+            reachedValid = false;
+        }
+        if (!linked) {
+            return;
+        }
+        if (!reachedValid) {
+            reach(p, vx, vy, vz, words);
+            reachedValid = true;
+        }
+        for (int w = 0; w < words; w++) {
+            pass[w] &= reached[w];
+        }
+    }
+
+    /** OptiFine's walk over the links: each section is entered once, by the first way to it, and only gone on from when in view. */
+    private static void reach(float[][] p, double vx, double vy, double vz, int words) {
+        java.util.Arrays.fill(colView, (byte) 0);
+        java.util.Arrays.fill(reached, 0, words, 0L);
+        reached[0] = 1L;
+        int[] q = ways;
+        int tail = 1;
+        q[0] = 6;
+        for (int head = 0; head < tail; head++) {
+            int k = q[head] >>> 3, by = q[head] & 7, out = goes[k];
+            if (by != 6) {
+                out &= (int) (sidesOf(k) >>> 6 * by);
+            }
+            for (; out != 0; out &= out - 1) {
+                int side = Integer.numberOfTrailingZeros(out), next = links[k * 6 + side], w = next >> 6;
+                if ((reached[w] & 1L << next) == 0) {
+                    reached[w] |= 1L << next;
+                    if ((pass[w] & 1L << next) != 0 || posY[next] < top && in(p, next, vx, vy, vz)) {
+                        q[tail++] = next << 3 | side;
+                    }
+                }
+            }
+        }
+    }
+
+    /** The sections the walk came to; still right while the camera and the sections stay as they were. */
+    private static long[] reached = new long[0];
+    private static boolean reachedValid;
+    private static boolean in(float[][] p, int k, double vx, double vy, double vz) {
+        int col = colOf[k];
+        if (colView[col] == 0) {
+            double x = posX[k] - vx, z = posZ[k] - vz;
+            int height = countY * 16;
+            colView[col] = (byte) (outside(p, x, -vy, z, height) ? 1 : whollyIn(p, x, -vy, z, height) ? 2 : 3);
+        }
+        return colView[col] == 2 || colView[col] == 3 && !outside(p, posX[k] - vx, posY[k] - vy, posZ[k] - vz, 16)
+                && sectionIn(p, k, vx, vy, vz);
+    }
+
+    private static long sidesOf(int k) {
+        int at = slot[k];
+        CompiledChunk compiled = compiledNow[k];
+        if (sidesFor[at] != compiled) {
+            long s = 0;
+            for (EnumFacing way : FACINGS) {
+                for (EnumFacing side : FACINGS) {
+                    if (compiled.isVisible(way.getOpposite(), side)) {
+                        s |= 1L << way.ordinal() * 6 + side.ordinal();
+                    }
+                }
+            }
+            sides[at] = s;
+            sidesFor[at] = compiled;
+        }
+        return sides[at];
+    }
+
+    /** Links between the found sections; false when they are not laid out as expected (then nothing is hidden). */
+    private static boolean link() {
+        int slots = countX * countZ * countY;
+        if (sides.length != slots) {
+            sides = new long[slots];
+            sidesFor = new Object[slots];
+            atSlot = new int[slots];
+            colView = new byte[countX * countZ];
+        }
+        if (slot.length < count) {
+            slot = new int[chunks.length];
+            links = new int[chunks.length * 6];
+            ways = new int[chunks.length];
+            goes = new byte[chunks.length];
+            reached = new long[chunks.length + 63 >> 6];
+        }
+        java.util.Arrays.fill(atSlot, -1);
+        for (int k = 0; k < count; k++) {
+            int y = posY[k] >> 4;
+            if (y < 0 || y >= countY) {
+                return false;
+            }
+            slot[k] = colOf[k] * countY + y;
+            atSlot[slot[k]] = k;
+        }
+        for (int k = 0; k < count; k++) {
+            int rx = posX[k] - ox, ry = posY[k] - oy, rz = posZ[k] - oz, to = 0;
+            for (EnumFacing side : FACINGS) {
+                int dx = side.getFrontOffsetX(), dy = side.getFrontOffsetY(), dz = side.getFrontOffsetZ(), next = -1;
+                int x = posX[k] + dx * 16, y = posY[k] + dy * 16, z = posZ[k] + dz * 16;
+                if (rx * dx >= 0 && ry * dy >= 0 && rz * dz >= 0 && y >= 0 && y < countY * 16) {
+                    next = atSlot[(Math.floorMod(x >> 4, countX) + Math.floorMod(z >> 4, countZ) * countX) * countY + (y >> 4)];
+                    if (next >= 0 && (posX[next] != x || posZ[next] != z)) {
+                        next = -1;
+                    }
+                    if (next >= 0 && next <= k) {
+                        return false;
+                    }
+                }
+                if (next >= 0) {
+                    links[k * 6 + side.ordinal()] = next;
+                    to |= 1 << side.ordinal();
+                }
+            }
+            goes[k] = (byte) to;
+        }
+        return true;
+    }
+
     /** What is read from the sections' own objects, brought up to date after a rebuild, a mark or a new walk. */
     private static void refresh() throws Throwable {
         if (!snapshotStale && !compiledStale && !updatesStale && infoOf.length >= count) {
             return;
         }
         boolean moved = snapshotStale || infoOf.length < count;
+        reachedValid = false;
         snapshotStale = false;
         // Down before the sections are read: one marked meanwhile puts them up again.
         compiledStale = false;
@@ -853,6 +1013,7 @@ public final class ChunkSearch {
             // away from where the world was joined a region's sections are in up to four buffers, a draw at each change.
             regionOf[k] = (posX[k] >> 8 & 0xFFF) << 20 | (posZ[k] >> 8 & 0xFFF) << 8 | colOf[k] / countX >> 4 << 4 | colOf[k] % countX >> 4;
         }
+        top = 0;
         for (int col = 0; col < colAt.length; col++) {
             int end = colStart[col], low = Integer.MAX_VALUE, high = Integer.MIN_VALUE;
             for (int i = end; i < colStart[col + 1]; i++) {
@@ -882,6 +1043,7 @@ public final class ChunkSearch {
             wantEnd[col] = end;
             colLow[col] = low;
             colHigh[col] = high;
+            top = Math.max(top, high);
         }
     }
 

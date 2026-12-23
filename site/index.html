@@ -94,9 +94,10 @@
   .bar .label span:last-child { font-variant-numeric: tabular-nums; }
   .bar .track { position: relative; height: 28px; border-radius: 6px; background: #1d1d22; overflow: hidden; }
   .bar .fill { position: absolute; inset: 0 auto 0 0; border-radius: 6px; }
-  .bar.corvid .fill { width: 100%; background: linear-gradient(90deg, #b3112a, var(--accent)); }
-  .bar.other .fill { width: 77%; background: #5a5a66; }
-  .bar.other .range { position: absolute; inset: 0 auto 0 77%; width: 9%; background: repeating-linear-gradient(135deg, #5a5a66 0 6px, #43434c 6px 12px); }
+  .bar.corvid .fill { background: linear-gradient(90deg, #b3112a, var(--accent)); }
+  .bar.other .fill { background: #5a5a66; }
+  .scene { display: grid; gap: 12px; }
+  .scene h3 { margin: 0; font-size: 15px; }
   .bar .note { margin-top: 6px; color: var(--muted); font-size: 13px; }
   .small { margin: 14px 0 0; color: var(--muted); font-size: 13px; }
   @media (max-width: 760px) { .fps { grid-template-columns: 1fr; } }
@@ -242,8 +243,8 @@
 
   <section id="fps" style="padding-top:0">
     <div class="wrap">
-      <h2 class="caps">FPS: Corvid vs Badlion</h2>
-      <p class="lead">Same PC, same Minecraft 1.8.9, played by the Corvid developer.</p>
+      <h2 class="caps">FPS: Corvid vs OptiFine</h2>
+      <p class="lead">Same PC, same world, same camera, same settings. Corvid 0.11.236 as it comes, against plain Minecraft 1.8.9 with OptiFine.</p>
       <div class="fps">
         <div class="rig">
           <h3 class="caps">Test PC</h3>
@@ -251,23 +252,54 @@
             <dt>CPU</dt><dd>AMD Ryzen 7 7800X3D</dd>
             <dt>GPU</dt><dd>AMD Radeon RX 9060 XT</dd>
             <dt>RAM</dt><dd>32 GB DDR5-6000</dd>
-            <dt>Game</dt><dd>Minecraft 1.8.9</dd>
+            <dt>Game</dt><dd>1024×768, Fancy, render distance 16, no FPS limit</dd>
+            <dt>OptiFine</dt><dd>HD U M6 pre2 in both</dd>
           </dl>
         </div>
         <div class="bars">
-          <div class="bar corvid">
-            <div class="label"><span>Corvid</span><span>~3500 FPS</span></div>
-            <div class="track"><div class="fill"></div></div>
-            <div class="note">Steadier too: fewer drops while playing.</div>
+          <div class="scene">
+            <h3>100 mobs with armor and name tags</h3>
+            <div class="bar corvid">
+              <div class="label"><span>Corvid</span><span>925 FPS</span></div>
+              <div class="track"><div class="fill" style="width:51%"></div></div>
+              <div class="note">1% low: 630 FPS</div>
+            </div>
+            <div class="bar other">
+              <div class="label"><span>OptiFine</span><span>448 FPS</span></div>
+              <div class="track"><div class="fill" style="width:24%"></div></div>
+              <div class="note">1% low: 306 FPS</div>
+            </div>
           </div>
-          <div class="bar other">
-            <div class="label"><span>Badlion</span><span>~2700–3000 FPS</span></div>
-            <div class="track"><div class="fill"></div><div class="range"></div></div>
-            <div class="note">500 to 800 FPS less on the same PC.</div>
+          <div class="scene">
+            <h3>Standing still, terrain only</h3>
+            <div class="bar corvid">
+              <div class="label"><span>Corvid</span><span>1684 FPS</span></div>
+              <div class="track"><div class="fill" style="width:92%"></div></div>
+              <div class="note">1% low: 1406 FPS</div>
+            </div>
+            <div class="bar other">
+              <div class="label"><span>OptiFine</span><span>1760 FPS</span></div>
+              <div class="track"><div class="fill" style="width:96%"></div></div>
+              <div class="note">1% low: 1432 FPS</div>
+            </div>
+          </div>
+          <div class="scene">
+            <h3>Turning around, terrain only</h3>
+            <div class="bar corvid">
+              <div class="label"><span>Corvid</span><span>1734 FPS</span></div>
+              <div class="track"><div class="fill" style="width:95%"></div></div>
+              <div class="note">1% low: 1316 FPS</div>
+            </div>
+            <div class="bar other">
+              <div class="label"><span>OptiFine</span><span>1829 FPS</span></div>
+              <div class="track"><div class="fill" style="width:100%"></div></div>
+              <div class="note">1% low: 1281 FPS</div>
+            </div>
           </div>
         </div>
       </div>
-      <p class="small">Numbers from playing, not a lab benchmark. Your FPS depends on your PC, your settings and the server.</p>
+      <p class="small">Average of two 12-second runs per scene, 23 December 2026. With 100 mobs in view Corvid has about twice the FPS; on terrain alone it is 4 to 5% behind OptiFine. The 1% low is the average of the slowest 1% of frames.</p>
+      <p class="small">Badlion is not in this test. While playing on this PC, the Corvid developer sees about 3500 FPS in Corvid and 2700 to 3000 in Badlion: numbers read off the screen, not a measurement. Your FPS depends on your PC, your settings and the server.</p>
     </div>
   </section>
 

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.11.236
+
+- Steadier frames with the theme's Pulse, Rainbow or Wave animation on (Pulse is the default): the window's icon was made
+  again in the new colour on every tick, also while playing, and Windows takes about half a millisecond for it. The 1% low
+  went from about 850 to 1340 FPS in the same scene. The icon now only follows the animation while a menu is open.
+- About 6% more FPS looking over normal terrain: Corvid drew 1269 chunk sections where OptiFine draws 1093, mostly caves
+  nobody sees. It now draws the ones OptiFine would (1097), and still does not search for them again on every frame.
+- Forge asks every entity and tile entity in view a second time each frame, for see-through ones some mods draw. When no
+  mod has any, that second round is over an empty list now. A mod that has them (`shouldRenderInPass`) is noticed when its
+  class loads and gets the full round back.
+- The site compares Corvid with OptiFine alone, measured in the same world with the same settings.
+
 ## 0.11.235
 
 - Fixed a crash on the game over screen: a second click on "Title screen" in the same tick arrived after the world was gone (`NullPointerException` in `GuiGameOver`). It is ignored now.

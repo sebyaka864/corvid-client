@@ -240,8 +240,14 @@ public final class Tint {
         }
     }
 
-    /** Every client tick: the window icon follows the accent as the menus draw it, animation included. */
+    /**
+     * Every client tick: the window icon follows the accent as the menus draw it, animation included. Not while playing:
+     * Windows takes about half a millisecond for a new icon, a dropped frame on every tick with the accent's animation on.
+     */
     public static void tick() {
+        if (Minecraft.getMinecraft().currentScreen == null) {
+            return;
+        }
         int want = target();
         if (iconJob == null && want != iconsFor) {
             final int rgb = want;

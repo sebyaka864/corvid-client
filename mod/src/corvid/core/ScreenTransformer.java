@@ -58,6 +58,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (transformedName.equals("net.optifine.shaders.Shaders")) {
             bytes = shaderSources(bytes);
         }
+        if (contains(bytes, "shouldRenderInPass")) {
+            secondPass(transformedName, bytes);
+        }
         if (transformedName.equals("net.minecraft.client.renderer.chunk.RenderChunk")) {
             bytes = sectionMatrix(bytes);
         }
@@ -1007,6 +1010,42 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         } catch (Throwable t) {
             System.out.println("[corvid] VertexBuffer left as it was: " + t);
             return bytes;
+        }
+    }
+
+    /** RenderGlobal.renderEntities with OptiFine: `pass` is the first int stored, both lists go through SecondPass.sections. */
+    private static void secondPassLists(MethodNode m) {
+        int pass = -1, lists = 0;
+        for (AbstractInsnNode insn : m.instructions.toArray()) {
+            if (pass < 0 && insn.getOpcode() == ISTORE) {
+                pass = ((VarInsnNode) insn).var;
+            } else if (insn.getOpcode() == GETFIELD && (((FieldInsnNode) insn).name.equals("renderInfosEntities")
+                    || ((FieldInsnNode) insn).name.equals("renderInfosTileEntities")) && pass >= 0) {
+                InsnList list = new InsnList();
+                list.add(new VarInsnNode(ILOAD, pass));
+                list.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/SecondPass", "sections", "(Ljava/util/List;I)Ljava/util/List;", false));
+                m.instructions.insert(insn, list);
+                lists++;
+            }
+        }
+        System.out.println("[corvid] second entity pass: " + lists + " of 2 lists");
+    }
+
+    /** An entity or tile entity of a mod that answers shouldRenderInPass itself: SecondPass leaves Forge's second pass alone. */
+    private static void secondPass(String name, byte[] bytes) {
+        if (name.equals("net.minecraft.entity.Entity") || name.equals("net.minecraft.tileentity.TileEntity")) {
+            return;
+        }
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, ClassReader.SKIP_CODE);
+            for (Object o : node.methods) {
+                if (((MethodNode) o).name.equals("shouldRenderInPass")) {
+                    System.setProperty("corvid.secondPass", name);
+                }
+            }
+        } catch (RuntimeException e) {
+            System.setProperty("corvid.secondPass", name); // cannot be read: assume it draws there
         }
     }
 
@@ -3677,6 +3716,7 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                     changes++;
                 } else if (is(m, "func_180446_a", "renderEntities",
                         "(Lnet/minecraft/entity/Entity;Lnet/minecraft/client/renderer/culling/ICamera;F)V")) {
+                    secondPassLists(m);
                     m.instructions.insert(new MethodInsnNode(INVOKESTATIC, "corvid/feature/NameTags", "entitiesStart", "()V", false));
                     m.instructions.insert(new MethodInsnNode(INVOKESTATIC, "corvid/feature/Particles", "camera",
                             "(Lnet/minecraft/client/renderer/culling/ICamera;)V", false));
