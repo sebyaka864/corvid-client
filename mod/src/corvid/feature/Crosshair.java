@@ -15,39 +15,77 @@ import net.minecraft.entity.player.EntityPlayer;
 
 /** A crosshair of your own: its shape, size, colours (by what you aim at), dot and outline, and where it shows. */
 public final class Crosshair extends Module {
-    private final Setting type = add(Setting.choice("type", "Crosshair type", 0, "Cross", "Circle", "Arrow", "Triangle", "Square", "Dot",
+    public static final int CUSTOM = 0, PRESET = 1, CANVAS = 2;
+    /** Which of its three crosshairs is used: the tab open on its page. */
+    public final Setting mode = add(Setting.choice("mode", "Crosshair", CUSTOM, "Custom", "Preset", "Canvas"));
+    private final Setting type = add(Setting.choice("type", "Crosshair Type", 0, "Cross", "Circle", "Arrow", "Triangle", "Square", "Dot",
             "Circle Dot", "X", "None"));
     private final Setting width = add(Setting.number("width", "Width", 5, 1, 40, 1));
     private final Setting height = add(Setting.number("height", "Height", 5, 1, 40, 1));
     private final Setting gap = add(Setting.number("gap", "Gap", 0, 0, 40, 1));
-    private final Setting hitSpread = add(Setting.bool("hitspread", "Spread on hit", true));
     private final Setting thickness = add(Setting.number("thickness", "Thickness", 2, 1, 10, 1));
     private final Setting color = add(Setting.color("color", "Color", 0));
-    private final Setting outline = add(Setting.bool("outline", "Outline", true));
-    private final Setting outlineColor = add(Setting.color("outlinecolor", "Outline color", 10).showIf(() -> outline.on()));
-    private final Setting outlineSize = add(Setting.number("outlinesize", "Outline size", 1, 1, 10, 1).showIf(() -> outline.on()));
-    private final Setting dot = add(Setting.bool("dot", "Dot", false));
-    private final Setting dotColor = add(Setting.color("dotcolor", "Dot color", 0).showIf(() -> dot.on() || type.index() == 5 || type.index() == 6));
-    private final Setting dotSize = add(Setting.number("dotsize", "Dot size", 1, 1, 10, 1).showIf(() -> dot.on() || type.index() == 5 || type.index() == 6));
-    private final Setting dotType = add(Setting.choice("dottype", "Dot type", 0, "Circle", "Square").showIf(() -> dot.on() || type.index() == 5 || type.index() == 6));
-    private final Setting scale = add(Setting.number("scale", "Size multiplier", 1, 1, 4, 0.1));
-    private final Setting players = add(Setting.bool("players", "Player color", false));
-    private final Setting playerColor = add(Setting.color("playercolor", "Player color", 5).showIf(() -> players.on()));
-    private final Setting hostile = add(Setting.bool("hostile", "Hostile color", false));
-    private final Setting hostileColor = add(Setting.color("hostilecolor", "Hostile color", 2).showIf(() -> hostile.on()));
-    private final Setting passive = add(Setting.bool("passive", "Passive color", false));
-    private final Setting passiveColor = add(Setting.color("passivecolor", "Passive color", 4).showIf(() -> passive.on()));
-    private final Setting healthShift = add(Setting.bool("healthshift", "Health color shift", false));
-    private final Setting healthColor = add(Setting.color("healthcolor", "Health color shift color", 1).showIf(() -> healthShift.on()));
-    private final Setting threshold = add(Setting.number("threshold", "Health color shift threshold (hearts)", 4.5, 0.5, 10, 0.5)
+    private final Setting colored = add(Setting.bool("colored", "Color", true).swatch(color)
+            .about("Off, it takes the opposite of the color behind it, as Minecraft's own does"));
+    private final Setting outlineColor = add(Setting.color("outlinecolor", "Outline color", 10));
+    private final Setting outline = add(Setting.bool("outline", "Outline", true).swatch(outlineColor));
+    private final Setting dotColor = add(Setting.color("dotcolor", "Dot color", 0));
+    private final Setting dot = add(Setting.bool("dot", "Dot", false).swatch(dotColor));
+    private final Setting dotSize = add(Setting.number("dotsize", "Dot Size", 1, 1, 10, 1).showIf(this::dotted));
+
+    private final Setting dotType = add(Setting.choice("dottype", "Dot Type", 0, "Circle", "Square").showIf(this::dotted));
+    private final Setting withGui = add(Setting.bool("guiscale", "Gui Mod Crosshair Scale", true).about("Grows and shrinks with Minecraft's GUI Scale; off, it stays as at GUI Scale Normal"));
+    private final Setting dotOutline = add(Setting.bool("dotoutline", "Crosshair Dot Outline", true).showIf(() -> dotted() && outline.on()));
+    private final Setting outlineSize = add(Setting.number("outlinesize", "Outline Size", 1, 1, 10, 1).showIf(() -> outline.on()));
+    private final Setting inThirdPerson = add(Setting.bool("inthirdperson", "Show in Third Person", false));
+    private final Setting hostileColor = add(Setting.color("hostilecolor", "Hostile Color", 2));
+    private final Setting hostile = add(Setting.bool("hostile", "Highlight Hostile Mobs", false).swatch(hostileColor));
+    private final Setting passiveColor = add(Setting.color("passivecolor", "Passive Color", 4));
+    private final Setting passive = add(Setting.bool("passive", "Highlight Passive Mobs", false).swatch(passiveColor));
+    private final Setting playerColor = add(Setting.color("playercolor", "Player Color", 5));
+    private final Setting players = add(Setting.bool("players", "Highlight Players", false).swatch(playerColor));
+    private final Setting inF3 = add(Setting.bool("inf3", "Visible in Debug Screen", false));
+    private final Setting inSpectator = add(Setting.bool("inspectator", "Visible in Spectator Mode", true));
+    private final Setting inF1 = add(Setting.bool("inf1", "Visible in Hide GUI", false));
+    private final Setting bow = add(Setting.bool("bow", "Dynamic Bow Animation", false).about("The crosshair opens when you start to draw a bow and closes as it charges"));
+    private final Setting hitSpread = add(Setting.bool("hitspread", "Dynamic Attack Animation", true).about("The crosshair opens for a moment when your hit lands"));
+    private final Setting healthColor = add(Setting.color("healthcolor", "Health color shift color", 1));
+    private final Setting healthShift = add(Setting.bool("healthshift", "Health Color Shift", false).swatch(healthColor).about("Another color on a target low on health"));
+    private final Setting scale = add(Setting.number("scale", "Size Multiplier", 1, 1, 4, 0.1));
+    private final Setting threshold = add(Setting.number("threshold", "Health Color Shift Threshold (hearts)", 4.5, 0.5, 10, 0.5)
             .showIf(() -> healthShift.on()));
-    private final Setting inF3 = add(Setting.bool("inf3", "Visible in F3 menu", false));
-    private final Setting inSpectator = add(Setting.bool("inspectator", "Visible in spectator mode", true));
-    private final Setting inF1 = add(Setting.bool("inf1", "Visible in hide GUI (F1)", false));
-    private final Setting inThirdPerson = add(Setting.bool("inthirdperson", "Visible in third person", false));
+
+    private final Setting presetColor = add(Setting.color("presetcolor", "Color", 0));
+    private final Setting presetColored = add(Setting.bool("presetcolored", "Color", true).swatch(presetColor)
+            .about("Off, it takes the opposite of the color behind it; a saved drawing keeps its own colors"));
+    private final Setting presetScale = add(Setting.choice("presetscale", "Scale", 0, "Auto", "Small", "Medium", "Large"));
+    private final Setting presetExtra = add(Setting.number("presetextra", "Extra Scaling", 0, -0.5, 0.5, 0.01));
+    /** The preset in use: one of Corvid's, or the file of a saved drawing when `presetfile` names one. */
+    public final Setting preset = add(Setting.number("preset", "Preset", 0, 0, CrosshairPicture.OWN.size() - 1, 1));
+    public final Setting presetFile = add(Setting.text("presetfile", "Saved preset", ""));
+
+    public final Setting canvasSize = add(Setting.choice("canvassize", "Canvas size", 0, "16x", "32x", "64x"));
+    public final Setting mirror = add(Setting.choice("mirror", "Mirror", 0, "None", "Horizontal", "Vertical", "Quadrant"));
+    public final Setting pencil = add(Setting.color("pencil", "Pencil Color", 0));
+    /** The drawing, as a PNG in Base64. */
+    private final Setting drawing = add(Setting.text("drawing", "Drawing", ""));
+    private CrosshairPicture canvas;
+    private String canvasText;
+
+    /** The rows of each tab beside its picture, and those under Advanced. */
+    public final Setting[] customRows = {type, width, height, gap, thickness, colored, outline, dot, dotSize}, canvasRows = {canvasSize, mirror, pencil},
+            presetRows = {presetColored, presetScale, presetExtra}, customAdvanced = {dotType, withGui, dotOutline, outlineSize, scale},
+            advanced = {inThirdPerson, hostile, passive, players, inF3, inSpectator, inF1, bow, hitSpread, healthShift, threshold};
+    /** What a Custom crosshair saved to presets keeps. */
+    private final Setting[] kept = {type, width, height, gap, thickness, colored, color, outline, outlineColor, outlineSize, dot, dotColor, dotSize, dotType,
+        dotOutline, scale};
 
     public Crosshair() {
-        super("crosshair", "Custom Crosshair", "Your own crosshair shape and color", false);
+        super("crosshair", "Custom Crosshair", "Customize your in-game crosshair", false);
+    }
+
+    private boolean dotted() {
+        return dot.on() || type.index() == 5 || type.index() == 6;
     }
 
     /** Before 0.11 the arms had one length (1-12) and the thickness went to 4. */
@@ -83,7 +121,8 @@ public final class Crosshair extends Module {
         draw(res.getScaledWidth(), res.getScaledHeight());
     }
 
-    private int targetColor() {
+    /** The colour for what you aim at, or 0 for its own. */
+    private int highlight() {
         Entity target = mc.objectMouseOver != null ? mc.objectMouseOver.entityHit : null;
         if (target == null) {
             target = mc.pointedEntity;
@@ -100,51 +139,197 @@ public final class Crosshair extends Module {
         if (target instanceof EntityLivingBase && !(target instanceof EntityPlayer) && !(target instanceof IMob) && passive.on()) {
             return passiveColor.color();
         }
-        return color.color();
+        return 0;
+    }
+
+    /** The drawing, on a canvas of the size picked. */
+    public CrosshairPicture canvas() {
+        int size = 16 << canvasSize.index();
+        if (canvas == null || !drawing.text().equals(canvasText)) {
+            canvasText = drawing.text();
+            try {
+                canvas = canvasText.isEmpty() ? null : CrosshairPicture.read(java.util.Base64.getDecoder().decode(canvasText));
+            } catch (IllegalArgumentException e) {
+                canvas = null;
+            }
+            if (canvas == null) {
+                canvas = new CrosshairPicture(size);
+            }
+        }
+        if (canvas.size != size) {
+            canvas(canvas.resized(size));
+        }
+        return canvas;
+    }
+
+    /** Another drawing, or the same one after a change. */
+    public void canvas(CrosshairPicture picture) {
+        canvas = picture;
+        canvasText = java.util.Base64.getEncoder().encodeToString(picture.png());
+        drawing.setText(canvasText);
+    }
+
+    public java.util.Properties custom() {
+        java.util.Properties p = new java.util.Properties();
+        for (Setting s : kept) {
+            p.setProperty(s.id, String.valueOf(s.get()));
+        }
+        return p;
+    }
+
+    /** Takes a saved Custom crosshair's settings. */
+    public void custom(java.util.Properties p) {
+        for (Setting s : kept) {
+            try {
+                s.set(Double.parseDouble(p.getProperty(s.id, String.valueOf(s.defaultValue))));
+            } catch (NumberFormatException e) {
+                s.reset();
+            }
+        }
+    }
+
+    /** The preset in use, one of Corvid's or a saved drawing. */
+    public CrosshairPicture presetPicture() {
+        for (CrosshairPicture.Saved s : CrosshairPicture.saved()) {
+            if (s.picture != null && s.file.getName().equals(presetFile.text())) {
+                return s.picture;
+            }
+        }
+        return CrosshairPicture.OWN.get(preset.index());
     }
 
     public void draw(int screenWidth, int screenHeight) {
-        if (!shown()) {
-            return;
+        if (shown()) {
+            // The window's exact middle: a size that is not a multiple of the GUI scale is rounded in screenWidth.
+            float gui = new net.minecraft.client.gui.ScaledResolution(mc).getScaleFactor();
+            paint(mode.index() == CUSTOM ? screenWidth / 2f : mc.displayWidth / 2f / gui, mode.index() == CUSTOM ? screenHeight / 2f : mc.displayHeight / 2f / gui,
+                    highlight(), opening());
         }
-        GlStateManager.pushMatrix();
-        GlStateManager.translate(screenWidth / 2f, screenHeight / 2f, 0);
-        GlStateManager.scale(scale.get(), scale.get(), 1);
+    }
+
+    /** The crosshair in use around x, y, in `target` when that is a colour, its gap opened by `open`. */
+    public void paint(float x, float y, int target, float open) {
+        int gui = new net.minecraft.client.gui.ScaledResolution(mc).getScaleFactor(), as = withGui.on() ? gui : 2;
+        if (mode.index() == PRESET) {
+            CrosshairPicture p = presetPicture();
+            boolean own = CrosshairPicture.OWN.contains(p);
+            double px = presetScale.index() == 0 ? unit(p, gui) : presetScale.index();
+            picture(p, x, y, px * (1 + presetExtra.get()) * (1 + open / 10), gui, target != 0 ? target : presetColored.on() ? presetColor.color() : 0,
+                    own && target == 0 && !presetColored.on());
+        } else if (mode.index() == CANVAS) {
+            CrosshairPicture p = canvas();
+            picture(p, x, y, unit(p, gui) * (1 + open / 10), gui, target, false);
+        } else {
+            custom(x, y, scale.get() * as / gui, target, open);
+        }
+    }
+
+    /** Screen pixels to a picture's pixel: together about 16 GUI pixels, as Minecraft's own crosshair, and never less than one. */
+    private static int unit(CrosshairPicture p, int gui) {
+        return Math.max(1, Math.round(gui * 16f / Math.max(15, p.size)));
+    }
+
+    private static void state(boolean opposite) {
         GlStateManager.disableTexture2D();
         GlStateManager.enableBlend();
-        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+        if (opposite) {
+            GlStateManager.tryBlendFuncSeparate(775, 769, 1, 0);
+        } else {
+            GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+        }
         GlStateManager.disableCull();
+    }
+
+    private static void restore() {
+        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+        GlStateManager.enableCull();
+        GlStateManager.enableTexture2D();
+        GlStateManager.color(1, 1, 1, 1);
+    }
+
+    /** A picture with its middle at x, y, its pixels `px` screen pixels wide, on the screen's own pixels; all in `tint` unless that is 0. */
+    public static void picture(CrosshairPicture p, float x, float y, double px, int gui, int tint, boolean opposite) {
+        int[] at = CrosshairPicture.edges(p.size, px);
+        int total = at[p.size], left = (int) Math.floor(x * gui - total / 2f), top = (int) Math.floor(y * gui - total / 2f);
+        state(opposite);
+        WorldRenderer w = Tessellator.getInstance().getWorldRenderer();
+        w.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_COLOR);
+        for (int row = 0; row < p.size; row++) {
+            for (int from = 0, to; from < p.size; from = to) {
+                int c = p.argb[row * p.size + from];
+                to = from + 1;
+                while (to < p.size && p.argb[row * p.size + to] == c) {
+                    to++;
+                }
+                if (c >>> 24 == 0) {
+                    continue;
+                }
+                if (tint != 0) {
+                    c = (c >>> 24) * (tint >>> 24) / 255 << 24 | tint & 0xFFFFFF;
+                }
+                float x1 = (left + at[from]) / (float) gui, x2 = (left + at[to]) / (float) gui;
+                float y1 = (top + at[row]) / (float) gui, y2 = (top + at[row + 1]) / (float) gui;
+                int r = c >> 16 & 0xFF, g = c >> 8 & 0xFF, b = c & 0xFF, a = c >>> 24;
+                w.pos(x1, y2, 0).color(r, g, b, a).endVertex();
+                w.pos(x2, y2, 0).color(r, g, b, a).endVertex();
+                w.pos(x2, y1, 0).color(r, g, b, a).endVertex();
+                w.pos(x1, y1, 0).color(r, g, b, a).endVertex();
+            }
+        }
+        Tessellator.getInstance().draw();
+        restore();
+    }
+
+    /** How far the Custom crosshair reaches from its middle, to fit it in a square. */
+    public float reach() {
+        return (float) ((Math.max(width.get(), height.get()) + gap.get() + thickness.get() + (outline.on() ? outlineSize.get() : 0)) * scale.get());
+    }
+
+    public void custom(float x, float y, double size, int target, float open) {
+        GlStateManager.pushMatrix();
+        GlStateManager.translate(x, y, 0);
+        GlStateManager.scale(size, size, 1);
+        state(false);
         try {
             int kind = type.index();
-            boolean withDot = dot.on() || kind == 5 || kind == 6;
+            boolean withDot = dotted();
             float o = (float) outlineSize.get();
             if (outline.on()) {
-                shape(kind, o, outlineColor.color());
-                if (withDot) {
+                shape(kind, o, outlineColor.color(), open);
+                if (withDot && dotOutline.on()) {
                     dot(o, outlineColor.color());
                 }
             }
-            shape(kind, 0, targetColor());
+            boolean opposite = target == 0 && !colored.on();
+            if (opposite) {
+                state(true);
+            }
+            shape(kind, 0, target != 0 ? target : opposite ? 0xFFFFFFFF : color.color(), open);
+            if (opposite) {
+                state(false);
+            }
             if (withDot) {
                 dot(0, dotColor.color());
             }
         } finally {
-            GlStateManager.enableCull();
-            GlStateManager.enableTexture2D();
-            GlStateManager.color(1, 1, 1, 1);
+            restore();
             GlStateManager.popMatrix();
         }
     }
 
-    /** The gap opens by 3 when a hit lands and closes over 250 ms. */
-    private float spread() {
-        float t = (System.currentTimeMillis() - corvid.Combat.lastHit) / 250f;
-        return hitSpread.on() && t < 1 ? 3 * (1 - t) * (1 - t) : 0;
+    /** How far the gap is opened now: 3 when a hit lands, closing over 250 ms, and 4 as a bow starts to charge. */
+    private float opening() {
+        float t = (System.currentTimeMillis() - corvid.Combat.lastHit) / 250f, open = hitSpread.on() && t < 1 ? 3 * (1 - t) * (1 - t) : 0;
+        net.minecraft.item.ItemStack used = bow.on() && mc.thePlayer != null ? mc.thePlayer.getItemInUse() : null;
+        if (used != null && used.getItem() instanceof net.minecraft.item.ItemBow) {
+            open += 4 * (1 - Math.min(1, mc.thePlayer.getItemInUseDuration() / 20f));
+        }
+        return open;
     }
 
     /** The shape around 0, 0, grown by `grow` on every side (the outline is the shape grown, drawn first). */
-    private void shape(int kind, float grow, int c) {
-        float w = (float) width.get(), h = (float) height.get(), g = (float) gap.get() + spread(), t = (float) thickness.get();
+    private void shape(int kind, float grow, int c, float open) {
+        float w = (float) width.get(), h = (float) height.get(), g = (float) gap.get() + open, t = (float) thickness.get();
         begin(c);
         switch (kind) {
             case 0:

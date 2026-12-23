@@ -13,6 +13,9 @@ public final class Combat {
     private static final Minecraft mc = Minecraft.getMinecraft();
     private static final Deque<Long> left = new ArrayDeque<Long>(), right = new ArrayDeque<Long>();
 
+    /** The last click of each button that is more than a second ago. */
+    private static final long[] gone = new long[2];
+
     public static double reach = -1;
     public static long reachTime;
     public static int combo;
@@ -35,9 +38,17 @@ public final class Combat {
         Deque<Long> clicks = button == 0 ? left : right;
         long limit = System.currentTimeMillis() - 1000;
         while (!clicks.isEmpty() && clicks.peekFirst() < limit) {
-            clicks.removeFirst();
+            gone[button] = clicks.removeFirst();
         }
         return clicks.size();
+    }
+
+    /** As cps, with the part of the time between two clicks that is left: it falls smoothly instead of a whole click at a time. */
+    public static double rate(int button) {
+        int n = cps(button);
+        long first = n == 0 ? 0 : (button == 0 ? left : right).peekFirst(), before = gone[button];
+        long limit = System.currentTimeMillis() - 1000;
+        return n == 0 || first - before > 1000 || first <= before ? n : n - Math.max(0, limit - before) / (double) (first - before);
     }
 
     /** The player swung at an entity; whether it was a hit shows the next ticks, when its hurt animation starts. */

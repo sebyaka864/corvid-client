@@ -30,11 +30,13 @@ import net.minecraft.util.ResourceLocation;
  * choices, sliders, colours, keys and text), and Reset Mod and its own switch at the bottom.
  */
 public class SettingsScreen extends GuiScreen {
-    private static final int ROW = 20, SLIDER = 26, HEADING = 20, LIST = Header.TOP + 22, BUTTON = 80;
+    private static final int LIST = Header.TOP + 22, BUTTON = 100;
     private static final String GENERAL = "General", COLOR = "Color", ADVANCED = "Advanced";
     /** Settings of a look, kept apart from what the module does. */
     private static final Set<String> LOOK = new HashSet<String>(Arrays.asList("softedge", "edgesize", "blur", "blurstrength",
-            "borderwidth", "textshadow"));
+            "borderwidth", "textshadow", "textsize", "font", "decimal", "ignorecancelled", "reversetext", "notext"));
+    /** Switches of a colour: they go with the colours. */
+    private static final Set<String> COLOURED = new HashSet<String>(Arrays.asList("background", "border", "brackets"));
     private final GuiScreen parent;
     private final Module module;
     private final Window window = new Window();
@@ -56,10 +58,16 @@ public class SettingsScreen extends GuiScreen {
     /** The key setting waiting for a key (or mouse button); Escape clears it. */
     private Setting binding;
     private ColorPicker picker;
+    private final Scrollbar bar = new Scrollbar();
+    /** Reset Mod was pressed: it asks first. */
+    private boolean asking;
+    /** The Crosshair's page, with its tabs and pictures; null for any other module. */
+    private final CrosshairPage crosshair;
 
     public SettingsScreen(GuiScreen parent, Module module) {
         this.parent = parent;
         this.module = module;
+        crosshair = module == Modules.crosshair ? new CrosshairPage() : null;
         all.addAll(module.settings);
         if (module instanceof HudModule && ((HudModule) module).sizeRow()) {
             scale.set(((HudModule) module).scale);
@@ -75,6 +83,17 @@ public class SettingsScreen extends GuiScreen {
 
     /** The rows shown now, each setting under its section. */
     private void refresh() {
+        if (crosshair != null) {
+            rows.clear();
+            rows.addAll(crosshair.rows(folded));
+            sections.clear();
+            for (Object row : rows) {
+                if (row instanceof String) {
+                    sections.add((String) row);
+                }
+            }
+            return;
+        }
         Set<Setting> swatches = new HashSet<Setting>();
         boolean named = false;
         for (Setting s : all) {
@@ -90,7 +109,7 @@ public class SettingsScreen extends GuiScreen {
             if (s.section != null) {
                 section = s.section.isEmpty() ? "Other" : s.section;
             } else if (!named) {
-                section = s.kind == Setting.Kind.COLOR || s.choices == Setting.COLOR_NAMES ? COLOR : LOOK.contains(s.id) ? ADVANCED : GENERAL;
+                section = s.kind == Setting.Kind.COLOR || s.choices == Setting.COLOR_NAMES || s.kind == Setting.Kind.BOOLEAN && COLOURED.contains(s.id) ? COLOR : LOOK.contains(s.id) ? ADVANCED : GENERAL;
             }
             if (s.shown() && !swatches.contains(s)) {
                 groups.computeIfAbsent(section, k -> new ArrayList<Setting>()).add(s);
@@ -143,8 +162,26 @@ public class SettingsScreen extends GuiScreen {
         return height - 32 - LIST;
     }
 
-    private static int rowH(Object row) {
-        return row instanceof String ? HEADING : ((Setting) row).kind == Setting.Kind.NUMBER ? SLIDER : ROW;
+    private boolean beside(Object row) {
+        return crosshair != null && crosshair.beside(row);
+    }
+
+    private int rowH(Object row) {
+        return row instanceof String ? Draw.HEADING : row instanceof CrosshairPage.Part ? crosshair.height((CrosshairPage.Part) row, contentW())
+                : beside(row) && ((Setting) row).kind == Setting.Kind.NUMBER ? Draw.ROW : Draw.rowH((Setting) row);
+    }
+
+    private int choiceW(Setting s) {
+        return beside(s) ? 88 : Draw.CHOICE;
+    }
+
+    /** Left edge and width of a row: all of the page, or its right half beside a picture. */
+    private int rowX(Object row) {
+        return contentX() + (beside(row) ? contentW() / 2 : 0);
+    }
+
+    private int rowW(Object row) {
+        return contentX() + contentW() - rowX(row);
     }
 
     /** Where a row is in the window now; with a row that is not there, the end of the page. */
@@ -171,7 +208,7 @@ public class SettingsScreen extends GuiScreen {
         int y = LIST - view;
         for (Object r : rows) {
             if (mouseY >= y && mouseY < y + rowH(r)) {
-                return r;
+                return mouseX < rowX(r) ? CrosshairPage.Part.PICTURE : r;
             }
             y += rowH(r);
         }
@@ -189,7 +226,7 @@ public class SettingsScreen extends GuiScreen {
         }
         int at = 0;
         for (int i = 0; i < sections.size(); i++) {
-            if (rowY(sections.get(i)) <= LIST + HEADING) {
+            if (rowY(sections.get(i)) <= LIST + Draw.HEADING) {
                 at = i;
             }
         }
@@ -223,7 +260,7 @@ public class SettingsScreen extends GuiScreen {
     private void drawWindow(int mouseX, int mouseY) {
         refresh();
         scroll = MathHelper.clamp_int(scroll, 0, maxScroll());
-        view = Math.round(Draw.glide(this, scroll, 0.5f));
+        view = Math.round(Draw.glide(this, scroll, 0.5f, bar.held() ? 50 : 1));
         int accent = Draw.accent(), x = contentX(), w = contentW(), top = Header.TOP;
         Header.draw(width, mouseX, mouseY, Header.MODS, search, "Search mods...");
 
@@ -237,7 +274,8 @@ public class SettingsScreen extends GuiScreen {
             if (lit > 0) {
                 Render.box(12, y, 12 + Header.SIDE, y + 16, Render.alpha(0x30FFFFFF, lit), Render.alpha(0x30FFFFFF, lit), true);
             }
-            Draw.fitted(sections.get(i), 18, y + 4, Header.SIDE - 12, Draw.TEXT);
+            int wide = Math.min(Header.SIDE - 12, Draw.width(sections.get(i)));
+            Draw.fitted(sections.get(i), 12 + (Header.SIDE - wide) / 2, y + 4, wide, Draw.TEXT);
         }
         Header.side(height, 0, "Edit HUD", mouseX, mouseY);
 
@@ -245,7 +283,8 @@ public class SettingsScreen extends GuiScreen {
         Render.line(x + 9.5f, top + 4.5f, x + 6, top + 8, Draw.TEXT);
         Render.line(x + 6, top + 8, x + 9.5f, top + 11.5f, Draw.TEXT);
         Draw.text(module.name, x + 22, top + 4, Draw.TEXT);
-        int help = x + w - 16;
+        int help = x + w - 16, about = x + 28 + Draw.width(module.name);
+        Draw.text(Draw.fit("| " + module.description, help - about - 6), about, top + 4, Draw.WEAK);
         boolean onHelp = mouseX >= help && mouseX < help + 16 && mouseY >= top && mouseY < top + 16;
         Header.pane(help, top, help + 16, top + 16, Draw.motion("mod-help", onHelp));
         Draw.centered("?", help + 8, top + 4, Draw.TEXT);
@@ -256,11 +295,14 @@ public class SettingsScreen extends GuiScreen {
         int y = LIST - view;
         for (Object row : rows) {
             int h = rowH(row);
-            if (y + h > LIST && y < LIST + listH()) {
+            if ((y + h > LIST || row == CrosshairPage.Part.PICTURE) && y < LIST + listH()) {
                 if (row instanceof String) {
-                    drawHeading((String) row, x, y, w, accent);
+                    Draw.heading(module.id + row, (String) row, !folded.contains(row), x, y);
+                } else if (row instanceof CrosshairPage.Part) {
+                    crosshair.draw((CrosshairPage.Part) row, x, y, w, mouseX, mouseY, window, LIST, listH());
+                    window.scissor(x - 2, LIST, w + 14, listH());
                 } else {
-                    String full = drawRow((Setting) row, x, y, w, row == hovered, accent);
+                    String full = drawRow((Setting) row, rowX(row), y, rowW(row), row == hovered, accent);
                     cut = row == hovered ? full : cut;
                 }
             }
@@ -270,26 +312,28 @@ public class SettingsScreen extends GuiScreen {
             Draw.text("Nothing to set here.", x + 4, LIST + 4, Draw.WEAK);
         }
         GL11.glDisable(GL11.GL_SCISSOR_TEST);
-        if (maxScroll() > 0) {
-            int track = listH(), bar = Math.max(16, track * track / (track + maxScroll()));
-            int by = LIST + (track - bar) * view / maxScroll();
-            Render.box(width - 8, by, width - 5, by + bar, accent, accent, true);
-        }
+        bar.draw(width - 10, LIST, listH(), view, maxScroll(), mouseX, mouseY);
 
-        int by = height - 26, on = x + w - BUTTON, reset = on - 6 - BUTTON;
+        int by = height - 26, reset = resetX(), on = enabledX();
         Header.pane(reset, by, reset + BUTTON, by + 18, Draw.motion("mod-reset", bottomAt(mouseX, mouseY) == 1));
         Draw.centered("Reset Mod", reset + BUTTON / 2, by + 5, Draw.TEXT);
         if (module.enabled()) {
             Draw.highlight(on, by, on + BUTTON, by + 18);
         } else {
-            Header.pane(on, by, on + BUTTON, by + 18, Draw.motion("mod-enabled", bottomAt(mouseX, mouseY) == 0));
+            red(on, by, on + BUTTON, by + 18, Draw.motion("mod-enabled", bottomAt(mouseX, mouseY) == 0));
         }
         Draw.centered(module.enabled() ? "Enabled" : "Disabled", on + BUTTON / 2, by + 5, Draw.TEXT);
 
+        if (asking) {
+            drawAsking(mouseX, mouseY);
+            return;
+        }
         if (picker != null) {
             picker.draw(mouseX, mouseY);
         } else if (onHelp) {
             Draw.tip(module, null, module.description, mouseX, mouseY, width);
+        } else if (crosshair != null && crosshair.tip != null) {
+            Draw.tip(crosshair.tip, null, crosshair.tip, mouseX, mouseY, width);
         } else if (hovered instanceof Setting && dragging == null) {
             Draw.tip(hovered, cut, ((Setting) hovered).description(), mouseX, mouseY, width);
         } else {
@@ -297,15 +341,42 @@ public class SettingsScreen extends GuiScreen {
         }
     }
 
-    private void drawHeading(String name, int x, int y, int w, int accent) {
-        // The arrow turns as the section folds.
-        double a = Math.PI / 2 * Draw.motion(module.id + name + "-open", !folded.contains(name));
-        float cx = x + 8, cy = y + 11, c = (float) Math.cos(a) * 2.5f, s = (float) Math.sin(a) * 2.5f;
-        float px = cx + c * 0.6f, py = cy + s * 0.6f;
-        Render.line(px - c - s, py - s + c, px, py, accent);
-        Render.line(px - c + s, py - s - c, px, py, accent);
-        Draw.text(name, x + 16, y + 7, Draw.WEAK);
-        Draw.rect(x + 20 + Draw.width(name), y + 11, x + w - 6, y + 12, 0x20FFFFFF);
+    private int resetX() {
+        return contentX() + contentW() / 4 - BUTTON / 2;
+    }
+
+    private int enabledX() {
+        return contentX() + contentW() * 3 / 4 - BUTTON / 2;
+    }
+
+    private static void red(int x1, int y1, int x2, int y2, float hover) {
+        Render.smoothBox(x1, y1, x2, y2, 2, Render.mix(0xFFD93C3C, 0xFFF05050, hover), 0x60FFFFFF, 1);
+    }
+
+    private static final int ASK_W = 250, ASK_H = 74;
+
+    private void drawAsking(int mouseX, int mouseY) {
+        Draw.tip(null, null, null, mouseX, mouseY, width);
+        Render.smoothBox(0, 0, width, height, Modules.theme.windowCorner(), 0xA0000000, 0, 0);
+        int x = (width - ASK_W) / 2, y = (height - ASK_H) / 2, at = askAt(mouseX, mouseY);
+        Render.smoothBox(x, y, x + ASK_W, y + ASK_H, 3, 0xF0121217, 0x60FFFFFF, 1);
+        Draw.text("Reset Mod", x + 6, y + 8, Draw.TEXT);
+        Header.pane(x + ASK_W - 21, y + 4, x + ASK_W - 5, y + 20, Draw.motion("ask-close", at == 2));
+        Draw.centered("x", x + ASK_W - 13, y + 8, Draw.TEXT);
+        Draw.text(Draw.fit("Are you sure you want to reset " + module.name, ASK_W - 12), x + 6, y + 33, Draw.TEXT);
+        red(x + 27, y + 52, x + 102, y + 69, Draw.motion("ask-reset", at == 0));
+        Draw.centered("Reset", x + 64, y + 57, Draw.TEXT);
+        Render.smoothBox(x + 148, y + 52, x + 223, y + 69, 2, Render.mix(0xFF4A4A4E, 0xFF66666C, Draw.motion("ask-cancel", at == 1)), 0x60FFFFFF, 1);
+        Draw.centered("Cancel", x + 185, y + 57, Draw.TEXT);
+    }
+
+    /** What of the question is under the mouse: 0 Reset, 1 Cancel, 2 its X, 3 the rest of it, -1 outside. */
+    private int askAt(int mouseX, int mouseY) {
+        int x = mouseX - (width - ASK_W) / 2, y = mouseY - (height - ASK_H) / 2;
+        if (x < 0 || y < 0 || x >= ASK_W || y >= ASK_H) {
+            return -1;
+        }
+        return y >= 52 && y < 69 ? x >= 27 && x < 102 ? 0 : x >= 148 && x < 223 ? 1 : 3 : y >= 4 && y < 20 && x >= ASK_W - 21 && x < ASK_W - 5 ? 2 : 3;
     }
 
     /** Draws a setting; its whole name when the row cuts it short, else null. */
@@ -314,37 +385,38 @@ public class SettingsScreen extends GuiScreen {
         if (lit > 0) {
             Render.box(x, y, x + w, y + rowH(s) - 1, Render.alpha(0x18FFFFFF, lit), Render.alpha(0x18FFFFFF, lit), true);
         }
-        int right = x + w - 6, from = x + 4, room;
+        int right = x + w - 6, from = x + 4, room, line = y + (rowH(s) == Draw.ROW ? 4 : 5);
         switch (s.kind) {
             case NUMBER:
                 room = w - 20 - Draw.width(s.display());
-                Draw.slider(s, Draw.fit(s.name, room), x, y, w);
+                Draw.slider(s, beside(s) ? s.name : Draw.fit(Draw.title(s.name), room), x, y, w, beside(s));
                 return Draw.width(s.name) > room ? s.name : null;
             case BOOLEAN:
-                Draw.toggle(s, x + 4, y + 4, s.on());
+                Draw.toggle(s, x + 4, y + 3, s.on());
                 if (!s.on() && !s.allowed()) {
-                    Render.box(x + 4, y + 4, x + 24, y + 14, 0xA0101014, 0xA0101014, true);
+                    Render.box(x + 4, y + 3, x + 24, y + 13, 0xA0101014, 0xA0101014, true);
                 }
                 from = x + 30;
                 room = right - from;
                 if (s.swatch != null && s.on()) {
                     Draw.swatch(s.swatch, right, y, hover || picker != null && picker.setting == s.swatch);
-                    room -= 24;
+                    room -= Draw.SWATCH + 6;
                 }
                 break;
             case CHOICE:
-                Draw.choice(s, right - Draw.CHOICE, y);
-                room = w - 16 - Draw.CHOICE;
+                int wide = choiceW(s);
+                Draw.choice(s, right - wide, y, wide);
+                room = w - 16 - wide;
                 if (s.choices == Setting.COLOR_NAMES) {
-                    Draw.rect(right - Draw.CHOICE - 16, y + 4, right - Draw.CHOICE - 6, y + 14, s.color());
+                    Draw.rect(right - wide - 16, y + 4, right - wide - 6, y + 14, s.color());
                     room -= 16;
                 }
                 break;
             case COLOR:
                 String v = s.effect() != 0 ? Setting.EFFECTS[s.effect()] : s.hideCode ? "" : s.display();
                 Draw.swatch(s, right, y, hover || picker != null && picker.setting == s);
-                Draw.text(v, right - 24 - Draw.width(v), y + 5, Draw.WEAK);
-                room = w - 40 - Draw.width(v);
+                Draw.text(v, right - Draw.SWATCH - 6 - Draw.width(v), line, Draw.WEAK);
+                room = w - Draw.SWATCH - 22 - Draw.width(v);
                 break;
             case KEY:
                 Draw.key(s.display(), right, y, s == binding);
@@ -361,9 +433,9 @@ public class SettingsScreen extends GuiScreen {
                 field.drawTextBox();
                 room = fx - from - 6;
         }
-        String label = Draw.fit(s.name, room);
-        Draw.text(label, from, y + 5, Draw.TEXT);
-        return label.equals(s.name) ? null : s.name;
+        String name = Draw.title(s.name), label = Draw.fit(name, room);
+        Draw.text(label, from, line, Draw.TEXT);
+        return label.equals(name) ? null : name;
     }
 
     private boolean onBack(int mouseX, int mouseY) {
@@ -381,7 +453,7 @@ public class SettingsScreen extends GuiScreen {
 
     /** The bottom buttons: 0 the module's switch, 1 Reset Mod, -1 neither. */
     private int bottomAt(int mouseX, int mouseY) {
-        int on = contentX() + contentW() - BUTTON, reset = on - 6 - BUTTON;
+        int on = enabledX(), reset = resetX();
         if (mouseY < height - 26 || mouseY >= height - 8) {
             return -1;
         }
@@ -389,7 +461,7 @@ public class SettingsScreen extends GuiScreen {
     }
 
     private void slide(int mouseX) {
-        Draw.slide(dragging, contentX(), contentW(), mouseX);
+        Draw.slide(dragging, rowX(dragging), rowW(dragging), mouseX, beside(dragging));
         if (dragging == scale) {
             ((HudModule) module).scale = (float) scale.get();
         }
@@ -425,6 +497,17 @@ public class SettingsScreen extends GuiScreen {
         if (closing || window.closing()) {
             return;
         }
+        if (asking) {
+            int at = askAt(mouseX, mouseY);
+            if (at == 0) {
+                reset();
+            }
+            if (at != 3) {
+                asking = false;
+                click();
+            }
+            return;
+        }
         if (binding != null) {
             binding.set(button - 100);
             binding = null;
@@ -434,6 +517,11 @@ public class SettingsScreen extends GuiScreen {
             if (!picker.click(mouseX, mouseY)) {
                 picker = null;
             }
+            return;
+        }
+        if (bar.press(mouseX, mouseY, view)) {
+            picked = null;
+            scroll = bar.scroll(mouseY);
             return;
         }
         Object row = rowAt(mouseX, mouseY);
@@ -451,7 +539,7 @@ public class SettingsScreen extends GuiScreen {
             Header.switchTo(this::mods);
         } else if (h == Header.SETTINGS || h == Header.PROFILES) {
             Header.switchTo(() -> new OptionsScreen(outside(), h == Header.PROFILES));
-        } else if (mouseX >= width - 140 && mouseX < width - 10 && mouseY >= 29 && mouseY < 46) {
+        } else if (mouseX >= Header.searchX(width) && mouseX < width - 10 && mouseY >= 29 && mouseY < 46) {
             MenuScreen mods = mods();
             Header.switchTo(() -> mods);
             mods.focusSearch();
@@ -467,10 +555,14 @@ public class SettingsScreen extends GuiScreen {
         } else if (bottom == 0) {
             module.setEnabled(!module.enabled());
         } else if (bottom == 1) {
-            reset();
+            asking = true;
         } else if (row instanceof String) {
             if (!folded.remove(row)) {
                 folded.add((String) row);
+            }
+        } else if (row instanceof CrosshairPage.Part) {
+            if (!crosshair.press(mouseX, mouseY, button)) {
+                return;
             }
         } else if (row != null) {
             rowClicked((Setting) row, mouseX, button);
@@ -485,13 +577,13 @@ public class SettingsScreen extends GuiScreen {
         if (s.kind == Setting.Kind.NUMBER) {
             dragging = s;
             slide(mouseX);
-        } else if (s.kind == Setting.Kind.COLOR || s.swatch != null && s.on() && mouseX >= right - 20) {
-            int[] at = ColorPicker.place(right - ColorPicker.W, rowY(s), ROW, width, height);
+        } else if (s.kind == Setting.Kind.COLOR || s.swatch != null && s.on() && mouseX >= right - Draw.SWATCH - 2) {
+            int[] at = ColorPicker.place(right - ColorPicker.W, rowY(s), rowH(s), width, height);
             picker = new ColorPicker(s.kind == Setting.Kind.COLOR ? s : s.swatch, at[0], at[1], null);
         } else if (s.kind == Setting.Kind.KEY) {
             binding = s;
         } else if (s.kind == Setting.Kind.CHOICE) {
-            s.cycle(button == 1 || mouseX >= right - Draw.CHOICE && mouseX < right - Draw.CHOICE / 2);
+            s.cycle(button == 1 || mouseX >= right - choiceW(s) && mouseX < right - choiceW(s) / 2);
         } else if (s.kind == Setting.Kind.BOOLEAN) {
             s.cycle(false);
         }
@@ -506,6 +598,12 @@ public class SettingsScreen extends GuiScreen {
         if (dragging != null) {
             slide(mouseX - window.x);
         }
+        if (bar.held()) {
+            scroll = bar.scroll(mouseY - window.y);
+        }
+        if (crosshair != null) {
+            crosshair.drag(mouseX - window.x, mouseY - window.y);
+        }
     }
 
     @Override
@@ -515,6 +613,10 @@ public class SettingsScreen extends GuiScreen {
             picker.release();
         }
         dragging = null;
+        bar.release();
+        if (crosshair != null) {
+            crosshair.release();
+        }
     }
 
     @Override
@@ -526,9 +628,9 @@ public class SettingsScreen extends GuiScreen {
             window.inner(this);
         }
         int wheel = Mouse.getEventDWheel();
-        if (wheel != 0 && picker == null) {
+        if (wheel != 0 && picker == null && !asking) {
             picked = null;
-            scroll = MathHelper.clamp_int(scroll - Integer.signum(wheel) * ROW, 0, maxScroll());
+            scroll = MathHelper.clamp_int(scroll - Integer.signum(wheel) * 20, 0, maxScroll());
         }
     }
 
@@ -545,6 +647,10 @@ public class SettingsScreen extends GuiScreen {
     @Override
     protected void keyTyped(char typed, int key) {
         if (closing || window.closing()) {
+            return;
+        }
+        if (asking) {
+            asking = key != Keyboard.KEY_ESCAPE;
             return;
         }
         if (binding != null) {

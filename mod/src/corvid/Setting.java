@@ -80,7 +80,6 @@ public final class Setting {
             {"Lazy Chunk Loading", "New chunks show over a few frames instead of all at once: no stutter when they load."},
             {"No close my chat", "A server can no longer close the chat while you are typing."},
             {"Infinite history", "Chat keeps every line instead of the last 100."},
-            {"Spread on hit", "The crosshair's gap opens for a moment when your hit lands."},
             {"Hit tint on armour", "Armour turns red with the player when hit, as in 1.7."},
             {"Smooth sneaking", "The camera eases down and up when you sneak and stand."},
             {"Show others you use Corvid", "Other Corvid players see your badge, in your theme colour."},

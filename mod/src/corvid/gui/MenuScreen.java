@@ -34,6 +34,7 @@ public class MenuScreen extends GuiScreen {
     private GuiTextField search;
     private List<Module> shown = new ArrayList<Module>();
     private int scroll, view, columns, cardW;
+    private final Scrollbar bar = new Scrollbar();
 
     /** As Escape: the window plays its closing, then goes back. */
     public void close() {
@@ -179,8 +180,9 @@ public class MenuScreen extends GuiScreen {
         return -1;
     }
 
-    private static int tabY(int i) {
-        return Header.TOP + 14 + i * 19;
+    /** Closer together in a low window, to leave the buttons under them free. */
+    private int tabY(int i) {
+        return Header.TOP + 14 + i * Math.min(19, (height - 88 - Header.TOP - 14) / TABS.length);
     }
 
     private final Window window = new Window();
@@ -205,7 +207,7 @@ public class MenuScreen extends GuiScreen {
     }
 
     private void drawWindow(int mouseX, int mouseY, float partialTicks) {
-        view = Math.round(Draw.glide(this, scroll, 0.5f));
+        view = Math.round(Draw.glide(this, scroll, 0.5f, bar.held() ? 50 : 1));
         float in = Draw.ease(opened, 340);
         int a = Math.round((1 - in) * 10);
         GlStateManager.pushMatrix();
@@ -234,6 +236,9 @@ public class MenuScreen extends GuiScreen {
         }
         Header.side(height, 0, "Edit HUD", mouseX, mouseY);
         Header.side(height, 1, "Theme", mouseX, mouseY);
+        if (Modules.friendInvites.enabled()) {
+            Header.side(height, 2, "Friends", mouseX, mouseY);
+        }
 
         int hovered = cardAt(mouseX, mouseY);
         window.scissor(listX() - 2, Header.TOP + a, listW() + 4, listH());
@@ -284,11 +289,7 @@ public class MenuScreen extends GuiScreen {
             Draw.text("Nothing matches \"" + search.getText() + "\"", listX(), Header.TOP + 4, Draw.WEAK);
         }
         GL11.glDisable(GL11.GL_SCISSOR_TEST);
-        if (maxScroll() > 0) {
-            int track = listH(), bar = Math.max(16, track * track / (track + maxScroll()));
-            int by = Header.TOP + (track - bar) * view / maxScroll();
-            Render.box(width - 8, by, width - 5, by + bar, accent, accent, true);
-        }
+        bar.draw(width - 10, Header.TOP, listH(), view, maxScroll(), mouseX, mouseY);
         int tipOf = onSize ? -2 : hovered;
         if (tipOf != tipFor) {
             tipFor = tipOf;
@@ -334,6 +335,11 @@ public class MenuScreen extends GuiScreen {
             Modules.theme.smallMods.set(Modules.theme.smallMods.on() ? 0 : 1);
             tabChanged = System.currentTimeMillis();
             initGui();
+        } else if (bar.press(mouseX, mouseY, view)) {
+            scroll = bar.scroll(mouseY);
+            return;
+        } else if (Modules.friendInvites.enabled() && Header.sideAt(height, 2, mouseX, mouseY)) {
+            mc.displayGuiScreen(new FriendsScreen(this));
         } else if (Header.sideAt(height, 0, mouseX, mouseY)) {
             mc.displayGuiScreen(new HudEditorScreen(this));
         } else if (Header.sideAt(height, 1, mouseX, mouseY)) {
@@ -367,6 +373,20 @@ public class MenuScreen extends GuiScreen {
         if (h != Header.MODS) {
             click();
         }
+    }
+
+    @Override
+    protected void mouseClickMove(int mouseX, int mouseY, int button, long time) {
+        window.inner(this);
+        if (bar.held()) {
+            scroll = bar.scroll(mouseY - window.y);
+        }
+    }
+
+    @Override
+    protected void mouseReleased(int mouseX, int mouseY, int state) {
+        window.inner(this);
+        bar.release();
     }
 
     @Override

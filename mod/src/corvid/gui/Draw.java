@@ -154,13 +154,13 @@ public final class Draw {
     static final int CHOICE = 110;
 
     /** A choice's value between two arrows, over a bar with a part for each value. */
-    static void choice(Setting s, int x, int y) {
+    static void choice(Setting s, int x, int y, int all) {
         text("‹", x, y + 3, TEXT);
-        text("›", x + CHOICE - 4, y + 3, TEXT);
+        text("›", x + all - 4, y + 3, TEXT);
         String value = s.display();
-        int wide = Math.min(CHOICE - 20, width(value));
-        fitted(value, x + (CHOICE - wide) / 2, y + 2, wide, TEXT);
-        int n = s.choices.length, seg = (CHOICE - 20) / Math.max(1, n);
+        int wide = Math.min(all - 20, width(value));
+        fitted(value, x + (all - wide) / 2, y + 2, wide, TEXT);
+        int n = s.choices.length, seg = (all - 20) / Math.max(1, n);
         for (int i = 0; i < n; i++) {
             int sx = x + 10 + i * seg;
             rect(sx + 1, y + 13, sx + seg - 1, y + 14, 0xFF4A4A52);
@@ -169,24 +169,51 @@ public final class Draw {
         rect(at + 1, y + 13, at + seg - 1, y + 14, accent());
     }
 
-    /** A number's name and value over its slider, which runs from x + 4 to x + w - 8. */
-    static void slider(Setting s, String label, int x, int y, int w) {
-        text(label, x + 4, y + 2, TEXT);
+    /** Heights of a page's rows: a switch or a colour, a slider under its name, a heading, and anything with a box. */
+    static final int ROW = 16, SLIDER = 26, HEADING = 18, BOXED = 20;
+
+    static int rowH(Setting s) {
+        return s.kind == Setting.Kind.NUMBER ? SLIDER : s.kind == Setting.Kind.BOOLEAN || s.kind == Setting.Kind.COLOR ? ROW : BOXED;
+    }
+
+    /** A section's heading: an arrow that turns as the section folds, and its name. */
+    static void heading(String key, String name, boolean open, int x, int y) {
+        double a = Math.PI / 2 * motion(key + "-open", open);
+        float cx = x + 8, cy = y + 10, c = (float) Math.cos(a) * 3, s = (float) Math.sin(a) * 3, px = cx + c * 0.6f, py = cy + s * 0.6f;
+        int accent = accent();
+        Render.line(px - c - s, py - s + c, px, py, accent);
+        Render.line(px - c + s, py - s - c, px, py, accent);
+        text(name, x + 16, y + 6, WEAK);
+    }
+
+    /** A slider's thin track, filled up to `f`, with a round knob; cy is its middle. */
+    static void bar(float x, float cy, float w, float f) {
+        float at = x + 4 + (w - 8) * Math.max(0, Math.min(1, f));
+        Render.smoothBox(x, cy - 2, x + w, cy + 2, 2, 0x60000000, 0x40FFFFFF, 1);
+        Render.smoothBox(x, cy - 2, at, cy + 2, 2, accent(), 0, 0);
+        Render.smoothBox(at - 4, cy - 4, at + 4, cy + 4, 4, 0xFFFFFFFF, 0, 0);
+    }
+
+    /** Left edge and width of a slider's bar in a row at x, w wide; `inline` puts it beside the name. */
+    private static int[] barAt(Setting s, int x, int w, boolean inline) {
+        int from = inline ? x + 12 + width(s.name) : x + 4;
+        return new int[] {from, x + w - (inline ? 32 : 8) - from};
+    }
+
+    /** A number's name and value over its slider, or all in one line. */
+    static void slider(Setting s, String label, int x, int y, int w, boolean inline) {
+        text(label, x + 4, y + (inline ? 4 : 2), TEXT);
         String v = s.display();
-        text(v, x + w - 6 - width(v), y + 2, WEAK);
+        text(v, x + w - 6 - width(v), y + (inline ? 4 : 2), WEAK);
         float f = glide(System.identityHashCode(s) + "-fill", (float) ((s.get() - s.min) / (s.max - s.min)), 0.002f);
-        int accent = accent(), bx = x + 4, bw = w - 12, by = y + 16;
-        if (!Modules.theme.cleanSlider(bx, by - 3, bw, 9, 0, true, f)) {
-            Render.box(bx, by, bx + bw, by + 3, 0xFF3A3A40, 0xFF3A3A40, true);
-            Render.box(bx, by, bx + Math.round(bw * f), by + 3, accent, accent, true);
-            int kx = bx + Math.round(bw * f);
-            Render.roundRect(kx - 4, by - 3, kx + 4, by + 6, 4, 0xFFFFFFFF);
-        }
+        int[] at = barAt(s, x, w, inline);
+        bar(at[0], y + (inline ? 8 : 18), at[1], f);
     }
 
     /** Where a slider() pressed or dragged at mouseX puts its value. */
-    static void slide(Setting s, int x, int w, int mouseX) {
-        s.set(s.min + Math.max(0, Math.min(1, (mouseX - x - 4) / (w - 12.0))) * (s.max - s.min));
+    static void slide(Setting s, int x, int w, int mouseX, boolean inline) {
+        int[] at = barAt(s, x, w, inline);
+        s.set(s.min + Math.max(0, Math.min(1, (mouseX - at[0] - 4) / (at[1] - 8.0))) * (s.max - s.min));
     }
 
     /** The box a key shows in, at the right end of its row. */
@@ -200,10 +227,23 @@ public final class Draw {
         centered(k, x + w / 2, y + 5, TEXT);
     }
 
-    /** A colour's swatch, 18 wide, ending at `right`. */
+    static final int SWATCH = 22;
+
+    /** A colour's swatch in a ROW, ending at `right`. */
     static void swatch(Setting s, int right, int y, boolean lit) {
-        rect(right - 18, y + 2, right, y + 15, s.color());
-        outline(right - 19, y + 1, right + 1, y + 16, lit ? accent() : 0x60FFFFFF);
+        rect(right - SWATCH, y + 3, right, y + 13, s.color());
+        outline(right - SWATCH - 1, y + 2, right + 1, y + 14, lit ? accent() : 0x90FFFFFF);
+    }
+
+    /** A setting's name with every word in capitals, but the little ones and what is in brackets. */
+    static String title(String name) {
+        StringBuilder out = new StringBuilder(name);
+        for (int i = 1; i < out.length() && out.charAt(i) != '('; i++) {
+            if (out.charAt(i - 1) == ' ' && !name.substring(i).matches("(a|an|and|as|at|by|for|from|in|of|on|or|the|to|when|with)( .*|)")) {
+                out.setCharAt(i, Character.toUpperCase(out.charAt(i)));
+            }
+        }
+        return out.toString();
     }
 
     /** Text no wider than `width`: drawn smaller when it would not fit, so a long label stays whole. */

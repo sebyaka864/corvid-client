@@ -16,16 +16,16 @@ import net.minecraft.util.BlockPos;
 import net.minecraft.util.MovingObjectPosition;
 
 public final class BlockOutline extends Module {
-    private final Setting outline = add(Setting.bool("outlineon", "Outline", true));
-    private final Setting color = add(Setting.colorArgb("color", "Outline color", 0x99FFFFFF).showIf(() -> outline.on()));
+    private final Setting color = add(Setting.colorArgb("color", "Outline color", 0x99FFFFFF));
+    private final Setting outline = add(Setting.bool("outlineon", "Outline", true).swatch(color));
+    private final Setting fillColor = add(Setting.colorArgb("fillcolor", "Fill color", 0x50FFFFFF));
+    private final Setting fill = add(Setting.bool("fillon", "Fill", false).swatch(fillColor));
+    private final Setting focused = add(Setting.bool("focused", "Focused Side Only", false));
+    private final Setting accurate = add(Setting.bool("accurate", "Accurate Block Model", false));
     private final Setting width = add(Setting.number("width", "Thickness", 2, 1, 10, 0.5).showIf(() -> outline.on()));
-    private final Setting fill = add(Setting.bool("fillon", "Fill", false));
-    private final Setting fillColor = add(Setting.colorArgb("fillcolor", "Fill color", 0x50FFFFFF).showIf(() -> fill.on()));
-    private final Setting focused = add(Setting.bool("focused", "Focused side only", false));
-    private final Setting accurate = add(Setting.bool("accurate", "Accurate block model", false));
 
     public BlockOutline() {
-        super("outline", "Block Outline", "Outline or fill of the block you look at, in your colors", false);
+        super("outline", "Block Overlay", "Change colors when hovering on a block", false);
     }
 
     /** Before 0.11: a mode (outline, fill or both) and an outline opacity apart from its colour. */

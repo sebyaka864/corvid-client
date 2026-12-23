@@ -20,15 +20,11 @@ public final class FpsHud extends TextHud {
     @Override
     protected void styled() {
         rounded.name = "Rounded Corners";
-        border.name = "Background Border";
         brackets.name = "Brackets";
         textColor.name = "Text";
         textColor.hideCode = true;
         borderWidth.name = "Border Width";
         textSize.name = "Text Size";
-        background.swatch(backgroundColor);
-        border.swatch(borderColor);
-        brackets.swatch(bracketColor);
         borderWidth.showIf(() -> true);
         for (Setting s : settings) {
             if (s.id.equals("textshadow")) {
@@ -63,11 +59,6 @@ public final class FpsHud extends TextHud {
     @Override
     protected int borderDefault() {
         return 0xFFFFFFFF;
-    }
-
-    @Override
-    protected int backgroundDefault() {
-        return 0x80000000;
     }
 
     @Override

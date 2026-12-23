@@ -57,6 +57,8 @@ public final class Theme extends Module {
     public final Setting outline = add(Setting.number("outline", "Outline opacity", 85, 0, 100, 5).showIf(() -> !cleanShown()));
     public final Setting animation = add(Setting.choice("animation", "Animation", 1, "None", "Pulse", "Rainbow", "Wave"));
     public final Setting speed = add(Setting.number("speed", "Animation speed", 1, 0.25, 3, 0.25));
+    /** The Mods and Settings window; at 85 as it always was. */
+    public final Setting menuOpacity = add(Setting.number("menuopacity", "Corvid menu background opacity (%)", 85, 0, 100, 1));
     public final Setting panelOpacity = add(Setting.number("panelopacity", "Panel opacity (%)", 94, 10, 100, 2));
     public final Setting buttonOpacity = add(Setting.number("buttonopacity", "Button and slider opacity (%)", 94, 10, 100, 2).showIf(() -> !cleanShown()));
     public final Setting buttons = add(Setting.bool("buttons", "Theme buttons and sliders", true));
@@ -119,7 +121,7 @@ public final class Theme extends Module {
     }
 
     /** A slider's box, filled up to its value (0 to 1) with the accent. */
-    public boolean cleanSlider(int x, int y, int w, int h, float lit, boolean active, float value) {
+    private boolean cleanSlider(int x, int y, int w, int h, float lit, boolean active, float value) {
         if (!clean(x, y, x + w, y + h, active ? lit : 0)) {
             return false;
         }
@@ -128,9 +130,14 @@ public final class Theme extends Module {
         if (at - x - in > 0.5f) {
             Render.roundRect(x + in, y + in, at, y + h - in, r, 0, Render.alpha(accent, 0.35f + 0.15f * lit));
         }
-        float half = 1.5f + 0.5f * lit, knob = Math.max(x + half, Math.min(x + w - half, at));
-        Render.smoothBox(knob - half, y, knob + half, y + h, half, active ? 0xFFFFFFFF : 0xFF8A8A92, 0, 0);
         return true;
+    }
+
+    /** A slider's knob, over its words: white with a dark rim, so white letters under it do not hide it. */
+    private static void knob(int x, int y, int w, int h, boolean active, float value) {
+        float at = Math.max(x + 2, Math.min(x + w - 2, x + 1 + (w - 2) * value));
+        Render.smoothBox(at - 3, y - 1, at + 3, y + h + 1, 2.5f, 0xE0101014, 0, 0);
+        Render.smoothBox(at - 2, y, at + 2, y + h, 1.5f, active ? 0xFFFFFFFF : 0xFF8A8A92, 0, 0);
     }
 
     /** An on/off switch, `on` from 0 to 1 as it moves. */
@@ -233,6 +240,7 @@ public final class Theme extends Module {
         if (cleanSlider(x, y, w, h, corvid.gui.Draw.motion("slider-" + x + "-" + y, hover), active, value)) {
             // Room for the knob at either end.
             label(font, text, x + 3, y, w - 6, h, textFade(!active ? 0xFF8A8A92 : buttonText.color()), buttonShadow.on());
+            knob(x, y, w, h, active, value);
             return;
         }
         if (enabled() && glow.on() && active && hover) {
@@ -242,10 +250,9 @@ public final class Theme extends Module {
         int fill = x + 1 + Math.round((w - 2) * Math.max(0, Math.min(1, value)));
         Render.gradientH(x + 1, y + 1, fill, y + h - 1, Render.alpha(accent, 0.15f), Render.alpha(accent, 0.55f));
         Render.outline(x, y, x + w, y + h, Render.alpha(accent, hover ? 1 : (float) (enabled() ? outline.get() / 100 : 0.85)), round());
-        int knob = Math.max(x + 1, Math.min(x + w - 3, fill - 1));
-        Render.box(knob, y + 1, knob + 2, y + h - 1, Render.mix(0xFFFFFFFF, accent, 0.35f), Render.mix(0xFFFFFFFF, accent, 0.35f), false);
         int color = !active ? 0xFF8A8A92 : 0xFFF2F2F2;
         label(font, text, x, y, w, h, textFade(color));
+        knob(x, y, w, h, active, value);
     }
 
     /** The language button: a themed button with a drawn globe. */

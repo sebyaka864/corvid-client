@@ -8,17 +8,31 @@ import corvid.Setting;
 import corvid.TextHud;
 
 public final class CpsHud extends TextHud {
-    private final Setting mode = add(Setting.choice("mode", "CPS type", 2, "LMB", "RMB", "LMB/RMB"));
-    private final Setting separatorColor = add(Setting.color("separatorcolor", "Separator color", 9).showIf(() -> mode.index() == 2));
+    private final Setting mode = add(Setting.choice("mode", "CPS Type", 2, "LMB", "RMB", "LMB / RMB"));
+    private final Setting separatorColor = add(Setting.color("separatorcolor", "Separator", 9).showIf(() -> mode.index() == 2));
+    private final Setting decimal = add(Setting.bool("decimal", "Show Decimal", false));
+    private final Setting ignoreCancelled = add(Setting.bool("ignorecancelled", "Ignore Cancelled Clicks", true)
+            .about("Clicks another mod took for itself are not counted"));
+    private final Setting reversed = add(Setting.bool("reversetext", "Reverse Text", true).about("\"5 CPS\" instead of \"CPS: 5\""));
+    private final Setting bare = add(Setting.bool("notext", "Remove CPS Text", false));
 
     public CpsHud() {
-        super("cps", "CPS", "Clicks per second", true, 0.0f, 0.055f);
+        super("cps", "CPS", "Display your clicks per second", true, 0.0f, 0.055f);
     }
 
     @Override
     protected String[] layout() {
         return new String[] {"mode", "rounded", "radius", "background", "bgcolor", "border", "bordercolor", "brackets", "bracketcolor",
-            "textcolor", "textshadow", "separatorcolor", "borderwidth", "textsize"};
+            "textcolor", "separatorcolor", "decimal", "ignorecancelled", "reversetext", "notext", "textshadow", "borderwidth", "textsize"};
+    }
+
+    /** Whether a click, `cancelled` by another mod or not, counts. */
+    public boolean counts(boolean cancelled) {
+        return !cancelled || !ignoreCancelled.on();
+    }
+
+    private String cps(int button) {
+        return decimal.on() ? String.format(java.util.Locale.ROOT, "%.1f", Combat.rate(button)) : String.valueOf(Combat.cps(button));
     }
 
     /** Corners were off by default here, and stayed so in old configs. */
@@ -32,8 +46,8 @@ public final class CpsHud extends TextHud {
 
     @Override
     protected String text(boolean editing) {
-        int left = Combat.cps(0), right = Combat.cps(1);
-        return (mode.index() == 0 ? String.valueOf(left) : mode.index() == 1 ? String.valueOf(right) : left + " | " + right) + " CPS";
+        String cps = mode.index() == 2 ? cps(0) + " | " + cps(1) : cps(mode.index());
+        return bare.on() ? cps : reversed.on() ? cps + " CPS" : "CPS: " + cps;
     }
 
     @Override

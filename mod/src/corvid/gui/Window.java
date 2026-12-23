@@ -71,8 +71,11 @@ final class Window {
         if (closing != 0) {
             in = Math.min(in, 1 - Draw.ease(closing, 170));
         }
-        Render.gradient(0, 0, fullWidth, fullHeight, Render.alpha(world ? 0x90000000 : 0x60000000, in),
-                Render.alpha(world ? 0xB0000000 : 0x90000000, in));
+        float opacity = (float) corvid.Modules.theme.menuOpacity.get() / 100;
+        // See-through, the window lets the game show: the dark around it goes with it.
+        float dim = in * Math.min(1, opacity / 0.85f);
+        Render.gradient(0, 0, fullWidth, fullHeight, Render.alpha(world ? 0x90000000 : 0x60000000, dim),
+                Render.alpha(world ? 0xB0000000 : 0x90000000, dim));
         GlStateManager.pushMatrix();
         GlStateManager.translate(x, y, 0);
         if (Float.isNaN(originX)) {
@@ -88,7 +91,7 @@ final class Window {
         GlStateManager.scale(size, size, 1);
         GlStateManager.translate(-originX, -originY, 0);
         int a = Math.round((0.5f + 0.5f * in) * 255);
-        Render.smoothBox(0, 0, screen.width, screen.height, corvid.Modules.theme.windowCorner(), Render.withAlpha(0x121217, a * 0xD8 / 255),
+        Render.smoothBox(0, 0, screen.width, screen.height, corvid.Modules.theme.windowCorner(), Render.withAlpha(0x121217, Math.round(a * opacity)),
                 Render.withAlpha(0xFFFFFF, a * 0x30 / 255), 1);
     }
 

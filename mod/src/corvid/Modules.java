@@ -80,6 +80,7 @@ public final class Modules {
     public static final Zoom zoom = new Zoom();
     public static final Fullbright fullbright = new Fullbright();
     public static final Crosshair crosshair = new Crosshair();
+    public static final CpsHud cps = new CpsHud();
     public static final BlockOutline outline = new BlockOutline();
     public static final ChatTimestamps timestamps = new ChatTimestamps();
     public static final DurabilityTooltip durability = new DurabilityTooltip();
@@ -143,7 +144,7 @@ public final class Modules {
     public static final corvid.feature.FriendInvites friendInvites = new corvid.feature.FriendInvites();
 
     public static final List<Module> all = Collections.unmodifiableList(new ArrayList<Module>(java.util.Arrays.asList(
-            style, new FpsHud(), new CpsHud(), new KeystrokesHud(), armor, armor.pieces[0], armor.pieces[1],
+            style, new FpsHud(), cps, new KeystrokesHud(), armor, armor.pieces[0], armor.pieces[1],
             armor.pieces[2], armor.pieces[3], armor.pieces[4], new PotionHud(), new CoordinatesHud(),
             new PingHud(), new ClockHud(), new ServerHud(), new ComboHud(), new ReachHud(), new SpeedHud(),
             new MemoryHud(), new ItemCounterHud(), new CompassHud(), new InventoryHud(), new SaturationHud(),

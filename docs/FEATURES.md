@@ -25,7 +25,7 @@ in `config/corvid.json`. The keys are under **Corvid** in Controls.
 |---|---|---|
 | HUD | Shows the HUD modules, hidden with F3. Each HUD module has its own look in its settings: text colour and shadow, background on or off, its colour, opacity, a rounded corners switch with its corner size, an accent border (and brackets for one-line modules) | yes |
 | FPS | Frames per second | yes |
-| CPS | Left (and right) clicks per second | yes |
+| CPS | Left, right or both buttons' clicks per second, with decimals, cancelled clicks left out, text order | yes |
 | Keystrokes | W A S D, mouse buttons with their CPS, space bar; pressed keys light up | yes |
 | Armor Status | Armour and held item with durability (number or %), coloured by what is left | yes |
 | Potion Effects | Active effects with icon, level and time; blinks in the last 10 seconds | yes |
@@ -52,8 +52,8 @@ in `config/corvid.json`. The keys are under **Corvid** in Controls.
 | Static FOV | Speed effects and sprinting no longer change the field of view (the bow's zoom stays, if you want) | |
 | Fullbright | Full brightness everywhere; replaces the video settings slider (Level 0 Moody, 50 Bright, 100 Fullbright, where it starts), with a toggle key, none at first. options.txt never keeps a value past Bright | |
 | Dynamic Lights | OptiFine's Dynamic Lights (fast, or fancy): held and dropped light sources light up the blocks around them | |
-| Custom Crosshair | Length, gap, thickness, colour, centre dot, outline | |
-| Block Outline | Colour, opacity, width, fill of the selected block's outline | |
+| Custom Crosshair | Three tabs: Custom (type, width, height, gap, thickness, colour, outline, dot), Preset (36 crosshairs, scale and extra scaling), Canvas (draw your own with a mirror; right click erases). Saved ones are in `config/corvid-crosshairs` | |
+| Block Overlay | Colour, opacity, width, fill of the selected block's outline | |
 | Clean Screen | Hides fire on screen and the pumpkin overlay; optionally the underwater, portal/nausea overlays and the boss bar | |
 | Durability Tooltip | Durability left in item tooltips | yes |
 | Time Changer | Any time of day on your screen only: a slider from 0:00 to 24:00, in quarter hours | |

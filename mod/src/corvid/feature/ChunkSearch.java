@@ -162,10 +162,12 @@ public final class ChunkSearch {
     /** A section was rebuilt after the lists were made (chunk uploads come after the search in a frame). */
     private static volatile boolean layersStale = true;
     public static volatile long layersServed, layerMismatch;
-    /** Each entry's OptiFine render region (256 blocks square), per layer list. */
+    /** Each entry's OptiFine render region (256 blocks square) and the buffer it is in, per layer list. */
     private static int[][] layerRegion = new int[4][0];
     /** Self-test: off to measure the draws without grouping. */
     public static volatile boolean regions = true;
+    /** Off only to measure: sections grouped by region alone. */
+    public static volatile boolean buffers = true;
     /** Self-test: off to let OptiFine add the sections one by one. */
     public static volatile boolean bulk = true;
     /** Off only to measure: translucent sections still go in one by one (OptiFine adds them far to near, from the end). */
@@ -192,7 +194,7 @@ public final class ChunkSearch {
     private static long seenSince;
     private static Object[] groupTemp = new Object[0];
     private static int[] groupTo = new int[0];
-    private static int[] groupKey = new int[64], groupStart = new int[65];
+    private static int[] groupKey = new int[256], groupStart = new int[257];
 
     private static Object indexedFrustum;
     private static int countX, countY, countZ;
@@ -1044,7 +1046,10 @@ public final class ChunkSearch {
         if ((bits & 1) == 0 || c.isNeedsUpdate()) {
             infos.add(info);
             if (layered) {
-                int region = (posX[k] >> 8 & 0xFFFF) << 16 | (posZ[k] >> 8 & 0xFFFF);
+                // OptiFine never moves a section to another region's buffer: it stays in that of its place in the grid, and
+                // away from where the world was joined a region's sections are in up to four buffers, a draw at each change.
+                int buffer = buffers ? col / countX >> 4 << 4 | col % countX >> 4 : 0;
+                int region = (posX[k] >> 8 & 0xFFF) << 20 | (posZ[k] >> 8 & 0xFFF) << 8 | buffer;
                 for (int l = 0; l < LAYERS.length; l++) {
                     if ((bits & 4 << l) != 0) {
                         int at = LAYERS[l].size();
@@ -1077,7 +1082,7 @@ public final class ChunkSearch {
 
     /**
      * The list reordered so entries of one region are together: regions in the order they first come, entries of a
-     * region in their own order. Gives up (list as it was) past 64 regions.
+     * region in their own order. Gives up (list as it was) past 256 groups.
      */
     public static void byRegion(java.util.ArrayList<Object> list, int[] region) {
         byRegion(list, null, region);
@@ -1153,6 +1158,21 @@ public final class ChunkSearch {
             return LAYERS[layer.ordinal()];
         }
         return infos;
+    }
+
+    /** Self-test: how often the solid layer changes buffer or region from one section to the next, and how many there are. */
+    public static int[] regionDraws() throws ReflectiveOperationException {
+        java.util.Set<Object> all = new java.util.HashSet<Object>();
+        Object last = null;
+        int draws = 0;
+        for (RenderChunk c : CHUNKS[0]) {
+            Object buffer = c.getVertexBufferByLayer(0);
+            Object key = java.util.Arrays.asList(buffer.getClass().getMethod("getVboRegion").invoke(buffer), c.getPosition().getX() >> 8, c.getPosition().getZ() >> 8);
+            all.add(key);
+            draws += key.equals(last) ? 0 : 1;
+            last = key;
+        }
+        return new int[] {draws, all.size()};
     }
 
     private static java.lang.reflect.Field containerField;

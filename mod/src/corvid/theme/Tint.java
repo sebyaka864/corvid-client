@@ -189,6 +189,9 @@ public final class Tint {
     public static void bind(ResourceLocation shown) {
         Minecraft.getMinecraft().getTextureManager().bindTexture(shown);
         if (MIPPED.add(shown)) {
+            // Minecraft allocates its textures with no level but the first allowed: the smaller ones would never be made or used.
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, org.lwjgl.opengl.GL12.GL_TEXTURE_MAX_LEVEL, 1000);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, org.lwjgl.opengl.GL12.GL_TEXTURE_MAX_LOD, 1000);
             org.lwjgl.opengl.GL30.glGenerateMipmap(GL11.GL_TEXTURE_2D);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR_MIPMAP_LINEAR);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);

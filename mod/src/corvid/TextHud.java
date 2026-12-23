@@ -4,8 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 public abstract class TextHud extends HudModule {
-    protected final Setting brackets = add(Setting.bool("brackets", "Brackets [ ]", false));
-    protected final Setting bracketColor = add(Setting.color("bracketcolor", "Bracket color", bracketDefault()).showIf(() -> brackets.on()));
+    protected final Setting bracketColor = add(Setting.color("bracketcolor", "Bracket color", bracketDefault()));
+    protected final Setting brackets = add(Setting.bool("brackets", "Brackets", false).swatch(bracketColor));
     protected final Setting textSize = add(Setting.number("textsize", "Text size", 1, 0.2, 1.5, textStep()));
 
     protected int bracketDefault() {

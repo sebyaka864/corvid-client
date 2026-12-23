@@ -18,7 +18,7 @@ public final class DebugMenu extends Module {
     private final Setting adjust = add(Setting.number("adjust", "Scale adjustment", 0, -0.5, 0.5, 0.01));
     private final Setting overMods = add(Setting.bool("overmods", "Render over mods", false));
     private final Setting mode = add(Setting.choice("mode", "Keybind mode", 0, "Toggle", "Hold"));
-    private final Setting background = add(Setting.colorArgb("bgcolor", "Background color", 0x90505050));
+    private final Setting background = add(Setting.colorArgb("bgcolor", "Background color", 0x80505050));
     {
         addCorners(0);
         addSoftEdge(() -> true);

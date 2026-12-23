@@ -129,12 +129,7 @@ final class ColorPicker {
             int sy2 = y + SPEED;
             double shown = Math.max(0.1, Math.min(1, speed));
             Draw.text("Speed:", x + 6, sy2 + 1, Draw.TEXT);
-            int bx = x + 40, bw = 56, k = bx + (int) Math.round(bw * (shown - 0.1) / 0.9);
-            if (!corvid.Modules.theme.cleanSlider(bx, sy2, bw, 9, 0, true, (float) ((shown - 0.1) / 0.9))) {
-                Render.box(bx, sy2 + 3, bx + bw, sy2 + 6, 0xFF3A3A40, 0xFF3A3A40, true);
-                Render.box(bx, sy2 + 3, k, sy2 + 6, accent, accent, true);
-                Render.roundRect(k - 3, sy2, k + 3, sy2 + 9, 3, 0xFFFFFFFF);
-            }
+            Draw.bar(x + 40, sy2 + 4.5f, 56, (float) ((shown - 0.1) / 0.9));
             Draw.text(String.format("%.1f", shown), x + 101, sy2 + 1, Draw.WEAK);
         }
         Draw.text("Hex:", x + 6, y + HEX, Draw.TEXT);

@@ -15,6 +15,7 @@ final class Header {
     static final int TOP = 50, SIDE = 84;
     private static final String[] TABS = {"Mods", "Settings", "Profiles"};
     private static final ResourceLocation EMBLEM = new ResourceLocation("corvid", "textures/gui/emblem.png");
+    private static final ResourceLocation TITLE = new ResourceLocation("corvid", "textures/gui/title.png");
 
     private static long switched;
 
@@ -69,12 +70,9 @@ final class Header {
         GlStateManager.enableBlend();
         GlStateManager.color(1, 1, 1, 1);
         corvid.theme.Tint.bind(corvid.theme.Tint.of(EMBLEM));
-        Gui.drawModalRectWithCustomSizedTexture(10, 6, 0, 0, 20, 20, 20, 20);
-        GlStateManager.pushMatrix();
-        GlStateManager.translate(34, 10, 0);
-        GlStateManager.scale(1.5f, 1.5f, 1);
-        Draw.text("CORVID CLIENT", 0, 0, Draw.TEXT);
-        GlStateManager.popMatrix();
+        Gui.drawModalRectWithCustomSizedTexture(8, 3, 0, 0, 26, 26, 26, 26);
+        corvid.theme.Tint.bind(TITLE);
+        Gui.drawModalRectWithCustomSizedTexture(38, 10, 0, 0, 120, 14, 120, 14);
         float close = Draw.motion("header-close", at(width, mouseX, mouseY) == CLOSE);
         pane(width - 24, 6, width - 8, 22, close);
         Draw.centered("x", width - 16, 10, Draw.TEXT);

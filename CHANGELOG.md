@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.11.230
+
+- More FPS once you have walked or been teleported away from where you joined: the world's sections are grouped by the buffer they are really in, so the terrain takes about 12 draws a frame instead of up to 300. With 40 armored players in view 1103 FPS became 1461 in the same run.
+- A mod's settings page is smaller and tidier: the description beside the name, small rows, section names with an arrow and no line. The scrollbar can be clicked and dragged on every Corvid page.
+- Reset Mod asks before it resets.
+- Every mod's background is 50% opaque by default. Backgrounds you changed stay as you set them.
+- The CPS mod has new settings: CPS Type, Show Decimal, Ignore Cancelled Clicks, Reverse Text and Remove CPS Text.
+- Custom Crosshair has three tabs. Custom has the shape settings beside a picture of the crosshair, Preset has 36 ready-made crosshairs with Extra Scaling from -0.5 to 0.5, and Canvas lets you draw your own, mirrored horizontally, vertically or in all four quarters. You can save crosshairs and load them again.
+- Block Outline is now called Block Overlay.
+- Settings, Theme has "Corvid menu background opacity".
+- The Mods page has a Friends button at the bottom left.
+- The Corvid logo, its name and the icons are drawn smooth at every size. The slider knob in Minecraft's settings stays visible over white text.
+
 ## 0.11.229
 
 - The mod menu has a button beside the search box, "Toggle Mod Square Sizes": 6 small squares in a row or 4 big ones. Corvid remembers the choice.

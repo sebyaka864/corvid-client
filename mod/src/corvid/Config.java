@@ -86,7 +86,27 @@ public final class Config {
         }
     }
 
+    /** In every file saved since backgrounds start at 50%. */
+    private static final String HALF = "halfBackgrounds";
+
+    /** Before 0.11.230 backgrounds started at 40%, name tags' at 25%: one nobody changed follows to 50%. */
+    static void halfBackgrounds(JsonObject root) {
+        if (root.has(HALF)) {
+            return;
+        }
+        for (Map.Entry<String, JsonElement> e : root.entrySet()) {
+            JsonElement settings = e.getValue().isJsonObject() ? e.getValue().getAsJsonObject().get("settings") : null;
+            for (String[] old : new String[][] {{"bgcolor", "66000000"}, {"background", "40000000"}}) {
+                JsonElement v = settings != null && settings.isJsonObject() ? settings.getAsJsonObject().get(old[0]) : null;
+                if (v != null && number(v) && v.getAsDouble() == Long.parseLong(old[1], 16)) {
+                    settings.getAsJsonObject().addProperty(old[0], (double) 0x80000000L);
+                }
+            }
+        }
+    }
+
     private static void apply(JsonObject root) {
+        halfBackgrounds(root);
         shareOldLook(root);
         for (Module module : Modules.all) {
             try {
@@ -144,6 +164,7 @@ public final class Config {
 
     private static JsonObject json() {
         JsonObject root = new JsonObject();
+        root.addProperty(HALF, true);
         for (Module module : Modules.all) {
             JsonObject o = new JsonObject();
             o.addProperty("enabled", module.enabled());

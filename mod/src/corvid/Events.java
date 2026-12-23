@@ -360,11 +360,16 @@ public final class Events {
         }
     }
 
-    @SubscribeEvent
-    public void onMouse(MouseEvent event) {
-        if (event.buttonstate && (event.button == 0 || event.button == 1)) {
+    /** Last of all, to know whether another mod took the click for itself. */
+    @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
+    public void onClick(MouseEvent event) {
+        if (event.buttonstate && (event.button == 0 || event.button == 1) && Modules.cps.counts(event.isCanceled())) {
             Combat.click(event.button);
         }
+    }
+
+    @SubscribeEvent
+    public void onMouse(MouseEvent event) {
         if (event.buttonstate && event.button >= 0) {
             Modules.toggleSprint.pressed(event.button - 100);
         }

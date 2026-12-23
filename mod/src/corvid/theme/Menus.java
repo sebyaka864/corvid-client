@@ -466,6 +466,15 @@ public final class Menus {
         }
     }
 
+    /** The middle of the background picture, filling x, y, w, h. */
+    public static void picture(int x, int y, int w, int h) {
+        GlStateManager.enableTexture2D();
+        GlStateManager.color(1, 1, 1, 1);
+        Tint.bind(Tint.of(BACKGROUND));
+        float tall = Math.max(h, w * 9 / 16f), wide = tall * 16 / 9;
+        net.minecraft.client.gui.Gui.drawModalRectWithCustomSizedTexture(x, y, (wide - w) / 2, (tall - h) / 2, w, h, wide, tall);
+    }
+
     /** The background picture covering the screen, slowly drifting, darkened towards the bottom. */
     static void draw(int width, int height) {
         Minecraft mc = Minecraft.getMinecraft();
@@ -473,7 +482,7 @@ public final class Menus {
         GlStateManager.disableFog();
         GlStateManager.enableTexture2D();
         GlStateManager.color(1, 1, 1, 1);
-        mc.getTextureManager().bindTexture(Tint.of(BACKGROUND));
+        Tint.bind(Tint.of(BACKGROUND));
         double aspect = 960.0 / 540.0;
         double w = Math.max(width, height * aspect) * 1.08, h = w / aspect;
         double t = System.currentTimeMillis() % 120000 / 120000.0 * Math.PI * 2;

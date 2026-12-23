@@ -104,6 +104,9 @@ final class SelfTest {
         }
         setting(Modules.scoreboard, "numbers").set(1);
         net.minecraft.scoreboard.Scoreboard board = mc.theWorld.getScoreboard();
+        if (board.getObjective("softedge") != null) {
+            board.removeObjective(board.getObjective("softedge"));
+        }
         net.minecraft.scoreboard.ScoreObjective side = board.addScoreObjective("softedge", net.minecraft.scoreboard.IScoreObjectiveCriteria.DUMMY);
         side.setDisplayName("\u00a7e\u00a7lSKYWARS");
         board.setObjectiveInDisplaySlot(1, side);
@@ -1479,7 +1482,7 @@ final class SelfTest {
                 number.set(numberWas);
                 boolean on = fps.enabled();
                 net.minecraft.client.gui.GuiScreen s = screen;
-                press(screen, onScreen(screen, s.width - 40, s.height - 18));
+                press(screen, onScreen(screen, 106 + (s.width - 120) * 3 / 4, s.height - 18));
                 pageCheck(fps.enabled() != on, "Enabled did not switch the mod");
                 fps.setEnabled(on);
                 press(screen, onScreen(screen, 40, 50 + 19 + 8));
@@ -1488,7 +1491,7 @@ final class SelfTest {
                 press(screen, onScreen(screen, 106 + 8, 58));
             } else if (t == 62) {
                 pageCheck(screen == pageMenu, "back did not go to Mods");
-                mc.displayGuiScreen(new SettingsScreen(pageMenu, Modules.get("crosshair")));
+                mc.displayGuiScreen(new SettingsScreen(pageMenu, Modules.get("armor")));
             } else if (t == 80) {
                 screenshot("corvid-mod-page-long.png");
                 java.util.List<?> rows = (java.util.List<?>) page(screen, "rows");
@@ -1544,6 +1547,187 @@ final class SelfTest {
         } catch (ReflectiveOperationException | InterruptedException | RuntimeException e) {
             e.printStackTrace();
             result("mod-page", false, pageBad + e.toString());
+            mc.displayGuiScreen(null);
+            return false;
+        }
+    }
+
+    private int toolTick;
+    private double[] crosshairWas;
+    private String[] crosshairTexts;
+    private boolean crosshairOn;
+
+    private static String crosshairLogic() throws ReflectiveOperationException {
+        StringBuilder bad = new StringBuilder();
+        for (int size : new int[] {15, 16, 32, 64}) {
+            for (double px = 0.5; px < 4.6; px += 0.01) {
+                int[] at = corvid.feature.CrosshairPicture.edges(size, px);
+                for (int i = 0; i < size; i++) {
+                    if (at[i + 1] < at[i] || at[i + 1] - at[i] != at[size - i] - at[size - i - 1]) {
+                        return "edges of " + size + " at " + px + " are not the same from both ends; ";
+                    }
+                }
+            }
+        }
+        java.util.Set<String> shapes = new java.util.HashSet<String>();
+        for (corvid.feature.CrosshairPicture p : corvid.feature.CrosshairPicture.OWN) {
+            shapes.add(java.util.Arrays.toString(p.argb));
+        }
+        if (shapes.size() != 36) {
+            bad.append(shapes.size()).append(" different presets; ");
+        }
+        int[] painted = {1, 2, 2, 4};
+        for (int mirror = 0; mirror < 4; mirror++) {
+            corvid.feature.CrosshairPicture p = new corvid.feature.CrosshairPicture(16);
+            p.paint(2, 3, 0x80FF0000, mirror);
+            p.paint(-1, 40, -1, mirror);
+            p = corvid.feature.CrosshairPicture.read(p.png());
+            int n = 0;
+            for (int c : p.argb) {
+                n += c == 0x80FF0000 ? 1 : 0;
+            }
+            if (n != painted[mirror] || p.argb[3 * 16 + 2] == 0 || (p.argb[3 * 16 + 13] != 0) != (mirror % 2 == 1)) {
+                bad.append("mirror ").append(mirror).append(" painted ").append(n).append("; ");
+            }
+        }
+        com.google.gson.JsonObject root = new com.google.gson.JsonParser().parse("{'cps':{'settings':{'bgcolor':1711276032}},"
+                + "'fps':{'settings':{'bgcolor':1711276033}}}").getAsJsonObject();
+        java.lang.reflect.Method half = Config.class.getDeclaredMethod("halfBackgrounds", com.google.gson.JsonObject.class);
+        half.setAccessible(true);
+        half.invoke(null, root);
+        if (!root.toString().equals("{\"cps\":{\"settings\":{\"bgcolor\":2.147483648E9}},\"fps\":{\"settings\":{\"bgcolor\":1711276033}}}")) {
+            bad.append("backgrounds: ").append(root).append("; ");
+        }
+        return bad.toString();
+    }
+
+    private static int number(Object screen, String method) throws ReflectiveOperationException {
+        java.lang.reflect.Method m = screen.getClass().getDeclaredMethod(method);
+        m.setAccessible(true);
+        return (Integer) m.invoke(screen);
+    }
+
+    /** Reset Mod's question, the scrollbar, CPS's options, the three crosshairs with their page, Friends in the menu, a slider's knob over its words. */
+    private boolean menuTools() {
+        int t = toolTick++;
+        try {
+            net.minecraft.client.gui.GuiScreen screen = mc.currentScreen;
+            Module cross = Modules.crosshair;
+            if (t == 0) {
+                pageBad.setLength(0);
+                pageBad.append(crosshairLogic());
+                Combat.click(1);
+                Thread.sleep(500);
+                Combat.click(1);
+                Thread.sleep(700);
+                double rate = Combat.rate(1);
+                pageCheck(rate > 0.45 && rate < 0.7, "a click 200 ms past its second counts " + rate);
+                mc.displayGuiScreen(pageMenu = new MenuScreen(null));
+            } else if (t == 15) {
+                screenshot("corvid-menu-friends.png");
+                press(screen, onScreen(screen, 50, screen.height - 61));
+            } else if (t == 17) {
+                pageCheck(screen instanceof corvid.gui.FriendsScreen, "Friends did not open");
+                Modules.theme.menuOpacity.set(30);
+                mc.displayGuiScreen(new SettingsScreen(pageMenu, Modules.cps));
+            } else if (t == 35) {
+                screenshot("corvid-cps-page.png");
+                setting(Modules.cps, "notext").set(1);
+                press(screen, onScreen(screen, 106 + (screen.width - 120) / 4, screen.height - 18));
+                pageCheck((Boolean) page(screen, "asking") && setting(Modules.cps, "notext").on(), "Reset Mod did not ask");
+            } else if (t == 38) {
+                screenshot("corvid-reset-mod.png");
+                press(screen, onScreen(screen, screen.width / 2 + 60, screen.height / 2 + 23));
+                pageCheck(!(Boolean) page(screen, "asking") && setting(Modules.cps, "notext").on(), "Cancel did not leave the settings");
+                press(screen, onScreen(screen, 106 + (screen.width - 120) / 4, screen.height - 18));
+                press(screen, onScreen(screen, screen.width / 2 - 60, screen.height / 2 + 23));
+                pageCheck(!(Boolean) page(screen, "asking") && !setting(Modules.cps, "notext").on(), "Reset did not reset");
+                int max = number(screen, "maxScroll");
+                pageCheck(max > 0, "the CPS page does not scroll");
+                press(screen, onScreen(screen, screen.width - 8, screen.height - 36));
+                pageCheck((Integer) page(screen, "scroll") == max, "the scrollbar went to " + page(screen, "scroll") + " of " + max);
+                mouse(screen, new int[] {0, 0}, "func_146286_b", "mouseReleased");
+            } else if (t == 50) {
+                screenshot("corvid-cps-page-end.png");
+                Modules.theme.menuOpacity.reset();
+                crosshairOn = cross.enabled();
+                crosshairWas = cross.settings.stream().mapToDouble(Setting::get).toArray();
+                crosshairTexts = cross.settings.stream().map(Setting::text).toArray(String[]::new);
+                for (Setting s : cross.settings) {
+                    s.reset();
+                }
+                setting(cross, "dot").set(1);
+                setting(cross, "gap").set(3);
+                mc.displayGuiScreen(new SettingsScreen(pageMenu, cross));
+            } else if (t == 65) {
+                screenshot("corvid-crosshair-custom.png");
+                press(screen, onScreen(screen, 106 + (screen.width - 120) / 2, 72 + 10));
+                pageCheck(Modules.crosshair.mode.index() == 1, "Preset did not open");
+            } else if (t == 70) {
+                screenshot("corvid-crosshair-preset.png");
+                press(screen, onScreen(screen, screen.width - 8, screen.height - 100));
+            } else if (t == 75) {
+                screenshot("corvid-crosshair-presets.png");
+                Object part = null;
+                for (Object r : (java.util.List<?>) page(screen, "rows")) {
+                    part = "PRESETS".equals(r.toString()) ? r : part;
+                }
+                java.lang.reflect.Method rowY = screen.getClass().getDeclaredMethod("rowY", Object.class);
+                rowY.setAccessible(true);
+                press(screen, onScreen(screen, 106 + 4 * 37 + 10, (Integer) rowY.invoke(screen, part) + 2 + 2 * 37 + 10));
+                int columns = (screen.width - 120 + 5) / 37;
+                pageCheck(Modules.crosshair.preset.index() == 2 * columns + 4, "preset " + Modules.crosshair.preset.index() + " picked, not " + (2 * columns + 4));
+                Modules.crosshair.mode.set(2);
+                Modules.crosshair.mirror.set(3);
+                setting(cross, "pencil").set(0xFF40FF40L);
+                Field scroll = screen.getClass().getDeclaredField("scroll");
+                scroll.setAccessible(true);
+                scroll.set(screen, 0);
+            } else if (t == 90) {
+                for (int i = 0; i < 6; i++) {
+                    press(screen, onScreen(screen, 106 + 8 * (i + 2) + 3, 72 + 24 + 2 + 8 * (i / 2 + 5) + 3));
+                    mouse(screen, new int[] {0, 0}, "func_146286_b", "mouseReleased");
+                }
+                int n = 0;
+                for (int c : Modules.crosshair.canvas().argb) {
+                    n += c == 0xFF40FF40 ? 1 : 0;
+                }
+                pageCheck(n == 24, n + " pixels drawn on the canvas, not 24");
+            } else if (t == 92) {
+                screenshot("corvid-crosshair-canvas.png");
+                cross.setEnabled(true);
+                mc.displayGuiScreen(null);
+            } else if (t == 100) {
+                screenshot("corvid-crosshair-drawn.png");
+                Modules.crosshair.mode.set(1);
+                setting(cross, "presetcolored").set(0);
+                setting(cross, "presetextra").set(0.5);
+            } else if (t == 105) {
+                screenshot("corvid-crosshair-extra.png");
+                for (int i = 0; i < crosshairWas.length; i++) {
+                    cross.settings.get(i).set(crosshairWas[i]);
+                    cross.settings.get(i).setText(crosshairTexts[i]);
+                }
+                cross.setEnabled(crosshairOn);
+                mc.displayGuiScreen(new net.minecraft.client.gui.GuiVideoSettings(null, mc.gameSettings));
+            } else if (t == 125) {
+                screenshot("corvid-slider-knob.png");
+                mc.displayGuiScreen(new corvid.gui.OptionsScreen(null, false));
+            } else if (t == 145) {
+                screenshot("corvid-options-page.png");
+                mc.displayGuiScreen(new net.minecraft.client.gui.GuiIngameMenu());
+            } else if (t == 165) {
+                screenshot("corvid-pause-art.png");
+                mc.displayGuiScreen(null);
+                pageCheck(Failures.count == 0, Failures.count + " failures");
+                result("menu-tools", pageBad.length() == 0, pageBad.length() == 0
+                        ? "Reset Mod asks, the scrollbar drags, Friends opens, presets and mirrored canvas work, decimals fall smoothly" : pageBad.toString());
+                return false;
+            }
+            return true;
+        } catch (ReflectiveOperationException | InterruptedException | RuntimeException e) {
+            e.printStackTrace();
+            result("menu-tools", false, pageBad + e.toString());
             mc.displayGuiScreen(null);
             return false;
         }
@@ -2489,6 +2673,8 @@ final class SelfTest {
     private static long lobbyFrames, lobbyTime;
     private static final java.util.List<net.minecraft.client.entity.EntityOtherPlayerMP> LOBBY = new java.util.ArrayList<>();
 
+    private int[] lobbyDraws = new int[2];
+
     /** Self-test 1622: 40 players in enchanted diamond armour with swords, swinging and walking in view; FPS and a profile. */
     private void lobby() {
         lobbyTick++;
@@ -2542,7 +2728,8 @@ final class SelfTest {
                 LOBBYFPS[(at - 1) % 2] += (frames() - lobbyFrames) * 1e9 / (System.nanoTime() - lobbyTime) / 5;
                 LOBBYCPU[(at - 1) % 2] += cpuEnd() / 5;
             }
-            corvid.feature.ModelBatch.shared = corvid.feature.FastShadows.kept = at % 2 == 0;
+            corvid.feature.ChunkSearch.buffers = at % 2 == 0;
+            mc.renderGlobal.setDisplayListEntitiesDirty();
             if (at == 0) {
                 profile = profileStart();
             } else if (at == 1) {
@@ -2554,22 +2741,30 @@ final class SelfTest {
         }
         if (lobbyTick == 505) {
             lobbyShadows = corvid.feature.FastShadows.check();
+            try {
+                lobbyDraws = corvid.feature.ChunkSearch.regionDraws();
+            } catch (ReflectiveOperationException e) {
+                System.out.println("[corvid] " + e);
+            }
+            GlCount.reset();
         }
         if (lobbyTick == 560) {
+            GlCount.dump("lobby, 40 armoured players");
             for (int i = 0; i < LOBBY.size(); i++) {
                 mc.theWorld.removeEntityFromWorld(-9100 - i);
             }
             LOBBY.clear();
-            corvid.feature.ModelBatch.shared = corvid.feature.FastShadows.kept = true;
+            corvid.feature.ChunkSearch.buffers = true;
             // Past the 5 seconds tags are kept: laid out again, they once came back empty.
             int tags = corvid.feature.NameTags.lastTags, letters = corvid.feature.NameTags.lastLetters;
             screenshot("corvid-players-names.png");
             Modules.get("nametags").setEnabled(styledTags);
             Modules.visuals.fastTags.set(batchedTags);
             result("tag-letters", tags > 0 && letters >= tags * 7, letters + " letters on " + tags + " name tags after 25 s");
-            result("lobby", lobbyShadows[0] > 0 && lobbyShadows[1] == 0, String.format("40 players in enchanted diamond armour swinging swords, all in view:"
-                    + " box corners turned once, in floats, and shadows' ground kept for the tick %.0f fps (%.0f us CPU a frame), neither %.0f (%.0f us); ground kept wrong: %d of %d",
-                    LOBBYFPS[0], LOBBYCPU[0], LOBBYFPS[1], LOBBYCPU[1], lobbyShadows[1], lobbyShadows[0]));
+            result("lobby", lobbyShadows[0] > 0 && lobbyShadows[1] == 0 && lobbyDraws[1] > 0 && lobbyDraws[0] == lobbyDraws[1], String.format("40 players in"
+                    + " enchanted diamond armour swinging swords, all in view: terrain grouped by buffer %.0f fps (%.0f us CPU a frame), by region alone %.0f (%.0f us);"
+                    + " %d draws for %d buffers; ground kept wrong: %d of %d",
+                    LOBBYFPS[0], LOBBYCPU[0], LOBBYFPS[1], LOBBYCPU[1], lobbyDraws[0], lobbyDraws[1], lobbyShadows[1], lobbyShadows[0]));
             this.step++;
         }
     }
@@ -2946,7 +3141,7 @@ final class SelfTest {
         int bad = 0;
         long nanos = 0, oldNanos = 0, calls = 0;
         for (int round = 0; round < 400; round++) {
-            int n = 200 + rnd.nextInt(3000), regions = 1 + rnd.nextInt(round % 5 == 0 ? 70 : 30);
+            int n = 200 + rnd.nextInt(3000), regions = 1 + rnd.nextInt(round % 5 == 0 ? 400 : 30);
             int[] region = new int[n];
             java.util.ArrayList<Object> list = new java.util.ArrayList<>(), same = new java.util.ArrayList<>();
             int r = rnd.nextInt(regions);
@@ -2959,7 +3154,7 @@ final class SelfTest {
                 same.add(null);
             }
             java.util.List<Object> want = regionOrder(list, region);
-            boolean over = new java.util.HashSet<Integer>(java.util.Arrays.stream(region).boxed().collect(java.util.stream.Collectors.toList())).size() > 64;
+            boolean over = new java.util.HashSet<Integer>(java.util.Arrays.stream(region).boxed().collect(java.util.stream.Collectors.toList())).size() > 256;
             java.util.List<Object> before = new java.util.ArrayList<>(list);
             java.util.ArrayList<Object> copy = new java.util.ArrayList<>(list);
             long o0 = System.nanoTime();
@@ -2973,7 +3168,7 @@ final class SelfTest {
                 bad++;
             }
         }
-        result("by-region", bad == 0, calls + " lists of 200-3200 sections grouped by region (some past 64 regions, left as they were): "
+        result("by-region", bad == 0, calls + " lists of 200-3200 sections grouped by region (some past 256 regions, left as they were): "
                 + bad + " differing from the plain grouping; " + nanos / 1000 / calls + " us a list, before " + oldNanos / 1000 / calls + " us");
     }
 
@@ -6491,10 +6686,17 @@ final class SelfTest {
                 setting("fullbright", "amount", 100);
                 Modules.fullbright.tick();
                 float bright = mc.gameSettings.gammaSetting;
+                java.util.List<Module> wereOn = new java.util.ArrayList<Module>();
                 for (Module module : Modules.all) {
+                    if (module.enabled()) {
+                        wereOn.add(module);
+                    }
                     module.setEnabled(false);
                 }
                 float back = mc.gameSettings.gammaSetting;
+                for (Module module : wereOn) {
+                    module.setEnabled(true);
+                }
                 result("fullbright", bright >= 100 && back <= 1, "gamma " + bright + " on, " + back + " off");
                 corvid.feature.Scoreboard.note("\u00a79B \u00a7k\u00a7fBlue: \u00a7a\u2714");
                 corvid.feature.Scoreboard.note("\u00a7aG \u00a7fGreen: \u00a7");
@@ -6752,6 +6954,7 @@ final class SelfTest {
             case 3335:
             case 3095: case 3097: case 3099: case 3101:
             case 3103:
+            case 3107:
             case 3105:
             case 3343:
             case 3345:
@@ -7481,6 +7684,11 @@ final class SelfTest {
                 mc.displayGuiScreen(null);
                 break;
             }
+            case 3107:
+                if (menuTools()) {
+                    this.step--;
+                }
+                break;
             case 3335: {
                 Setting override = null;
                 for (Setting x : Modules.fog.settings) {

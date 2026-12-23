@@ -14,7 +14,7 @@ import net.minecraft.entity.player.EntityPlayer;
 public final class NametagStyle extends Module {
     private final Setting size = add(Setting.number("size", "Size (%)", 100, 50, 200, 5));
     private final Setting height = add(Setting.number("height", "Height (blocks)", 0, -0.5, 1, 0.05));
-    private final Setting background = add(Setting.colorArgb("background", "Background", 0x40000000));
+    private final Setting background = add(Setting.colorArgb("background", "Background", 0x80000000));
     {
         addCorners(0);
         addSoftEdge(() -> true);

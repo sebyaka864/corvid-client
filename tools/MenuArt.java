@@ -53,6 +53,7 @@ public class MenuArt {
         ImageIO.write(background(), "png", new File(out, "background.png"));
         ImageIO.write(tile(), "png", new File(out, "tile.png"));
         ImageIO.write(logo(), "png", new File(out, "logo.png"));
+        ImageIO.write(title(new File(out, "../../fonts/Montserrat-Bold.ttf")), "png", new File(out, "title.png"));
         for (int size : new int[] {16, 32, 64}) {
             ImageIO.write(icon(size), "png", new File(out, "icon_" + size + ".png"));
         }
@@ -396,6 +397,32 @@ public class MenuArt {
         g.setColor(new Color(255, 225, 225));
         g.fill(new Ellipse2D.Double(e.getCenterX() - 1, e.getCenterY() - 1.5, 2.2, 2.2));
         g.setClip(outside);
+    }
+
+    /** The menu's name, white, 8 times as big as the header draws it. */
+    static BufferedImage title(File font) throws IOException {
+        BufferedImage image = new BufferedImage(960, 112, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = image.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        // Every pixel white, also the clear ones: the edges stay white when the picture is made smaller.
+        for (int i = 0; i < 960 * 112; i++) {
+            image.setRGB(i % 960, i / 960, 0xFFFFFF);
+        }
+        try {
+            Shape letters = java.awt.Font.createFont(java.awt.Font.TRUETYPE_FONT, font).deriveFont(120f)
+                    .createGlyphVector(new java.awt.font.FontRenderContext(null, true, true), "CORVID CLIENT").getOutline();
+            Rectangle2D box = letters.getBounds2D();
+            double k = Math.min(944 / box.getWidth(), 96 / box.getHeight());
+            g.translate(8, 8);
+            g.scale(k, k);
+            g.translate(-box.getX(), -box.getY());
+            g.setColor(Color.WHITE);
+            g.fill(letters);
+        } catch (java.awt.FontFormatException e) {
+            throw new IOException(e);
+        }
+        g.dispose();
+        return image;
     }
 
     /** The window icon: the crow disc, size pixels square. */

@@ -46,6 +46,9 @@ public class OptionsScreen extends GuiScreen {
     private int scroll, view, contentHeight;
     private Row dragging, binding;
     private ColorPicker picker;
+    private final Scrollbar bar = new Scrollbar();
+    /** Headings folded away, by name. */
+    private static final java.util.Set<String> folded = new java.util.HashSet<String>();
 
     /** A line of a page: a heading, a module's switch, a setting, or a key. */
     private static final class Row {
@@ -258,18 +261,22 @@ public class OptionsScreen extends GuiScreen {
             rows.addAll(page(page));
         }
         int y = 0;
+        boolean hidden = false;
         for (Row r : rows) {
-            if (!r.shown()) {
+            if (r.heading()) {
+                hidden = folded.contains(r.label);
+            }
+            if (!r.shown() || hidden && !r.heading()) {
                 r.h = 0;
                 continue;
             }
             r.y = y;
-            r.h = r.heading() ? (y == 0 ? 14 : 20) : r.slider() ? 26 : 18;
+            r.h = r.heading() ? Draw.HEADING : r.key != null ? Draw.BOXED : r.setting != null ? Draw.rowH(r.setting) : Draw.ROW;
             y += r.h;
         }
         contentHeight = y;
         scroll = MathHelper.clamp_int(scroll, 0, maxScroll());
-        view = Math.round(Draw.glide(this, scroll, 0.5f));
+        view = Math.round(Draw.glide(this, scroll, 0.5f, bar.held() ? 50 : 1));
     }
 
     @Override
@@ -300,7 +307,9 @@ public class OptionsScreen extends GuiScreen {
     }
 
     private int maxScroll() {
-        return Math.max(0, contentHeight - contentH());
+        return profiles && profilePage == 0 ? Math.max(0, cardY(saved.size() - 1) + view + CARD_H - HEADER - contentH())
+                : profiles && profilePage == 1 ? Math.max(0, 16 + corvid.feature.ProfileMarket.entries.size() * MARKET_ROW - contentH())
+                : Math.max(0, contentHeight - contentH());
     }
 
     private int animTop() {
@@ -352,7 +361,8 @@ public class OptionsScreen extends GuiScreen {
             if (lit > 0) {
                 Render.box(12, y, 12 + SIDE, y + 16, Render.alpha(0x30FFFFFF, lit), Render.alpha(0x30FFFFFF, lit), true);
             }
-            Draw.fitted(side[i], 18 + Math.round(2 * Draw.motion(side[i] + "-in", hover || i == selected)), y + 4, SIDE - 12, Draw.TEXT);
+            int wide = Math.min(SIDE - 12, Draw.width(side[i]));
+            Draw.fitted(side[i], 12 + (SIDE - wide) / 2, y + 4, wide, Draw.TEXT);
         }
 
         if (profiles && profilePage == 0) {
@@ -364,6 +374,7 @@ public class OptionsScreen extends GuiScreen {
         } else {
             drawRows(mouseX, mouseY, accent);
         }
+        bar.draw(width - 10, HEADER, contentH(), view, maxScroll(), mouseX, mouseY);
         if (picker != null) {
             picker.draw(mouseX, mouseY);
         }
@@ -393,27 +404,27 @@ public class OptionsScreen extends GuiScreen {
                 tipped = r;
             }
             if (r.heading()) {
-                Draw.text(r.label, x, y + r.h - 12, Draw.WEAK);
+                Draw.heading(r.label, r.label, !folded.contains(r.label), x, y);
             } else if (r.slider()) {
-                Draw.slider(r.setting, r.label, x, y, w);
+                Draw.slider(r.setting, r.label, x, y, w, false);
             } else if (r.key != null) {
                 Draw.text(r.label, x + 4, y + 5, Draw.TEXT);
                 Draw.key(r.key.getKeyCode() == 0 ? "None" : net.minecraft.client.settings.GameSettings.getKeyDisplayString(r.key.getKeyCode()),
                         x + w - 6, y, r == binding);
             } else if (r.setting != null && r.setting.kind == Setting.Kind.CHOICE) {
                 Draw.text(r.label, x + 4, y + 5, Draw.TEXT);
-                Draw.choice(r.setting, x + w - 6 - Draw.CHOICE, y);
+                Draw.choice(r.setting, x + w - 6 - Draw.CHOICE, y, Draw.CHOICE);
             } else if (r.setting != null && r.setting.kind == Setting.Kind.COLOR) {
-                Draw.text(r.label, x + 4, y + 5, Draw.TEXT);
+                Draw.text(r.label, x + 4, y + 4, Draw.TEXT);
                 String v = r.setting.effect() == 0 ? r.setting.display() : Setting.EFFECTS[r.setting.effect()];
-                Draw.text(v, x + w - 30 - Draw.width(v), y + 5, Draw.WEAK);
+                Draw.text(v, x + w - 12 - Draw.SWATCH - Draw.width(v), y + 4, Draw.WEAK);
                 Draw.swatch(r.setting, x + w - 6, y, picker != null && picker.setting == r.setting);
             } else {
                 boolean on = r.module != null ? r.module.enabled() : r.setting.on();
-                Draw.toggle(r.module != null ? r.module : r.setting, x + 4, y + 4, on);
-                Draw.text(r.label, x + 30, y + 5, Draw.TEXT);
+                Draw.toggle(r.module != null ? r.module : r.setting, x + 4, y + 3, on);
+                Draw.text(r.label, x + 30, y + 4, Draw.TEXT);
                 if (r.note != null) {
-                    Draw.small(r.note, x + 38 + Draw.width(r.label), y + 6, Draw.WEAK);
+                    Draw.small(r.note, x + 38 + Draw.width(r.label), y + 5, Draw.WEAK);
                 }
             }
         }
@@ -425,11 +436,6 @@ public class OptionsScreen extends GuiScreen {
             String about = tipped == null ? null : tipped.note != null ? tipped.note
                     : tipped.setting != null ? tipped.setting.description() : tipped.module.description;
             Draw.tip(tipped, tipped == null ? null : tipped.label, about, mouseX, mouseY, x + w + 10);
-        }
-        if (maxScroll() > 0) {
-            int track = contentH(), bar = Math.max(16, track * track / (track + maxScroll()));
-            int by = top + (track - bar) * view / maxScroll();
-            Render.box(width - 8, by, width - 5, by + bar, accent, accent, true);
         }
     }
 
@@ -596,6 +602,10 @@ public class OptionsScreen extends GuiScreen {
             }
             picker = null;
         }
+        if (bar.press(mouseX, mouseY, view)) {
+            scroll = bar.scroll(mouseY);
+            return;
+        }
         search.mouseClicked(mouseX, mouseY, button);
         name.mouseClicked(mouseX, mouseY, button);
         int h = Header.at(width, mouseX, mouseY);
@@ -661,10 +671,14 @@ public class OptionsScreen extends GuiScreen {
         }
         for (Row r : rows) {
             int y = HEADER + r.y - view;
-            if (r.h == 0 || r.heading() || mouseY < y || mouseY >= y + r.h) {
+            if (r.h == 0 || mouseY < y || mouseY >= y + r.h) {
                 continue;
             }
-            if (r.slider()) {
+            if (r.heading()) {
+                if (!folded.remove(r.label)) {
+                    folded.add(r.label);
+                }
+            } else if (r.slider()) {
                 dragging = r;
                 drag(mouseX);
             } else if (r.key != null) {
@@ -689,7 +703,7 @@ public class OptionsScreen extends GuiScreen {
 
     private void drag(int mouseX) {
         Setting s = dragging.setting;
-        Draw.slide(s, contentX(), contentW(), mouseX);
+        Draw.slide(s, contentX(), contentW(), mouseX, false);
         changed(s);
     }
 
@@ -704,6 +718,9 @@ public class OptionsScreen extends GuiScreen {
         if (dragging != null) {
             drag(mouseX);
         }
+        if (bar.held()) {
+            scroll = bar.scroll(mouseY - animTop());
+        }
     }
 
     @Override
@@ -715,6 +732,7 @@ public class OptionsScreen extends GuiScreen {
             picker.release();
         }
         dragging = null;
+        bar.release();
     }
 
     private void profileClicked(int mouseX, int mouseY) {
@@ -781,10 +799,7 @@ public class OptionsScreen extends GuiScreen {
         }
         int wheel = Mouse.getEventDWheel();
         if (wheel != 0) {
-            int max = profiles && profilePage == 0 ? Math.max(0, cardY(saved.size() - 1) + view + CARD_H - HEADER - contentH())
-                    : profiles && profilePage == 1 ? Math.max(0, 16 + corvid.feature.ProfileMarket.entries.size() * MARKET_ROW - contentH())
-                    : maxScroll();
-            scroll = MathHelper.clamp_int(scroll - Integer.signum(wheel) * 20, 0, max);
+            scroll = MathHelper.clamp_int(scroll - Integer.signum(wheel) * 20, 0, maxScroll());
         }
     }
 

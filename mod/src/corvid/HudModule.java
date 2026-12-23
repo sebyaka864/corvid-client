@@ -28,7 +28,7 @@ public abstract class HudModule extends Module {
     }
 
     protected int backgroundDefault() {
-        return 0x66000000;
+        return 0x80000000;
     }
 
     private static final java.util.List<String> UNDER_COLOR = java.util.Arrays.asList("softedge", "edgesize", "blur", "blurstrength");
@@ -49,8 +49,10 @@ public abstract class HudModule extends Module {
             addSoftEdge(() -> background.on());
         }
         addBlur(() -> background.on());
-        border = add(Setting.bool("border", "Border", false));
+        border = add(Setting.bool("border", "Background Border", false));
         borderColor = add(Setting.colorArgb("bordercolor", "Border color", borderDefault()).showIf(() -> border.on()));
+        background.swatch(backgroundColor);
+        border.swatch(borderColor);
         borderWidth = add(Setting.number("borderwidth", "Border width", 1, 1, 10, 1).showIf(() -> border.on()));
         String[] layout = layout();
         if (layout != null) {
