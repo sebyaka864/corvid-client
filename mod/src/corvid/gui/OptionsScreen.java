@@ -800,7 +800,7 @@ public class OptionsScreen extends GuiScreen {
         }
         int wheel = Mouse.getEventDWheel();
         if (wheel != 0) {
-            scroll = MathHelper.clamp_int(scroll - Integer.signum(wheel) * 20, 0, maxScroll());
+            scroll = MathHelper.clamp_int(scroll - Integer.signum(wheel) * corvid.theme.Lists.STEP, 0, maxScroll());
         }
     }
 

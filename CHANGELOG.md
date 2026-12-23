@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.246
+
+- Sliders in the menus (Minecraft's, OptiFine's and Forge's): the words sit above a thin track with a round knob, so the knob never covers them. The dark letters on the knob are gone.
+- One notch of the mouse wheel moves lists 60 pixels: it was 10 in Controls, 9 in Language, 18 in worlds, servers and resource packs, and 20 in Corvid's settings.
+- "Reset to Default" and "Undo Changes" in mods' config pages have icons of their own and Corvid's button look; reset was a comet from the font.
+- Controls has more room: rows of 24 pixels instead of 20, names level with their buttons, and space between the list, the options above and Done below.
+
 ## 0.11.245
 
 - Closing the pause menu, an inventory or another menu to the game now plays a short animation: it shrinks and fades. You have

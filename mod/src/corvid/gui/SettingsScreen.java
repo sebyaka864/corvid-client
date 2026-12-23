@@ -633,7 +633,7 @@ public class SettingsScreen extends GuiScreen {
         int wheel = Mouse.getEventDWheel();
         if (wheel != 0 && picker == null && !asking) {
             picked = null;
-            scroll = MathHelper.clamp_int(scroll - Integer.signum(wheel) * 20, 0, maxScroll());
+            scroll = MathHelper.clamp_int(scroll - Integer.signum(wheel) * corvid.theme.Lists.STEP, 0, maxScroll());
         }
     }
 

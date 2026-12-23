@@ -17,7 +17,15 @@ public final class Lists {
     /** By list: where it is going and the place last given to it. */
     private static final Map<Object, float[]> SCROLL = new WeakHashMap<Object, float[]>();
 
+    /** How far a notch of the wheel goes, in Minecraft's lists and Corvid's. */
+    public static final int STEP = 60;
+
     private Lists() {
+    }
+
+    /** Minecraft goes half a row a notch: 10 pixels in Controls, which has some 1500. */
+    public static int step(int half) {
+        return Integer.signum(half) * Math.max(STEP, Math.abs(half));
     }
 
     /**

@@ -43,7 +43,7 @@ if (($results[0][14] -replace ", [\d.]+ us.*") -ne ($results[1][14] -replace ", 
 if (($results[0][15] -replace ", \d+ us.*") -ne ($results[1][15] -replace ", \d+ us.*")) { throw "FAIL: chunks whose light is checked differ" }
 if (($results[0][16] -replace ", \d+ us.*") -ne ($results[1][16] -replace ", \d+ us.*")) { throw "FAIL: blocks show their particles differently" }
 if ($results[1][17] -ne "text: some drawn True, 0 pixels differ, 0 other results or states, some kept True, GL error 0") { throw "FAIL: a kept string looks different" }
-if ($results[1][18] -ne "lists: hidden character 0 wide, smooth True True, at 40.0 40.0, GL error 0") { throw "FAIL: a list or a hidden character is wrong" }
+if ($results[1][18] -ne "lists: hidden character 0 wide, smooth True True, at 60.0 60.0, GL error 0") { throw "FAIL: a list or a hidden character is wrong" }
 if ($results[1][19] -ne "market: drawing True, own drawing kept True, saved preset True, built in True, bad pictures let in 0, texts False, fits True") { throw "FAIL: a shared profile loses its crosshair, or carries more" }
 if ($results[1][20] -ne "closing: starts as the screen True, the game darkened True, over the game only when drawn True, goes back 0, in steps True, ends as the game True, dropped for another screen True, depth test True, words left null") { throw "FAIL: a closed screen, the HUD's depth test or the crosshair page is wrong" }
 "PASS"

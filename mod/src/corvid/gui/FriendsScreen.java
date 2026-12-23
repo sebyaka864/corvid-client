@@ -432,7 +432,7 @@ public final class FriendsScreen extends GuiScreen {
         super.handleMouseInput();
         int wheel = Mouse.getEventDWheel();
         if (wheel != 0) {
-            scroll += wheel > 0 ? -1 : 1;
+            scroll += wheel > 0 ? -2 : 2;
             initGui();
         }
     }

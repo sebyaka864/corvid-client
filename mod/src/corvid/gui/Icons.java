@@ -20,7 +20,7 @@ public final class Icons {
             + "chunkborders glintcolour itemsize itemphysics nametags ownnametag skinlayers fog scoreboard tablist corvidusers "
             + "bossbar debugmenu menublur backgroundblur motionblur fullbright dynamiclights cleanscreen damagetint tnttimer time "
             + "chat autogg autotext friends sharecoords nickhider invites soundfilter reconnect durabilitywarn durability "
-            + "foodtooltip backgroundfps waypoints +All +HUD +PvP +Visual +Chat +Utility +settings +disable +save +folder").split(" "));
+            + "foodtooltip backgroundfps waypoints +All +HUD +PvP +Visual +Chat +Utility +settings +disable +save +folder +reset +undo").split(" "));
     private static final int ROWS = (ORDER.size() + COLUMNS - 1) / COLUMNS;
 
     /** Not modules: the HUD editor's settings and switch-off buttons. */
@@ -39,7 +39,7 @@ public final class Icons {
         draw(module, cx, cy, size, Draw.TEXT);
     }
 
-    static void draw(String module, int cx, int cy, int size, int color) {
+    public static void draw(String module, int cx, int cy, int size, int color) {
         int i = ORDER.indexOf(module);
         if (i < 0) {
             return;

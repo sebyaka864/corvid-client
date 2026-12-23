@@ -105,39 +105,6 @@ public final class Theme extends Module {
         Render.smoothBox(x1, y1, x2, y2, r, fill, edge, (int) buttonLine.get());
     }
 
-    /** A slider's box, filled up to its value (0 to 1) with the accent. */
-    private boolean cleanSlider(int x, int y, int w, int h, float lit, boolean active, float value) {
-        if (!clean(x, y, x + w, y + h, active ? lit : 0)) {
-            return false;
-        }
-        int accent = active ? accent() : 0xFF5A5A62;
-        float in = Math.min(1, h / 8f), at = x + in + (w - 2 * in) * Math.max(0, Math.min(1, value)), r = Math.max(0, corner() - in);
-        if (at - x - in > 0.5f) {
-            Render.roundRect(x + in, y + in, at, y + h - in, r, 0, Render.alpha(accent, 0.35f + 0.15f * lit));
-        }
-        return true;
-    }
-
-    /** A slider's knob: white with a dark rim. Returns its middle. */
-    private static float knob(int x, int y, int w, int h, boolean active, float value) {
-        float at = Math.max(x + 2, Math.min(x + w - 2, x + 1 + (w - 2) * value));
-        Render.smoothBox(at - 3, y - 1, at + 3, y + h + 1, 2.5f, 0xE0101014, 0, 0);
-        Render.smoothBox(at - 2, y, at + 2, y + h, 1.5f, active ? 0xFFFFFFFF : 0xFF8A8A92, 0, 0);
-        return at;
-    }
-
-    private static final java.nio.DoubleBuffer PLANE = org.lwjgl.BufferUtils.createDoubleBuffer(4);
-
-    /** Only what lies between x1 and x2 is drawn; unlike a scissor it follows a button that is sinking or growing. */
-    private static void between(double x1, double x2) {
-        for (int i = 0; i < 2; i++) {
-            PLANE.clear();
-            PLANE.put(i == 0 ? 1 : -1).put(0).put(0).put(i == 0 ? -x1 : x2).flip();
-            org.lwjgl.opengl.GL11.glClipPlane(org.lwjgl.opengl.GL11.GL_CLIP_PLANE0 + i, PLANE);
-            org.lwjgl.opengl.GL11.glEnable(org.lwjgl.opengl.GL11.GL_CLIP_PLANE0 + i);
-        }
-    }
-
     /** An on/off switch, `on` from 0 to 1 as it moves. */
     public boolean cleanToggle(int x, int y, float on) {
         if (!enabled()) {
@@ -212,30 +179,26 @@ public final class Theme extends Module {
         return enabled() && menus.on();
     }
 
+    /** The words over a thin track with a round knob, so the knob never covers them. */
     public void slider(FontRenderer font, int x, int y, int w, int h, boolean hover, boolean active, String text, float value) {
-        boolean clean = cleanSlider(x, y, w, h, corvid.gui.Draw.motion("slider-" + x + "-" + y, hover), active, value);
-        if (!clean) {
-            plainSlider(x, y, w, h, hover, active, value);
-        }
-        // Room for the knob at either end.
-        int in = clean ? 3 : 0, color = textFade(!active ? 0xFF8A8A92 : clean ? buttonText.color() : 0xFFF2F2F2);
-        label(font, text, x + in, y, w - 2 * in, h, color, !clean || buttonShadow.on());
-        float at = knob(x, y, w, h, active, value);
-        // The knob hides the words under it: there they are drawn again, dark on its white.
-        between(at - 3, at + 3);
-        label(font, text, x + in, y, w - 2 * in, h, color, false);
-        between(at - 2, at + 2);
-        label(font, text, x + in, y, w - 2 * in, h, textFade(0xFF101014), false);
-        org.lwjgl.opengl.GL11.glDisable(org.lwjgl.opengl.GL11.GL_CLIP_PLANE0);
-        org.lwjgl.opengl.GL11.glDisable(org.lwjgl.opengl.GL11.GL_CLIP_PLANE0 + 1);
+        float lit = active ? corvid.gui.Draw.motion("slider-" + x + "-" + y, hover) : 0;
+        clean(x, y, x + w, y + h, lit);
+        label(font, text, x, y, w, h - 6, active);
+        // Minecraft's sliders have their value under the mouse between 4 pixels from either end.
+        float cy = y + h - 5.5f, at = x + 4 + (w - 8) * Math.max(0, Math.min(1, value)), r = 2.5f + 0.5f * lit;
+        Render.smoothBox(x + 4, cy - 1, x + w - 4, cy + 1, 1, 0x50FFFFFF, 0, 0);
+        Render.smoothBox(x + 4, cy - 1, at, cy + 1, 1, active ? accent() : 0xFF5A5A62, 0, 0);
+        Render.smoothBox(at - r, cy - r, at + r, cy + r, r, active ? 0xFFFFFFFF : 0xFF8A8A92, 0, 0);
     }
 
-    private void plainSlider(int x, int y, int w, int h, boolean hover, boolean active, float value) {
-        int accent = active ? accent() : 0xFF5A5A62;
-        Render.box(x, y, x + w, y + h, backgroundTop(), backgroundTop(), true);
-        int fill = x + 1 + Math.round((w - 2) * Math.max(0, Math.min(1, value)));
-        Render.gradientH(x + 1, y + 1, fill, y + h - 1, Render.alpha(accent, 0.15f), Render.alpha(accent, 0.55f));
-        Render.outline(x, y, x + w, y + h, Render.alpha(accent, hover ? 1 : 0.85f), true);
+    /** A button with an icon before its words, or only the icon. */
+    void iconButton(FontRenderer font, int x, int y, int w, int h, float hover, boolean active, String icon, String text) {
+        button(font, x, y, w, h, hover, active, "");
+        int words = text.isEmpty() ? 0 : Math.min(font.getStringWidth(text), w - 22), left = x + (w - 10 - (words > 0 ? words + 4 : 0)) / 2;
+        corvid.gui.Icons.draw(icon, left + 5, y + h / 2, 10, active ? buttonText.color() : 0xFF8A8A92);
+        if (words > 0) {
+            label(font, text, left + 11, y, words + 6, h, active);
+        }
     }
 
     /** The language button: a themed button with a drawn globe. */

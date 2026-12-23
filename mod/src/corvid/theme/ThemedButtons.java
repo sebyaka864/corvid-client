@@ -14,6 +14,8 @@ import net.minecraft.client.gui.GuiOptionButton;
 import net.minecraft.client.gui.GuiOptionSlider;
 import net.minecraft.client.gui.GuiSlider;
 import net.minecraft.client.renderer.GlStateManager;
+import net.minecraftforge.fml.client.config.GuiUnicodeGlyphButton;
+import net.minecraftforge.fml.client.config.GuiUtils;
 
 /**
  * Called first thing in GuiButton, GuiButtonLanguage and Forge's GuiButtonExt drawButton (see
@@ -35,7 +37,7 @@ public final class ThemedButtons {
 
     /** 0: not drawn, draw it as usual; 1: drawn; 2: drawn, the mouse is over it. */
     public static int draw(GuiButton button, int mouseX, int mouseY, int width, int height) {
-        if (failed || !button.visible || !Menus.ready) {
+        if (failed || !button.visible || !Menus.ready || button instanceof GuiUnicodeGlyphButton && icon(button) == null) {
             return 0;
         }
         Class<?> type = button.getClass();
@@ -165,11 +167,20 @@ public final class ThemedButtons {
                 GlStateManager.color(1, 1, 1, 1);
                 drag().invoke(button, mc, mouseX, mouseY);
                 Modules.theme.label(mc.fontRendererObj, button.displayString, button.xPosition, button.yPosition, width, height, button.enabled);
+            } else if (icon(button) != null) {
+                Modules.theme.iconButton(mc.fontRendererObj, button.xPosition, button.yPosition, width, height, corvid.gui.Draw.motion(button, hover),
+                        button.enabled, icon(button), button instanceof GuiUnicodeGlyphButton ? button.displayString : "");
             } else {
                 Modules.theme.button(mc.fontRendererObj, button.xPosition, button.yPosition, width, height,
                         corvid.gui.Draw.motion(button, hover), button.enabled, button.displayString);
             }
         }
+    }
+
+    /** Forge's config pages write Undo and Reset to Default as odd characters of the font (reset is a comet): Corvid's icons instead. */
+    private static String icon(GuiButton button) {
+        String sign = button instanceof GuiUnicodeGlyphButton ? ((GuiUnicodeGlyphButton) button).glyph : button.displayString;
+        return GuiUtils.RESET_CHAR.equals(sign) ? "+reset" : GuiUtils.UNDO_CHAR.equals(sign) ? "+undo" : null;
     }
 
     private static Method drag() throws NoSuchMethodException {

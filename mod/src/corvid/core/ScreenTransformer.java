@@ -238,6 +238,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (transformedName.equals("net.minecraftforge.fml.client.GuiScrollingList")) {
             bytes = lists(bytes, "drawScreen", "applyScrollLimits", "scrollDistance");
         }
+        if (transformedName.equals("net.minecraft.client.gui.GuiKeyBindingList")) {
+            bytes = roomyKeys(bytes);
+        }
         if (transformedName.startsWith("net.minecraft.client.gui.")) {
             bytes = containerLabels(bytes);
         }
@@ -293,7 +296,8 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (VISUALS.contains(transformedName)) {
             return bytes;
         }
-        boolean forgeButton = transformedName.equals("net.minecraftforge.fml.client.config.GuiButtonExt");
+        boolean forgeButton = transformedName.equals("net.minecraftforge.fml.client.config.GuiButtonExt")
+                || transformedName.equals("net.minecraftforge.fml.client.config.GuiUnicodeGlyphButton");
         if (transformedName.equals("net.minecraft.client.LoadingScreenRenderer")) {
             return loadingScreen(bytes);
         }
@@ -326,7 +330,7 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                 MethodNode m = (MethodNode) o;
                 boolean readable = !m.name.startsWith("func_");
                 if (button && (m.name.equals("func_146112_a") || m.name.equals("drawButton")) && m.desc.equals("(L" + MC + ";II)V")) {
-                    m.instructions.insert(buttonHook(readable));
+                    m.instructions.insert(buttonHook(node.name, readable));
                     changes++;
                 }
                 if (screen && (m.name.equals("func_146270_b") || m.name.equals("drawWorldBackground")) && m.desc.equals("(I)V")) {
@@ -2989,6 +2993,31 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         }
     }
 
+    /** Controls: its buttons of 20 pixels stood in rows of 20, against the sliders above and Done below. Rows of 24, and room around the list. */
+    private static byte[] roomyKeys(byte[] bytes) {
+        ClassNode node = new ClassNode();
+        new ClassReader(bytes).accept(node, 0);
+        int changes = 0;
+        for (Object o : node.methods) {
+            MethodNode m = (MethodNode) o;
+            for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null && m.name.equals("<init>"); insn = insn.getNext()) {
+                if (insn.getOpcode() == BIPUSH) {
+                    IntInsnNode n = (IntInsnNode) insn;
+                    int roomy = n.operand == 63 ? 70 : n.operand == 32 ? 40 : n.operand == 20 ? 24 : n.operand;
+                    changes += roomy == n.operand ? 0 : 1;
+                    n.operand = roomy;
+                }
+            }
+        }
+        System.out.println("[corvid] roomy controls: " + changes);
+        if (changes != 3) {
+            return bytes;
+        }
+        ClassWriter writer = new ClassWriter(0);
+        node.accept(writer);
+        return writer.toByteArray();
+    }
+
     /**
      * GuiSlot and Forge's GuiScrollingList (theme/Lists): in `draw`, after the scroll is limited, {@code amount =
      * Lists.scroll(this, amount, max)}; in GuiSlot also the rows between pushMatrix and popMatrix, and no drawSlot for
@@ -3008,7 +3037,16 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                         continue;
                     }
                     MethodInsnNode call = (MethodInsnNode) insn;
-                    if (m.name.equals(draw) && m.desc.equals("(IIF)V") && call.name.equals(limits)) {
+                    if (call.name.equals("getEventDWheel")) {
+                        AbstractInsnNode half = insn;
+                        while (half != null && half.getOpcode() != IDIV) {
+                            half = half.getNext();
+                        }
+                        if (half != null) {
+                            m.instructions.insert(half, new MethodInsnNode(INVOKESTATIC, "corvid/theme/Lists", "step", "(I)I", false));
+                            changes++;
+                        }
+                    } else if (m.name.equals(draw) && m.desc.equals("(IIF)V") && call.name.equals(limits)) {
                         InsnList list = new InsnList();
                         list.add(new VarInsnNode(ALOAD, 0));
                         list.add(new InsnNode(DUP));
@@ -3059,7 +3097,7 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                 }
             }
             System.out.println("[corvid] smooth list hooks: " + changes);
-            if (changes != (slot ? 3 : 1)) {
+            if (changes != (slot ? 4 : 2)) {
                 return bytes;
             }
             ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
@@ -5019,7 +5057,7 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         return rects + texts + 1;
     }
 
-    private static InsnList buttonHook(boolean readable) {
+    private static InsnList buttonHook(String self, boolean readable) {
         InsnList list = new InsnList();
         LabelNode vanilla = new LabelNode();
         list.add(new VarInsnNode(ALOAD, 0));
@@ -5039,7 +5077,7 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         list.add(new FieldInsnNode(PUTFIELD, BUTTON, readable ? "hovered" : "field_146123_n", "Z"));
         list.add(new InsnNode(RETURN));
         list.add(vanilla);
-        list.add(new FrameNode(F_NEW, 4, new Object[] {BUTTON, MC, INTEGER, INTEGER}, 1, new Object[] {INTEGER}));
+        list.add(new FrameNode(F_NEW, 4, new Object[] {self, MC, INTEGER, INTEGER}, 1, new Object[] {INTEGER}));
         list.add(new InsnNode(POP));
         return list;
     }
