@@ -24,7 +24,7 @@ import net.minecraftforge.fml.common.gameevent.TickEvent;
  */
 public final class WorldLoad {
     /** Time the queue may take of each 50 ms server tick. */
-    private static final long BUDGET = 30_000_000L;
+    private static final long BUDGET = 40_000_000L;
 
     private static final class Wait {
         final WorldServer world;
@@ -92,6 +92,15 @@ public final class WorldLoad {
             QUEUE.remove(key(world, x, z));
         }
         return new net.minecraft.world.chunk.EmptyChunk(world, x, z);
+    }
+
+    /**
+     * WorldServer.updateBlocks, for each chunk near a player: true while it is still queued, and its tick waits with it.
+     * The tick asked for the chunk, which made every queued one at once, in one server tick.
+     */
+    public static boolean queued(World world, net.minecraft.world.ChunkCoordIntPair at) {
+        return !QUEUE.isEmpty() && QUEUE.containsKey(key(world, at.chunkXPos, at.chunkZPos))
+                && !((WorldServer) world).theChunkProviderServer.chunkExists(at.chunkXPos, at.chunkZPos);
     }
 
     private static IChunkLoader loader(ChunkProviderServer provider) {

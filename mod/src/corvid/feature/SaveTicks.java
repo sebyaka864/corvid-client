@@ -15,11 +15,14 @@ import net.minecraft.world.gen.structure.StructureBoundingBox;
 /**
  * Saving a chunk writes its pending block updates, and WorldServer finds them by walking every pending update of the
  * world: a save of all chunks walks them once per chunk, so time grows with chunks times updates (88 s at render
- * distance 45). While ChunkProviderServer.saveChunks runs, the updates are walked once and split by chunk instead.
+ * distance 45). While ChunkProviderServer.saveChunks runs, the updates are walked once and split by chunk instead, and
+ * so they are while unloadQueuedChunks saves the up to 100 chunks a tick that players left behind.
  */
 public final class SaveTicks {
     private static Field treeSet, thisTick;
     private static boolean failed, saving;
+    /** Chunks still to be answered by a walk: splitting costs a few walks, so it has to serve more chunks than that. */
+    private static int walks;
     private static WorldServer indexed;
     private static int indexedSize;
     private static Map<Long, List<NextTickListEntry>> byChunk;
@@ -30,12 +33,19 @@ public final class SaveTicks {
 
     /** ChunkProviderServer.saveChunks starts. */
     public static void begin() {
+        walks = 0;
         saving = true;
         indexed = null;
         byChunk = null;
     }
 
-    /** ChunkProviderServer.saveChunks returns. */
+    /** ChunkProviderServer.unloadQueuedChunks starts: often for no chunk or one. */
+    public static void beginUnload() {
+        begin();
+        walks = 4;
+    }
+
+    /** ChunkProviderServer.saveChunks or unloadQueuedChunks returns. */
     public static void end() {
         saving = false;
         indexed = null;
@@ -49,6 +59,10 @@ public final class SaveTicks {
     public static boolean indexed(WorldServer world, StructureBoundingBox box, boolean remove) {
         if (!saving || remove || failed || box.minY != 0 || box.maxY != 256 || box.maxX - box.minX != 18
                 || box.maxZ - box.minZ != 18 || ((box.minX + 2) & 15) != 0 || ((box.minZ + 2) & 15) != 0) {
+            return false;
+        }
+        if (walks > 0) {
+            walks--;
             return false;
         }
         try {

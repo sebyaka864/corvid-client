@@ -2605,12 +2605,12 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
     }
 
     private static final java.util.List<String> WORLD_LOAD = java.util.Arrays.asList("net.minecraft.server.management.PlayerManager$PlayerInstance",
-            "net.minecraft.server.MinecraftServer", "net.minecraft.client.Minecraft");
+            "net.minecraft.server.MinecraftServer", "net.minecraft.client.Minecraft", "net.minecraft.world.WorldServer");
     private static final String WORLD_LOAD_HOOKS = "corvid/feature/WorldLoad";
 
     /**
      * Singleplayer worlds open without waiting for terrain (WorldLoad): new chunks a player is to be sent and the spawn
-     * area are queued (PlayerInstance's constructor and removePlayer, MinecraftServer.initialWorldChunkLoad), and Minecraft.launchIntegratedServer looks whether the server is up every 10 ms, not 200.
+     * area are queued (PlayerInstance's constructor and removePlayer, MinecraftServer.initialWorldChunkLoad), and Minecraft.launchIntegratedServer looks whether the server is up every 10 ms, not 200. WorldServer.updateBlocks passes over the chunks still queued.
      */
     private static byte[] worldLoad(String transformedName, byte[] bytes) {
         try {
@@ -2645,6 +2645,28 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                     list.add(new InsnNode(RETURN));
                     list.add(on);
                     list.add(new FrameNode(F_NEW, 1, new Object[] {node.name}, 0, new Object[0]));
+                } else if (m.name.equals("func_147456_g") && m.desc.equals("()V")) {
+                    String at = "net/minecraft/world/ChunkCoordIntPair";
+                    LabelNode next = null;
+                    for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+                        if (insn instanceof MethodInsnNode && ((MethodInsnNode) insn).name.equals("hasNext")) {
+                            AbstractInsnNode back = insn;
+                            while (back != null && !(back instanceof LabelNode)) {
+                                back = back.getPrevious();
+                            }
+                            next = (LabelNode) back;
+                        } else if (next != null && insn.getOpcode() == ASTORE && insn.getPrevious().getOpcode() == CHECKCAST
+                                && ((TypeInsnNode) insn.getPrevious()).desc.equals(at)) {
+                            InsnList skip = new InsnList();
+                            skip.add(new VarInsnNode(ALOAD, 0));
+                            skip.add(new VarInsnNode(ALOAD, ((VarInsnNode) insn).var));
+                            skip.add(new MethodInsnNode(INVOKESTATIC, WORLD_LOAD_HOOKS, "queued", "(Lnet/minecraft/world/World;L" + at + ";)Z", false));
+                            skip.add(new JumpInsnNode(IFNE, next));
+                            m.instructions.insert(insn, skip);
+                            changes++;
+                        }
+                    }
+                    continue;
                 } else if (m.name.equals("func_71371_a")) {
                     for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
                         if (insn instanceof LdcInsnNode && Long.valueOf(200L).equals(((LdcInsnNode) insn).cst)) {
@@ -2887,13 +2909,14 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                             0, new Object[0]));
                     m.instructions.insert(list);
                     changes++;
-                } else if (m.name.equals("func_73151_a") && m.desc.equals("(ZLnet/minecraft/util/IProgressUpdate;)Z")) {
+                } else if (m.name.equals("func_73151_a") && m.desc.equals("(ZLnet/minecraft/util/IProgressUpdate;)Z")
+                        || node.name.endsWith("ChunkProviderServer") && m.name.equals("func_73156_b") && m.desc.equals("()Z")) {
                     for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
                         if (insn.getOpcode() == IRETURN) {
                             m.instructions.insertBefore(insn, new MethodInsnNode(INVOKESTATIC, SAVE_TICKS, "end", "()V", false));
                         }
                     }
-                    m.instructions.insert(new MethodInsnNode(INVOKESTATIC, SAVE_TICKS, "begin", "()V", false));
+                    m.instructions.insert(new MethodInsnNode(INVOKESTATIC, SAVE_TICKS, m.name.equals("func_73156_b") ? "beginUnload" : "begin", "()V", false));
                     changes++;
                 }
             }

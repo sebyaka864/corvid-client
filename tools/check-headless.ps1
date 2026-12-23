@@ -1,0 +1,30 @@
+# Checks changes to the built-in server's classes without starting the game: loads them as Forge does, with Corvid and
+# without, runs tools/headless/Check.java in both and compares. Run tools/build.ps1 and the launcher or launch.ps1 once first.
+param([string]$Modern189 = (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)))
+$root = Split-Path -Parent $PSScriptRoot
+$build = Join-Path $root "build"
+$work = Join-Path $build "headless"
+$cp = (Get-Content (Join-Path $Modern189 "build\classpath-launch.txt") -Raw).Trim()
+$asm = @($cp -split ";" | Where-Object { $_ -like "*asm-all*" })[0]
+$game = "$build\minecraft-1.8.9-mcp.jar;$build\forge-1.8.9-mcp.jar"
+Remove-Item -Recurse -Force $work -ErrorAction SilentlyContinue
+"mcp", "srg", "head", "home" | ForEach-Object { New-Item -ItemType Directory -Force (Join-Path $work $_) | Out-Null }
+javac -source 8 -target 8 -nowarn -Xlint:none -cp "$game;$build\mod-mcp;$cp" -d "$work\mcp" "$PSScriptRoot\headless\Check.java"
+if ($LASTEXITCODE -ne 0) { throw "Check.java failed to compile" }
+java -cp $asm "$PSScriptRoot\McpTools.java" reobf "$work\mcp" "$build\srg-1.8.9.srg" "$build\mcp" "$work\srg" "$build\minecraft-1.8.9-mcp.jar" "$build\forge-1.8.9-mcp.jar" | Out-Null
+javac -nowarn -cp $cp -d "$work\head" "$PSScriptRoot\headless\Head.java"
+if ($LASTEXITCODE -ne 0) { throw "Head.java failed to compile" }
+$opens = "java.lang", "java.lang.reflect", "java.lang.invoke", "java.util", "java.io", "java.nio", "java.net", "java.security", "jdk.internal.misc",
+  "jdk.internal.loader" | ForEach-Object { "--add-opens=java.base/$_=ALL-UNNAMED" }
+$results = foreach ($plain in "true", "false") {
+  $log = java @opens "--enable-native-access=ALL-UNNAMED" "--sun-misc-unsafe-memory-access=allow" "-javaagent:$Modern189\build\boot.jar" "-Dm189.classpath=$Modern189\build\classpath-launch.txt" "-Dhead.plain=$plain" "-Dhead.home=$work\home" `
+    "-Dhead.cp=$work\srg;$build\mod;$Modern189\run\versions\1.8.9\1.8.9.jar;$cp" -cp "$work\head;$cp" Head 2>$null
+  , @($log | Where-Object { $_ -match "CHECK " } | ForEach-Object { $_ -replace "^.*CHECK ", "" })
+}
+$results[0] | ForEach-Object { "vanilla  $_" }
+$results[1] | ForEach-Object { "corvid   $_" }
+$saved = $results | ForEach-Object { , (@($_ | Where-Object { $_ -like "unload*" } | ForEach-Object { $_ -replace ", [\d.]+ ms", "" }) -join "|") }
+if ($results[0].Count -ne 7 -or $results[1].Count -ne 7) { throw "FAIL: the check did not run to its end" }
+if ($saved[0] -ne $saved[1]) { throw "FAIL: chunks saved while unloading differ" }
+if ($results[1][0] -notmatch "^tick asked for \[0,0, 0,0, 2,0, 2,0, 3,0, 3,0\]") { throw "FAIL: a queued chunk was made by the block tick" }
+"PASS"

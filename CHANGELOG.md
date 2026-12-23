@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.11.232
+
+- Singleplayer worlds fill in without freezing the built-in server: its block tick made every missing chunk around you
+  at once, in one server tick, although Corvid already had them queued to be made a few at a time. In recorded
+  profiles of new worlds that was 43 to 69% of the server's work. The tick now passes over a chunk until it is there.
+  The queue may use 40 ms of each 50 ms tick, up from 30.
+- Leaving chunks behind in singleplayer is cheaper: saving each one walked every pending block update of the world.
+  100 chunks with 40,000 updates pending took 56 ms and now take 10 ms; the saved data is the same.
+- `tools/check-headless.ps1` checks changes to the built-in server without starting the game.
+
 ## 0.11.231
 
 - More FPS around players in armor: the pieces that share a texture go into one draw, and both layers of the
