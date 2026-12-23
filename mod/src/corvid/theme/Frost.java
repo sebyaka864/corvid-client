@@ -220,6 +220,11 @@ public final class Frost {
      * from a level between full size and half size, stretched with linear filtering.
      */
     public static boolean menu(int guiWidth, int guiHeight) {
+        return menu(guiWidth, guiHeight, 1);
+    }
+
+    /** As above, `shown` from 0 to 1: the blur going away. */
+    static boolean menu(int guiWidth, int guiHeight, float shown) {
         if (menuFailed) {
             return false;
         }
@@ -241,10 +246,16 @@ public final class Frost {
             }
             GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, menuWidth, menuHeight);
             GL30.glGenerateMipmap(GL11.GL_TEXTURE_2D);
-            GlStateManager.disableBlend();
+            if (shown < 1) {
+                GlStateManager.enableBlend();
+                GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+                GlStateManager.disableAlpha();
+            } else {
+                GlStateManager.disableBlend();
+            }
             GlStateManager.enableTexture2D();
             GlStateManager.resetColor();
-            GlStateManager.color(1, 1, 1, 1);
+            GlStateManager.color(1, 1, 1, shown);
             Tessellator t = Tessellator.getInstance();
             WorldRenderer wr = t.getWorldRenderer();
             wr.begin(7, DefaultVertexFormats.POSITION_TEX);
@@ -254,6 +265,7 @@ public final class Frost {
             wr.pos(0, 0, 0).tex(0, 1).endVertex();
             t.draw();
             GlStateManager.enableBlend();
+            GlStateManager.enableAlpha();
             menuBlurred++;
             return true;
         } catch (RuntimeException | LinkageError e) {

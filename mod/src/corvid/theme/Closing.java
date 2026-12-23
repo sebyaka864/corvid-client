@@ -3,7 +3,6 @@ package corvid.theme;
 import corvid.HudCache;
 import corvid.Modules;
 import corvid.Render;
-import corvid.gui.Draw;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.gui.ScaledResolution;
@@ -17,7 +16,7 @@ import net.minecraft.client.renderer.OpenGlHelper;
 public final class Closing {
     private static final HudCache.Picture PICTURE = new HudCache.Picture();
     private static long closedAt;
-    private static boolean dimmed, failed;
+    private static boolean dimmed, blurred, failed;
     /** While the picture is taken: the dimming and blur behind the screen stay out of it. */
     private static boolean taking;
 
@@ -38,6 +37,7 @@ public final class Closing {
         int mouseX = org.lwjgl.input.Mouse.getX() * res.getScaledWidth() / mc.displayWidth;
         int mouseY = res.getScaledHeight() - org.lwjgl.input.Mouse.getY() * res.getScaledHeight() / mc.displayHeight - 1;
         dimmed = false;
+        blurred = Modules.menuBlur.enabled() || Menus.ownBackground(from);
         taking = true;
         try {
             PICTURE.resize(mc.displayWidth, mc.displayHeight);
@@ -72,17 +72,21 @@ public final class Closing {
         if (closedAt == 0) {
             return;
         }
-        float gone = Draw.ease(closedAt, 200);
-        if (gone >= 1) {
+        // Slow to start: with Corvid's usual curve, quick to start, all but a trace was gone in 60 ms and nothing was seen.
+        float t = (System.currentTimeMillis() - closedAt) * (float) Modules.theme.menuSpeed.get() / 280, gone = t * t * (3 - 2 * t);
+        if (t >= 1) {
             closedAt = 0;
             return;
         }
         Minecraft mc = Minecraft.getMinecraft();
         mc.entityRenderer.setupOverlayRendering();
         ScaledResolution res = new ScaledResolution(mc);
+        if (blurred) {
+            Frost.menu(res.getScaledWidth(), res.getScaledHeight(), 1 - gone);
+        }
         if (dimmed) {
             Render.gradient(0, 0, res.getScaledWidth(), res.getScaledHeight(), Render.alpha(0xC0101010, 1 - gone), Render.alpha(0xD0101010, 1 - gone));
         }
-        PICTURE.draw(1 - 0.06f * gone, 1 - gone);
+        PICTURE.draw(1 - 0.2f * gone, 1 - gone);
     }
 }

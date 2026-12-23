@@ -224,6 +224,7 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         }
         if (transformedName.equals("net.minecraft.client.gui.GuiScreenResourcePacks")) {
             bytes = noFolderInfo(bytes);
+            bytes = roomy(bytes, "func_73866_w_", 2, 48, 29);
         }
         if (transformedName.equals("net.minecraft.client.gui.GuiVideoSettings")) {
             bytes = noVersionLines(bytes);
@@ -239,7 +240,12 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             bytes = lists(bytes, "drawScreen", "applyScrollLimits", "scrollDistance");
         }
         if (transformedName.equals("net.minecraft.client.gui.GuiKeyBindingList")) {
-            bytes = roomyKeys(bytes);
+            // Its buttons of 20 pixels stood in rows of 20, against the sliders above and Done below.
+            bytes = roomy(bytes, "<init>", 3, 63, 70, 32, 40, 20, 24);
+        }
+        // Resource Packs: its lists ended 3 pixels over the buttons, with 28 empty ones under them, where the hint was.
+        if (transformedName.equals("net.minecraft.client.gui.GuiResourcePackList")) {
+            bytes = roomy(bytes, "<init>", 1, 55, 44);
         }
         if (transformedName.startsWith("net.minecraft.client.gui.")) {
             bytes = containerLabels(bytes);
@@ -2993,24 +2999,25 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         }
     }
 
-    /** Controls: its buttons of 20 pixels stood in rows of 20, against the sliders above and Done below. Rows of 24, and room around the list. */
-    private static byte[] roomyKeys(byte[] bytes) {
+    /** More room on a page of Minecraft's: in `method`, each first number of a pair becomes the second, `expected` times in all. */
+    private static byte[] roomy(byte[] bytes, String method, int expected, int... pairs) {
         ClassNode node = new ClassNode();
         new ClassReader(bytes).accept(node, 0);
         int changes = 0;
         for (Object o : node.methods) {
             MethodNode m = (MethodNode) o;
-            for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null && m.name.equals("<init>"); insn = insn.getNext()) {
-                if (insn.getOpcode() == BIPUSH) {
-                    IntInsnNode n = (IntInsnNode) insn;
-                    int roomy = n.operand == 63 ? 70 : n.operand == 32 ? 40 : n.operand == 20 ? 24 : n.operand;
-                    changes += roomy == n.operand ? 0 : 1;
-                    n.operand = roomy;
+            for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null && m.name.equals(method); insn = insn.getNext()) {
+                for (int i = 0; insn.getOpcode() == BIPUSH && i < pairs.length; i += 2) {
+                    if (((IntInsnNode) insn).operand == pairs[i]) {
+                        ((IntInsnNode) insn).operand = pairs[i + 1];
+                        changes++;
+                        break;
+                    }
                 }
             }
         }
-        System.out.println("[corvid] roomy controls: " + changes);
-        if (changes != 3) {
+        System.out.println("[corvid] more room in " + node.name + ": " + changes);
+        if (changes != expected) {
             return bytes;
         }
         ClassWriter writer = new ClassWriter(0);
@@ -3043,7 +3050,8 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                             half = half.getNext();
                         }
                         if (half != null) {
-                            m.instructions.insert(half, new MethodInsnNode(INVOKESTATIC, "corvid/theme/Lists", "step", "(I)I", false));
+                            m.instructions.insert(half, new MethodInsnNode(INVOKESTATIC, "corvid/theme/Lists", "wheel", "(ILjava/lang/Object;)I", false));
+                            m.instructions.insert(half, new VarInsnNode(ALOAD, 0));
                             changes++;
                         }
                     } else if (m.name.equals(draw) && m.desc.equals("(IIF)V") && call.name.equals(limits)) {

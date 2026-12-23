@@ -23,9 +23,19 @@ public final class Lists {
     private Lists() {
     }
 
-    /** Minecraft goes half a row a notch: 10 pixels in Controls, which has some 1500. */
-    public static int step(int half) {
-        return Integer.signum(half) * Math.max(STEP, Math.abs(half));
+    /**
+     * A notch of the wheel, given as Minecraft's half a row (10 pixels in Controls, which has some 1500). It goes straight to
+     * where the list is going and the list itself is not moved here: NineFix, which smooths Minecraft's lists too, took each
+     * notch for its own and gave up after a frame, once Corvid had moved the list, so a notch was worth a few pixels.
+     */
+    public static int wheel(int half, Object list) {
+        int step = Integer.signum(half) * Math.max(STEP, Math.abs(half));
+        float[] s = SCROLL.get(list);
+        if (s == null) {
+            return step;
+        }
+        s[0] += step;
+        return 0;
     }
 
     /**

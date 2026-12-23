@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.11.247
+
+- Fixed: the mouse wheel barely moved Minecraft's lists (Controls, Language, worlds, servers, resource packs) with NineFix
+  installed. NineFix smooths the same lists, and the two stopped each other: a notch was worth a few pixels, the more FPS the fewer.
+- The animation of a menu closing to the game can be seen now: most of it was over in 60 ms. The blur behind the menu goes away
+  with it instead of at once.
+- Sliders are as full as the buttons: filled with the accent up to their value, the words in the middle and always on top.
+- Resource Packs has more room at the bottom, as Controls: the buttons sit lower and away from the lists.
+- The headless check runs with NineFix next to Corvid, as players have them.
+
 ## 0.11.246
 
 - Sliders in the menus (Minecraft's, OptiFine's and Forge's): the words sit above a thin track with a round knob, so the knob never covers them. The dark letters on the knob are gone.

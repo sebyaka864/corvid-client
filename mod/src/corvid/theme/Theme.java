@@ -179,16 +179,16 @@ public final class Theme extends Module {
         return enabled() && menus.on();
     }
 
-    /** The words over a thin track with a round knob, so the knob never covers them. */
+    /** A button filled with the accent up to its value, its end marked under the words, never over them. */
     public void slider(FontRenderer font, int x, int y, int w, int h, boolean hover, boolean active, String text, float value) {
         float lit = active ? corvid.gui.Draw.motion("slider-" + x + "-" + y, hover) : 0;
-        clean(x, y, x + w, y + h, lit);
-        label(font, text, x, y, w, h - 6, active);
+        int accent = active ? accent() : 0xFF5A5A62;
         // Minecraft's sliders have their value under the mouse between 4 pixels from either end.
-        float cy = y + h - 5.5f, at = x + 4 + (w - 8) * Math.max(0, Math.min(1, value)), r = 2.5f + 0.5f * lit;
-        Render.smoothBox(x + 4, cy - 1, x + w - 4, cy + 1, 1, 0x50FFFFFF, 0, 0);
-        Render.smoothBox(x + 4, cy - 1, at, cy + 1, 1, active ? accent() : 0xFF5A5A62, 0, 0);
-        Render.smoothBox(at - r, cy - r, at + r, cy + r, r, active ? 0xFFFFFFFF : 0xFF8A8A92, 0, 0);
+        float at = x + 4 + (w - 8) * Math.max(0, Math.min(1, value));
+        clean(x, y, x + w, y + h, lit);
+        Render.roundRect(x + 1, y + 1, at, y + h - 1, Math.max(0, corner() - 1), 0, Render.alpha(accent, 0.4f + 0.15f * lit));
+        Render.smoothBox(at - 1.5f, y + 1, at + 1.5f, y + h - 1, 1.5f, accent, 0, 0);
+        label(font, text, x, y, w, h, active);
     }
 
     /** A button with an icon before its words, or only the icon. */

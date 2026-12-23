@@ -6,6 +6,8 @@ $build = Join-Path $root "build"
 $work = Join-Path $build "headless"
 $cp = (Get-Content (Join-Path $Modern189 "build\classpath-launch.txt") -Raw).Trim()
 $asm = @($cp -split ";" | Where-Object { $_ -like "*asm-all*" })[0]
+# Players have NineFix next to Corvid, and both change some of the same classes.
+$ninefix = @(Get-ChildItem (Join-Path $Modern189 "build\ninefix-*.jar"))[-1].FullName
 $game = "$build\minecraft-1.8.9-mcp.jar;$build\forge-1.8.9-mcp.jar"
 Remove-Item -Recurse -Force $work -ErrorAction SilentlyContinue
 "mcp", "srg", "head" | ForEach-Object { New-Item -ItemType Directory -Force (Join-Path $work $_) | Out-Null }
@@ -21,7 +23,7 @@ $jobs = foreach ($plain in "true", "false") {
   $folder = Join-Path $work "run-$plain"
   New-Item -ItemType Directory -Force "$folder\home" | Out-Null
   $run = $opens + "--enable-native-access=ALL-UNNAMED", "--sun-misc-unsafe-memory-access=allow", "-javaagent:$Modern189\build\boot.jar", "-Dm189.classpath=$Modern189\build\classpath-launch.txt",
-    "-Dhead.plain=$plain", "-Dhead.home=$folder\home", "-Dhead.cp=$work\srg;$build\mod;$Modern189\run\versions\1.8.9\1.8.9.jar;$cp", "-cp", "$work\head;$cp", "Head"
+    "-Dhead.plain=$plain", "-Dhead.home=$folder\home", "-Dhead.cp=$work\srg;$build\mod;$ninefix;$Modern189\run\versions\1.8.9\1.8.9.jar;$cp", "-cp", "$work\head;$cp", "Head"
   Start-Job -ArgumentList $folder, $run { param($folder, $run) Set-Location $folder; java @run 2>$null }
 }
 $results = foreach ($job in $jobs) {
