@@ -46,15 +46,9 @@ public final class ChunkSearch {
     private static RenderChunk[] chunks = new RenderChunk[0];
     private static int[] posX = new int[0], posY = new int[0], posZ = new int[0], colOf = new int[0];
     private static int count;
-    /** Per column of sections, for the frame stamped: wholly out of view, and whether its chunk has entities. */
-    private static int[] colSeen = new int[0];
-    private static boolean[] colOut = new boolean[0];
     private static net.minecraft.world.chunk.Chunk[] chunkOf = new net.minecraft.world.chunk.Chunk[0];
     /** Per column: which chunk (x, z) chunkOf holds. */
     private static long[] chunkKey = new long[0];
-    /** Per column: the entities() pass that last looked its chunk up, so a column not loaded is looked up once a pass, not per section. */
-    private static int[] chunkPass = new int[0];
-    private static int entityPass;
     /**
      * Columns whose chunk the server has not sent (Bed Wars at render distance 16 against a smaller server view) are
      * skipped whole: nothing is in them to draw, and their sections come back once the chunk does. Off only to measure.
@@ -90,8 +84,6 @@ public final class ChunkSearch {
         return loaded;
     }
 
-    /** Off only to measure: a column whose chunk is not loaded looked up again for each of its sections. */
-    public static volatile boolean onePerColumn = true;
     /**
      * Per found section: its render info and compiled chunk, read again only after a rebuild or a new walk. Reading them
      * from each section's own object on every frame was a cache miss per section, a twentieth of the frame.
@@ -102,14 +94,24 @@ public final class ChunkSearch {
     /** Self-test: off reads each section's object on every frame, as before. */
     public static boolean snapshot = true;
     /**
-     * The sections in view from the last fill, for OptiFine's entity list. That list gets only the sections that hold
+     * The sections with something for OptiFine's lists (blocks, tile entities, a rebuild waiting), as bits and per column
+     * (wantKs, from colStart[col] to wantEnd[col]): most of a Bed Wars view is empty air, which only the entity list
+     * asks about (see inFill), and testing and listing it was most of the search.
+     */
+    private static long[] filled = new long[0];
+    private static int[] wantKs = new int[0], wantEnd = new int[0], regionOf = new int[0];
+    private static volatile boolean updatesStale = true;
+    /** What the last fill looked at, for inFill. */
+    private static final float[][] LAST = new float[6][4];
+    private static boolean lastFog, lastAll;
+    private static double lastX, lastY, lastZ;
+    private static int lastBx, lastBz, lastRsq;
+    /**
+     * OptiFine's entity list gets only the sections that hold
      * entities now, worked out again every tick: OptiFine walks it every frame, and it had every section of a chunk with
      * entities (16 to a column, nearly all empty), an eighth of the frame. A section an entity moves into, or a chunk it
      * walks into, is in the list by the next tick though the camera stays still.
      */
-    private static int[] kept = new int[0];
-    private static Object[] keptInfo = new Object[0];
-    private static int keptCount;
     private static List entityList;
     private static Object entityWorld;
     private static int entityListSize = -1;
@@ -133,16 +135,14 @@ public final class ChunkSearch {
      */
     public static boolean markFrames;
     public static final long[] markNanos = new long[2], markFills = new long[2];
-    private static int stamp;
     /**
      * The sections by column (colKs, from colStart[col] to colStart[col + 1], in their own order): fill tests a column
-     * once and skips it whole when it is out of view. Off only to measure the difference (self-test).
+     * once and skips it whole when it is out of view.
      */
-    public static boolean columns = true;
     /** Off only to measure: a column wholly in view still has its sections tested one by one. */
     public static volatile boolean whole = true;
     public static volatile long wholeColumns;
-    /** Per column: the lowest and highest block its found sections cover (from sortByColumn). */
+    /** Per column: the lowest and highest block its sections in wantKs cover. */
     private static int[] colLow = new int[0], colHigh = new int[0];
     public static final long[] fillNanos = new long[2], fills = new long[2];
     private static int[] colStart = new int[0], colAt = new int[0], colKs = new int[0];
@@ -150,12 +150,11 @@ public final class ChunkSearch {
     private static boolean sorted;
 
     /**
-     * The sections found this frame that have something in each block layer, in the same order as the list they were
-     * put in: RenderGlobal.renderBlockLayer goes over these instead of every section once per layer (see layerInfos).
+     * The sections found this frame that have something in each block layer, by region and then as the walk found them:
+     * RenderGlobal.renderBlockLayer goes over these instead of every section once per layer (see layerInfos).
      */
-    @SuppressWarnings("unchecked")
-    private static final java.util.ArrayList<Object>[] LAYERS = new java.util.ArrayList[] {new java.util.ArrayList<Object>(),
-        new java.util.ArrayList<Object>(), new java.util.ArrayList<Object>(), new java.util.ArrayList<Object>()};
+    private static final int[][] LAYERS = new int[4][0];
+    private static final int[] LAYER_COUNT = new int[4];
     private static final net.minecraft.util.EnumWorldBlockLayer[] LAYER_VALUES = net.minecraft.util.EnumWorldBlockLayer.values();
     private static List<?> layerOwner;
     private static int layerSize;
@@ -180,10 +179,6 @@ public final class ChunkSearch {
     @SuppressWarnings("unchecked")
     private static final java.util.ArrayList<RenderChunk>[] CHUNKS = new java.util.ArrayList[] {new java.util.ArrayList<RenderChunk>(),
         new java.util.ArrayList<RenderChunk>(), new java.util.ArrayList<RenderChunk>(), new java.util.ArrayList<RenderChunk>()};
-    /** The sections of LAYERS, side by side with them, as the fill keeps them. */
-    @SuppressWarnings("unchecked")
-    private static final java.util.ArrayList<RenderChunk>[] LAYER_CHUNKS = new java.util.ArrayList[] {new java.util.ArrayList<RenderChunk>(),
-        new java.util.ArrayList<RenderChunk>(), new java.util.ArrayList<RenderChunk>(), new java.util.ArrayList<RenderChunk>()};
     private static final java.util.BitSet[] SPRITES = new java.util.BitSet[4];
     /**
      * Smart Animations: the animated sprites of each layer's sections, added in keep only when a section shows a compiled
@@ -192,8 +187,7 @@ public final class ChunkSearch {
      */
     private static final java.util.BitSet[] SEEN = {new java.util.BitSet(), new java.util.BitSet(), new java.util.BitSet(), new java.util.BitSet()};
     private static long seenSince;
-    private static Object[] groupTemp = new Object[0];
-    private static int[] groupTo = new int[0];
+    private static int[] groupTo = new int[0], groupTemp = new int[0];
     private static int[] groupKey = new int[256], groupStart = new int[257];
 
     private static Object indexedFrustum;
@@ -212,6 +206,13 @@ public final class ChunkSearch {
 
     public static void changed() {
         version++;
+    }
+
+    /** RenderChunk.setNeedsUpdate: an empty section waiting for a rebuild goes in OptiFine's list. */
+    public static void marked(boolean needsUpdate) {
+        if (needsUpdate) {
+            updatesStale = true;
+        }
     }
 
     /**
@@ -378,7 +379,7 @@ public final class ChunkSearch {
             } else if (!REBUILT.isEmpty()) {
                 grow();
             }
-            int way = columns && whole ? 1 : 0;
+            int way = whole ? 1 : 0;
             long start = System.nanoTime();
             boolean layeredFill = fill(infos, entities, tiles, camera, view, frame, renderDistanceSq, fog);
             long took = System.nanoTime() - start;
@@ -420,16 +421,12 @@ public final class ChunkSearch {
             countZ = field(c, "field_178166_e", "countChunksZ").getInt(viewFrustum);
             index.clear();
             indexedFrustum = viewFrustum;
-            keptCount = 0;
             entityList = null;
-            colSeen = new int[countX * countZ];
-            colOut = new boolean[countX * countZ];
             chunkOf = new net.minecraft.world.chunk.Chunk[countX * countZ];
             chunkKey = new long[countX * countZ];
             loadedAt = new int[countX * countZ];
             java.util.Arrays.fill(loadedAt, Integer.MIN_VALUE);
             loadedThen = new boolean[countX * countZ];
-            chunkPass = new int[countX * countZ];
         }
         if (seen.length != all.length) {
             seen = new byte[all.length];
@@ -654,7 +651,7 @@ public final class ChunkSearch {
     }
 
     private static void sortByColumn() {
-        int cols = colSeen.length;
+        int cols = chunkOf.length;
         if (colStart.length != cols + 1) {
             colStart = new int[cols + 1];
             colAt = new int[cols];
@@ -674,19 +671,6 @@ public final class ChunkSearch {
         for (int k = 0; k < count; k++) {
             colKs[colAt[colOf[k]]++] = k;
         }
-        if (colLow.length != cols) {
-            colLow = new int[cols];
-            colHigh = new int[cols];
-        }
-        for (int c = 0; c < cols; c++) {
-            int low = Integer.MAX_VALUE, high = Integer.MIN_VALUE;
-            for (int i = colStart[c]; i < colStart[c + 1]; i++) {
-                low = Math.min(low, posY[colKs[i]]);
-                high = Math.max(high, posY[colKs[i]] + 16);
-            }
-            colLow[c] = low;
-            colHigh[c] = high;
-        }
         sorted = true;
     }
 
@@ -696,38 +680,29 @@ public final class ChunkSearch {
             boolean fog) throws Throwable {
         float[][] p = planes(view);
         boolean layered = infos.isEmpty() && LAYER_VALUES.length == LAYERS.length;
-        for (java.util.ArrayList<Object> l : LAYERS) {
-            l.clear();
-        }
-        for (java.util.ArrayList<RenderChunk> l : LAYER_CHUNKS) {
-            l.clear();
-        }
+        java.util.Arrays.fill(LAYER_COUNT, 0);
         double vx = 0, vy = 0, vz = 0;
         if (p != null) {
             vx = H.X.getDouble(view);
             vy = H.Y.getDouble(view);
             vz = H.Z.getDouble(view);
         }
-        int bx = camera.getX(), bz = camera.getZ(), now = ++stamp;
-        keptCount = 0;
-        keptStamp = now;
-        if (snapshot && (snapshotStale || infoOf.length < count)) {
-            snapshotStale = false;
-            if (infoOf.length < chunks.length) {
-                infoOf = new Object[chunks.length];
-                compiledNow = new CompiledChunk[chunks.length];
-            }
-            for (int k = 0; k < count; k++) {
-                infoOf[k] = H.RENDER_INFO.invokeExact(chunks[k]);
-            }
-            compiledStale = true;
+        int bx = camera.getX(), bz = camera.getZ();
+        for (int i = 0; p != null && i < 6; i++) {
+            System.arraycopy(p[i], 0, LAST[i], 0, 4);
         }
-        if (snapshot && compiledStale) {
-            compiledStale = false;
-            for (int k = 0; k < count; k++) {
-                compiledNow[k] = chunks[k].compiledChunk;
-            }
+        lastAll = p == null;
+        lastFog = fog;
+        lastX = vx;
+        lastY = vy;
+        lastZ = vz;
+        lastBx = bx;
+        lastBz = bz;
+        lastRsq = renderDistanceSq;
+        if (!sorted) {
+            sortByColumn();
         }
+        refresh();
         long time = System.nanoTime();
         if (time - seenSince > 1_000_000_000L) {
             seenSince = time;
@@ -736,101 +711,64 @@ public final class ChunkSearch {
             }
             java.util.Arrays.fill(compiledOf, null);
         }
-        if (columns) {
-            if (!sorted) {
-                sortByColumn();
+        int words = count + 63 >> 6;
+        if (pass.length < words) {
+            pass = new long[Math.max(words, chunks.length + 63 >> 6)];
+        }
+        java.util.Arrays.fill(pass, 0, words, 0L);
+        if (count > 0) {
+            pass[0] = 1L;
+        }
+        for (int col = 0; col < colAt.length; col++) {
+            // Without planes to ask again later (inFill), every section is looked at.
+            int[] ks = p == null ? colKs : wantKs;
+            int from = colStart[col], to = p == null ? colStart[col + 1] : wantEnd[col];
+            if (from == to) {
+                continue;
             }
-            int words = count + 63 >> 6;
-            if (pass.length < words) {
-                pass = new long[Math.max(words, chunks.length + 63 >> 6)];
-            }
-            java.util.Arrays.fill(pass, 0, words, 0L);
-            if (count > 0) {
-                pass[0] = 1L;
-            }
-            for (int col = 0; col < colAt.length; col++) {
-                int from = colStart[col], to = colStart[col + 1];
-                if (from == to) {
+            int k0 = ks[from];
+            if (fog) {
+                int dx = bx - posX[k0], dz = bz - posZ[k0];
+                if (dx * dx + dz * dz > renderDistanceSq) {
                     continue;
                 }
-                int k0 = colKs[from];
-                if (fog) {
-                    int dx = bx - posX[k0], dz = bz - posZ[k0];
-                    if (dx * dx + dz * dz > renderDistanceSq) {
-                        continue;
-                    }
+            }
+            if (p != null && outside(p, posX[k0] - vx, colLow[col] - vy, posZ[k0] - vz, colHigh[col] - colLow[col])) {
+                continue;
+            }
+            if (skipUnloaded && !loaded(col, k0)) {
+                unloadedColumns++;
+                continue;
+            }
+            if (whole && p != null && whollyIn(p, posX[k0] - vx, colLow[col] - vy, posZ[k0] - vz, colHigh[col] - colLow[col])) {
+                for (int i = from; i < to; i++) {
+                    int k = ks[i];
+                    pass[k >> 6] |= 1L << k;
                 }
-                if (p != null && outside(p, posX[k0] - vx, -vy, posZ[k0] - vz, 256)) {
-                    continue;
-                }
-                if (skipUnloaded && !loaded(col, k0)) {
-                    unloadedColumns++;
-                    continue;
-                }
-                if (whole && p != null && whollyIn(p, posX[k0] - vx, colLow[col] - vy, posZ[k0] - vz, colHigh[col] - colLow[col])) {
-                    for (int i = from; i < to; i++) {
-                        int k = colKs[i];
-                        pass[k >> 6] |= 1L << k;
-                    }
-                    wholeColumns++;
+                wholeColumns++;
+                continue;
+            }
+            if (hoist && p != null) {
+                columnPlanes(p, posX[k0] - vx, posZ[k0] - vz);
+            }
+            for (int i = from; i < to; i++) {
+                int k = ks[i];
+                if (k == 0) {
                     continue;
                 }
                 if (hoist && p != null) {
-                    columnPlanes(p, posX[k0] - vx, posZ[k0] - vz);
-                }
-                for (int i = from; i < to; i++) {
-                    int k = colKs[i];
-                    if (k == 0) {
+                    double y = posY[k] - vy;
+                    if (outsideY(p, y)) {
                         continue;
                     }
-                    if (hoist && p != null) {
-                        double y = posY[k] - vy;
-                        if (outsideY(p, y)) {
-                            continue;
-                        }
-                        if (inViewY(p, y)) {
-                            quick++;
-                        } else if (!sectionIn(p, k, vx, vy, vz)) {
-                            continue;
-                        }
-                    } else if (p != null) {
-                        double x = posX[k] - vx, y = posY[k] - vy, z = posZ[k] - vz;
-                        if (outside(p, x, y, z, 16)) {
-                            continue;
-                        }
-                        if (inView(p, x, y, z)) {
-                            quick++;
-                        } else if (!sectionIn(p, k, vx, vy, vz)) {
-                            continue;
-                        }
-                    } else if (!(boolean) H.IN_FRUSTUM.invokeExact(chunks[k], view, frame)) {
+                    if (inViewY(p, y)) {
+                        quick++;
+                    } else if (!sectionIn(p, k, vx, vy, vz)) {
                         continue;
                     }
-                    pass[k >> 6] |= 1L << k;
-                }
-            }
-            for (int w = 0; w < words; w++) {
-                for (long bits = pass[w]; bits != 0; bits &= bits - 1) {
-                    keep(w << 6 | Long.numberOfTrailingZeros(bits), infos, entities, tiles, frame, layered, now);
-                }
-            }
-        }
-        for (int k = 0; k < count && !columns; k++) {
-            int col = colOf[k];
-            if (k > 0) {
-                if (fog) {
-                    int dx = bx - posX[k], dz = bz - posZ[k];
-                    if (dx * dx + dz * dz > renderDistanceSq) {
-                        continue;
-                    }
-                }
-                if (p != null) {
-                    if (colSeen[col] != now) {
-                        colSeen[col] = now;
-                        colOut[col] = outside(p, posX[k] - vx, -vy, posZ[k] - vz, 256);
-                    }
+                } else if (p != null) {
                     double x = posX[k] - vx, y = posY[k] - vy, z = posZ[k] - vz;
-                    if (colOut[col] || outside(p, x, y, z, 16)) {
+                    if (outside(p, x, y, z, 16)) {
                         continue;
                     }
                     if (inView(p, x, y, z)) {
@@ -841,8 +779,13 @@ public final class ChunkSearch {
                 } else if (!(boolean) H.IN_FRUSTUM.invokeExact(chunks[k], view, frame)) {
                     continue;
                 }
+                pass[k >> 6] |= 1L << k;
             }
-            keep(k, infos, entities, tiles, frame, layered, now);
+        }
+        for (int w = 0; w < words; w++) {
+            for (long bits = pass[w]; bits != 0; bits &= bits - 1) {
+                keep(w << 6 | Long.numberOfTrailingZeros(bits), infos, tiles, frame, layered);
+            }
         }
         entityList = entities;
         entityWorld = net.minecraft.client.Minecraft.getMinecraft().theWorld;
@@ -851,8 +794,12 @@ public final class ChunkSearch {
             // Solid and cutout: OptiFine draws once each time the next section is in another region, so sections of one
             // region go together (depth decides what is seen there, not order). Translucent keeps the far-to-near order.
             for (int l = 0; l < LAYERS.length; l++) {
-                if (LAYER_VALUES[l] != net.minecraft.util.EnumWorldBlockLayer.TRANSLUCENT) {
-                    byRegion(LAYERS[l], LAYER_CHUNKS[l], layerRegion[l]);
+                int n = LAYER_COUNT[l];
+                if (LAYER_VALUES[l] != net.minecraft.util.EnumWorldBlockLayer.TRANSLUCENT && group(layerRegion[l], n)) {
+                    for (int i = 0; i < n; i++) {
+                        groupTemp[groupTo[i]] = LAYERS[l][i];
+                    }
+                    System.arraycopy(groupTemp, 0, LAYERS[l], 0, n);
                 }
             }
         }
@@ -862,14 +809,85 @@ public final class ChunkSearch {
         return layered;
     }
 
+    /** What is read from the sections' own objects, brought up to date after a rebuild, a mark or a new walk. */
+    private static void refresh() throws Throwable {
+        if (!snapshotStale && !compiledStale && !updatesStale && infoOf.length >= count) {
+            return;
+        }
+        boolean moved = snapshotStale || infoOf.length < count;
+        snapshotStale = false;
+        // Down before the sections are read: one marked meanwhile puts them up again.
+        compiledStale = false;
+        updatesStale = false;
+        if (infoOf.length < chunks.length) {
+            infoOf = new Object[chunks.length];
+            compiledNow = new CompiledChunk[chunks.length];
+            filled = new long[chunks.length + 63 >> 6];
+            wantKs = new int[chunks.length];
+            regionOf = new int[chunks.length];
+        }
+        if (wantEnd.length != colAt.length) {
+            wantEnd = new int[colAt.length];
+            colLow = new int[colAt.length];
+            colHigh = new int[colAt.length];
+        }
+        for (int k = 0; moved && k < count; k++) {
+            infoOf[k] = H.RENDER_INFO.invokeExact(chunks[k]);
+            // OptiFine never moves a section to another region's buffer: it stays in that of its place in the grid, and
+            // away from where the world was joined a region's sections are in up to four buffers, a draw at each change.
+            regionOf[k] = (posX[k] >> 8 & 0xFFF) << 20 | (posZ[k] >> 8 & 0xFFF) << 8 | colOf[k] / countX >> 4 << 4 | colOf[k] % countX >> 4;
+        }
+        for (int col = 0; col < colAt.length; col++) {
+            int end = colStart[col], low = Integer.MAX_VALUE, high = Integer.MIN_VALUE;
+            for (int i = end; i < colStart[col + 1]; i++) {
+                int k = colKs[i];
+                RenderChunk c = chunks[k];
+                CompiledChunk compiled = c.compiledChunk;
+                if (moved || compiledNow[k] != compiled) {
+                    compiledNow[k] = compiled;
+                    if (!compiled.isEmpty() || compiled.getTileEntities().size() > 0) {
+                        filled[k >> 6] |= 1L << k;
+                    } else {
+                        filled[k >> 6] &= ~(1L << k);
+                    }
+                }
+                if ((filled[k >> 6] & 1L << k) != 0 || c.isNeedsUpdate() || !marks) {
+                    wantKs[end++] = k;
+                    low = Math.min(low, posY[k]);
+                    high = Math.max(high, posY[k] + 16);
+                }
+            }
+            wantEnd[col] = end;
+            colLow[col] = low;
+            colHigh[col] = high;
+        }
+    }
+
+    /** RenderChunk.setNeedsUpdate is reported here; without that every section is looked at. */
+    private static final boolean marks = Boolean.getBoolean("corvid.marksHooked");
+
+    /** Whether the last fill had the section in view: its tests, without the shortcuts that only answer sooner. */
+    private static boolean inFill(int k) throws Throwable {
+        if (lastAll || k == 0) {
+            return (pass[k >> 6] & 1L << k) != 0;
+        }
+        if (lastFog) {
+            int dx = lastBx - posX[k], dz = lastBz - posZ[k];
+            if (dx * dx + dz * dz > lastRsq) {
+                return false;
+            }
+        }
+        return sectionIn(LAST, k, lastX, lastY, lastZ) && (!skipUnloaded || loaded(colOf[k], k));
+    }
+
     /**
-     * OptiFine's entity list made again: the kept sections that hold entities. Each tick (ExtraEvents), and after a fill;
+     * OptiFine's entity list made again: the sections in view that hold entities. Each tick (ExtraEvents), and after a fill;
      * left alone once OptiFine has filled the list itself (its size is no longer the one left here).
      */
     @SuppressWarnings({"rawtypes", "unchecked"})
     public static void entities(boolean filled) {
         List list = entityList;
-        // A new world or render distance leaves the kept sections pointing into the old ones until the next search.
+        // A new world or render distance leaves the found sections pointing into the old ones until the next search.
         if (list == null || !filled && (list.size() != entityListSize
                 || entityWorld != net.minecraft.client.Minecraft.getMinecraft().theWorld)) {
             entityList = null;
@@ -878,8 +896,7 @@ public final class ChunkSearch {
         try {
             list.clear();
             net.minecraft.client.multiplayer.WorldClient world = net.minecraft.client.Minecraft.getMinecraft().theWorld;
-            // Few sections in view (a small render distance) and a crowd: asking the sections is the shorter way.
-            if (byEntities && world != null && (verify || keptCount > world.loadedEntityList.size())) {
+            if (world != null) {
                 long start = verify ? System.nanoTime() : 0;
                 fromEntities(list);
                 if (verify) {
@@ -894,8 +911,6 @@ public final class ChunkSearch {
                         verifyMismatches++;
                     }
                 }
-            } else {
-                fromSections(list);
             }
             entityListSize = list.size();
             entitySections = entityListSize;
@@ -906,17 +921,11 @@ public final class ChunkSearch {
         }
     }
 
-    /**
-     * Self-test: false asks every kept section's chunk whether it holds entities, as before. True starts from the world's
-     * entities: a few hundred against thousands of kept sections, each of whose entity list was a cache miss.
-     */
-    public static boolean byEntities = true;
     /** Self-test: both ways each pass, timed (0 sections, 1 entities) and compared. */
     public static boolean verify;
     public static long verifyPasses, verifyMismatches;
     public static final long[] verifyNanos = new long[2];
-    private static int[] keptPosOf = new int[0], keptStampOf = new int[0];
-    private static int keptStamp, layout, tableLayout = -1, tableMask;
+    private static int layout, tableLayout = -1, tableMask;
     private static long[] tableKeys = new long[0];
     private static int[] tableValues = new int[0], picked = new int[64];
 
@@ -924,9 +933,12 @@ public final class ChunkSearch {
         return (long) (cx & 0x3FFFFFF) << 38 | (long) (cz & 0x3FFFFFF) << 12 | cy & 0xFFF;
     }
 
-    /** The kept sections holding an entity, in kept order, as fromSections finds them. */
+    /**
+     * The sections in view holding an entity, in the walk's order, as fromSections finds them: from the world's entities,
+     * a few hundred against thousands of sections, each of whose entity list was a cache miss.
+     */
     @SuppressWarnings({"rawtypes", "unchecked"})
-    private static void fromEntities(List list) {
+    private static void fromEntities(List list) throws Throwable {
         if (tableLayout != layout) {
             tableLayout = layout;
             int size = Integer.highestOneBit(Math.max(16, count * 2)) * 2;
@@ -947,7 +959,7 @@ public final class ChunkSearch {
             }
         }
         net.minecraft.client.multiplayer.WorldClient world = net.minecraft.client.Minecraft.getMinecraft().theWorld;
-        int found = 0, mark = keptStamp ^ 0x40000000;
+        int found = 0;
         for (Object o : world.loadedEntityList) {
             net.minecraft.entity.Entity e = (net.minecraft.entity.Entity) o;
             if (!e.addedToChunk) {
@@ -961,48 +973,32 @@ public final class ChunkSearch {
                     break;
                 }
             }
-            // Kept by the last fill, and not picked yet in this pass (the stamp's high bit marks it picked).
-            if (k < 0 || k >= keptStampOf.length || keptStampOf[k] != keptStamp) {
+            if (k < 0) {
                 continue;
             }
-            int pos = keptPosOf[k];
-            if (pos >= keptCount || kept[pos] != k) {
-                continue;
-            }
-            keptStampOf[k] = mark;
             if (found == picked.length) {
                 picked = java.util.Arrays.copyOf(picked, found * 2);
             }
-            picked[found++] = pos;
+            picked[found++] = k;
         }
         java.util.Arrays.sort(picked, 0, found);
         for (int i = 0; i < found; i++) {
-            keptStampOf[kept[picked[i]]] = keptStamp;
-            list.add(keptInfo[picked[i]]);
+            int k = picked[i];
+            if ((i == 0 || picked[i - 1] != k) && inFill(k)) {
+                list.add(infoOf[k]);
+            }
         }
     }
 
+    /** Self-test: the same, asking every section. */
     @SuppressWarnings({"rawtypes", "unchecked"})
     private static void fromSections(List list) throws Throwable {
-        {
-            int now = ++entityPass;
-            boolean once = onePerColumn;
-            for (int i = 0; i < keptCount; i++) {
-                int k = kept[i], col = colOf[k];
-                long key = (long) (posX[k] >> 4) << 32 | (posZ[k] >> 4) & 0xFFFFFFFFL;
-                net.minecraft.world.chunk.Chunk chunk = chunkOf[col];
-                // Past the server's view distance (Bed Wars' 16 chunks against a smaller one) most columns are not loaded.
-                if (chunk == null || chunkKey[col] != key || !chunk.isLoaded() && !(once && chunkPass[col] == now)) {
-                    chunkPass[col] = now;
-                    chunk = (net.minecraft.world.chunk.Chunk) H.CHUNK.invokeExact(chunks[k]);
-                    chunkOf[col] = chunk;
-                    chunkKey[col] = key;
-                    chunkLookups++;
-                }
-                net.minecraft.util.ClassInheritanceMultiMap[] lists = chunk.getEntityLists();
-                int y = posY[k] >> 4;
+        for (int k = 0; k < count; k++) {
+            int y = posY[k] >> 4;
+            if (inFill(k)) {
+                net.minecraft.util.ClassInheritanceMultiMap[] lists = ((net.minecraft.world.chunk.Chunk) H.CHUNK.invokeExact(chunks[k])).getEntityLists();
                 if (y >= 0 && y < lists.length && !lists[y].isEmpty()) {
-                    list.add(keptInfo[i]);
+                    list.add(infoOf[k]);
                 }
             }
         }
@@ -1010,8 +1006,7 @@ public final class ChunkSearch {
 
     /** A section in view: put in OptiFine's lists, and in the layer lists when they are built. */
     @SuppressWarnings({"rawtypes", "unchecked"})
-    private static void keep(int k, List infos, List entities, List tiles, int frame, boolean layered, int now) throws Throwable {
-        int col = colOf[k];
+    private static void keep(int k, List infos, List tiles, int frame, boolean layered) throws Throwable {
         RenderChunk c = chunks[k];
         if (markFrames) {
             c.setFrameIndex(frame);
@@ -1046,54 +1041,44 @@ public final class ChunkSearch {
         if ((bits & 1) == 0 || c.isNeedsUpdate()) {
             infos.add(info);
             if (layered) {
-                // OptiFine never moves a section to another region's buffer: it stays in that of its place in the grid, and
-                // away from where the world was joined a region's sections are in up to four buffers, a draw at each change.
-                int buffer = buffers ? col / countX >> 4 << 4 | col % countX >> 4 : 0;
-                int region = (posX[k] >> 8 & 0xFFF) << 20 | (posZ[k] >> 8 & 0xFFF) << 8 | buffer;
+                int region = buffers ? regionOf[k] : regionOf[k] & ~0xFF;
                 for (int l = 0; l < LAYERS.length; l++) {
                     if ((bits & 4 << l) != 0) {
-                        int at = LAYERS[l].size();
-                        if (layerRegion[l].length <= at) {
-                            layerRegion[l] = java.util.Arrays.copyOf(layerRegion[l], Math.max(1024, at * 2));
+                        int at = LAYER_COUNT[l]++;
+                        if (LAYERS[l].length <= at) {
+                            LAYERS[l] = java.util.Arrays.copyOf(LAYERS[l], Math.max(1024, at * 2));
+                            layerRegion[l] = java.util.Arrays.copyOf(layerRegion[l], LAYERS[l].length);
                         }
+                        LAYERS[l][at] = k;
                         layerRegion[l][at] = region;
-                        LAYERS[l].add(info);
-                        LAYER_CHUNKS[l].add(c);
                     }
                 }
             }
         }
-        if (keptCount == kept.length) {
-            kept = java.util.Arrays.copyOf(kept, Math.max(1024, keptCount * 2));
-            keptInfo = java.util.Arrays.copyOf(keptInfo, kept.length);
-        }
-        if (keptPosOf.length < chunks.length) {
-            keptPosOf = new int[chunks.length];
-            keptStampOf = new int[chunks.length];
-        }
-        keptPosOf[k] = keptCount;
-        keptStampOf[k] = keptStamp;
-        kept[keptCount] = k;
-        keptInfo[keptCount++] = info;
         if ((bits & 2) != 0) {
             tiles.add(info);
         }
     }
 
-    /**
-     * The list reordered so entries of one region are together: regions in the order they first come, entries of a
-     * region in their own order. Gives up (list as it was) past 256 groups.
-     */
+    /** The list reordered as group says (self-test). */
     public static void byRegion(java.util.ArrayList<Object> list, int[] region) {
-        byRegion(list, null, region);
+        if (group(region, list.size())) {
+            Object[] was = list.toArray();
+            for (int i = 0; i < was.length; i++) {
+                list.set(groupTo[i], was[i]);
+            }
+        }
     }
 
-    /** As above, with `same` (null, or as long as `list`) put in the same order. */
-    static void byRegion(java.util.ArrayList<Object> list, java.util.ArrayList<RenderChunk> same, int[] region) {
-        int n = list.size(), groups = 0;
-        if (groupTemp.length < n) {
-            groupTemp = new Object[Math.max(1024, n * 2)];
-            groupTo = new int[groupTemp.length];
+    /**
+     * Where each of the n entries goes (groupTo) so entries of one region are together: regions in the order they first
+     * come, entries of a region in their own order. False when they stay as they are: one region, or past 256.
+     */
+    private static boolean group(int[] region, int n) {
+        int groups = 0;
+        if (groupTo.length < n) {
+            groupTo = new int[Math.max(1024, n * 2)];
+            groupTemp = new int[groupTo.length];
         }
         int[] to = groupTo;
         java.util.Arrays.fill(groupStart, 0);
@@ -1108,7 +1093,7 @@ public final class ChunkSearch {
                 }
                 if (g == groups) {
                     if (groups == groupKey.length) {
-                        return;
+                        return false;
                     }
                     groupKey[groups++] = r;
                 }
@@ -1118,28 +1103,24 @@ public final class ChunkSearch {
             groupStart[g + 1]++;
         }
         if (groups < 2) {
-            return;
+            return false;
         }
         for (int g = 1; g <= groups; g++) {
             groupStart[g] += groupStart[g - 1];
         }
         for (int i = 0; i < n; i++) {
             to[i] = groupStart[to[i]]++;
-            groupTemp[to[i]] = list.get(i);
         }
-        for (int i = 0; i < n; i++) {
-            list.set(i, groupTemp[i]);
-            groupTemp[i] = null;
+        return true;
+    }
+
+    /** The render infos of a layer's sections. */
+    private static List<Object> layerInfos(int l) {
+        java.util.ArrayList<Object> infos = new java.util.ArrayList<Object>(LAYER_COUNT[l]);
+        for (int i = 0; i < LAYER_COUNT[l]; i++) {
+            infos.add(infoOf[LAYERS[l][i]]);
         }
-        if (same != null && same.size() == n) {
-            for (int i = 0; i < n; i++) {
-                groupTemp[to[i]] = same.get(i);
-            }
-            for (int i = 0; i < n; i++) {
-                same.set(i, (RenderChunk) groupTemp[i]);
-                groupTemp[i] = null;
-            }
-        }
+        return infos;
     }
 
     /**
@@ -1154,8 +1135,8 @@ public final class ChunkSearch {
                 bulkPending[layer.ordinal()] = true;
                 return java.util.Collections.emptyList();
             }
-            presize(LAYERS[layer.ordinal()].size());
-            return LAYERS[layer.ordinal()];
+            presize(LAYER_COUNT[layer.ordinal()]);
+            return layerInfos(layer.ordinal());
         }
         return infos;
     }
@@ -1218,12 +1199,8 @@ public final class ChunkSearch {
             chunksVersion[l] = layerVersion;
             chunks.clear();
             java.util.BitSet sprites = null;
-            if (keepBits && LAYER_CHUNKS[l].size() == LAYERS[l].size()) {
-                // Taken as the fill found them: going through every entry again here was a seventh of a frame with shaders,
-                // whose shadow pass makes a second fill each frame.
-                chunks.addAll(LAYER_CHUNKS[l]);
-            } else for (Object info : LAYERS[l]) {
-                RenderChunk c = (RenderChunk) H.INFO_CHUNK.invokeExact(info);
+            for (int i = 0; i < LAYER_COUNT[l]; i++) {
+                RenderChunk c = ChunkSearch.chunks[LAYERS[l][i]];
                 chunks.add(c);
                 if (!keepBits && B.SPRITES != null) {
                     java.util.BitSet s = (java.util.BitSet) B.SPRITES.invokeExact(c.compiledChunk, layer);
@@ -1264,7 +1241,7 @@ public final class ChunkSearch {
     /** Self-test: every animated sprite of the frame's sections is in the kept sets. */
     public static boolean spritesCovered() throws Throwable {
         for (int l = 0; l < SEEN.length && l < LAYERS.length && B.SPRITES != null; l++) {
-            for (Object info : LAYERS[l]) {
+            for (Object info : layerInfos(l)) {
                 java.util.BitSet s = (java.util.BitSet) B.SPRITES.invokeExact(((RenderChunk) H.INFO_CHUNK.invokeExact(info)).compiledChunk, LAYER_VALUES[l]);
                 if (s != null && !s.stream().allMatch(SEEN[l]::get)) {
                     return false;
@@ -1508,8 +1485,8 @@ public final class ChunkSearch {
                         want.add(info);
                     }
                 }
-                boolean same = LAYER_VALUES[l] == net.minecraft.util.EnumWorldBlockLayer.TRANSLUCENT ? want.equals(LAYERS[l])
-                        : sameMembers(want, LAYERS[l]);
+                boolean same = LAYER_VALUES[l] == net.minecraft.util.EnumWorldBlockLayer.TRANSLUCENT ? want.equals(layerInfos(l))
+                        : sameMembers(want, layerInfos(l));
                 if (!same) {
                     layerMismatch++;
                 }

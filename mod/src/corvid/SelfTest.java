@@ -6007,7 +6007,6 @@ final class SelfTest {
             case 2590:
                 searchFps[1] = fpsEnd();
                 searchCpu[1] = cpuEnd();
-                corvid.feature.ChunkSearch.columns = true;
                 corvid.feature.ChunkSearch.check = true;
                 break;
             case 2600: {

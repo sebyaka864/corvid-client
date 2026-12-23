@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.233
+
+- Finding the chunk sections to draw, done on every frame the camera moves or turns, takes about half the time. Empty
+  sections (most of what is in view on a Bed Wars map) are no longer tested and listed each frame. For 1000 camera
+  angles at render distance 16: 98 to 53 microseconds a frame on filled terrain, 56 to 22 on a map of islands. The lists
+  handed to OptiFine are the same, in the same order. Measured outside the game, so not in FPS.
+
 ## 0.11.232
 
 - Singleplayer worlds fill in without freezing the built-in server: its block tick made every missing chunk around you

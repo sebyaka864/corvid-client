@@ -1616,6 +1616,7 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             ClassNode node = new ClassNode();
             new ClassReader(bytes).accept(node, 0);
             MethodNode set = null;
+            boolean marked = false;
             java.util.List<MethodNode> inits = new java.util.ArrayList<MethodNode>();
             for (Object o : node.methods) {
                 MethodNode m = (MethodNode) o;
@@ -1624,6 +1625,14 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                 } else if (m.name.equals("func_178576_a") && m.desc.equals("(Lnet/minecraft/util/BlockPos;)V")) {
                     // setPosition: the section moved, so the sections found from the camera have to be looked for again.
                     m.instructions.insert(new MethodInsnNode(INVOKESTATIC, "corvid/feature/ChunkSearch", "changed", "()V", false));
+                } else if (m.name.equals("func_178575_a") && m.desc.equals("(Z)V")) {
+                    for (AbstractInsnNode insn : m.instructions.toArray()) {
+                        if (insn.getOpcode() == RETURN) {
+                            m.instructions.insertBefore(insn, new VarInsnNode(ILOAD, 1));
+                            m.instructions.insertBefore(insn, new MethodInsnNode(INVOKESTATIC, "corvid/feature/ChunkSearch", "marked", "(Z)V", false));
+                            marked = true;
+                        }
+                    }
                 } else if (m.name.equals("<init>")) {
                     inits.add(m);
                 }
@@ -1648,8 +1657,10 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             }
             ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
             node.accept(writer);
+            byte[] done = writer.toByteArray();
+            System.setProperty("corvid.marksHooked", String.valueOf(marked));
             System.out.println("[corvid] chunk builds reported");
-            return writer.toByteArray();
+            return done;
         } catch (Throwable t) {
             System.out.println("[corvid] RenderChunk builds not reported: " + t);
             return bytes;
