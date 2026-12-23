@@ -1229,7 +1229,7 @@ public final class ChunkSearch {
             return count;
         }
         bulkPending[l] = false;
-        if (keepBits && D.OK && container.getClass() == net.minecraft.client.renderer.VboRenderList.class && (boolean) D.REGIONS.invokeExact()
+        if (keepBits && !directFailed && D.OK && container.getClass() == net.minecraft.client.renderer.VboRenderList.class && (boolean) D.REGIONS.invokeExact()
                 && ((List<?>) B.LIST.get(container)).isEmpty()) {
             DIRECT[l] = true;
             animated(container, B.SPRITES == null ? null : SEEN[l]);
@@ -1304,12 +1304,41 @@ public final class ChunkSearch {
      * VboRenderList.renderChunkLayer, before its loop over the sections: the same draws, a multi-draw for each run of
      * sections of one region and buffer. False leaves the loop to OptiFine.
      */
-    public static boolean drawLayer(net.minecraft.client.renderer.VboRenderList list, net.minecraft.util.EnumWorldBlockLayer layer) throws Throwable {
+    public static boolean drawLayer(net.minecraft.client.renderer.VboRenderList list, net.minecraft.util.EnumWorldBlockLayer layer) {
         int l = layer.ordinal();
         if (!DIRECT[l]) {
             return false;
         }
         DIRECT[l] = false;
+        try {
+            drawRuns(list, layer, l);
+        } catch (Throwable t) {
+            // The rest of this layer is missing for one frame; from the next on OptiFine draws it.
+            directFailed = true;
+            System.out.println("[corvid] terrain left to OptiFine's list: " + t);
+            t.printStackTrace(System.out);
+            for (Object region : RANGE_REGION[l]) {
+                empty(region);
+            }
+        }
+        return true;
+    }
+
+    private static boolean directFailed;
+
+    /** A region's half-made list of draws dropped, so the next layer does not start with it. */
+    private static void empty(Object region) {
+        if (region != null) {
+            try {
+                ((java.nio.IntBuffer) D.INDEX.invokeExact(region)).clear();
+                ((java.nio.IntBuffer) D.COUNT.invokeExact(region)).clear();
+            } catch (Throwable t) {
+                System.out.println("[corvid] terrain draws not cleared: " + t);
+            }
+        }
+    }
+
+    private static void drawRuns(net.minecraft.client.renderer.VboRenderList list, net.minecraft.util.EnumWorldBlockLayer layer, int l) throws Throwable {
         if (RANGES[l].length < chunks.length * 3) {
             RANGES[l] = new int[chunks.length * 3];
             RANGE_REGION[l] = new Object[chunks.length];
@@ -1346,7 +1375,6 @@ public final class ChunkSearch {
             sizes[run++] = ranges[r + 2];
         }
         drawRun(list, l, head, region, run);
-        return true;
     }
 
     private static void drawRun(net.minecraft.client.renderer.VboRenderList list, int l, int head, Object region, int run) throws Throwable {

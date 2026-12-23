@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.235
+
+- Fixed a crash on the game over screen: a second click on "Title screen" in the same tick arrived after the world was gone (`NullPointerException` in `GuiGameOver`). It is ignored now.
+- Shorter freeze when a world opens (joining a server, changing dimension) with VBOs and Render Regions on: OptiFine made a graphics buffer for every layer of every chunk section and deleted it right after, 69,732 of them at render distance 16. Only the 36 shared ones that are used are made.
+- Every chunk section asked the graphics card for the same matrix whenever it was made or moved (121,968 calls when a world opens, and again for each row of sections while walking). It is asked for once.
+- If drawing terrain through Corvid's list ever fails, one layer is missing for one frame and OptiFine's own list takes over, instead of the game stopping. The log says why.
+
 ## 0.11.234
 
 - Handing the terrain to the graphics card takes about a third of the time on filled terrain: 46 to 16 microseconds a

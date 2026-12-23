@@ -1,4 +1,4 @@
-# Checks changes to the built-in server's classes without starting the game: loads them as Forge does, with Corvid and
+# Checks changes to the built-in server's classes (and the game over screen) without starting the game: loads them as Forge does, with Corvid and
 # without, runs tools/headless/Check.java in both and compares. Run tools/build.ps1 and the launcher or launch.ps1 once first.
 param([string]$Modern189 = (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)))
 $root = Split-Path -Parent $PSScriptRoot
@@ -27,7 +27,8 @@ Pop-Location
 $results[0] | ForEach-Object { "vanilla  $_" }
 $results[1] | ForEach-Object { "corvid   $_" }
 $saved = $results | ForEach-Object { , (@($_ | Where-Object { $_ -like "unload*" } | ForEach-Object { $_ -replace ", [\d.]+ ms", "" }) -join "|") }
-if ($results[0].Count -ne 7 -or $results[1].Count -ne 7) { throw "FAIL: the check did not run to its end" }
+if ($results[0].Count -ne 9 -or $results[1].Count -ne 9) { throw "FAIL: the check did not run to its end" }
 if ($saved[0] -ne $saved[1]) { throw "FAIL: chunks saved while unloading differ" }
 if ($results[1][0] -notmatch "^tick asked for \[0,0, 0,0, 2,0, 2,0, 3,0, 3,0\]") { throw "FAIL: a queued chunk was made by the block tick" }
+if ($results[1][7] -notmatch "nothing$" -or $results[1][8] -notmatch "nothing$") { throw "FAIL: a second click on Title screen crashes" }
 "PASS"

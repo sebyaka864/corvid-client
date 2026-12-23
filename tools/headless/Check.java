@@ -22,6 +22,17 @@ public class Check {
         Bootstrap.register();
         tick();
         unload();
+        titleTwice();
+    }
+    /** The game over screen's "Title screen" clicked again after the world is gone. */
+    static void titleTwice() throws Exception {
+        Object screen = raw(net.minecraft.client.gui.GuiGameOver.class);
+        set(screen, net.minecraft.client.gui.GuiScreen.class, net.minecraft.client.Minecraft.class, 0, raw(net.minecraft.client.Minecraft.class));
+        for (boolean yes : new boolean[] {true, false}) {
+            String r = "nothing";
+            try { ((net.minecraft.client.gui.GuiGameOver) screen).confirmClicked(yes, 0); } catch (NullPointerException e) { r = "crash"; }
+            System.out.println("CHECK title screen clicked twice (" + yes + "): " + r);
+        }
     }
     static final class Kept extends HashSet<ChunkCoordIntPair> { public void clear() { } }
     static void tick() throws Exception {

@@ -58,6 +58,15 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (transformedName.equals("net.optifine.shaders.Shaders")) {
             bytes = shaderSources(bytes);
         }
+        if (transformedName.equals("net.minecraft.client.renderer.chunk.RenderChunk")) {
+            bytes = sectionMatrix(bytes);
+        }
+        if (transformedName.equals("net.minecraft.client.gui.GuiGameOver")) {
+            bytes = titleTwice(bytes);
+        }
+        if (transformedName.equals("net.minecraft.client.renderer.vertex.VertexBuffer")) {
+            bytes = bufferId(bytes);
+        }
         if (transformedName.equals("net.optifine.CustomSkyLayer")) {
             bytes = skyBox(bytes);
         }
@@ -135,6 +144,7 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         }
         if (transformedName.equals("net.minecraft.client.renderer.ViewFrustum")) {
             bytes = frustumPositions(bytes);
+            bytes = sectionBuffers(bytes);
         }
         if (transformedName.equals("net.minecraft.client.renderer.entity.layers.LayerArmorBase")) {
             bytes = armorTextures(bytes);
@@ -937,6 +947,173 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         m.instructions.insert(infos, call);
         System.out.println("[corvid] only sections marked for a rebuild looked at for one");
         return 1;
+    }
+
+    /**
+     * GuiGameOver.confirmClicked: a second click on "Title screen" in the same tick arrives after the first one left the
+     * world, and Minecraft crashed on the world that is gone.
+     */
+    private static byte[] titleTwice(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, ClassReader.EXPAND_FRAMES);
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (!m.name.equals("func_73878_a") || !m.desc.equals("(ZI)V")) {
+                    continue;
+                }
+                LabelNode go = new LabelNode();
+                InsnList list = new InsnList();
+                list.add(new VarInsnNode(ALOAD, 0));
+                list.add(new FieldInsnNode(GETFIELD, node.name, "field_146297_k", "Lnet/minecraft/client/Minecraft;"));
+                list.add(new FieldInsnNode(GETFIELD, "net/minecraft/client/Minecraft", "field_71441_e", "Lnet/minecraft/client/multiplayer/WorldClient;"));
+                list.add(new JumpInsnNode(IFNONNULL, go));
+                list.add(new InsnNode(RETURN));
+                list.add(go);
+                list.add(new FrameNode(F_NEW, 3, new Object[] {node.name, INTEGER, INTEGER}, 0, new Object[0]));
+                m.instructions.insert(list);
+                ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+                node.accept(writer);
+                return writer.toByteArray();
+            }
+            System.out.println("[corvid] GuiGameOver.confirmClicked not found");
+        } catch (Throwable t) {
+            System.out.println("[corvid] GuiGameOver left as it was: " + t);
+        }
+        return bytes;
+    }
+
+    /** VertexBuffer.<init>: the buffer's id comes from SectionBuffers. */
+    private static byte[] bufferId(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, 0);
+            boolean region = false;
+            int ids = 0;
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                region |= m.name.equals("setVboRegion");
+                if (m.name.equals("<init>")) {
+                    ids += redirect(m, INVOKESTATIC, "net/minecraft/client/renderer/OpenGlHelper", "func_176073_e", "glGenBuffers", "corvid/feature/SectionBuffers", "id", "()I");
+                }
+            }
+            if (!region || ids != 1) {
+                System.out.println("[corvid] VertexBuffer not as expected; each section makes its own buffers first");
+                return bytes;
+            }
+            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            node.accept(writer);
+            return writer.toByteArray();
+        } catch (Throwable t) {
+            System.out.println("[corvid] VertexBuffer left as it was: " + t);
+            return bytes;
+        }
+    }
+
+    /** RenderChunk.initModelviewMatrix: only the first section asks OpenGL. */
+    private static byte[] sectionMatrix(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, ClassReader.EXPAND_FRAMES);
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (!m.name.equals("func_178567_n") || !m.desc.equals("()V")) {
+                    continue;
+                }
+                FieldInsnNode buffer = null;
+                java.util.List<AbstractInsnNode> returns = new java.util.ArrayList<AbstractInsnNode>();
+                int calls = 0;
+                for (AbstractInsnNode insn : m.instructions.toArray()) {
+                    if (insn.getOpcode() == GETFIELD) {
+                        buffer = (FieldInsnNode) insn;
+                    } else if (insn.getOpcode() == RETURN) {
+                        returns.add(insn);
+                    } else if (insn instanceof MethodInsnNode) {
+                        calls++;
+                    }
+                }
+                // Pushed, identity, moved, scaled, moved back, read, popped: anything else is not the constant matrix.
+                if (calls != 7 || returns.size() != 1 || buffer == null || !buffer.desc.equals("Ljava/nio/FloatBuffer;")) {
+                    break;
+                }
+                LabelNode go = new LabelNode();
+                InsnList list = new InsnList();
+                list.add(new VarInsnNode(ALOAD, 0));
+                list.add(new FieldInsnNode(GETFIELD, buffer.owner, buffer.name, buffer.desc));
+                list.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/SectionBuffers", "matrix", "(Ljava/nio/FloatBuffer;)Z", false));
+                list.add(new JumpInsnNode(IFEQ, go));
+                list.add(new InsnNode(RETURN));
+                list.add(go);
+                list.add(new FrameNode(F_NEW, 1, new Object[] {node.name}, 0, new Object[0]));
+                InsnList keep = new InsnList();
+                keep.add(new VarInsnNode(ALOAD, 0));
+                keep.add(new FieldInsnNode(GETFIELD, buffer.owner, buffer.name, buffer.desc));
+                keep.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/SectionBuffers", "keep", "(Ljava/nio/FloatBuffer;)V", false));
+                m.instructions.insertBefore(returns.get(0), keep);
+                m.instructions.insert(list);
+                ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+                node.accept(writer);
+                System.out.println("[corvid] sections share one matrix");
+                return writer.toByteArray();
+            }
+            System.out.println("[corvid] RenderChunk.initModelviewMatrix not as expected; each section asks OpenGL");
+        } catch (Throwable t) {
+            System.out.println("[corvid] RenderChunk's matrix left as it was: " + t);
+        }
+        return bytes;
+    }
+
+    /**
+     * ViewFrustum.createRenderChunks with OptiFine: around the one call that makes a section, SectionBuffers.making. The
+     * answer to "are regions on" is the one it asks for right after, to move the section into its region's buffers.
+     */
+    private static byte[] sectionBuffers(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, 0);
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                MethodInsnNode make = null, vbo = null, regions = null, move = null;
+                int makes = 0;
+                for (AbstractInsnNode insn : m.instructions.toArray()) {
+                    if (!(insn instanceof MethodInsnNode)) {
+                        continue;
+                    }
+                    MethodInsnNode call = (MethodInsnNode) insn;
+                    if (call.owner.equals("net/minecraft/client/renderer/chunk/IRenderChunkFactory")) {
+                        make = call;
+                        makes++;
+                    } else if (call.owner.equals("Config") && call.name.equals("isVbo")) {
+                        vbo = call;
+                    } else if (call.owner.equals("Config") && call.name.equals("isRenderRegions")) {
+                        regions = call;
+                    } else if (call.name.equals("updateVboRegion")) {
+                        move = call;
+                    }
+                }
+                if (makes != 1 || vbo == null || regions == null || move == null) {
+                    continue;
+                }
+                InsnList before = new InsnList();
+                before.add(new MethodInsnNode(INVOKESTATIC, vbo.owner, vbo.name, vbo.desc, false));
+                before.add(new MethodInsnNode(INVOKESTATIC, regions.owner, regions.name, regions.desc, false));
+                before.add(new InsnNode(IAND));
+                before.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/SectionBuffers", "making", "(Z)V", false));
+                m.instructions.insertBefore(make, before);
+                InsnList after = new InsnList();
+                after.add(new InsnNode(ICONST_0));
+                after.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/SectionBuffers", "making", "(Z)V", false));
+                m.instructions.insert(make, after);
+                ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+                node.accept(writer);
+                System.out.println("[corvid] sections start without buffers of their own");
+                return writer.toByteArray();
+            }
+            System.out.println("[corvid] ViewFrustum not as expected; each section makes its own buffers first");
+        } catch (Throwable t) {
+            System.out.println("[corvid] ViewFrustum's buffers left as they were: " + t);
+        }
+        return bytes;
     }
 
     /** VboRange.setPosition and setSize tell ChunkSearch that a section's place in its buffer changed. */
