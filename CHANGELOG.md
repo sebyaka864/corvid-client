@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.11.239
+
+- Crowded lobbies stutter less. Every tick in which any player walked into another chunk, the game added the thousand
+  chunks around each player to one set, nearly all of them already in it. Only the missing ones are added now: with a
+  hundred players at render distance 16 a tick's work went from about 1150 to 62 microseconds. The set is the same, in
+  the same order, checked against the game's own code.
+- Beacons whose beam is out of view are not drawn. Every beacon loaded was drawn on every frame, behind you too. In a
+  profile of a full server beacons took 2.6% of the frame. Those in view look as before.
+
 ## 0.11.238
 
 - On maps made of islands (Bed Wars, SkyWars, lobbies) the chunk sections in view are not looked for again on every frame

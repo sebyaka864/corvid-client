@@ -2099,7 +2099,7 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
     }
 
     /**
-     * World.setActivePlayerChunksAndCheckLight: `if (ActiveChunks.unchanged(this))` skips clearing and refilling the
+     * World.setActivePlayerChunksAndCheckLight: `if (ActiveChunks.done(this, activeChunkSet))` skips clearing and refilling the
      * chunk set and its profiler section, straight to the light check after it.
      */
     private static byte[] activeChunks(byte[] bytes) {
@@ -2133,7 +2133,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                 m.instructions.insert(skip, new FrameNode(F_NEW, 1, new Object[] {node.name}, 0, new Object[0]));
                 InsnList test = new InsnList();
                 test.add(new VarInsnNode(ALOAD, 0));
-                test.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/ActiveChunks", "unchanged", "(Lnet/minecraft/world/World;)Z", false));
+                test.add(new VarInsnNode(ALOAD, 0));
+                test.add(field.clone(null));
+                test.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/ActiveChunks", "done", "(Lnet/minecraft/world/World;Ljava/util/Set;)Z", false));
                 test.add(new JumpInsnNode(IFNE, skip));
                 m.instructions.insert(test);
                 ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);

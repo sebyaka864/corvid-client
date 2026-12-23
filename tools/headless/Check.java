@@ -25,6 +25,8 @@ public class Check {
         faces();
         views();
         titleTwice();
+        crowd();
+        beam();
     }
     /** The game over screen's "Title screen" clicked again after the world is gone. */
     static void titleTwice() throws Exception {
@@ -103,6 +105,41 @@ public class Check {
             }
         }
         System.out.println("CHECK views: " + lost + " blocks lost, some inside " + (yes > 100) + ", some not " + (no > 100));
+    }
+    /** The client world's chunks around a crowd, some of it moving: the same set in the same order as the game's own loop makes. */
+    static void crowd() throws Exception {
+        net.minecraft.client.Minecraft mc = (net.minecraft.client.Minecraft) raw(net.minecraft.client.Minecraft.class);
+        for (Field f : net.minecraft.client.Minecraft.class.getDeclaredFields()) if (f.getType() == net.minecraft.client.Minecraft.class) { f.setAccessible(true); f.set(null, mc); }
+        mc.gameSettings = (net.minecraft.client.settings.GameSettings) raw(net.minecraft.client.settings.GameSettings.class); mc.gameSettings.renderDistanceChunks = 16;
+        World w = (World) raw(net.minecraft.client.multiplayer.WorldClient.class); Set<Object> active = new HashSet<Object>(); List<Object> players = new ArrayList<Object>();
+        for (Field g : World.class.getDeclaredFields()) if (g.getType() == List.class && !Modifier.isStatic(g.getModifiers())) U.putObject(w, U.objectFieldOffset(g), players);
+        for (Field g : World.class.getDeclaredFields()) if (g.getType() == boolean.class && Modifier.isFinal(g.getModifiers())) U.putBoolean(w, U.objectFieldOffset(g), true);
+        set(w, World.class, Set.class, 0, active); set(w, World.class, Random.class, 0, new Random(1)); set(w, World.class, net.minecraft.profiler.Profiler.class, 0, new net.minecraft.profiler.Profiler()); set(w, net.minecraft.client.multiplayer.WorldClient.class, net.minecraft.client.Minecraft.class, 0, mc);
+        set(w, World.class, WorldProvider.class, 0, new WorldProviderSurface());
+        set(w, World.class, IChunkProvider.class, 0, Proxy.newProxyInstance(Check.class.getClassLoader(), new Class<?>[] {IChunkProvider.class}, new InvocationHandler() {
+            public Object invoke(Object p, Method m, Object[] x) { return m.getReturnType() == boolean.class ? (Object) false : null; }}));
+        Random r = new Random(9); long hash = 0, took = 0; int most = 0;
+        Method tick = null; for (Method m : World.class.getDeclaredMethods()) if (m.getName().equals("func_72903_x")) tick = m; tick.setAccessible(true);
+        for (int t = 0; t < 400; t++) {
+            int n = t < 200 ? 100 : r.nextInt(12); while (players.size() > n) players.remove(players.size() - 1);
+            while (players.size() < n) { net.minecraft.entity.Entity e = (net.minecraft.entity.Entity) raw(net.minecraft.client.entity.EntityOtherPlayerMP.class); e.posX = r.nextInt(300) - 150; e.posZ = r.nextInt(300) - 150; players.add(e); }
+            for (Object o : players) { net.minecraft.entity.Entity e = (net.minecraft.entity.Entity) o; e.posX += r.nextGaussian() / 4; e.posZ += r.nextGaussian() / 4; if (t > 300 && r.nextInt(40) == 0) e.posX += r.nextInt(3) == 0 ? 60000 : 900; }
+            mc.gameSettings.renderDistanceChunks = t < 200 ? 16 : 2 + r.nextInt(31); long from = System.nanoTime(); tick.invoke(w); if (t >= 100 && t < 200) took += System.nanoTime() - from; for (Object o : active) hash = hash * 31 + o.toString().hashCode(); most = Math.max(most, active.size());
+        }
+        System.out.printf(Locale.ROOT, "CHECK crowd: %d chunks at most, in order %x, %.0f us a tick%n", most, hash, took / 1e5);
+    }
+    /** A beacon is left out only when no point of its beam is in view. */
+    static void beam() throws Exception {
+        net.minecraft.client.renderer.culling.ClippingHelper h = new net.minecraft.client.renderer.culling.ClippingHelper(); net.minecraft.client.renderer.culling.Frustum view = new net.minecraft.client.renderer.culling.Frustum(h);
+        net.minecraft.tileentity.TileEntityBeacon beacon = new net.minecraft.tileentity.TileEntityBeacon(); Random r = new Random(6); int left = 0, lost = 0, shown = 0;
+        for (int t = 0; t < 20000; t++) {
+            double yaw = r.nextDouble() * 6.3, pitch = r.nextDouble() * 3 - 1.5, half = 0.4 + r.nextDouble() * 0.4; double[] f = {Math.cos(yaw) * Math.cos(pitch), Math.sin(pitch), Math.sin(yaw) * Math.cos(pitch)}, side = {-Math.sin(yaw), 0, Math.cos(yaw)}, up = {-Math.cos(yaw) * Math.sin(pitch), Math.cos(pitch), -Math.sin(yaw) * Math.sin(pitch)};
+            for (int i = 0; i < 6; i++) { double a = i < 4 ? Math.sin(half) : i == 4 ? 1 : -1, b = i < 4 ? (i % 2 == 0 ? 1 : -1) * Math.cos(half) : 0; for (int j = 0; j < 3; j++) h.frustum[i][j] = (float) (f[j] * a + (i < 2 ? side : up)[j] * b); h.frustum[i][3] = i == 4 ? -0.05f : i == 5 ? 512 : 0; }
+            double[] eye = {r.nextInt(300) - 150, r.nextInt(120), r.nextInt(300) - 150}; view.setPosition(eye[0], eye[1], eye[2]); BlockPos at = new BlockPos(r.nextInt(300) - 150, r.nextInt(120), r.nextInt(300) - 150); beacon.setPos(at);
+            corvid.feature.Particles.camera(view); if (corvid.feature.OptiFineCalls.tileInPass(beacon, null, new Object[] {0})) { shown++; continue; }
+            left++; for (int y = at.getY(); y <= 256; y++) for (int c = 0; c < 4; c++) { boolean in = true; double[] p = {at.getX() + c % 2 - eye[0], y - eye[1], at.getZ() + c / 2 - eye[2]}; for (float[] q : h.frustum) in &= q[0] * p[0] + q[1] * p[1] + q[2] * p[2] + q[3] > 0; if (in) lost++; }
+        }
+        System.out.println("CHECK beam: " + lost + " points in view lost, left out more than half " + (left > shown) + ", some drawn " + (shown > 100));
     }
     static void unload() throws Exception {
         for (int run = 0; run < 3; run++) for (final int chunks : new int[] {1, 100}) {

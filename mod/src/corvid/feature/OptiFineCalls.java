@@ -137,6 +137,10 @@ public final class OptiFineCalls {
     }
 
     public static boolean tileInPass(Object tile, Object m, Object[] a) {
+        // RenderGlobal.renderEntities asks this for each tile entity right before drawing it; a mod's own beacon may be drawn wider.
+        if (tile != null && tile.getClass() == net.minecraft.tileentity.TileEntityBeacon.class && Particles.beamHidden(((TileEntity) tile).getPos())) {
+            return false;
+        }
         if (!broken && TILE_PASS != null && tile instanceof TileEntity && a != null && a.length == 1 && a[0] instanceof Integer) {
             try {
                 return (boolean) TILE_PASS.invokeExact(tile, (int) (Integer) a[0]);

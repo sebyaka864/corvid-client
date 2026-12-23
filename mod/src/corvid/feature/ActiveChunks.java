@@ -2,16 +2,19 @@ package corvid.feature;
 
 import java.lang.ref.WeakReference;
 import java.util.List;
+import java.util.Set;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.MathHelper;
+import net.minecraft.world.ChunkCoordIntPair;
 import net.minecraft.world.World;
 
 /**
  * World.setActivePlayerChunksAndCheckLight rebuilds the set of chunks around the players every tick: at render
  * distance 45 that is 8281 new objects and hash insertions, 20 times a second, for the same chunks. On the client the
- * set only changes when a player moves to another chunk, the render distance changes, or the world does.
+ * set only changes when a player moves to another chunk, the render distance changes, or the world does. In a lobby some
+ * player does on most ticks, and each of a hundred adds the same thousand chunks: then only those not in it yet are added.
  */
 public final class ActiveChunks {
     private static WeakReference<World> lastWorld = new WeakReference<World>(null);
@@ -21,8 +24,8 @@ public final class ActiveChunks {
     private ActiveChunks() {
     }
 
-    /** True when the client world's set would come out the same as last tick, so it is kept. */
-    public static boolean unchanged(World world) {
+    /** True when the client world's set is as the game would make it: kept from last tick, or made again here. */
+    public static boolean done(World world, Set<ChunkCoordIntPair> active) {
         if (!world.isRemote) {
             return false;
         }
@@ -47,6 +50,37 @@ public final class ActiveChunks {
         }
         lastDistance = distance;
         lastCount = n;
-        return same;
+        return same || fill(active, lastChunks, n, distance);
+    }
+
+    /** The game's loop over the players (x << 32 | z, in chunks), in its order, passing over what is in the set already; false when they are too far apart. */
+    private static boolean fill(Set<ChunkCoordIntPair> active, long[] at, int n, int distance) {
+        long minX = Long.MAX_VALUE, minZ = Long.MAX_VALUE, maxX = Long.MIN_VALUE, maxZ = Long.MIN_VALUE;
+        for (int i = 0; i < n; i++) {
+            minX = Math.min(minX, (int) (at[i] >> 32));
+            maxX = Math.max(maxX, (int) (at[i] >> 32));
+            minZ = Math.min(minZ, (int) at[i]);
+            maxZ = Math.max(maxZ, (int) at[i]);
+        }
+        int size = 2 * distance + 1;
+        if (n == 0 || distance < 0 || maxX - minX > 2048 || maxZ - minZ > 2048) {
+            return false;
+        }
+        int words = (int) (maxZ - minZ) + size + 63 >> 6;
+        long[] in = new long[((int) (maxX - minX) + size) * words];
+        active.clear();
+        for (int i = 0; i < n; i++) {
+            int row = (int) ((int) (at[i] >> 32) - minX), from = (int) ((int) at[i] - minZ), to = from + size;
+            for (int x = row; x < row + size; x++) {
+                for (int w = from >> 6; w <= to - 1 >> 6; w++) {
+                    long wanted = (w == from >> 6 ? -1L << from : -1L) & (w == to - 1 >> 6 ? -1L >>> -to : -1L), add = wanted & ~in[x * words + w];
+                    in[x * words + w] |= wanted;
+                    for (; add != 0; add &= add - 1) {
+                        active.add(new ChunkCoordIntPair((int) (x + minX) - distance, (int) ((w << 6) + Long.numberOfTrailingZeros(add) + minZ) - distance));
+                    }
+                }
+            }
+        }
+        return true;
     }
 }

@@ -36,6 +36,17 @@ public final class Particles {
         planes = camera == null ? null : planes(camera);
     }
 
+    /**
+     * A beacon whose beam is out of this frame's view. Forge gives beacons a box without end, and OptiFine's loop over them
+     * asks for none, so every one loaded was drawn, behind the camera too.
+     */
+    static boolean beamHidden(net.minecraft.util.BlockPos p) {
+        Frustum view = camera;
+        // Up to the world's top, where the game ends the beam.
+        return view != null && cameraFrame == Events.renderFrames && !classic && !view.isBoxInFrustum(p.getX() - MARGIN, p.getY() - MARGIN,
+                p.getZ() - MARGIN, p.getX() + 1 + MARGIN, p.getY() + 256 + MARGIN, p.getZ() + 1 + MARGIN);
+    }
+
     /** EffectRenderer.renderParticles / renderLitParticles: EntityFX.renderParticle, skipped when out of view. */
     public static void render(EntityFX fx, WorldRenderer wr, Entity viewer, float partialTicks, float rx, float rz, float ryz,
             float rxy, float rxz) {
