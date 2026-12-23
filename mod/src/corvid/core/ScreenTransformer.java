@@ -233,6 +233,10 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         }
         if (transformedName.equals("net.minecraft.client.gui.GuiSlot")) {
             bytes = slotSky(bytes);
+            bytes = lists(bytes, "func_148128_a", "func_148121_k", "field_148169_q");
+        }
+        if (transformedName.equals("net.minecraftforge.fml.client.GuiScrollingList")) {
+            bytes = lists(bytes, "drawScreen", "applyScrollLimits", "scrollDistance");
         }
         if (transformedName.startsWith("net.minecraft.client.gui.")) {
             bytes = containerLabels(bytes);
@@ -2981,6 +2985,88 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             return writer.toByteArray();
         } catch (Throwable t) {
             System.out.println("[corvid] list sky left out: " + t);
+            return bytes;
+        }
+    }
+
+    /**
+     * GuiSlot and Forge's GuiScrollingList (theme/Lists): in `draw`, after the scroll is limited, {@code amount =
+     * Lists.scroll(this, amount, max)}; in GuiSlot also the rows between pushMatrix and popMatrix, and no drawSlot for
+     * rows out of view.
+     */
+    private static byte[] lists(byte[] bytes, String draw, String limits, String amount) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, 0);
+            String self = node.name;
+            boolean slot = !draw.equals("drawScreen");
+            int changes = 0;
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                for (AbstractInsnNode insn : m.instructions.toArray()) {
+                    if (!(insn instanceof MethodInsnNode)) {
+                        continue;
+                    }
+                    MethodInsnNode call = (MethodInsnNode) insn;
+                    if (m.name.equals(draw) && m.desc.equals("(IIF)V") && call.name.equals(limits)) {
+                        InsnList list = new InsnList();
+                        list.add(new VarInsnNode(ALOAD, 0));
+                        list.add(new InsnNode(DUP));
+                        list.add(new InsnNode(DUP));
+                        list.add(new FieldInsnNode(GETFIELD, self, amount, "F"));
+                        list.add(new VarInsnNode(ALOAD, 0));
+                        if (slot) {
+                            list.add(new MethodInsnNode(INVOKEVIRTUAL, self, "func_148135_f", "()I", false));
+                        } else {
+                            // As applyScrollLimits works it out.
+                            list.add(new MethodInsnNode(INVOKEVIRTUAL, self, "getContentHeight", "()I", false));
+                            list.add(new VarInsnNode(ALOAD, 0));
+                            list.add(new FieldInsnNode(GETFIELD, self, "top", "I"));
+                            list.add(new VarInsnNode(ALOAD, 0));
+                            list.add(new FieldInsnNode(GETFIELD, self, "bottom", "I"));
+                            list.add(new MethodInsnNode(INVOKESTATIC, "corvid/theme/Lists", "limit", "(III)I", false));
+                        }
+                        list.add(new MethodInsnNode(INVOKESTATIC, "corvid/theme/Lists", "scroll", "(Ljava/lang/Object;FI)F", false));
+                        list.add(new FieldInsnNode(PUTFIELD, self, amount, "F"));
+                        m.instructions.insert(insn, list);
+                        changes++;
+                    } else if (slot && m.name.equals(draw) && call.name.equals("func_148120_b")) {
+                        InsnList list = new InsnList();
+                        list.add(new VarInsnNode(ALOAD, 0));
+                        list.add(new FieldInsnNode(GETFIELD, self, amount, "F"));
+                        list.add(new MethodInsnNode(INVOKESTATIC, "corvid/theme/Lists", "push", "(F)V", false));
+                        m.instructions.insertBefore(insn, list);
+                        m.instructions.insert(insn, new MethodInsnNode(INVOKESTATIC, "net/minecraft/client/renderer/GlStateManager", "func_179121_F", "()V", false));
+                        changes++;
+                    } else if (slot && m.name.equals("func_148120_b") && call.name.equals("func_178040_a")) {
+                        AbstractInsnNode step = insn;
+                        while (step != null && step.getOpcode() != IINC) {
+                            step = step.getNext();
+                        }
+                        if (step == null) {
+                            continue;
+                        }
+                        LabelNode next = new LabelNode();
+                        InsnList list = new InsnList();
+                        list.add(new VarInsnNode(ALOAD, 0));
+                        list.add(new MethodInsnNode(INVOKESTATIC, "corvid/theme/Lists", "skips", "(Ljava/lang/Object;)Z", false));
+                        list.add(new JumpInsnNode(IFNE, next));
+                        m.instructions.insert(insn, list);
+                        m.instructions.insertBefore(step, next);
+                        m.instructions.insertBefore(step, new FrameNode(F_SAME, 0, null, 0, null));
+                        changes++;
+                    }
+                }
+            }
+            System.out.println("[corvid] smooth list hooks: " + changes);
+            if (changes != (slot ? 3 : 1)) {
+                return bytes;
+            }
+            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            node.accept(writer);
+            return writer.toByteArray();
+        } catch (Throwable t) {
+            System.out.println("[corvid] lists scroll as before: " + t);
             return bytes;
         }
     }

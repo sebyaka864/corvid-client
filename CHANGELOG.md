@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.11.243
+
+- Sliders: the white knob no longer hides the words under it. The letters it covers are drawn dark on it.
+- Minecraft's lists (Controls, Language, worlds, servers, statistics) and Forge's mod list scroll smoothly instead of
+  jumping, with the wheel, the scroll bar and a drag. Off with Menu animations in Theme.
+- Controls no longer stutters: Minecraft drew every key of the list each frame, also those out of view, two buttons each.
+  With 80 keys a frame of the list takes about 0.5 to 0.65 ms instead of 3 to 3.8, outside the game.
+- Scoreboard: no more football in the middle of numbers ("88,7⚽12" on Hypixel). Servers hide characters in sidebar lines
+  that Minecraft's font has no picture of; the Smooth Font drew them. Now it leaves out what Minecraft leaves out,
+  everywhere there is text, and they take no room.
+
 ## 0.11.242
 
 - Cheaper redraws of the HUD with the Smooth Font. The whole HUD (sidebar, chat, hotbar) is redrawn a set number of times a

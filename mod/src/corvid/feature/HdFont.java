@@ -549,14 +549,31 @@ public final class HdFont extends Module {
         return true;
     }
 
-    /** Gives a character outside Minecraft's font a cell; -1 when Minecraft draws it, 0 to ask again (not the game's thread). */
+    private static java.lang.reflect.Field glyphWidth;
+
+    /**
+     * Characters Minecraft's font has no picture of are not drawn and take no room there. Servers rely on it: Hypixel
+     * tells sidebar lines apart by a hidden \u26bd in the middle of them.
+     */
+    private static boolean hidden(char c) {
+        try {
+            if (glyphWidth == null) {
+                glyphWidth = corvid.theme.ThemedButtons.field(FontRenderer.class, new String[] {"field_78287_e", "glyphWidth"});
+            }
+            return ((byte[]) glyphWidth.get(mc.fontRendererObj))[c] == 0;
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return false;
+        }
+    }
+
+    /** Gives a character outside Minecraft's font a cell; -1 when Minecraft draws it or hides it, 0 to ask again (not the game's thread). */
     private static int add(Face face, char c) {
         if (!mc.isCallingFromMinecraftThread()) {
             return 0;
         }
         int type = Character.getType(c);
         if (face.used == face.widths.length || type == Character.PRIVATE_USE || type == Character.SURROGATE || type == Character.CONTROL
-                || type == Character.FORMAT || type == Character.NON_SPACING_MARK || type == Character.UNASSIGNED || Character.isSpaceChar(c)) {
+                || type == Character.FORMAT || type == Character.NON_SPACING_MARK || type == Character.UNASSIGNED || Character.isSpaceChar(c) || hidden(c)) {
             return -1;
         }
         BufferedImage image = new BufferedImage(CELL, CELL, BufferedImage.TYPE_INT_ARGB);

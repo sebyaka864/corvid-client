@@ -245,7 +245,20 @@ public class Check {
             }
             for (int way = 1; way < 3; way++) { if (!after[way].equals(after[0])) states++; for (int i = 0; i < seen[0].length; i++) { if (seen[0][i] != seen[0][0]) lit++; if (seen[way][i] != seen[0][i]) differ++; } }
         }
-        System.out.println("CHECK text: some drawn " + (lit > 100000) + ", " + differ + " pixels differ, " + states + " other results or states, some kept " + (corvid.feature.FontBatch.replays - kept > 60) + ", GL error " + GL11.glGetError()); org.lwjgl.glfw.GLFW.glfwDestroyWindow(win);
+        System.out.println("CHECK text: some drawn " + (lit > 100000) + ", " + differ + " pixels differ, " + states + " other results or states, some kept " + (corvid.feature.FontBatch.replays - kept > 60) + ", GL error " + GL11.glGetError());
+        lists(mc, fr, meta, res); org.lwjgl.glfw.GLFW.glfwDestroyWindow(win);
+    }
+    /** A character the game's font has no picture of, and both kinds of lists moved 40 down, then watched frame by frame. */
+    static void lists(net.minecraft.client.Minecraft mc, net.minecraft.client.gui.FontRenderer fr, net.minecraft.client.resources.data.IMetadataSerializer meta, net.minecraft.client.resources.IResourceManager res) throws Exception {
+        net.minecraft.client.resources.LanguageManager lang = new net.minecraft.client.resources.LanguageManager(meta, "en_US"); set(mc, net.minecraft.client.Minecraft.class, net.minecraft.client.resources.LanguageManager.class, 0, lang); mc.displayWidth = 1024; mc.displayHeight = 768;
+        net.minecraft.client.gui.GuiSlot slot = new net.minecraft.client.gui.GuiSlot(mc, 300, 200, 10, 110, 20) { protected int getSize() { return 30; } protected void elementClicked(int i, boolean twice, int x, int y) { } protected boolean isSelected(int i) { return false; } protected void drawBackground() { } protected void drawSlot(int i, int x, int y, int h, int mx, int my) { } };
+        net.minecraftforge.fml.client.GuiScrollingList forge = new net.minecraftforge.fml.client.GuiScrollingList(mc, 100, 100, 10, 110, 10, 20, 512, 384) { protected int getSize() { return 30; } protected void elementClicked(int i, boolean twice) { } protected boolean isSelected(int i) { return false; } protected void drawBackground() { } protected void drawSlot(int i, int right, int top, int buffer, net.minecraft.client.renderer.Tessellator t) { } };
+        Field a = null, b = net.minecraftforge.fml.client.GuiScrollingList.class.getDeclaredField("scrollDistance"); for (Field g : net.minecraft.client.gui.GuiSlot.class.getDeclaredFields()) if (g.getName().equals("field_148169_q")) a = g; a.setAccessible(true); b.setAccessible(true);
+        // Forge's list asks the mouse itself: one that exists and has nothing to say.
+        for (Field g : org.lwjgl.input.Mouse.class.getDeclaredFields()) { g.setAccessible(true); if (g.getName().equals("created")) g.setBoolean(null, true); if (g.getName().equals("readBuffer")) g.set(null, java.nio.ByteBuffer.allocate(0)); }
+        slot.drawScreen(0, 0, 0); forge.drawScreen(0, 0, 0); slot.scrollBy(40); b.setFloat(forge, 40); boolean[] between = new boolean[2];
+        for (int i = 0; i < 80; i++) { Thread.sleep(10); slot.drawScreen(0, 0, 0); forge.drawScreen(0, 0, 0); between[0] |= a.getFloat(slot) > 0 && a.getFloat(slot) < 40; between[1] |= b.getFloat(forge) > 0 && b.getFloat(forge) < 40; }
+        System.out.println("CHECK lists: hidden character " + (fr.getStringWidth("7\u26bd1") - fr.getStringWidth("71")) + " wide, smooth " + between[0] + " " + between[1] + ", at " + a.getFloat(slot) + " " + b.getFloat(forge) + ", GL error " + GL11.glGetError());
     }
     static void unload() throws Exception {
         for (int run = 0; run < 3; run++) for (final int chunks : new int[] {1, 100}) {

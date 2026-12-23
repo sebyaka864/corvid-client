@@ -133,11 +133,24 @@ public final class Theme extends Module {
         return true;
     }
 
-    /** A slider's knob, over its words: white with a dark rim, so white letters under it do not hide it. */
-    private static void knob(int x, int y, int w, int h, boolean active, float value) {
+    /** A slider's knob: white with a dark rim. Returns its middle. */
+    private static float knob(int x, int y, int w, int h, boolean active, float value) {
         float at = Math.max(x + 2, Math.min(x + w - 2, x + 1 + (w - 2) * value));
         Render.smoothBox(at - 3, y - 1, at + 3, y + h + 1, 2.5f, 0xE0101014, 0, 0);
         Render.smoothBox(at - 2, y, at + 2, y + h, 1.5f, active ? 0xFFFFFFFF : 0xFF8A8A92, 0, 0);
+        return at;
+    }
+
+    private static final java.nio.DoubleBuffer PLANE = org.lwjgl.BufferUtils.createDoubleBuffer(4);
+
+    /** Only what lies between x1 and x2 is drawn; unlike a scissor it follows a button that is sinking or growing. */
+    private static void between(double x1, double x2) {
+        for (int i = 0; i < 2; i++) {
+            PLANE.clear();
+            PLANE.put(i == 0 ? 1 : -1).put(0).put(0).put(i == 0 ? -x1 : x2).flip();
+            org.lwjgl.opengl.GL11.glClipPlane(org.lwjgl.opengl.GL11.GL_CLIP_PLANE0 + i, PLANE);
+            org.lwjgl.opengl.GL11.glEnable(org.lwjgl.opengl.GL11.GL_CLIP_PLANE0 + i);
+        }
     }
 
     /** An on/off switch, `on` from 0 to 1 as it moves. */
@@ -236,13 +249,25 @@ public final class Theme extends Module {
     }
 
     public void slider(FontRenderer font, int x, int y, int w, int h, boolean hover, boolean active, String text, float value) {
-        int accent = active ? accent() : 0xFF5A5A62;
-        if (cleanSlider(x, y, w, h, corvid.gui.Draw.motion("slider-" + x + "-" + y, hover), active, value)) {
-            // Room for the knob at either end.
-            label(font, text, x + 3, y, w - 6, h, textFade(!active ? 0xFF8A8A92 : buttonText.color()), buttonShadow.on());
-            knob(x, y, w, h, active, value);
-            return;
+        boolean clean = cleanSlider(x, y, w, h, corvid.gui.Draw.motion("slider-" + x + "-" + y, hover), active, value);
+        if (!clean) {
+            glowSlider(x, y, w, h, hover, active, value);
         }
+        // Room for the knob at either end.
+        int in = clean ? 3 : 0, color = textFade(!active ? 0xFF8A8A92 : clean ? buttonText.color() : 0xFFF2F2F2);
+        label(font, text, x + in, y, w - 2 * in, h, color, !clean || buttonShadow.on());
+        float at = knob(x, y, w, h, active, value);
+        // The knob hides the words under it: there they are drawn again, dark on its white.
+        between(at - 3, at + 3);
+        label(font, text, x + in, y, w - 2 * in, h, color, false);
+        between(at - 2, at + 2);
+        label(font, text, x + in, y, w - 2 * in, h, textFade(0xFF101014), false);
+        org.lwjgl.opengl.GL11.glDisable(org.lwjgl.opengl.GL11.GL_CLIP_PLANE0);
+        org.lwjgl.opengl.GL11.glDisable(org.lwjgl.opengl.GL11.GL_CLIP_PLANE0 + 1);
+    }
+
+    private void glowSlider(int x, int y, int w, int h, boolean hover, boolean active, float value) {
+        int accent = active ? accent() : 0xFF5A5A62;
         if (enabled() && glow.on() && active && hover) {
             Render.glow(x, y, x + w, y + h, accent, (int) glowSize.get(), 0.4f * pulse());
         }
@@ -250,9 +275,6 @@ public final class Theme extends Module {
         int fill = x + 1 + Math.round((w - 2) * Math.max(0, Math.min(1, value)));
         Render.gradientH(x + 1, y + 1, fill, y + h - 1, Render.alpha(accent, 0.15f), Render.alpha(accent, 0.55f));
         Render.outline(x, y, x + w, y + h, Render.alpha(accent, hover ? 1 : (float) (enabled() ? outline.get() / 100 : 0.85)), round());
-        int color = !active ? 0xFF8A8A92 : 0xFFF2F2F2;
-        label(font, text, x, y, w, h, textFade(color));
-        knob(x, y, w, h, active, value);
     }
 
     /** The language button: a themed button with a drawn globe. */

@@ -231,7 +231,7 @@ public final class ThemedButtons {
         throw new NoSuchMethodException(type.getName() + "." + names[1]);
     }
 
-    static Field field(Class<?> type, String[] names) throws NoSuchFieldException {
+    public static Field field(Class<?> type, String[] names) throws NoSuchFieldException {
         for (Class<?> c = type; c != null; c = c.getSuperclass()) {
             for (String name : names) {
                 try {
