@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.11.241
+
+- Steadier frames while walking: each time you step onto another block, Forge blends the sky's colour from 1681 biomes, all
+  in one frame. That took about 165 microseconds, half a frame at 3000 FPS. It is spread over ten frames now, about 11 in each.
+  The colour is the same, checked over 6000 steps, and arrives ten frames later.
+- Shorter game ticks, so the 20 frames a second that carry one are held up less. In four profiles these two were 220 to
+  430 of a tick's 410 to 800 microseconds:
+  - Each tick ten chunks get their light checked, and finding them went over the whole set of chunks twice. While the set
+    stays the same, the search goes on where it stopped (64 to 3 microseconds outside the game, the same chunks in the same
+    order).
+  - Each tick a thousand random blocks around you may show particles (torches, water, portals). Air, stone and all others
+    that never do are told by their id alone (27 to 7 microseconds in open air, 36 to 12 among torches). As many particles
+    show, equally far away.
+
 ## 0.11.240
 
 - More FPS where names and holograms have symbols (stars, hearts, ranks) or struck and underlined text, as most servers'

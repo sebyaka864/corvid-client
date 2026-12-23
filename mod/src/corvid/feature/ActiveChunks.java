@@ -1,6 +1,8 @@
 package corvid.feature;
 
 import java.lang.ref.WeakReference;
+import java.util.Collection;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
 
@@ -20,6 +22,10 @@ public final class ActiveChunks {
     private static WeakReference<World> lastWorld = new WeakReference<World>(null);
     private static int lastDistance = -1, lastCount = -1;
     private static long[] lastChunks = new long[16];
+    /** The set is the one of the tick before; its chunks in order, and the first one not handed out yet this round. */
+    private static boolean kept;
+    private static Object[] order;
+    private static int next;
 
     private ActiveChunks() {
     }
@@ -50,8 +56,52 @@ public final class ActiveChunks {
         }
         lastDistance = distance;
         lastCount = n;
+        kept = same;
+        if (!same) {
+            order = null;
+        }
         return same || fill(active, lastChunks, n, distance);
     }
+
+    /**
+     * WorldClient.updateBlocks, right after: each tick ten chunks of the set not seen this round have their light checked.
+     * It went over the whole set twice to find them. While the set is kept, all seen are in it already...
+     */
+    public static boolean retain(Set<?> seen, Collection<?> active) {
+        return !kept && seen.retainAll(active);
+    }
+
+    /** ...and those before the last one handed out are all seen, so the search goes on from there. */
+    public static Iterator<?> unseen(Set<?> active, Set<?> seen) {
+        if (!kept) {
+            return active.iterator();
+        }
+        if (order == null) {
+            order = active.toArray();
+            next = 0;
+        }
+        if (seen.isEmpty()) {
+            next = 0;
+        }
+        return REST;
+    }
+
+    private static final Iterator<Object> REST = new Iterator<Object>() {
+        @Override
+        public boolean hasNext() {
+            return next < order.length;
+        }
+
+        @Override
+        public Object next() {
+            return order[next++];
+        }
+
+        @Override
+        public void remove() {
+            throw new UnsupportedOperationException();
+        }
+    };
 
     /** The game's loop over the players (x << 32 | z, in chunks), in its order, passing over what is in the set already; false when they are too far apart. */
     private static boolean fill(Set<ChunkCoordIntPair> active, long[] at, int n, int distance) {

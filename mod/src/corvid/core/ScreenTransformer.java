@@ -3632,7 +3632,8 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             "net.minecraft.client.renderer.entity.Render", "net.minecraft.client.renderer.RenderGlobal",
             "net.minecraft.client.renderer.entity.layers.LayerArmorBase", "net.minecraft.client.renderer.entity.RenderItem",
             "net.minecraft.client.renderer.GlStateManager", "net.minecraft.client.renderer.OpenGlHelper", "net.minecraft.tileentity.TileEntitySkull",
-            "net.minecraft.client.resources.SkinManager", "net.minecraft.world.biome.BiomeColorHelper", "net.optifine.CustomColors"));
+            "net.minecraft.client.resources.SkinManager", "net.minecraft.world.biome.BiomeColorHelper", "net.optifine.CustomColors",
+            "net.minecraft.client.multiplayer.WorldClient"));
 
     /** The Graphics page's hiding (corvid.feature.Visuals): an early return where each thing is drawn or added. */
     private static byte[] visuals(byte[] bytes) {
@@ -3941,22 +3942,45 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                             break;
                         }
                     }
-                } else if (m.name.equals("getSkyBlendColour") && self.equals("net/minecraftforge/client/ForgeHooksClient")) {
-                    // Forge stores the position's Y where the Z belongs, so its cache never matches and the sky colour
-                    // is blended from up to 1681 biomes twice a frame. Storing the Z lets the cache work as intended.
-                    for (org.objectweb.asm.tree.AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
-                        if (insn.getOpcode() == PUTSTATIC && ((org.objectweb.asm.tree.FieldInsnNode) insn).name.equals("skyZ")
-                                && insn.getPrevious() instanceof MethodInsnNode) {
-                            MethodInsnNode get = (MethodInsnNode) insn.getPrevious();
-                            if (get.name.equals("func_177956_o")) {
-                                get.name = "func_177952_p";
-                                changes++;
-                            } else if (get.name.equals("getY")) {
-                                get.name = "getZ";
-                                changes++;
-                            }
+                } else if (is(m, "func_73029_E", "doVoidFogParticles", "(III)V") && self.equals("net/minecraft/client/multiplayer/WorldClient")) {
+                    InsnList test = new InsnList();
+                    test.add(new VarInsnNode(ALOAD, 0));
+                    test.add(new VarInsnNode(ILOAD, 1));
+                    test.add(new VarInsnNode(ILOAD, 2));
+                    test.add(new VarInsnNode(ILOAD, 3));
+                    test.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/DisplayTicks", "done", "(L" + self + ";III)Z", false));
+                    returnIf(m, test, self, INTEGER, INTEGER, INTEGER);
+                    changes++;
+                } else if (is(m, "func_147456_g", "updateBlocks", "()V") && self.equals("net/minecraft/client/multiplayer/WorldClient")) {
+                    // `seen.retainAll(active)` and `active.iterator()` go through ActiveChunks.
+                    AbstractInsnNode seen = null;
+                    for (AbstractInsnNode insn : m.instructions.toArray()) {
+                        if (seen == null && insn.getOpcode() == GETFIELD && ((FieldInsnNode) insn).desc.equals("Ljava/util/Set;")) {
+                            seen = insn;
+                        } else if (seen != null && insn.getOpcode() == INVOKEINTERFACE && ((MethodInsnNode) insn).name.equals("retainAll")) {
+                            m.instructions.set(insn, new MethodInsnNode(INVOKESTATIC, "corvid/feature/ActiveChunks", "retain",
+                                    "(Ljava/util/Set;Ljava/util/Collection;)Z", false));
+                            changes++;
+                        } else if (seen != null && insn.getOpcode() == INVOKEINTERFACE && ((MethodInsnNode) insn).name.equals("iterator")) {
+                            m.instructions.insertBefore(insn, new VarInsnNode(ALOAD, 0));
+                            m.instructions.insertBefore(insn, seen.clone(null));
+                            m.instructions.set(insn, new MethodInsnNode(INVOKESTATIC, "corvid/feature/ActiveChunks", "unseen",
+                                    "(Ljava/util/Set;Ljava/util/Set;)Ljava/util/Iterator;", false));
+                            changes++;
                         }
                     }
+                } else if (m.name.equals("getSkyBlendColour") && self.equals("net/minecraftforge/client/ForgeHooksClient")) {
+                    // Forge blends up to 1681 biomes at once, and its cache never matches: it keeps the position's Y as the Z.
+                    m.instructions.clear();
+                    m.tryCatchBlocks.clear();
+                    if (m.localVariables != null) {
+                        m.localVariables.clear();
+                    }
+                    m.instructions.add(new VarInsnNode(ALOAD, 0));
+                    m.instructions.add(new VarInsnNode(ALOAD, 1));
+                    m.instructions.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/SkyBlend", "colour", m.desc, false));
+                    m.instructions.add(new InsnNode(IRETURN));
+                    changes++;
                 } else if (is(m, "func_82402_b", "renderItem", "(Lnet/minecraft/entity/item/EntityItemFrame;)V")) {
                     hideIf(m, "frameItem", "(Lnet/minecraft/entity/item/EntityItemFrame;)Z", 1, false, self,
                             "net/minecraft/entity/item/EntityItemFrame");

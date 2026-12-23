@@ -28,6 +28,9 @@ public class Check {
         crowd();
         beam();
         tags();
+        sky();
+        lightRound();
+        torches();
     }
     /** The game over screen's "Title screen" clicked again after the world is gone. */
     static void titleTwice() throws Exception {
@@ -149,6 +152,73 @@ public class Check {
         float[] at = new float[4]; int[] order = {0, 1, 3, 2}; for (int i = 0; i < 40; i++) { quad.invoke(null, at, at, at, at, order, -1, new ResourceLocation(i % 3 == 0 ? "unicode_page_27.png" : "ascii.png")); line.invoke(null, i * 6f, i * 6f + 6, 4f); }
         String sizes = ""; for (Object g : groups) { Field n = g.getClass().getDeclaredField("count"), t = g.getClass().getDeclaredField("texture"); n.setAccessible(true); t.setAccessible(true); sizes += t.get(g) + " " + n.get(g) + ", "; }
         boolean before = spoiled.getBoolean(null); quad.invoke(null, at, at, at, at, order, -1, null); System.out.println("CHECK tags: " + sizes + "left to the game " + before + " then " + spoiled.get(null)); spoiled.set(null, false); into.set(null, null);
+    }
+    /** The sky's colour blended from the biomes around, walking and jumping across them: ten frames later the same as Forge's own loop makes. */
+    static void sky() throws Exception {
+        net.minecraft.client.Minecraft.getMinecraft().gameSettings.fancyGraphics = true;
+        World w = (World) raw(net.minecraft.client.multiplayer.WorldClient.class); Random r = new Random(8);
+        WorldProvider surface = new WorldProviderSurface(); set(surface, WorldProvider.class, World.class, 0, w); set(w, World.class, WorldProvider.class, 0, surface); set(w, World.class, net.minecraft.profiler.Profiler.class, 0, new net.minecraft.profiler.Profiler());
+        int[] ids = {0, 1, 2, 4, 5, 6, 9, 12, 21, 35, 37, 129};
+        net.minecraft.client.multiplayer.ChunkProviderClient chunks = (net.minecraft.client.multiplayer.ChunkProviderClient) raw(net.minecraft.client.multiplayer.ChunkProviderClient.class); LongHashMap<Chunk> map = new LongHashMap<Chunk>();
+        set(chunks, net.minecraft.client.multiplayer.ChunkProviderClient.class, LongHashMap.class, 0, map); set(w, World.class, IChunkProvider.class, 0, chunks);
+        long hash = 0, took = 0; int last = 0, odd = 0, x = 100, y = 70, z = 100; BlockPos at = null;
+        for (int t = 0; t < 6000; t++) {
+            if (t % 1000 == 999) { x = r.nextInt(4000) - 2000; z = r.nextInt(4000) - 2000; } else if (r.nextBoolean()) x += r.nextInt(9) == 0 ? -1 : 1; else z += r.nextInt(9) == 0 ? 1 : -1;
+            if (r.nextInt(3) == 0) y = Math.max(50, Math.min(140, y + r.nextInt(5) - 2)); net.minecraft.client.Minecraft.getMinecraft().gameSettings.renderDistanceChunks = t < 5000 ? 16 : t % 40;
+            for (int cx = x - 36 >> 4; cx <= x + 36 >> 4; cx++) for (int cz = z - 36 >> 4; cz <= z + 36 >> 4; cz++) {
+                long key = ChunkCoordIntPair.chunkXZ2Int(cx, cz); if (map.getValueByKey(key) != null) continue; Chunk c = new Chunk(w, cx, cz); map.add(key, c); byte[] b = new byte[256];
+                for (int i = 0; i < 256; i++) b[i] = (byte) ids[Math.floorMod((cx * 16 + (i & 15)) / 23 * 7 + (cz * 16 + (i >> 4)) / 31 * 5, ids.length)]; c.setBiomeArray(b);
+            }
+            at = new BlockPos(x, y, z); long most = 0; int shown = last, switched = 0;
+            for (int call = 0; call < 20; call++) {
+                long from = System.nanoTime(); int c = net.minecraftforge.client.ForgeHooksClient.getSkyBlendColour(w, at); most = Math.max(most, System.nanoTime() - from); if (c != shown) { shown = c; switched++; }
+            }
+            if (t >= 3000 && t < 5000 && t % 1000 != 999) took += most; hash = hash * 31 + shown; last = shown; if (switched > 1) odd++;
+        }
+        System.out.printf(Locale.ROOT, "CHECK sky: colours %x, %d in between, %.1f us at most in a frame%n", hash, odd, took / 2e6);
+    }
+    static net.minecraft.client.multiplayer.WorldClient client(IChunkProvider chunks) throws Exception {
+        net.minecraft.client.multiplayer.WorldClient w = (net.minecraft.client.multiplayer.WorldClient) raw(net.minecraft.client.multiplayer.WorldClient.class);
+        for (Field g : World.class.getDeclaredFields()) if (Modifier.isFinal(g.getModifiers()) && !Modifier.isStatic(g.getModifiers())) {
+            if (g.getType() == List.class) U.putObject(w, U.objectFieldOffset(g), new ArrayList<Object>()); if (g.getType() == boolean.class) U.putBoolean(w, U.objectFieldOffset(g), true);
+        }
+        for (Field g : World.class.getDeclaredFields()) if (g.getType() == List.class && !Modifier.isStatic(g.getModifiers())) U.putObject(w, U.objectFieldOffset(g), new ArrayList<Object>());
+        // Large from the start: one that grows keeps some neighbours the other way round until it is filled again.
+        set(w, World.class, Set.class, 0, new HashSet<Object>(16384)); set(w, World.class, Random.class, 0, new Random(1)); set(w, World.class, WorldInfo.class, 0, new WorldInfo(new net.minecraft.nbt.NBTTagCompound())); set(w, World.class, net.minecraft.profiler.Profiler.class, 0, new net.minecraft.profiler.Profiler());
+        set(w, World.class, WorldProvider.class, 0, new WorldProviderSurface()); set(w, World.class, IChunkProvider.class, 0, chunks);
+        for (Field g : net.minecraft.client.multiplayer.WorldClient.class.getDeclaredFields()) if (g.getType() == Set.class) U.putObject(w, U.objectFieldOffset(g), new HashSet<Object>());
+        set(w, net.minecraft.client.multiplayer.WorldClient.class, net.minecraft.client.Minecraft.class, 0, net.minecraft.client.Minecraft.getMinecraft()); return w;
+    }
+    /** The ten chunks a tick whose light is checked: the same ones in the same order, players standing, walking and leaving. */
+    static void lightRound() throws Exception {
+        final long[] hash = {0, 0}; final Chunk any = new Chunk(null, 0, 0); Random r = new Random(12);
+        net.minecraft.client.multiplayer.WorldClient w = client((IChunkProvider) Proxy.newProxyInstance(Check.class.getClassLoader(), new Class<?>[] {IChunkProvider.class}, new InvocationHandler() {
+            public Object invoke(Object p, Method m, Object[] x) {
+                if (m.getReturnType() != Chunk.class) return m.getReturnType() == boolean.class ? (Object) false : null; hash[0] = hash[0] * 31 + (Integer) x[0] * 1009 + (Integer) x[1]; hash[1]++; return any; }}));
+        net.minecraft.client.Minecraft.getMinecraft().gameSettings.renderDistanceChunks = 16; Method tick = null; long took = 0;
+        for (Method m : net.minecraft.client.multiplayer.WorldClient.class.getDeclaredMethods()) if (m.getName().equals("func_147456_g")) tick = m; tick.setAccessible(true);
+        for (int t = 0; t < 4000; t++) {
+            if (t % 700 == 0) { net.minecraft.entity.player.EntityPlayer e = (net.minecraft.entity.player.EntityPlayer) raw(net.minecraft.client.entity.EntityOtherPlayerMP.class); e.posX = r.nextInt(300); w.playerEntities.add(e); }
+            if (t == 3300) w.playerEntities.remove(0); if (t > 1500 && r.nextInt(40) == 0) w.playerEntities.get(0).posX += 16; long from = System.nanoTime(); tick.invoke(w); if (t >= 1000) took += System.nanoTime() - from;
+        }
+        System.out.printf(Locale.ROOT, "CHECK light round: %d chunks, in order %x, %.0f us a tick%n", hash[1], hash[0], took / 3e6);
+    }
+    /** A thousand random blocks a tick show their particles: as many, as far away, whichever way they are picked. */
+    static void torches() throws Exception {
+        final net.minecraft.client.multiplayer.ChunkProviderClient chunks = (net.minecraft.client.multiplayer.ChunkProviderClient) raw(net.minecraft.client.multiplayer.ChunkProviderClient.class); LongHashMap<Chunk> map = new LongHashMap<Chunk>();
+        set(chunks, net.minecraft.client.multiplayer.ChunkProviderClient.class, LongHashMap.class, 0, map); set(chunks, net.minecraft.client.multiplayer.ChunkProviderClient.class, Chunk.class, 0, new EmptyChunk(null, 0, 0));
+        net.minecraft.client.multiplayer.WorldClient w = client(chunks); net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getMinecraft(); mc.thePlayer = (net.minecraft.client.entity.EntityPlayerSP) raw(net.minecraft.client.entity.EntityPlayerSP.class);
+        mc.thePlayer.inventory = new net.minecraft.entity.player.InventoryPlayer(mc.thePlayer); mc.playerController = (net.minecraft.client.multiplayer.PlayerControllerMP) raw(net.minecraft.client.multiplayer.PlayerControllerMP.class);
+        for (int cx = -2; cx < 2; cx++) for (int cz = -2; cz < 1; cz++) {
+            Chunk c = new Chunk(w, cx, cz); map.add(ChunkCoordIntPair.chunkXZ2Int(cx, cz), c);
+            for (int s = 3; s < 5; s++) { ExtendedBlockStorage b = c.getBlockStorageArray()[s] = new ExtendedBlockStorage(s << 4, true); for (int i = 0; i < 4096; i++) b.set(i & 15, i >> 8, i >> 4 & 15, i % 7 == 0 ? Blocks.torch.getDefaultState() : Blocks.stone.getDefaultState()); }
+        }
+        final double[] sum = new double[7]; Arrays.fill(sum, 1, 7, -1e9);
+        w.addWorldAccess((IWorldAccess) Proxy.newProxyInstance(Check.class.getClassLoader(), new Class<?>[] {IWorldAccess.class}, new InvocationHandler() {
+            public Object invoke(Object p, Method m, Object[] x) { if (x.length == 9) { sum[0]++; for (int i = 0; i < 3; i++) { double at = Math.floor((Double) x[i + 2]); sum[1 + i] = Math.max(sum[1 + i], at); sum[4 + i] = Math.max(sum[4 + i], -at); } } return null; }}));
+        long took = 0; for (int t = 0; t < 4000; t++) { long from = System.nanoTime(); w.doVoidFogParticles(3, 64, -5); if (t >= 2000) took += System.nanoTime() - from; }
+        long still = 0; for (int t = 0; t < 4000; t++) { long from = System.nanoTime(); w.doVoidFogParticles(3, 200, -5); if (t >= 2000) still += System.nanoTime() - from; }
+        System.out.printf(Locale.ROOT, "CHECK torches: %d a tick, reaching %s, %.0f us a tick, %.0f in the air%n", Math.round(sum[0] / 4000 / 8) * 8, Arrays.toString(Arrays.copyOfRange(sum, 1, 7)), took / 2e6, still / 2e6);
     }
     static void unload() throws Exception {
         for (int run = 0; run < 3; run++) for (final int chunks : new int[] {1, 100}) {
