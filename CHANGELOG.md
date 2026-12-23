@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.253
+
+- The names of sneaking players no longer flash either when walking through them (0.11.252 did this for all other name tags).
+
 ## 0.11.252
 
 - No more flash when walking through a name tag or hologram: Minecraft draws it over up to 70% of the screen just before it is

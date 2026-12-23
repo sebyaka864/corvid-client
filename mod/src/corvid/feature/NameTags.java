@@ -122,6 +122,11 @@ public final class NameTags {
         return ahead > 0 && ahead < NEAR;
     }
 
+    /** RendererLivingEntity.renderName, first: a sneaking player's name, which it draws itself, is about to be walked through. */
+    public static boolean sneakingNear(Entity entity, double x, double y, double z) {
+        return entity.isSneaking() && near(entity, x, y, z);
+    }
+
     /** In first person, for renderLivingLabel's tag: x, y, z are the entity's, from the viewer's feet. */
     static boolean near(Entity entity, double x, double y, double z) {
         RenderManager rm = mc.getRenderManager();

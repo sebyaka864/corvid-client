@@ -3598,6 +3598,19 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             new ClassReader(bytes).accept(node, ClassReader.EXPAND_FRAMES);
             for (Object o : node.methods) {
                 MethodNode m = (MethodNode) o;
+                if (is(m, "func_177067_a", "renderName", "(Lnet/minecraft/entity/EntityLivingBase;DDD)V")) {
+                    // A sneaking player's name is drawn right there, not by renderLivingLabel.
+                    InsnList test = new InsnList();
+                    test.add(new VarInsnNode(ALOAD, 1));
+                    test.add(new VarInsnNode(DLOAD, 2));
+                    test.add(new VarInsnNode(DLOAD, 4));
+                    test.add(new VarInsnNode(DLOAD, 6));
+                    test.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/NameTags", "sneakingNear", "(Lnet/minecraft/entity/Entity;DDD)Z", false));
+                    returnIf(m, test, node.name, "net/minecraft/entity/EntityLivingBase", DOUBLE, DOUBLE, DOUBLE);
+                }
+            }
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
                 if (!m.name.equals("func_76986_a") || !m.desc.equals("(Lnet/minecraft/entity/EntityLivingBase;DDDFF)V")) {
                     continue;
                 }
