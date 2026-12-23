@@ -16,11 +16,14 @@ javac -nowarn -cp $cp -d "$work\head" "$PSScriptRoot\headless\Head.java"
 if ($LASTEXITCODE -ne 0) { throw "Head.java failed to compile" }
 $opens = "java.lang", "java.lang.reflect", "java.lang.invoke", "java.util", "java.io", "java.nio", "java.net", "java.security", "jdk.internal.misc",
   "jdk.internal.loader" | ForEach-Object { "--add-opens=java.base/$_=ALL-UNNAMED" }
+# The game logs into the current folder.
+Push-Location $work
 $results = foreach ($plain in "true", "false") {
   $log = java @opens "--enable-native-access=ALL-UNNAMED" "--sun-misc-unsafe-memory-access=allow" "-javaagent:$Modern189\build\boot.jar" "-Dm189.classpath=$Modern189\build\classpath-launch.txt" "-Dhead.plain=$plain" "-Dhead.home=$work\home" `
     "-Dhead.cp=$work\srg;$build\mod;$Modern189\run\versions\1.8.9\1.8.9.jar;$cp" -cp "$work\head;$cp" Head 2>$null
   , @($log | Where-Object { $_ -match "CHECK " } | ForEach-Object { $_ -replace "^.*CHECK ", "" })
 }
+Pop-Location
 $results[0] | ForEach-Object { "vanilla  $_" }
 $results[1] | ForEach-Object { "corvid   $_" }
 $saved = $results | ForEach-Object { , (@($_ | Where-Object { $_ -like "unload*" } | ForEach-Object { $_ -replace ", [\d.]+ ms", "" }) -join "|") }
