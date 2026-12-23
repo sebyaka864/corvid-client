@@ -1190,15 +1190,18 @@ final class SelfTest {
         z.setSneaking(false);
         for (net.minecraft.entity.EntityLivingBase drawn : new net.minecraft.entity.EntityLivingBase[] {z, player}) {
             int[] apart = portrait(drawn, false), once = portrait(drawn, true);
-            int differ = 0, lit = 0;
+            int differ = 0, lit = 0, most = 0;
             for (int i = 0; i < apart.length; i++) {
+                for (int shift = 0; shift < 24; shift += 8) {
+                    most = Math.max(most, Math.abs((apart[i] >> shift & 0xFF) - (once[i] >> shift & 0xFF)));
+                }
                 lit += (apart[i] & 0xFFFFFF) != 0 ? 1 : 0;
                 differ += apart[i] != once[i] ? 1 : 0;
             }
             if (lit < 5000 || differ > 0) {
                 out = out.replaceFirst("same", "DIFFERENT PICTURE");
             }
-            out += ", " + differ + " of " + lit + " pixels differ";
+            out += ", " + differ + " of " + lit + " pixels differ by at most " + most;
         }
         // Client thread time and time with the GPU's work, six turns each, taking turns.
         long[] cpu = new long[2], all = new long[2];
@@ -2769,7 +2772,7 @@ final class SelfTest {
         }
     }
 
-    private static long wallRays, wallRayNanos;
+    private static long wallRays;
     private static final double[] wallRayNs = new double[2];
 
     /** Self-test 1623: the screen's middle, summed over frames, with the vanilla crosshair on and off, GUI Pre Render on and off. */
@@ -4072,7 +4075,6 @@ final class SelfTest {
                 Modules.visuals.culling.set(phase % 3 == 2 ? 0 : 1);
                 corvid.feature.Culling.perTick = phase % 3 != 0;
                 wallRays = corvid.feature.Culling.rays;
-                wallRayNanos = corvid.feature.Culling.rayNanos;
                 fpsStart();
             }
             if (wallTick == 482) {

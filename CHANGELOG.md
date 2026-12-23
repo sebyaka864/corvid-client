@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.231
+
+- More FPS around players in armor: the pieces that share a texture go into one draw, and both layers of the
+  enchantment glint are one draw too. With 40 armored players in view 1476 FPS became
+  1527 in the same run. The picture is the same: no pixel of a player differs.
+- Entity Culling no longer reads the system clock for every ray and every entity (two reads were most of a ray's
+  time), and first tries the point an entity was seen by last time. What is hidden stays the same.
+
 ## 0.11.230
 
 - More FPS once you have walked or been teleported away from where you joined: the world's sections are grouped by the buffer they are really in, so the terrain takes about 12 draws a frame instead of up to 300. With 40 armored players in view 1103 FPS became 1461 in the same run.

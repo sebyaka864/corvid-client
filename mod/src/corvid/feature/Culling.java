@@ -39,6 +39,7 @@ public final class Culling {
         int tick = -1;
         double x, y, z, ex, ey, ez;
         boolean hidden;
+        int seen;
     }
 
     private Culling() {
@@ -65,12 +66,17 @@ public final class Culling {
         if (world == null || viewer == null || mc.gameSettings.thirdPersonView != 0) {
             return false;
         }
+        State state = states.get(o);
+        // Asked for every entity on every frame: the clock is read only when there is something to work out.
+        if (state != null && perTick && world == checkedWorld && sameView(state, o, viewer)) {
+            return state.hidden;
+        }
         long now = System.nanoTime();
         if (world != checkedWorld || now - purgedAt > 1_000_000_000L) {
             purge(world, now);
+            state = states.get(o);
         }
-        State state = states.get(o);
-        if (state != null && (perTick ? sameView(state, o, viewer) : named ? state.frame == corvid.Events.renderFrames : now - state.at < KEEP_NANOS)) {
+        if (state != null && !perTick && (named ? state.frame == corvid.Events.renderFrames : now - state.at < KEEP_NANOS)) {
             return state.hidden;
         }
         if (now - windowStart > WINDOW_NANOS) {
@@ -86,7 +92,7 @@ public final class Culling {
             states.put(o, state);
         }
         boolean wasHidden = state.hidden;
-        state.hidden = check(o, viewer, world);
+        state.hidden = check(o, viewer, world, state);
         state.at = System.nanoTime();
         state.frame = corvid.Events.renderFrames;
         state.tick = ticks;
@@ -171,41 +177,51 @@ public final class Culling {
         return false;
     }
 
-    private static boolean check(Object o, Entity viewer, World world) {
+    private static boolean check(Object o, Entity viewer, World world, State state) {
         double x = viewer.posX, y = viewer.posY + viewer.getEyeHeight(), z = viewer.posZ;
         if (o instanceof Entity) {
             Entity e = (Entity) o;
             if (e == viewer || e == viewer.ridingEntity || e.riddenByEntity == viewer) {
                 return false;
             }
-            return !visible(world, x, y, z, e.getEntityBoundingBox().expand(0.5, 0.5, 0.5));
+            return !visible(world, x, y, z, e.getEntityBoundingBox().expand(0.5, 0.5, 0.5), state);
         }
         if (o instanceof TileEntity && !(o instanceof TileEntityBeacon)) {
             BlockPos p = ((TileEntity) o).getPos();
             // Points on the faces turned to the camera too: the wider box's corners sit in the blocks around, so a chest
             // seen only by an edge or through a gap had every ray stopped.
             return !(faceGrid > 0 && faces(world, x, y, z, p.getX(), p.getY(), p.getZ(), faceGrid))
-                    && !visible(world, x, y, z, new AxisAlignedBB(p.getX() - 1, p.getY() - 1, p.getZ() - 1, p.getX() + 2, p.getY() + 2, p.getZ() + 2));
+                    && !visible(world, x, y, z, new AxisAlignedBB(p.getX() - 1, p.getY() - 1, p.getZ() - 1, p.getX() + 2, p.getY() + 2, p.getZ() + 2), state);
         }
         return false;
     }
 
-    private static boolean visible(World world, double x, double y, double z, AxisAlignedBB box) {
+    private static boolean visible(World world, double x, double y, double z, AxisAlignedBB box, State state) {
         double cx = (box.minX + box.maxX) / 2, cy = (box.minY + box.maxY) / 2, cz = (box.minZ + box.maxZ) / 2;
         double dx = cx - x, dy = cy - y, dz = cz - z;
         if (dx * dx + dy * dy + dz * dz > MAX_DISTANCE * MAX_DISTANCE || box.isVecInside(new net.minecraft.util.Vec3(x, y, z))) {
             return true;
         }
-        if (clear(world, x, y, z, cx, cy, cz)) {
+        // The point seen last time first: any one of them is enough, so the answer is the same with fewer rays.
+        int last = state.seen;
+        if (clearTo(world, x, y, z, box, last)) {
             return true;
         }
-        for (int i = 0; i < 8; i++) {
-            if (clear(world, x, y, z, (i & 1) == 0 ? box.minX : box.maxX, (i & 2) == 0 ? box.minY : box.maxY,
-                    (i & 4) == 0 ? box.minZ : box.maxZ)) {
+        for (int i = 0; i < 9; i++) {
+            if (i != last && clearTo(world, x, y, z, box, i)) {
+                state.seen = i;
                 return true;
             }
         }
         return false;
+    }
+
+    /** A clear ray to the box's middle (0) or one of its corners (1 to 8). */
+    private static boolean clearTo(World world, double x, double y, double z, AxisAlignedBB box, int point) {
+        int i = point - 1;
+        return point == 0
+                ? clear(world, x, y, z, (box.minX + box.maxX) / 2, (box.minY + box.maxY) / 2, (box.minZ + box.maxZ) / 2)
+                : clear(world, x, y, z, (i & 1) == 0 ? box.minX : box.maxX, (i & 2) == 0 ? box.minY : box.maxY, (i & 4) == 0 ? box.minZ : box.maxZ);
     }
 
     /** Walks the blocks the line from (x, y, z) to (tx, ty, tz) passes through; false at the first full opaque one. */
@@ -216,7 +232,7 @@ public final class Culling {
     private static boolean[] solid;
     /** Self-test: blocks looked up through the chunk and asked one by one, as before. */
     public static boolean classic;
-    public static long rays, rayNanos;
+    public static long rays;
 
     private static boolean[] solid() {
         if (solid == null) {
@@ -231,11 +247,8 @@ public final class Culling {
     }
 
     private static boolean clear(World world, double x, double y, double z, double tx, double ty, double tz) {
-        long start = System.nanoTime();
-        boolean clear = ray(world, x, y, z, tx, ty, tz);
-        rayNanos += System.nanoTime() - start;
         rays++;
-        return clear;
+        return ray(world, x, y, z, tx, ty, tz);
     }
 
     private static boolean ray(World world, double x, double y, double z, double tx, double ty, double tz) {

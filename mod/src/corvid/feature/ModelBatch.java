@@ -124,10 +124,6 @@ public final class ModelBatch {
     /** renderGlint's model.render: the same model in the same pose as the piece under it, drawn from the buffer once more. */
     public static void glint(net.minecraft.client.model.ModelBase model, net.minecraft.entity.Entity entity, float a, float b, float c, float d,
             float e, float scale) {
-        if (model == GLOW) {
-            draw(glowBytes, 0, glow.position() / FLOATS);
-            return;
-        }
         if (worn != model || wornAt != emitted || depth == 0) {
             model.render(entity, a, b, c, d, e, scale);
             return;
@@ -137,41 +133,137 @@ public final class ModelBatch {
         draw(bytes, wornFrom, wornCount);
     }
 
-    /** Self-test: false draws each piece's glint on its own. */
+    /** Self-test: false draws each armour piece, and each pass of its glint, on its own. */
     public static volatile boolean together = true;
-    /** Stands for all of a mob's enchanted pieces in renderGlint. */
-    public static final net.minecraft.client.model.ModelBase GLOW = new net.minecraft.client.model.ModelBase() {
-    };
-    private static final ByteBuffer glowBytes = ByteBuffer.allocateDirect(1 << 17).order(ByteOrder.nativeOrder());
-    private static final FloatBuffer glow = glowBytes.asFloatBuffer();
+    private static final net.minecraft.util.ResourceLocation GLINT = new net.minecraft.util.ResourceLocation("textures/misc/enchanted_item_glint.png");
+    private static final FloatBuffer glintBuffer = ByteBuffer.allocateDirect(1 << 17).order(ByteOrder.nativeOrder()).asFloatBuffer();
+    private static float[] glow = new float[1 << 13], glowOut = new float[0];
+    private static int glowSize;
+
+    private static net.minecraft.util.ResourceLocation armorTexture;
+    private static float armorR, armorG, armorB, armorA;
+    /** `flushes` when the armour's texture or colour was last set: while it stays the same nothing else reached OpenGL. */
+    private static long armorAt = -1;
+
+    /** LayerArmorBase.doRenderLayer's slots 4, 3, 2, 1: the leggings, which have a texture of their own, go last. */
+    public static int slot(int slot) {
+        return !together || slot == 4 ? slot : slot == 1 ? 3 : slot - 1;
+    }
+
+    /** LayerArmorBase.renderLayer's bindTexture: a piece with the texture of the one before it goes into the same draw. */
+    public static void armorTexture(net.minecraft.client.renderer.entity.RendererLivingEntity<?> renderer, net.minecraft.util.ResourceLocation texture) {
+        if (together && vertices > 0 && armorAt == flushes && texture.equals(armorTexture)) {
+            return;
+        }
+        renderer.bindTexture(texture);
+        armorTexture = texture;
+        armorR = -1;
+        armorAt = flushes;
+    }
+
+    /** LayerArmorBase.renderLayer's GlStateManager.color. */
+    public static void armorColor(float r, float g, float b, float a) {
+        boolean bound = armorAt == flushes;
+        if (bound && vertices > 0 && r == armorR && g == armorG && b == armorB && a == armorA) {
+            return;
+        }
+        net.minecraft.client.renderer.GlStateManager.color(r, g, b, a);
+        armorR = r;
+        armorG = g;
+        armorB = b;
+        armorA = a;
+        if (bound) {
+            armorAt = flushes;
+        }
+    }
 
     /**
      * renderGlint, first: true when the piece's glint waits for the others. Drawn after all four pieces it lands on the
-     * same pixels (only those still at the piece's depth), with one round of texture, blend and matrix changes instead of four.
+     * same pixels (only those still at the piece's depth), with one round of texture and blend changes instead of four.
      */
     public static boolean glintLater(net.minecraft.client.model.ModelBase model) {
-        if (!together || model == GLOW || worn != model || wornAt != emitted || depth == 0 || glow.remaining() < wornCount * FLOATS) {
+        int more = wornCount * FLOATS;
+        if (!together || worn != model || wornAt != emitted || depth == 0 || glowSize + more > glow.length) {
             return false;
         }
-        buffer.limit((wornFrom + wornCount) * FLOATS);
         buffer.position(wornFrom * FLOATS);
-        glow.put(buffer);
-        buffer.clear();
+        buffer.get(glow, glowSize, more);
+        glowSize += more;
         return true;
     }
 
     /** LayerArmorBase.doRenderLayer, first. */
     public static void armorStart() {
-        glow.clear();
+        glowSize = 0;
     }
 
-    /** LayerArmorBase.doRenderLayer, before it returns: whether glints wait to be drawn. */
-    public static boolean glintsWait() {
-        return glow.position() > 0;
+    /**
+     * LayerArmorBase.doRenderLayer, before it returns: the waiting glints with renderGlint's state. Its passes add to
+     * what is there, so they are one draw, with the scale, turn and scroll of each worked out here instead of by a
+     * texture matrix.
+     */
+    public static void glints(net.minecraft.entity.EntityLivingBase entity, float partialTicks) {
+        if (glowSize == 0) {
+            return;
+        }
+        flush();
+        net.minecraft.client.Minecraft.getMinecraft().getTextureManager().bindTexture(GLINT);
+        net.minecraft.client.renderer.GlStateManager.enableBlend();
+        net.minecraft.client.renderer.GlStateManager.depthFunc(GL11.GL_EQUAL);
+        net.minecraft.client.renderer.GlStateManager.depthMask(false);
+        net.minecraft.client.renderer.GlStateManager.disableLighting();
+        net.minecraft.client.renderer.GlStateManager.blendFunc(GL11.GL_SRC_COLOR, GL11.GL_ONE);
+        OldAnimations.armorGlint(0.38f, 0.19f, 0.608f, 1);
+        int passes = Visuals.glintPasses(), corners = glowSize / FLOATS;
+        glintCorners(entity.ticksExisted + partialTicks, passes);
+        GL11.glDrawArrays(GL11.GL_QUADS, 0, corners * passes);
+        draws++;
+        GL11.glDisableClientState(GL11.GL_VERTEX_ARRAY);
+        GL11.glDisableClientState(GL11.GL_TEXTURE_COORD_ARRAY);
+        for (int i = 0; captured != null && i < passes; i++) {
+            captured.add(java.util.Arrays.copyOf(glow, glowSize));
+        }
+        net.minecraft.client.renderer.GlStateManager.enableLighting();
+        net.minecraft.client.renderer.GlStateManager.depthMask(true);
+        net.minecraft.client.renderer.GlStateManager.depthFunc(GL11.GL_LEQUAL);
+        net.minecraft.client.renderer.GlStateManager.disableBlend();
+    }
+
+    /** The waiting corners once for each glint pass, u v x y z, given to OpenGL. */
+    private static void glintCorners(float time, int passes) {
+        int size = glowSize / FLOATS * 5 * passes, at = 0;
+        if (glowOut.length < size) {
+            glowOut = new float[size * 2];
+        }
+        float[] in = glow, out = glowOut;
+        for (int i = 0; i < passes; i++) {
+            double turn = Math.toRadians(30 - i * 60), c = Math.cos(turn) / 3, s = Math.sin(turn) / 3, y = time * (0.001f + i * 0.003f) * 20;
+            // The texture repeats: whole turns of it only cost the corners precision.
+            double du = -s * y, dv = c * y;
+            du -= Math.floor(du);
+            dv -= Math.floor(dv);
+            for (int v = 0; v < glowSize; v += FLOATS) {
+                float tu = in[v + 3], tv = in[v + 4];
+                out[at++] = (float) (c * tu - s * tv + du);
+                out[at++] = (float) (s * tu + c * tv + dv);
+                out[at++] = in[v];
+                out[at++] = in[v + 1];
+                out[at++] = in[v + 2];
+            }
+        }
+        glintBuffer.clear();
+        glintBuffer.put(out, 0, size);
+        glintBuffer.flip();
+        OpenGlHelper.setClientActiveTexture(OpenGlHelper.defaultTexUnit);
+        GL11.glInterleavedArrays(GL11.GL_T2F_V3F, 0, glintBuffer);
     }
 
     /** ModelRenderer.render, first: true when the part and its children went into the buffer. */
     public static boolean take(ModelRenderer part, float scale) {
+        // An armour piece asks for all seven parts of the body and shows two or three; render() does nothing for the rest.
+        if (part.isHidden || !part.showModel) {
+            return true;
+        }
         if (depth == 0 || !enabled || !R.OK || NameTags.shaders() || !plain(part)) {
             refused++;
             return false;

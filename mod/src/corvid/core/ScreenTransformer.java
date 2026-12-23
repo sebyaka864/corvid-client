@@ -2090,20 +2090,25 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             new ClassReader(bytes).accept(node, ClassReader.EXPAND_FRAMES);
             String to = "corvid/feature/ModelBatch", gl = "net/minecraft/client/renderer/GlStateManager", model = "net/minecraft/client/model/ModelBase",
                     args = "Lnet/minecraft/entity/Entity;FFFFFF)V";
-            String glintLater = null;
+            boolean waits = false;
             int changes = 0;
             for (Object o : node.methods) {
                 MethodNode m = (MethodNode) o;
                 boolean layer = m.name.equals("func_177182_a") || m.name.equals("renderLayer"), glint = m.name.equals("func_177183_a") || m.name.equals("renderGlint");
                 if (node.name.endsWith("LayerArmorBase") && (layer || glint)) {
                     changes += redirect(m, INVOKEVIRTUAL, model, "func_78088_a", "render", to, layer ? "armor" : "glint", "(L" + model + ";" + args);
+                    if (layer) {
+                        String living = "net/minecraft/client/renderer/entity/RendererLivingEntity", texture = "Lnet/minecraft/util/ResourceLocation;)V";
+                        changes += redirect(m, INVOKEVIRTUAL, living, "func_110776_a", "bindTexture", to, "armorTexture", "(L" + living + ";" + texture);
+                        changes += redirect(m, INVOKESTATIC, gl, "func_179131_c", "color", to, "armorColor", "(FFFF)V");
+                    }
                     if (glint) {
                         String living = "net/minecraft/entity/EntityLivingBase";
                         InsnList test = new InsnList();
                         test.add(new VarInsnNode(ALOAD, 2));
                         test.add(new MethodInsnNode(INVOKESTATIC, to, "glintLater", "(L" + model + ";)Z", false));
                         returnIf(m, test, node.name, living, model, FLOAT, FLOAT, FLOAT, FLOAT, FLOAT, FLOAT, FLOAT);
-                        glintLater = m.name;
+                        waits = true;
                     }
                 } else if (is(m, "func_78088_a", "render", "(" + args)) {
                     changes += redirect(m, INVOKESTATIC, gl, "func_179121_F", "popMatrix", to, "pop", "()V");
@@ -2120,26 +2125,22 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             }
             for (Object o : node.methods) {
                 MethodNode m = (MethodNode) o;
-                if (glintLater == null || !is(m, "func_177141_a", "doRenderLayer", "(Lnet/minecraft/entity/EntityLivingBase;FFFFFFF)V")) {
+                if (!waits || !is(m, "func_177141_a", "doRenderLayer", "(Lnet/minecraft/entity/EntityLivingBase;FFFFFFF)V")) {
                     continue;
+                }
+                for (AbstractInsnNode insn : m.instructions.toArray()) {
+                    if (insn.getOpcode() >= ICONST_1 && insn.getOpcode() <= ICONST_4 && insn.getNext() instanceof MethodInsnNode) {
+                        m.instructions.insert(insn, new MethodInsnNode(INVOKESTATIC, to, "slot", "(I)I", false));
+                        changes++;
+                    }
                 }
                 m.instructions.insert(new MethodInsnNode(INVOKESTATIC, to, "armorStart", "()V", false));
                 for (AbstractInsnNode insn : m.instructions.toArray()) {
                     if (insn.getOpcode() == RETURN) {
                         InsnList list = new InsnList();
-                        LabelNode none = new LabelNode();
-                        list.add(new MethodInsnNode(INVOKESTATIC, to, "glintsWait", "()Z", false));
-                        list.add(new JumpInsnNode(IFEQ, none));
-                        list.add(new VarInsnNode(ALOAD, 0));
                         list.add(new VarInsnNode(ALOAD, 1));
-                        list.add(new FieldInsnNode(GETSTATIC, to, "GLOW", "L" + model + ";"));
-                        for (int i = 2; i < 9; i++) {
-                            list.add(new VarInsnNode(FLOAD, i));
-                        }
-                        list.add(new MethodInsnNode(INVOKESPECIAL, node.name, glintLater, "(Lnet/minecraft/entity/EntityLivingBase;L" + model + ";FFFFFFF)V", false));
-                        list.add(none);
-                        list.add(new FrameNode(F_NEW, 9, new Object[] {node.name, "net/minecraft/entity/EntityLivingBase", FLOAT, FLOAT, FLOAT, FLOAT, FLOAT,
-                                FLOAT, FLOAT}, 0, new Object[0]));
+                        list.add(new VarInsnNode(FLOAD, 4));
+                        list.add(new MethodInsnNode(INVOKESTATIC, to, "glints", "(Lnet/minecraft/entity/EntityLivingBase;F)V", false));
                         m.instructions.insertBefore(insn, list);
                         changes++;
                     }
