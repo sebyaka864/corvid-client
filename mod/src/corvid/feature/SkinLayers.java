@@ -177,6 +177,23 @@ public final class SkinLayers extends Module {
         }
     }
 
+    private static final java.nio.FloatBuffer matrix = BufferUtils.createFloatBuffer(16);
+
+    /**
+     * Whether the camera is less than 2.5 pixels from a part's box, m being the part's matrix: from there one side of its
+     * cubes was a plain grey strip across the whole screen.
+     */
+    public static boolean touching(java.nio.FloatBuffer m, int[] part) {
+        for (int i = 0; i < 3; i++) {
+            float x = m.get(i * 4), y = m.get(i * 4 + 1), z = m.get(i * 4 + 2);
+            float at = -(x * m.get(12) + y * m.get(13) + z * m.get(14)) / (x * x + y * y + z * z) * 16;
+            if (at < part[2 + i] - 2.5f || at > part[2 + i] + part[5 + i] + 2.5f) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     private final class Layer implements LayerRenderer<AbstractClientPlayer> {
         @Override
         public void doRenderLayer(AbstractClientPlayer player, float limbSwing, float limbSwingAmount, float partialTicks, float ageInTicks,
@@ -192,6 +209,8 @@ public final class SkinLayers extends Module {
                 GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
             }
             ModelRenderer[] parts = base(model);
+            // Arms reach 0.6 out of the player's box.
+            boolean near = Culling.around(player, 0.6);
             for (int i = 0; i < 6; i++) {
                 if ((hidden & 1 << i) != 0) {
                     GlStateManager.pushMatrix();
@@ -199,7 +218,12 @@ public final class SkinLayers extends Module {
                         GlStateManager.translate(0, 0.2F, 0);
                     }
                     parts[i].postRender(scale);
-                    GL11.glCallList(drawingLists[i]);
+                    if (near) {
+                        GL11.glGetFloat(GL11.GL_MODELVIEW_MATRIX, matrix);
+                    }
+                    if (!near || !touching(matrix, WIDE[i])) {
+                        GL11.glCallList(drawingLists[i]);
+                    }
                     GlStateManager.popMatrix();
                 }
             }

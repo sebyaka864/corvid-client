@@ -57,13 +57,18 @@ public final class Culling {
 
     /** Another player the first person camera is inside of, as where a game puts everyone on one spot: their skin's inner sides filled the view. */
     public static boolean around(Entity e) {
+        return around(e, 0.1);
+    }
+
+    /** The same with `more` blocks around the player's box. */
+    static boolean around(Entity e, double more) {
         Entity viewer = mc.getRenderViewEntity();
         if (!(e instanceof EntityPlayer) || viewer == null || e == viewer || mc.gameSettings.thirdPersonView != 0) {
             return false;
         }
         net.minecraft.client.renderer.entity.RenderManager rm = mc.getRenderManager();
         // Between two ticks it is drawn on the way from its last place.
-        return e.getEntityBoundingBox().addCoord(e.lastTickPosX - e.posX, e.lastTickPosY - e.posY, e.lastTickPosZ - e.posZ).expand(0.1, 0.1, 0.1)
+        return e.getEntityBoundingBox().addCoord(e.lastTickPosX - e.posX, e.lastTickPosY - e.posY, e.lastTickPosZ - e.posZ).expand(more, more, more)
                 .isVecInside(new net.minecraft.util.Vec3(rm.viewerPosX, rm.viewerPosY + viewer.getEyeHeight(), rm.viewerPosZ));
     }
 

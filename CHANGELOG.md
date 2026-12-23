@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.254
+
+- 3D Skin: no more plain grey strip across the screen when another player's head, arm or leg is right at the camera. The cubes of
+  a part less than 2.5 pixels of the skin away from the camera are left out; the rest of the player is drawn as before.
+
 ## 0.11.253
 
 - The names of sneaking players no longer flash either when walking through them (0.11.252 did this for all other name tags).

@@ -45,11 +45,20 @@ public class Check {
         net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getMinecraft(); mc.gameSettings.thirdPersonView = 0; net.minecraft.client.renderer.entity.RenderManager rm = (net.minecraft.client.renderer.entity.RenderManager) raw(net.minecraft.client.renderer.entity.RenderManager.class); set(mc, net.minecraft.client.Minecraft.class, net.minecraft.client.renderer.entity.RenderManager.class, 0, rm);
         net.minecraft.client.entity.EntityPlayerSP me = (net.minecraft.client.entity.EntityPlayerSP) raw(net.minecraft.client.entity.EntityPlayerSP.class); set(mc, net.minecraft.client.Minecraft.class, net.minecraft.entity.Entity.class, 0, me); rm.viewerPosX = 10; rm.viewerPosY = 64; rm.viewerPosZ = 10;
         for (double off : new double[] {0, 0.3, 0.6, 2}) { net.minecraft.client.entity.EntityOtherPlayerMP o = (net.minecraft.client.entity.EntityOtherPlayerMP) raw(net.minecraft.client.entity.EntityOtherPlayerMP.class); o.posX = o.lastTickPosX = 10 + off; o.posY = o.lastTickPosY = 64; o.posZ = o.lastTickPosZ = 10; o.setEntityBoundingBox(new AxisAlignedBB(9.7 + off, 64, 9.7, 10.3 + off, 65.8, 10.3)); out.append(corvid.feature.Culling.around(o)).append(' '); }
+        // The camera at a known place around a turned and moved arm: its cubes are left out only within 2.5 pixels.
+        int[] arm = {48, 48, -1, -2, -2, 4, 12, 4}; int bad = 0, close = 0; java.nio.FloatBuffer at = java.nio.FloatBuffer.allocate(16);
+        for (int i = 0; i < 2000; i++) {
+            double a = r.nextDouble() * 7, b = r.nextDouble() * 7, s = 0.9375, ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b); boolean in = true; double[] p = new double[3];
+            for (int k = 0; k < 3; k++) { p[k] = r.nextDouble() * 24 - 8; in &= p[k] > arm[2 + k] - 2.5 && p[k] < arm[2 + k] + arm[5 + k] + 2.5; }
+            double[][] c = {{-s * cb, -s * sa * sb, s * ca * sb}, {0, -s * ca, -s * sa}, {-s * sb, s * sa * cb, -s * ca * cb}};
+            for (int row = 0; row < 3; row++) { double t = 0; for (int k = 0; k < 3; k++) { at.put(k * 4 + row, (float) c[k][row]); t -= c[k][row] * p[k] / 16; } at.put(12 + row, (float) t); }
+            if (corvid.feature.SkinLayers.touching(at, arm) != in) bad++; if (in) close++;
+        }
         // renderName on empty objects: left out it returns at once, and otherwise it runs into something missing.
         Method name = null; for (Method m : net.minecraft.client.renderer.entity.RendererLivingEntity.class.getDeclaredMethods()) if (m.getName().equals("func_177067_a") && m.getParameterTypes()[0] == net.minecraft.entity.EntityLivingBase.class) name = m;
         Sneaker s = (Sneaker) raw(Sneaker.class); s.height = 1.8f; Object render = raw(net.minecraft.client.renderer.entity.RenderPlayer.class); boolean[] left = new boolean[2]; Viewer eyes = (Viewer) raw(Viewer.class); rm.livingPlayer = eyes;
         for (int i = 0; i < 2; i++) try { name.invoke(render, s, 0.0, -0.68, i == 0 ? 0.4 : 3.0); left[i] = true; } catch (InvocationTargetException e) { if (!(e.getCause() instanceof NullPointerException)) throw e; }
-        mc.gameSettings.thirdPersonView = 1; System.out.println("CHECK near: " + wrong + " tags wrong, players around the camera " + out + "itself " + corvid.feature.Culling.around(me) + ", sneaking name left out near " + left[0] + " far " + left[1]);
+        mc.gameSettings.thirdPersonView = 1; System.out.println("CHECK near: " + wrong + " tags wrong, players around the camera " + out + "itself " + corvid.feature.Culling.around(me) + ", sneaking name left out near " + left[0] + " far " + left[1] + ", skin cubes " + bad + " wrong of some " + (close > 50));
     }
     static final class Sneaker extends net.minecraft.client.entity.EntityOtherPlayerMP { Sneaker() { super(null, null); } public boolean isSneaking() { return true; } }
     static final class Viewer extends net.minecraft.client.entity.EntityOtherPlayerMP { Viewer() { super(null, null); } public float getEyeHeight() { return 1.62f; } }
