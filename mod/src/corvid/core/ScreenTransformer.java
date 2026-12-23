@@ -58,6 +58,15 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (transformedName.equals("net.optifine.shaders.Shaders")) {
             bytes = shaderSources(bytes);
         }
+        if (transformedName.equals("net.optifine.CustomSkyLayer")) {
+            bytes = skyBox(bytes);
+        }
+        if (transformedName.equals("net.optifine.render.VboRange")) {
+            bytes = ranges(bytes);
+        }
+        if (transformedName.equals("net.minecraft.client.renderer.VboRenderList")) {
+            bytes = drawLayer(bytes);
+        }
         if (transformedName.equals("net.optifine.shaders.config.ShaderPackParser")) {
             bytes = optionScan(bytes);
         }
@@ -803,6 +812,7 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                 }
                 changes += searchWhenBuilt(node, m);
                 changes += chunkSearch(node, m);
+                changes += waiting(node, m);
             }
             if (changes == 0) {
                 System.out.println("[corvid] RenderGlobal not as expected; the chunk update queue is copied every frame");
@@ -899,6 +909,160 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         m.instructions.insert(store, list);
         System.out.println("[corvid] sections found once per camera section, kept by view each frame");
         return 1;
+    }
+
+    /**
+     * setupTerrain's last loop, over the frame's sections for those waiting for a rebuild, with the ones waiting from
+     * before in a local: the list becomes ChunkSearch.waiting(renderInfos, before).
+     */
+    private static int waiting(ClassNode node, MethodNode m) {
+        VarInsnNode before = null;
+        FieldInsnNode infos = null;
+        for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+            if (insn.getOpcode() == GETFIELD && ((FieldInsnNode) insn).name.equals("field_175009_l") && insn.getNext().getOpcode() == ASTORE) {
+                before = (VarInsnNode) insn.getNext();
+                infos = null;
+            } else if (before != null && infos == null && insn.getOpcode() == GETFIELD && ((FieldInsnNode) insn).name.equals("field_72755_R")
+                    && insn.getNext() instanceof MethodInsnNode && ((MethodInsnNode) insn.getNext()).name.equals("iterator")) {
+                infos = (FieldInsnNode) insn;
+            }
+        }
+        if (infos == null) {
+            System.out.println("[corvid] setupTerrain's rebuild loop not as expected; it goes over every section");
+            return 0;
+        }
+        InsnList call = new InsnList();
+        call.add(new VarInsnNode(ALOAD, before.var));
+        call.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/ChunkSearch", "waiting", "(Ljava/util/List;Ljava/util/Set;)Ljava/util/List;", false));
+        m.instructions.insert(infos, call);
+        System.out.println("[corvid] only sections marked for a rebuild looked at for one");
+        return 1;
+    }
+
+    /** VboRange.setPosition and setSize tell ChunkSearch that a section's place in its buffer changed. */
+    private static byte[] ranges(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, 0);
+            int writes = 0, told = 0;
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                for (AbstractInsnNode insn : m.instructions.toArray()) {
+                    if (insn.getOpcode() == PUTFIELD && ((FieldInsnNode) insn).desc.equals("I") && !m.name.equals("<init>")) {
+                        writes++;
+                        if (m.name.equals("setPosition") || m.name.equals("setSize")) {
+                            m.instructions.insert(insn, new MethodInsnNode(INVOKESTATIC, "corvid/feature/ChunkSearch", "ranged", "()V", false));
+                            told++;
+                        }
+                    }
+                }
+            }
+            if (writes != 2 || told != 2) {
+                System.out.println("[corvid] VboRange not as expected; terrain drawn by OptiFine's list");
+                return bytes;
+            }
+            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            node.accept(writer);
+            byte[] done = writer.toByteArray();
+            System.setProperty("corvid.rangesHooked", "true");
+            return done;
+        } catch (Throwable t) {
+            System.out.println("[corvid] VboRange left as it was: " + t);
+            return bytes;
+        }
+    }
+
+    /** VboRenderList.renderChunkLayer with OptiFine's render regions: ChunkSearch.drawLayer first, and the loop only when it says no. */
+    private static byte[] drawLayer(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, 0);
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (!m.name.equals("func_178001_a") || !m.desc.equals("(Lnet/minecraft/util/EnumWorldBlockLayer;)V")) {
+                    continue;
+                }
+                AbstractInsnNode regions = null, unbind = null;
+                for (AbstractInsnNode insn : m.instructions.toArray()) {
+                    if (insn.getOpcode() == INVOKESTATIC && ((MethodInsnNode) insn).name.equals("isRenderRegions")) {
+                        regions = real(insn, false);
+                    } else if (insn.getOpcode() == GETSTATIC && ((FieldInsnNode) insn).owner.equals("net/minecraft/client/renderer/OpenGlHelper")) {
+                        unbind = insn;
+                    }
+                }
+                if (regions == null || regions.getOpcode() != IFEQ || unbind == null) {
+                    break;
+                }
+                AbstractInsnNode end = unbind;
+                while (end != null && !(end instanceof LabelNode)) {
+                    end = end.getPrevious();
+                }
+                InsnList call = new InsnList();
+                call.add(new VarInsnNode(ALOAD, 0));
+                call.add(new VarInsnNode(ALOAD, 1));
+                call.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/ChunkSearch", "drawLayer",
+                        "(Lnet/minecraft/client/renderer/VboRenderList;Lnet/minecraft/util/EnumWorldBlockLayer;)Z", false));
+                call.add(new JumpInsnNode(IFNE, (LabelNode) end));
+                m.instructions.insert(regions, call);
+                ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+                node.accept(writer);
+                byte[] done = writer.toByteArray();
+                System.setProperty("corvid.layerHooked", "true");
+                System.out.println("[corvid] terrain draws from kept buffer ranges");
+                return done;
+            }
+            System.out.println("[corvid] VboRenderList not as expected; terrain drawn by OptiFine's list");
+        } catch (Throwable t) {
+            System.out.println("[corvid] VboRenderList left as it was: " + t);
+        }
+        return bytes;
+    }
+
+    /** CustomSkyLayer.render: from its first renderSide to its last, the matrix turns included, becomes SkyBox.draw(tessellator). */
+    private static byte[] skyBox(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, 0);
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                java.util.List<AbstractInsnNode> sides = new java.util.ArrayList<AbstractInsnNode>();
+                StringBuilder order = new StringBuilder();
+                for (AbstractInsnNode insn : m.instructions.toArray()) {
+                    if (insn instanceof MethodInsnNode && ((MethodInsnNode) insn).name.equals("renderSide")) {
+                        sides.add(insn);
+                        order.append(real(insn, true).getOpcode() - ICONST_0);
+                    }
+                }
+                if (!m.name.equals("render") || !order.toString().equals("410523")) {
+                    continue;
+                }
+                AbstractInsnNode tessellator = real(real(sides.get(0), true), true), self = real(tessellator, true), last = sides.get(5);
+                if (tessellator.getOpcode() != ALOAD || self.getOpcode() != ALOAD) {
+                    break;
+                }
+                InsnList call = new InsnList();
+                call.add(new VarInsnNode(ALOAD, ((VarInsnNode) tessellator).var));
+                call.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/SkyBox", "draw", "(Lnet/minecraft/client/renderer/Tessellator;)V", false));
+                m.instructions.insertBefore(self, call);
+                for (AbstractInsnNode insn = self, next; ; insn = next) {
+                    next = insn.getNext();
+                    if (insn.getOpcode() >= 0) {
+                        m.instructions.remove(insn);
+                    }
+                    if (insn == last) {
+                        break;
+                    }
+                }
+                ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+                node.accept(writer);
+                System.out.println("[corvid] custom sky drawn in one go");
+                return writer.toByteArray();
+            }
+            System.out.println("[corvid] CustomSkyLayer not as expected; left as it was");
+        } catch (Throwable t) {
+            System.out.println("[corvid] CustomSkyLayer left as it was: " + t);
+        }
+        return bytes;
     }
 
     /**

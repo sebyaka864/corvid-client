@@ -101,6 +101,11 @@ public final class ChunkSearch {
     private static long[] filled = new long[0];
     private static int[] wantKs = new int[0], wantEnd = new int[0], regionOf = new int[0];
     private static volatile boolean updatesStale = true;
+    /** The sections marked for a rebuild when last read, and those of them in the list the last fill made (see waiting). */
+    private static long[] marked = new long[0];
+    private static final java.util.ArrayList<Object> WAITING = new java.util.ArrayList<Object>();
+    private static List<?> waitingOwner;
+    private static int waitingSize;
     /** What the last fill looked at, for inFill. */
     private static final float[][] LAST = new float[6][4];
     private static boolean lastFog, lastAll;
@@ -330,6 +335,7 @@ public final class ChunkSearch {
             BlockPos camera, ICamera view, int frame, boolean occlusion, boolean fog, int maxY) {
         try {
             layerOwner = null;
+            waitingOwner = null;
             entityList = null;
             if (!enabled || queue.size() != 1 || !ready()) {
                 BAILS[queue.size() != 1 ? 0 : 1]++;
@@ -680,7 +686,9 @@ public final class ChunkSearch {
             boolean fog) throws Throwable {
         float[][] p = planes(view);
         boolean layered = infos.isEmpty() && LAYER_VALUES.length == LAYERS.length;
+        boolean alone = infos.isEmpty();
         java.util.Arrays.fill(LAYER_COUNT, 0);
+        WAITING.clear();
         double vx = 0, vy = 0, vz = 0;
         if (p != null) {
             vx = H.X.getDouble(view);
@@ -787,6 +795,10 @@ public final class ChunkSearch {
                 keep(w << 6 | Long.numberOfTrailingZeros(bits), infos, tiles, frame, layered);
             }
         }
+        if (alone && marks) {
+            waitingOwner = infos;
+            waitingSize = infos.size();
+        }
         entityList = entities;
         entityWorld = net.minecraft.client.Minecraft.getMinecraft().theWorld;
         entities(true);
@@ -823,6 +835,7 @@ public final class ChunkSearch {
             infoOf = new Object[chunks.length];
             compiledNow = new CompiledChunk[chunks.length];
             filled = new long[chunks.length + 63 >> 6];
+            marked = new long[filled.length];
             wantKs = new int[chunks.length];
             regionOf = new int[chunks.length];
         }
@@ -830,6 +843,9 @@ public final class ChunkSearch {
             wantEnd = new int[colAt.length];
             colLow = new int[colAt.length];
             colHigh = new int[colAt.length];
+        }
+        if (moved) {
+            ranged();
         }
         for (int k = 0; moved && k < count; k++) {
             infoOf[k] = H.RENDER_INFO.invokeExact(chunks[k]);
@@ -851,7 +867,13 @@ public final class ChunkSearch {
                         filled[k >> 6] &= ~(1L << k);
                     }
                 }
-                if ((filled[k >> 6] & 1L << k) != 0 || c.isNeedsUpdate() || !marks) {
+                boolean waits = c.isNeedsUpdate();
+                if (waits) {
+                    marked[k >> 6] |= 1L << k;
+                } else {
+                    marked[k >> 6] &= ~(1L << k);
+                }
+                if ((filled[k >> 6] & 1L << k) != 0 || waits || !marks) {
                     wantKs[end++] = k;
                     low = Math.min(low, posY[k]);
                     high = Math.max(high, posY[k] + 16);
@@ -865,6 +887,15 @@ public final class ChunkSearch {
 
     /** RenderChunk.setNeedsUpdate is reported here; without that every section is looked at. */
     private static final boolean marks = Boolean.getBoolean("corvid.marksHooked");
+
+    /**
+     * RenderGlobal.setupTerrain, where it goes over the frame's sections on every frame for those waiting for a rebuild:
+     * only the ones marked, unless some still wait from before (it looks each up there) or one was marked since.
+     */
+    @SuppressWarnings("rawtypes")
+    public static List waiting(List infos, java.util.Set<?> before) {
+        return infos == waitingOwner && infos.size() == waitingSize && !updatesStale && before.isEmpty() ? WAITING : infos;
+    }
 
     /** Whether the last fill had the section in view: its tests, without the shortcuts that only answer sooner. */
     private static boolean inFill(int k) throws Throwable {
@@ -1040,6 +1071,9 @@ public final class ChunkSearch {
         }
         if ((bits & 1) == 0 || c.isNeedsUpdate()) {
             infos.add(info);
+            if ((marked[k >> 6] & 1L << k) != 0) {
+                WAITING.add(info);
+            }
             if (layered) {
                 int region = buffers ? regionOf[k] : regionOf[k] & ~0xFF;
                 for (int l = 0; l < LAYERS.length; l++) {
@@ -1146,7 +1180,8 @@ public final class ChunkSearch {
         java.util.Set<Object> all = new java.util.HashSet<Object>();
         Object last = null;
         int draws = 0;
-        for (RenderChunk c : CHUNKS[0]) {
+        for (int i = 0; i < LAYER_COUNT[0]; i++) {
+            RenderChunk c = chunks[LAYERS[0][i]];
             Object buffer = c.getVertexBufferByLayer(0);
             Object key = java.util.Arrays.asList(buffer.getClass().getMethod("getVboRegion").invoke(buffer), c.getPosition().getX() >> 8, c.getPosition().getZ() >> 8);
             all.add(key);
@@ -1194,6 +1229,13 @@ public final class ChunkSearch {
             return count;
         }
         bulkPending[l] = false;
+        if (keepBits && D.OK && container.getClass() == net.minecraft.client.renderer.VboRenderList.class && (boolean) D.REGIONS.invokeExact()
+                && ((List<?>) B.LIST.get(container)).isEmpty()) {
+            DIRECT[l] = true;
+            animated(container, B.SPRITES == null ? null : SEEN[l]);
+            bulkServed++;
+            return LAYER_COUNT[l];
+        }
         java.util.ArrayList<RenderChunk> chunks = CHUNKS[l];
         if (chunksVersion[l] != layerVersion) {
             chunksVersion[l] = layerVersion;
@@ -1228,14 +1270,133 @@ public final class ChunkSearch {
         } else {
             list.addAll(chunks);
         }
-        if (B.RENDERED != null && SPRITES[l] != null) {
-            java.util.BitSet rendered = (java.util.BitSet) B.RENDERED.get(container);
-            if (rendered != null) {
-                rendered.or(SPRITES[l]);
-            }
-        }
+        animated(container, SPRITES[l]);
         bulkServed++;
         return chunks.size();
+    }
+
+    private static void animated(net.minecraft.client.renderer.ChunkRenderContainer container, java.util.BitSet sprites)
+            throws IllegalAccessException {
+        java.util.BitSet rendered = B.RENDERED == null || sprites == null ? null : (java.util.BitSet) B.RENDERED.get(container);
+        if (rendered != null) {
+            rendered.or(sprites);
+        }
+    }
+
+    /** Layers bulkAdd left out of the container's list, for drawLayer. */
+    private static final boolean[] DIRECT = new boolean[4];
+    /**
+     * Per layer and section: where its vertices are in its region's buffer (the RANGE_VERSION it was read at, first vertex,
+     * count), and that region. Following each section's objects to them, five deep, for every layer of every frame was
+     * more than the draw calls' own time.
+     */
+    private static final int[][] RANGES = new int[4][0];
+    private static final Object[][] RANGE_REGION = new Object[4][0];
+    private static int rangeVersion = 1;
+    private static int[] firsts = new int[0], sizes = new int[0];
+
+    /** VboRange.setPosition and setSize: a section's vertices were uploaded or moved (only on the thread that draws). */
+    public static void ranged() {
+        rangeVersion++;
+    }
+
+    /**
+     * VboRenderList.renderChunkLayer, before its loop over the sections: the same draws, a multi-draw for each run of
+     * sections of one region and buffer. False leaves the loop to OptiFine.
+     */
+    public static boolean drawLayer(net.minecraft.client.renderer.VboRenderList list, net.minecraft.util.EnumWorldBlockLayer layer) throws Throwable {
+        int l = layer.ordinal();
+        if (!DIRECT[l]) {
+            return false;
+        }
+        DIRECT[l] = false;
+        if (RANGES[l].length < chunks.length * 3) {
+            RANGES[l] = new int[chunks.length * 3];
+            RANGE_REGION[l] = new Object[chunks.length];
+        }
+        int n = LAYER_COUNT[l], run = 0, at = 0;
+        if (firsts.length < n) {
+            firsts = new int[Math.max(1024, n * 2)];
+            sizes = new int[firsts.length];
+        }
+        boolean back = layer == net.minecraft.util.EnumWorldBlockLayer.TRANSLUCENT;
+        int[] ks = LAYERS[l], ranges = RANGES[l];
+        Object[] regions = RANGE_REGION[l];
+        Object region = null;
+        int head = -1;
+        for (int i = 0; i < n; i++) {
+            int k = ks[back ? n - 1 - i : i], r = k * 3;
+            if (ranges[r] != rangeVersion) {
+                net.minecraft.client.renderer.vertex.VertexBuffer buffer = chunks[k].getVertexBufferByLayer(l);
+                Object range = (Object) D.RANGE.invokeExact(buffer);
+                ranges[r] = rangeVersion;
+                ranges[r + 1] = (int) D.POSITION.invokeExact(range);
+                ranges[r + 2] = (int) D.SIZE.invokeExact(range);
+                regions[k] = (Object) D.REGION.invokeExact(buffer);
+            }
+            int here = regionOf[k] >>> 8;
+            if (regions[k] != region || here != at) {
+                drawRun(list, l, head, region, run);
+                region = regions[k];
+                at = here;
+                head = k;
+                run = 0;
+            }
+            firsts[run] = ranges[r + 1];
+            sizes[run++] = ranges[r + 2];
+        }
+        drawRun(list, l, head, region, run);
+        return true;
+    }
+
+    private static void drawRun(net.minecraft.client.renderer.VboRenderList list, int l, int head, Object region, int run) throws Throwable {
+        if (run == 0) {
+            return;
+        }
+        // The first one through OptiFine, which sets the region's draw mode by it.
+        chunks[head].getVertexBufferByLayer(l).drawArrays(org.lwjgl.opengl.GL11.GL_QUADS);
+        ((java.nio.IntBuffer) D.INDEX.invokeExact(region)).put(firsts, 1, run - 1);
+        ((java.nio.IntBuffer) D.COUNT.invokeExact(region)).put(sizes, 1, run - 1);
+        D.DRAW.invokeExact(list, posX[head] & ~0xFF, posZ[head] & ~0xFF, region);
+    }
+
+    /** OptiFine's render regions, for drawLayer. */
+    private static final class D {
+        static final boolean OK;
+        static final MethodHandle REGIONS, REGION, RANGE, POSITION, SIZE, INDEX, COUNT, DRAW;
+
+        static {
+            boolean ok = false;
+            MethodHandle regions = null, region = null, range = null, position = null, size = null, index = null, count = null, draw = null;
+            try {
+                MethodHandles.Lookup lookup = MethodHandles.lookup();
+                Class<?> buffer = net.minecraft.client.renderer.vertex.VertexBuffer.class, list = net.minecraft.client.renderer.VboRenderList.class;
+                Class<?> regionClass = Class.forName("net.optifine.render.VboRegion"), rangeClass = Class.forName("net.optifine.render.VboRange");
+                regions = lookup.findStatic(Class.forName("Config"), "isRenderRegions", MethodType.methodType(boolean.class));
+                region = lookup.unreflectGetter(field(buffer, "vboRegion", "vboRegion")).asType(MethodType.methodType(Object.class, buffer));
+                range = lookup.unreflectGetter(field(buffer, "vboRange", "vboRange")).asType(MethodType.methodType(Object.class, buffer));
+                position = lookup.unreflect(rangeClass.getMethod("getPosition")).asType(MethodType.methodType(int.class, Object.class));
+                size = lookup.unreflect(rangeClass.getMethod("getSize")).asType(MethodType.methodType(int.class, Object.class));
+                MethodType ints = MethodType.methodType(java.nio.IntBuffer.class, Object.class);
+                index = lookup.unreflectGetter(field(regionClass, "bufferIndexVertex", "bufferIndexVertex")).asType(ints);
+                count = lookup.unreflectGetter(field(regionClass, "bufferCountVertex", "bufferCountVertex")).asType(ints);
+                java.lang.reflect.Method m = list.getDeclaredMethod("drawRegion", int.class, int.class, regionClass);
+                m.setAccessible(true);
+                draw = lookup.unreflect(m).asType(MethodType.methodType(void.class, list, int.class, int.class, Object.class));
+                ok = Boolean.getBoolean("corvid.rangesHooked") && Boolean.getBoolean("corvid.layerHooked");
+            } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+                System.out.println("[corvid] terrain drawn by OptiFine's list: " + e);
+            }
+            OK = ok;
+            REGIONS = regions;
+            REGION = region;
+            RANGE = range;
+            POSITION = position;
+            SIZE = size;
+            INDEX = index;
+            COUNT = count;
+            DRAW = draw;
+        }
     }
 
     /** Self-test: every animated sprite of the frame's sections is in the kept sets. */

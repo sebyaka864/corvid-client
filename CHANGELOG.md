@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.11.234
+
+- Handing the terrain to the graphics card takes about a third of the time on filled terrain: 46 to 16 microseconds a
+  frame at render distance 16 (3 to 1.5 on a map of islands), graphics calls not counted. Where each chunk section's
+  vertices are is kept until they are uploaded or moved, instead of looked up for every block layer of every frame. The
+  draws are the same, in the same order.
+- Only chunk sections marked for a rebuild are looked at for one each frame, not every section in view (6 to 2.4
+  microseconds).
+- A resource pack's custom sky is one draw per layer instead of six, with the same corners in the same order.
+- All measured and compared outside the game, so not in FPS.
+
 ## 0.11.233
 
 - Finding the chunk sections to draw, done on every frame the camera moves or turns, takes about half the time. Empty
