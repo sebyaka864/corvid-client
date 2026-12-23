@@ -1,6 +1,6 @@
 {
-    "version":  "1.0.8",
-    "size":  13180416,
-    "sha256":  "ba8c89d479df9f0cfa1c25522d724e70f743ed571915084c53f63e5404b15dcf",
-    "notes":  "license keys and ranks"
+    "version":  "1.0.9",
+    "size":  13181440,
+    "sha256":  "1b58230c6d938b9a40cfff1fb6ecebb59a9c6633976ff2d914e1869f143f7745",
+    "notes":  "fixes for accounts, uninstall, failed installs and Browse"
 }
