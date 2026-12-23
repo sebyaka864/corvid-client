@@ -73,7 +73,7 @@ public final class Closing {
             return;
         }
         // Slow to start: with Corvid's usual curve, quick to start, all but a trace was gone in 60 ms and nothing was seen.
-        float t = (System.currentTimeMillis() - closedAt) * (float) Modules.theme.menuSpeed.get() / 280, gone = t * t * (3 - 2 * t);
+        float t = (System.currentTimeMillis() - closedAt) * (float) Modules.theme.menuSpeed.get() / 160, gone = t * t * (3 - 2 * t);
         if (t >= 1) {
             closedAt = 0;
             return;

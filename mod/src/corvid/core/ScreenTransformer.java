@@ -95,6 +95,12 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                 || transformedName.equals("net.minecraftforge.client.model.ModelLoader")) {
             bytes = reloads(transformedName, bytes);
         }
+        if (transformedName.equals("net.minecraft.client.gui.ServerListEntryNormal")) {
+            bytes = serverIcons(bytes, "func_180790_a", "entry");
+        }
+        if (transformedName.equals("net.minecraftforge.fml.client.FMLClientHandler")) {
+            bytes = serverIcons(bytes, "enhanceServerListEntry", "forge");
+        }
         if (transformedName.equals("net.minecraft.client.renderer.chunk.RenderChunk")
                 || transformedName.equals("net.minecraft.client.multiplayer.ChunkProviderClient")) {
             bytes = emptyChunks(transformedName, bytes);
@@ -2997,6 +3003,23 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             System.out.println("[corvid] list sky left out: " + t);
             return bytes;
         }
+    }
+
+    /** The pictures `method` draws go through ServerIcons.`to`, which draws Corvid's for some. */
+    private static byte[] serverIcons(byte[] bytes, String method, String to) {
+        ClassNode node = new ClassNode();
+        new ClassReader(bytes).accept(node, 0);
+        int changes = 0;
+        for (Object o : node.methods) {
+            if (((MethodNode) o).name.equals(method)) {
+                changes += redirect((MethodNode) o, INVOKESTATIC, "net/minecraft/client/gui/Gui", "func_146110_a", "drawModalRectWithCustomSizedTexture",
+                        "corvid/theme/ServerIcons", to, "(IIFFIIFF)V");
+            }
+        }
+        System.out.println("[corvid] server list icons in " + node.name + ": " + changes);
+        ClassWriter writer = new ClassWriter(0);
+        node.accept(writer);
+        return writer.toByteArray();
     }
 
     /** More room on a page of Minecraft's: in `method`, each first number of a pair becomes the second, `expected` times in all. */
