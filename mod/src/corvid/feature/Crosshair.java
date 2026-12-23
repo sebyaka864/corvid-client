@@ -165,8 +165,38 @@ public final class Crosshair extends Module {
     /** Another drawing, or the same one after a change. */
     public void canvas(CrosshairPicture picture) {
         canvas = picture;
-        canvasText = java.util.Base64.getEncoder().encodeToString(picture.png());
+        canvasText = picture.text();
         drawing.setText(canvasText);
+    }
+
+    /** In a shared profile, the saved preset's picture: its file is only on the computer of whoever shares it. */
+    public static final String PRESET_PICTURE = "presetpicture";
+
+    /** The picture a profile's crosshair settings show, to share with it: {setting, picture as text}; null when it needs none. */
+    public static String[] picture(com.google.gson.JsonObject settings) {
+        try {
+            int mode = settings.get("mode").getAsInt();
+            if (mode == CANVAS && !settings.get("drawing").getAsString().isEmpty()) {
+                return new String[] {"drawing", settings.get("drawing").getAsString()};
+            }
+            for (CrosshairPicture.Saved s : CrosshairPicture.saved()) {
+                if (mode == PRESET && s.picture != null && s.file.getName().equals(settings.get("presetfile").getAsString())) {
+                    return new String[] {PRESET_PICTURE, s.picture.text()};
+                }
+            }
+        } catch (RuntimeException e) {
+            // Saved before these settings, or by hand: shared without a picture.
+        }
+        return null;
+    }
+
+    /** A shared profile's crosshair settings, about to be saved here: its preset's picture becomes one of yours, and your own drawing is kept as one. */
+    public void receive(com.google.gson.JsonObject settings) {
+        com.google.gson.JsonElement preset = settings.remove(PRESET_PICTURE);
+        settings.addProperty("presetfile", preset == null ? "" : CrosshairPicture.keep(CrosshairPicture.shared(preset.getAsString())));
+        if (settings.has("drawing") && java.util.Arrays.stream(canvas().argb).anyMatch(pixel -> pixel != 0)) {
+            CrosshairPicture.keep(canvas());
+        }
     }
 
     public java.util.Properties custom() {

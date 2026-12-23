@@ -124,6 +124,41 @@ public final class CrosshairPicture {
         }
     }
 
+    /** For a shared profile: the picture as text. */
+    public String text() {
+        return java.util.Base64.getEncoder().encodeToString(png());
+    }
+
+    /** A picture that came with a shared profile, from anyone: a png no bigger than LARGEST a side, checked before it is opened; or null. */
+    public static CrosshairPicture shared(String text) {
+        try {
+            byte[] png = java.util.Base64.getDecoder().decode(text);
+            java.nio.ByteBuffer b = java.nio.ByteBuffer.wrap(png);
+            if (png.length < 33 || png.length > 1 << 16 || b.getLong(0) != 0x89504E470D0A1A0AL || b.getInt(16) < 1 || b.getInt(16) > LARGEST
+                    || b.getInt(20) != b.getInt(16)) {
+                return null;
+            }
+            return read(png);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    /** The file name of the preset with this picture, saved now if there is none; "" when it could not be written. */
+    public static String keep(CrosshairPicture picture) {
+        for (int round = 0; round < 2; round++) {
+            for (Saved s : saved()) {
+                if (s.picture != null && Arrays.equals(s.picture.argb, picture.argb)) {
+                    return s.file.getName();
+                }
+            }
+            if (round == 0 && !save(picture, null)) {
+                break;
+            }
+        }
+        return "";
+    }
+
     /** One saved to presets, in config/corvid-crosshairs: a drawing (.png), or the settings of a Custom one (.txt). */
     public static final class Saved {
         public final File file;

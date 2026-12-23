@@ -18,6 +18,9 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
+import corvid.feature.Crosshair;
+import corvid.feature.CrosshairPicture;
+
 /** config/corvid.json: every module's switch, HUD place and scale, and options. */
 public final class Config {
     private static File file, profiles;
@@ -231,7 +234,7 @@ public final class Config {
     /**
      * Modules a shared profile never carries or changes: they hold who your friends are, what you say and where you
      * have been. Text settings are left out everywhere for the same reason (and a profile from someone else must not
-     * type for you).
+     * type for you), but for the crosshair's picture, which is kept as text and only let through as a picture.
      */
     private static final java.util.Set<String> PRIVATE = new java.util.HashSet<String>(java.util.Arrays.asList("autogg",
             "autotext", "chatfilter", "corvidusers", "invites", "friends", "nickhider", "reconnect", "sharecoords",
@@ -276,6 +279,13 @@ public final class Config {
                         s.addProperty(setting.id, v.getAsDouble());
                     }
                 }
+                for (String id : new String[] {"drawing", Crosshair.PRESET_PICTURE}) {
+                    JsonElement v = module == Modules.crosshair ? from.get(id) : null;
+                    CrosshairPicture p = v == null || !v.isJsonPrimitive() ? null : CrosshairPicture.shared(v.getAsString());
+                    if (p != null) {
+                        s.addProperty(id, p.text());
+                    }
+                }
                 clean.add("settings", s);
             }
             out.add(module.id, clean);
@@ -301,7 +311,16 @@ public final class Config {
     }
 
     static JsonObject shareable(JsonObject root) {
-        JsonObject now = filtered(root), base = filtered(defaults), out = new JsonObject();
+        JsonObject now = filtered(root), base = filtered(defaults), out = new JsonObject(), crosshair = root.getAsJsonObject(Modules.crosshair.id);
+        if (crosshair != null && crosshair.has("settings")) {
+            // Only the picture in use: a message holds 4000 letters.
+            String[] picture = Crosshair.picture(crosshair.getAsJsonObject("settings"));
+            JsonObject s = now.getAsJsonObject(Modules.crosshair.id).getAsJsonObject("settings");
+            s.remove("drawing");
+            if (picture != null && CrosshairPicture.shared(picture[1]) != null) {
+                s.addProperty(picture[0], picture[1]);
+            }
+        }
         for (Map.Entry<String, JsonElement> m : now.entrySet()) {
             JsonObject o = m.getValue().getAsJsonObject(), d = base.getAsJsonObject(m.getKey()), diff = new JsonObject();
             for (Map.Entry<String, JsonElement> f : o.entrySet()) {
@@ -348,6 +367,7 @@ public final class Config {
                 }
             }
         }
+        Modules.crosshair.receive(base.getAsJsonObject(Modules.crosshair.id).getAsJsonObject("settings"));
         for (Module module : Modules.all) {
             // A profile without them would clear yours when it loads.
             if (module.favourite && base.has(module.id)) {

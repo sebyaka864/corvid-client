@@ -1,6 +1,6 @@
 """python tools/test_market.py: a shared profile is deleted only by the key its owner hash names, or, shared before
 owners, by its author's name; a later share of the same name stays. Nobody else can take a shared profile's place."""
-import hashlib, json, os, sys
+import base64, hashlib, json, os, sys
 
 sys.path.insert(0, os.path.dirname(__file__))
 import market
@@ -60,4 +60,14 @@ flood = [share("f%d" % i, 200 + i, name="n%d" % i, author="spam") for i in range
 full = ids([], first, *flood)
 assert "one" in full and len(full) == market.KEEP
 assert "two" in ids(market.merge([], [first] + flood)[0], share("two", 9999, sha("k2"), "k1")), "updates still work when full"
+# A crosshair as Corvid writes it is the only text a profile keeps, and only as a bare picture.
+drawn = "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAA6klEQVR4XtWTAQ7CMAwD83N+zhCsq1LLDk03EXYS0sjqOHVXM7PNOK7+UGsCBo3Sq/oUMwa35Am7WYn/ALXYe4cWf0T3rhjCe/JoOO9YMdqorhg9E8LLqPD8CjuKTKwI0zKPKVgzRWZtJ5pspWGkkV7+hWzQ6n5tfxYa30uaI5+Fx2+Vpp82zZK9+yE+xmHiMwYYfftPEykfYIVLjwAp+QhLr6F8YcEwAZEm8pJEDZHM2gE22XIz41rm8QdUTOU9M7Gou6/qitEzIbyM7llhfsC88TgysSKoxd43x+/m1M6U2NUxyhkGjdJvLynhqSHVXaRgAAAAAElFTkSuQmCC"
+png = base64.b64decode(drawn)
+note = png[:-12] + b"\0\0\0\2tEXthi\0\0\0\0" + png[-12:]
+wide = png[:18] + b"\1" + png[19:]
+assert market.clean({"crosshair": {"settings": {"drawing": drawn, "mode": 2, "words": drawn}}}) == {"crosshair": {"settings": {"drawing": drawn, "mode": 2}}}
+assert market.clean({"crosshair": {"settings": {"presetpicture": drawn}}, "customtext": {"settings": {"drawing": drawn}}}) == {
+    "crosshair": {"settings": {"presetpicture": drawn}}, "customtext": {"settings": {}}}
+for bad in ("hello", "", 7, None, *(base64.b64encode(b).decode() for b in (note, wide, png + b"hello", png[:40], b"\x89PNG\r\n\x1a\n"))):
+    assert not market.picture(bad), bad
 print("market ok")

@@ -246,7 +246,7 @@ public class Check {
             for (int way = 1; way < 3; way++) { if (!after[way].equals(after[0])) states++; for (int i = 0; i < seen[0].length; i++) { if (seen[0][i] != seen[0][0]) lit++; if (seen[way][i] != seen[0][i]) differ++; } }
         }
         System.out.println("CHECK text: some drawn " + (lit > 100000) + ", " + differ + " pixels differ, " + states + " other results or states, some kept " + (corvid.feature.FontBatch.replays - kept > 60) + ", GL error " + GL11.glGetError());
-        lists(mc, fr, meta, res); org.lwjgl.glfw.GLFW.glfwDestroyWindow(win);
+        lists(mc, fr, meta, res); market(mc); org.lwjgl.glfw.GLFW.glfwDestroyWindow(win);
     }
     /** A character the game's font has no picture of, and both kinds of lists moved 40 down, then watched frame by frame. */
     static void lists(net.minecraft.client.Minecraft mc, net.minecraft.client.gui.FontRenderer fr, net.minecraft.client.resources.data.IMetadataSerializer meta, net.minecraft.client.resources.IResourceManager res) throws Exception {
@@ -259,6 +259,24 @@ public class Check {
         slot.drawScreen(0, 0, 0); forge.drawScreen(0, 0, 0); slot.scrollBy(40); b.setFloat(forge, 40); boolean[] between = new boolean[2];
         for (int i = 0; i < 80; i++) { Thread.sleep(10); slot.drawScreen(0, 0, 0); forge.drawScreen(0, 0, 0); between[0] |= a.getFloat(slot) > 0 && a.getFloat(slot) < 40; between[1] |= b.getFloat(forge) > 0 && b.getFloat(forge) < 40; }
         System.out.println("CHECK lists: hidden character " + (fr.getStringWidth("7\u26bd1") - fr.getStringWidth("71")) + " wide, smooth " + between[0] + " " + between[1] + ", at " + a.getFloat(slot) + " " + b.getFloat(forge) + ", GL error " + GL11.glGetError());
+    }
+    static corvid.feature.CrosshairPicture drawn(int size, int seed) { corvid.feature.CrosshairPicture p = new corvid.feature.CrosshairPicture(size); Random r = new Random(seed); for (int i = 0; i < 30; i++) p.paint(r.nextInt(size), r.nextInt(size), 0xFF000000 | r.nextInt(3) * 0x7F, 3); return p; }
+    /** The profile as shared, through the message the marketplace holds, and got back; `then` changes the crosshair in between. */
+    static String around(corvid.feature.Crosshair c, Runnable then) {
+        corvid.Config.saveProfile("Mine"); com.google.gson.JsonObject m = new com.google.gson.JsonObject(); m.addProperty("event", "message"); m.addProperty("id", "Check1"); m.addProperty("time", 1); String body = corvid.feature.ProfileMarket.body("Mine", corvid.Config.shareable("Mine")); m.addProperty("message", body); then.run();
+        return corvid.Config.saveShared("Got", corvid.feature.ProfileMarket.fromMessage(m.toString()).profile) ? body : "not saved";
+    }
+    /** A shared profile brings the crosshair drawn or saved by its maker, keeps the drawing you had, and lets nothing else through as text. */
+    static void market(net.minecraft.client.Minecraft mc) throws Exception {
+        set(mc, net.minecraft.client.Minecraft.class, net.minecraft.util.Session.class, 0, new net.minecraft.util.Session("Tester", "0", "0", "legacy")); java.io.File config = new java.io.File(System.getProperty("head.home"), "config"); config.mkdirs();
+        Method load = corvid.Config.class.getDeclaredMethod("load", java.io.File.class); load.setAccessible(true); load.invoke(null, config); corvid.feature.Crosshair c = corvid.Modules.crosshair; corvid.feature.CrosshairPicture mine = drawn(32, 1), own = drawn(16, 2), saved = drawn(15, 3);
+        for (corvid.Setting s : corvid.Modules.get("customtext").settings) if (s.id.equals("text")) s.setText("SECRET words");
+        c.mode.set(2); c.canvasSize.set(1); c.canvas(mine); String body = around(c, () -> { c.mode.set(0); c.canvasSize.set(0); c.canvas(own); });
+        boolean canvas = c.mode.index() == 2 && Arrays.equals(c.canvas().argb, mine.argb), kept = false; for (corvid.feature.CrosshairPicture.Saved s : corvid.feature.CrosshairPicture.saved()) kept |= Arrays.equals(s.picture.argb, own.argb);
+        c.mode.set(1); c.presetFile.setText(corvid.feature.CrosshairPicture.keep(saved)); String second = around(c, () -> { for (corvid.feature.CrosshairPicture.Saved s : new ArrayList<corvid.feature.CrosshairPicture.Saved>(corvid.feature.CrosshairPicture.saved())) corvid.feature.CrosshairPicture.delete(s); c.presetFile.setText("gone.png"); });
+        boolean preset = c.mode.index() == 1 && Arrays.equals(c.presetPicture().argb, saved.argb); c.presetFile.setText(""); c.preset.set(4); around(c, () -> c.presetFile.setText(corvid.feature.CrosshairPicture.saved().get(0).file.getName())); boolean builtIn = c.presetPicture() == corvid.feature.CrosshairPicture.OWN.get(4);
+        String big = drawn(64, 4).text(); byte[] wide = Base64.getDecoder().decode(big); wide[18] = 1; int bad = 0; for (String t : new String[] {"SECRET words", "", "iVBORw0KGgo=", Base64.getEncoder().encodeToString(wide)}) if (corvid.feature.CrosshairPicture.shared(t) != null) bad++;
+        System.out.println("CHECK market: drawing " + canvas + ", own drawing kept " + kept + ", saved preset " + preset + ", built in " + builtIn + ", bad pictures let in " + bad + ", texts " + (body + second).contains("SECRET") + ", fits " + (body.length() < 4000));
     }
     static void unload() throws Exception {
         for (int run = 0; run < 3; run++) for (final int chunks : new int[] {1, 100}) {

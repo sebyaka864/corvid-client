@@ -436,15 +436,23 @@ public final class ProfileMarket {
             hex.append(String.format("%02x", b & 0xFF));
         }
         String key = hex.toString();
-        String body = profile == null ? null : body(name, profile, key);
         if (profile == null) {
             done.accept("Could not read " + name);
             return;
+        }
+        String body = body(name, profile, key), left = "";
+        if (body == null && profile.has("crosshair") && profile.getAsJsonObject("crosshair").has("settings")) {
+            com.google.gson.JsonObject crosshair = profile.getAsJsonObject("crosshair").getAsJsonObject("settings");
+            if (crosshair.remove("drawing") != null | crosshair.remove(Crosshair.PRESET_PICTURE) != null) {
+                body = body(name, profile, key);
+                left = " without its crosshair's picture, which is too big";
+            }
         }
         if (body == null) {
             done.accept(name + " is too big to share");
             return;
         }
+        String sent = body, without = left;
         Thread t = new Thread(() -> {
             String result;
             keepKey(name, key);
@@ -453,10 +461,10 @@ public final class ProfileMarket {
                 c.setRequestMethod("POST");
                 c.setDoOutput(true);
                 try (OutputStream out = c.getOutputStream()) {
-                    out.write(body.getBytes(StandardCharsets.UTF_8));
+                    out.write(sent.getBytes(StandardCharsets.UTF_8));
                 }
                 boolean ok = c.getResponseCode() == 200;
-                result = ok ? "Shared " + name + " on the marketplace" : "Could not share " + name + " (" + c.getResponseCode() + ")";
+                result = ok ? "Shared " + name + " on the marketplace" + without : "Could not share " + name + " (" + c.getResponseCode() + ")";
             } catch (java.net.SocketTimeoutException e) {
                 result = "No answer: " + name + " may not have been shared, check the list";
             } catch (Exception e) {

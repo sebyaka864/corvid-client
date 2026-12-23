@@ -30,7 +30,7 @@ $results = foreach ($job in $jobs) {
 $results[0] | ForEach-Object { "vanilla  $_" }
 $results[1] | ForEach-Object { "corvid   $_" }
 $saved = $results | ForEach-Object { , (@($_ | Where-Object { $_ -like "unload*" } | ForEach-Object { $_ -replace ", [\d.]+ ms", "" }) -join "|") }
-if ($results[0].Count -ne 19 -or $results[1].Count -ne 19) { throw "FAIL: the check did not run to its end" }
+if ($results[0].Count -ne 20 -or $results[1].Count -ne 20) { throw "FAIL: the check did not run to its end" }
 if ($saved[0] -ne $saved[1]) { throw "FAIL: chunks saved while unloading differ" }
 if ($results[1][0] -notmatch "^tick asked for \[0,0, 0,0, 2,0, 2,0, 3,0, 3,0\]") { throw "FAIL: a queued chunk was made by the block tick" }
 if ($results[1][7] -ne "faces: 600 quads kept, 0 lost, skips some true") { throw "FAIL: terrain sides grouped wrong" }
@@ -44,4 +44,5 @@ if (($results[0][15] -replace ", \d+ us.*") -ne ($results[1][15] -replace ", \d+
 if (($results[0][16] -replace ", \d+ us.*") -ne ($results[1][16] -replace ", \d+ us.*")) { throw "FAIL: blocks show their particles differently" }
 if ($results[1][17] -ne "text: some drawn True, 0 pixels differ, 0 other results or states, some kept True, GL error 0") { throw "FAIL: a kept string looks different" }
 if ($results[1][18] -ne "lists: hidden character 0 wide, smooth True True, at 40.0 40.0, GL error 0") { throw "FAIL: a list or a hidden character is wrong" }
+if ($results[1][19] -ne "market: drawing True, own drawing kept True, saved preset True, built in True, bad pictures let in 0, texts False, fits True") { throw "FAIL: a shared profile loses its crosshair, or carries more" }
 "PASS"

@@ -2,7 +2,7 @@
 the market branch. Each valid profile goes to profiles/<id>.json and index.json lists them, newest first, one per author
 and name. A share takes the place of one with the same author and name, and a delete message takes one out, only with the
 key whose SHA-256 that share named as its owner, or, for a share made before owners, from the same author name. ntfy only keeps messages for 12 hours, so this runs more often than that."""
-import base64, gzip, hashlib, json, math, os, re, sys, urllib.request
+import base64, gzip, hashlib, json, math, os, re, struct, sys, urllib.request
 
 TOPIC = "https://ntfy.sh/corvid-profiles-v1/json?poll=1&since=13h"
 PRIVATE = {"autogg", "autotext", "chatfilter", "corvidusers", "discord", "invites", "friends", "nickhider", "reconnect",
@@ -12,6 +12,24 @@ KEEP = 500
 
 def number(v):
     return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+
+def picture(v):
+    """The crosshair's picture, the only text let through: a png of at most 64x64 with nothing else in it."""
+    if not isinstance(v, str) or len(v) > 20000:
+        return False
+    try:
+        png = base64.b64decode(v, validate=True)
+        at, kinds = 8, []
+        while at < len(png):
+            size, kind = struct.unpack(">I4s", png[at:at + 8])
+            kinds.append(kind)
+            at += size + 12
+        side, high = struct.unpack(">II", png[16:24])
+    except (ValueError, struct.error):
+        return False
+    return (png[:8] == b"\x89PNG\r\n\x1a\n" and at == len(png) and 1 <= side == high <= 64 and kinds[0] == b"IHDR"
+            and kinds[-1] == b"IEND" and len(kinds) > 2 and set(kinds[1:-1]) == {b"IDAT"})
 
 
 def clean(profile):
@@ -30,7 +48,8 @@ def clean(profile):
                 c[k] = o[k]
         s = o.get("settings")
         if isinstance(s, dict):
-            c["settings"] = {k: v for k, v in s.items() if re.fullmatch(r"[A-Za-z0-9.]{1,40}", k) and number(v)}
+            c["settings"] = {k: v for k, v in s.items() if re.fullmatch(r"[A-Za-z0-9.]{1,40}", k) and number(v)
+                             or module == "crosshair" and k in ("drawing", "presetpicture") and picture(v)}
         out[module] = c
     return out
 

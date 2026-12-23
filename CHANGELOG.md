@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.11.244
+
+- Marketplace: a shared profile brings its crosshair. One drawn on the canvas came out empty for whoever got the profile,
+  and a saved preset came out as another crosshair, as pictures are kept as text and shared profiles carry none. The
+  picture in use is sent now, checked on both ends to be a picture of at most 64x64 and nothing else. The drawing you had is
+  kept in your presets. Everything else that is a switch, number, colour, choice or place was already shared; texts, keys,
+  friends and other private modules still are not. Profiles shared before need sharing again.
+- New icons in the mod list for CPS, Food Tooltip, Durability Tooltip, Hunger and Hit Sounds.
+
 ## 0.11.243
 
 - Sliders: the white knob no longer hides the words under it. The letters it covers are drawn dark on it.

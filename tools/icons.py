@@ -15,10 +15,11 @@ CROW = "79 19 70 12 62 12 55 18 48 24 36 30 28 40 22 54 17 64 2 92 11 86 6 99 17
 EYE = "A 12 17 11.18 206.6 333.4;A 12 7 11.18 26.6 153.4;C 12 12 3"
 CHAT = "R 3 4 21 17 3;F 7 16 7 22 13 16.5;"
 
-# L line, P closed line, F filled shape, C ring, D disc, R box, B filled box, A arc, K slice, S sparkle, Y rays, H heart, X cut.
+# L line, P closed line, F filled shape, C ring, D disc, R box, B filled box, A arc, K slice, S sparkle, Y rays, H heart, X cut,
+# Q filled between two bends, M filled round shape.
 ICONS = {
     "fps": "A 12 15 9.5 180 360;L 12 15 16.5 9;D 12 15 1.8;L 3 20 21 20",
-    "cps": "R 6 2 18 22 6;L 12 2 12 10;L 6 10 18 10;F 7 9 7 7 9 4 11 3.5 11 9",
+    "cps": "R 6 2 18 22 6;L 12 2 12 10;L 6 10 18 10;K 12 8 6 180 270;F 6 8 12 8 12 10 6 10",
     "keystrokes": "B 8.7 4 15.3 10.6 1.5;B 1.4 12.4 8 19 1.5;B 8.7 12.4 15.3 19 1.5;B 16 12.4 22.6 19 1.5",
     "armor": "P 8 3 3 6 5 11 7 10 7 20 17 20 17 10 19 11 21 6 16 3 14 6 10 6",
     "potions": "L 8.5 3 15.5 3;P 10 3 10 9 5 17 7 21 17 21 19 17 14 9 14 3;F 7 15 17 15 18.5 17.5 16.5 20.5 7.5 20.5 5.5 17.5",
@@ -34,7 +35,7 @@ ICONS = {
     "items": "R 3 4 21 20 2;L 3 11 21 11;B 9.5 8.5 14.5 14.5 1",
     "compass": "C 12 12 9.5;F 17 7 13.8 13.8 7 17 10.2 10.2",
     "inventory": "R 3 3 21 21 2;L 9 3 9 21;L 15 3 15 21;L 3 9 21 9;L 3 15 21 15",
-    "saturation": "C 14.5 9.5 6;L 10 14 6 18;D 4.2 18 1.9;D 6 19.8 1.9",
+    "saturation": "M 7.6 16.4 7.4 11.5 10 6 15 2.8 19.6 4.4 21.2 9 18 14 12.5 16.6;L 8.4 15.6 5 19;D 3.9 18 1.9;D 6 20.1 1.9",
     "session": "L 5 3 19 3;L 5 21 19 21;P 7 3 17 3 17 7 12 12 7 7;P 12 12 17 17 17 21 7 21 7 17;F 9 20 12 16 15 20",
     "stopwatch": "C 12 14 8;L 9.5 2 14.5 2;L 12 2 12 6;L 12 9.5 12 14;L 18.5 6 20 7.5",
     "day": "R 3 5 21 21 2;L 3 10 21 10;L 8 2.5 8 6;L 16 2.5 16 6;B 7 13 11 17 .5",
@@ -53,7 +54,7 @@ ICONS = {
     "particles": "S 9 10 7.5;S 18 18 4.5;D 18.5 6 1.6;D 5 20 1.4",
     "hitcolor": "A 12 14.5 6.8 -30 210;L 17.89 11.1 12 2 6.11 11.1;F 12 7 15.5 13 16 15.5 14.5 18 12 19",
     "hitboxes": "L 3 8 3 3 8 3;L 16 3 21 3 21 8;L 21 16 21 21 16 21;L 8 21 3 21 3 16;D 12 8.5 2.6;K 12 18 5 180 360",
-    "hitsounds": "L 9 18 9 5 19.5 3 19.5 16;D 6.3 18 3;D 16.8 16 3",
+    "hitsounds": "F 2.5 9 7 9 12.5 4 12.5 20 7 15 2.5 15;A 12.5 12 4.6 -45 45;A 12.5 12 8.8 -48 48",
     "killeffects": "A 12 10 8 140 400;L 5.87 15.14 8 17 8 21 16 21 16 17 18.13 15.14;D 9 11 1.9;D 15 11 1.9;L 12 18 12 21",
     "perspective": "R 2 6 15 18 2;P 15 11 22 7 22 17 15 13",
     "chunkborders": "P 12 2.5 22 8 12 13.5 2 8;L 2 12.5 12 18 22 12.5;L 2 17 12 22.5 22 17",
@@ -88,8 +89,8 @@ ICONS = {
     "soundfilter": "F 2 9 6.5 9 12 4 12 20 6.5 15 2 15;L 16 9 22 15;L 22 9 16 15",
     "reconnect": "A 12 12 8.5 20 285;F 20 5.5 12.5 8.5 14.5 .5",
     "durabilitywarn": "P 12 3 22 20.5 2 20.5;L 12 9.5 12 14;D 12 17.2 1.2",
-    "durability": "A 6 18 14.5 -78 -12;A 9 15 9 -85 -5;L 3.5 20.5 16 8",
-    "foodtooltip": "A 8.8 14.5 6 40 300;A 15.2 14.5 6 240 500;L 12 9 12.5 4 16 2.5",
+    "durability": "F 21 1.5 21 5 11.5 14.5 8 11 17.5 1.5;L 6.2 9.8 12.7 16.3;L 9 13.5 4.8 17.7;B 3 20 13 22.6 1.3;B 15 20 21 22.6 1.3",
+    "foodtooltip": "M 12 8 15.2 6.6 19 7.6 20.8 11.4 19.6 16.6 16.4 21 14 21.4 12 20.8 10 21.4 7.6 21 4.4 16.6 3.2 11.4 5 7.6 8.8 6.6;L 12 7.5 12 4.5;Q 12.6 5.2 13 1.6 18 1.4 17.4 5.4",
     "backgroundfps": "R 2 4 22 20 2;L 9.7 9 9.7 15;L 14.3 9 14.3 15",
     "waypoints": "L 5 2 5 22;F 5 3 20 3 16 8 20 13 5 13",
     "+All": "B 3 3 10.8 10.8 2;B 13.2 3 21 10.8 2;B 3 13.2 10.8 21 2;B 13.2 13.2 21 21 2",
@@ -166,6 +167,16 @@ def draw(spec):
             line(q + q[:1])
         elif op == "B":
             fill(box(*n))
+        elif op == "Q":
+            # From n[0:2] to n[4:6] along one bend, back along another; each bend is given by its control point.
+            def bend(c, d, e):
+                return [tuple((1 - i / 30) ** 2 * u + 2 * i / 30 * (1 - i / 30) * v + (i / 30) ** 2 * w for u, v, w in zip(c, d, e)) for i in range(31)]
+            fill(bend(n[0:2], n[2:4], n[4:6]) + bend(n[4:6], n[6:8], n[0:2]))
+        elif op == "M":
+            # A round shape through the points (Catmull-Rom).
+            q = list(zip(n[::2], n[1::2]))
+            fill([tuple(.5 * (2 * b + (c - a) * s + (2 * a - 5 * b + 4 * c - e) * s ** 2 + (3 * b - a - 3 * c + e) * s ** 3) for a, b, c, e in zip(q[i - 1], q[i], q[(i + 1) % len(q)], q[(i + 2) % len(q)]))
+                  for i in range(len(q)) for s in (j / 12 for j in range(12))])
         elif op == "S":
             fill([(n[0] + r * math.cos(math.radians(a)), n[1] + r * math.sin(math.radians(a)))
                   for a, r in ((i * 45, n[2] * (1 if i % 2 == 0 else .32)) for i in range(8))])
