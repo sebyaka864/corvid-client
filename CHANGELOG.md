@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.249
+
+- Fixed: the words of buttons that cannot be pressed, such as Open to LAN on a server, were lost over a bright sky. Those buttons
+  and sliders are darker now, with lighter words.
+
 ## 0.11.248
 
 - New icons in the server list, sharp at any GUI scale: the ping bars, which now go from green to red with the ping, the red cross

@@ -179,6 +179,14 @@ public final class Theme extends Module {
         return enabled() && menus.on();
     }
 
+    /** The words and icons of what cannot be pressed. */
+    static final int OFF = 0xFFB0B0B8;
+
+    /** What cannot be pressed is darker: its grey words were lost on a see-through button over a bright sky. */
+    private void shade(int x, int y, int w, int h) {
+        Render.smoothBox(x, y, x + w, y + h, corner(), 0x70000000, 0, 0);
+    }
+
     /** A button filled with the accent up to its value, its end marked under the words, never over them. */
     public void slider(FontRenderer font, int x, int y, int w, int h, boolean hover, boolean active, String text, float value) {
         float lit = active ? corvid.gui.Draw.motion("slider-" + x + "-" + y, hover) : 0;
@@ -186,6 +194,9 @@ public final class Theme extends Module {
         // Minecraft's sliders have their value under the mouse between 4 pixels from either end.
         float at = x + 4 + (w - 8) * Math.max(0, Math.min(1, value));
         clean(x, y, x + w, y + h, lit);
+        if (!active) {
+            shade(x, y, w, h);
+        }
         Render.roundRect(x + 1, y + 1, at, y + h - 1, Math.max(0, corner() - 1), 0, Render.alpha(accent, 0.4f + 0.15f * lit));
         Render.smoothBox(at - 1.5f, y + 1, at + 1.5f, y + h - 1, 1.5f, accent, 0, 0);
         label(font, text, x, y, w, h, active);
@@ -195,7 +206,7 @@ public final class Theme extends Module {
     void iconButton(FontRenderer font, int x, int y, int w, int h, float hover, boolean active, String icon, String text) {
         button(font, x, y, w, h, hover, active, "");
         int words = text.isEmpty() ? 0 : Math.min(font.getStringWidth(text), w - 22), left = x + (w - 10 - (words > 0 ? words + 4 : 0)) / 2;
-        corvid.gui.Icons.draw(icon, left + 5, y + h / 2, 10, active ? buttonText.color() : 0xFF8A8A92);
+        corvid.gui.Icons.draw(icon, left + 5, y + h / 2, 10, active ? buttonText.color() : OFF);
         if (words > 0) {
             label(font, text, left + 11, y, words + 6, h, active);
         }
@@ -243,20 +254,23 @@ public final class Theme extends Module {
         int accent = active ? accent() : 0xFF5A5A62;
         float lit = active ? hover : 0;
         if (clean(x, y, x + w, y + h, lit)) {
-            label(font, text, x, y, w, h, textFade(!active ? 0xFF8A8A92 : buttonText.color()), buttonShadow.on());
+            if (!active) {
+                shade(x, y, w, h);
+            }
+            label(font, text, x, y, w, h, textFade(!active ? OFF : buttonText.color()), buttonShadow.on());
             return;
         }
         Render.box(x, y, x + w, y + h, Render.mix(backgroundTop(), Render.withAlpha(accent, 0xF0), 0.12f * lit),
                 Render.mix(backgroundTop(), Render.withAlpha(accent, 0xF0), 0.18f * lit), true);
         Render.outline(x, y, x + w, y + h, Render.alpha(accent, 0.85f + 0.15f * hover), true);
-        int color = !active ? 0xFF8A8A92 : Render.mix(0xFFF2F2F2, Render.mix(0xFFFFFFFF, accent, 0.25f), lit);
+        int color = !active ? OFF : Render.mix(0xFFF2F2F2, Render.mix(0xFFFFFFFF, accent, 0.25f), lit);
         label(font, text, x, y, w, h, textFade(color));
     }
 
     /** A label wider than its button (a bigger font, a longer translation) is drawn smaller so it stays inside. */
     /** A button's words, over what was drawn on it. */
     void label(FontRenderer font, String text, int x, int y, int w, int h, boolean active) {
-        label(font, text, x, y, w, h, textFade(!active ? 0xFF8A8A92 : enabled() ? buttonText.color() : 0xFFF2F2F2), !enabled() || buttonShadow.on());
+        label(font, text, x, y, w, h, textFade(!active ? OFF : enabled() ? buttonText.color() : 0xFFF2F2F2), !enabled() || buttonShadow.on());
     }
 
     private static void label(FontRenderer font, String text, int x, int y, int w, int h, int color) {

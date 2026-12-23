@@ -159,7 +159,7 @@ public final class ThemedButtons {
                 Modules.theme.button(mc.fontRendererObj, button.xPosition, button.yPosition, width, height,
                         corvid.gui.Draw.motion(button, hover), button.enabled, "");
                 padlock(button.xPosition + width / 2, button.yPosition + height / 2, ((net.minecraft.client.gui.GuiLockIconButton) button).func_175230_c(),
-                        button.enabled ? 0xFFF2F2F2 : 0xFF8A8A92);
+                        button.enabled ? 0xFFF2F2F2 : Theme.OFF);
             } else if (ownDrag(button.getClass())) {
                 // Another mod's slider: it moves and draws its knob in there, between the box and the words.
                 Modules.theme.button(mc.fontRendererObj, button.xPosition, button.yPosition, width, height,
