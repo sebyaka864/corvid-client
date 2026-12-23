@@ -109,6 +109,26 @@ public final class NameTags {
     private NameTags() {
     }
 
+    /**
+     * A tag this close in front of the camera (blocks): walking through one, its box and letters grew over two thirds of the
+     * screen and were gone in the next frame, a flash.
+     */
+    private static final double NEAR = 0.8;
+
+    /** Whether a tag at x, y, z from the camera is about to be walked through, for a camera turned by yaw and pitch. */
+    public static boolean near(double x, double y, double z, float yaw, float pitch) {
+        double a = Math.toRadians(yaw), b = Math.toRadians(pitch);
+        double ahead = -Math.sin(a) * Math.cos(b) * x - Math.sin(b) * y + Math.cos(a) * Math.cos(b) * z;
+        return ahead > 0 && ahead < NEAR;
+    }
+
+    /** In first person, for renderLivingLabel's tag: x, y, z are the entity's, from the viewer's feet. */
+    static boolean near(Entity entity, double x, double y, double z) {
+        RenderManager rm = mc.getRenderManager();
+        return mc.gameSettings.thirdPersonView == 0 && rm.livingPlayer != null && entity != rm.livingPlayer
+                && near(x, y + entity.height + 0.5 - rm.livingPlayer.getEyeHeight(), z, rm.playerViewY, rm.playerViewX);
+    }
+
     /** Render.renderLivingLabel: true when the tag was collected (or is too far to draw), false to let vanilla draw it. */
     public static boolean label(Entity entity, String text, double x, double y, double z, int maxDistance) {
         return label(entity, text, x, y, z, maxDistance, 1, 0, 0x3F000000, 0, -1, false, true);

@@ -482,9 +482,9 @@ public final class Visuals extends Module {
         return Modules.visuals;
     }
 
-    /** RendererLivingEntity.doRender, first: true draws only the name tag (Entity Culling, for players behind blocks). */
+    /** RendererLivingEntity.doRender, first: true draws only the name tag (a player around the camera, or behind blocks with Entity Culling). */
     public static boolean nameOnly(Entity e) {
-        return ready() && m().culling.on() && Culling.nameOnly(e);
+        return Culling.around(e) || ready() && m().culling.on() && Culling.nameOnly(e);
     }
 
     private static boolean ready() {
@@ -619,8 +619,11 @@ public final class Visuals extends Module {
         }
     }
 
-    /** Render.renderLivingLabel: true when NameTags collected the tag. */
+    /** Render.renderLivingLabel: true when NameTags collected the tag, or it is not to be drawn. */
     public static boolean nameTag(net.minecraft.entity.Entity e, String text, double x, double y, double z, int maxDistance) {
+        if (NameTags.near(e, x, y, z)) {
+            return true;
+        }
         CorvidUsers.tag(e, text, x, y, z, maxDistance);
         if (corvid.Modules.nametags.enabled()) {
             return corvid.Modules.nametags.draw(e, text, x, y, z, maxDistance, ready() && m().fastTags.on());

@@ -32,6 +32,20 @@ public class Check {
         lightRound();
         torches();
         text();
+        near();
+    }
+    /** Name tags about to be walked through are left out, and only those; so is a player around the camera. */
+    static void near() throws Exception {
+        StringBuilder out = new StringBuilder(); Random r = new Random(4); int wrong = 0;
+        for (int i = 0; i < 2000; i++) {
+            float yaw = r.nextFloat() * 720 - 360, pitch = r.nextFloat() * 180 - 90; double d = r.nextDouble() * 4 - 1, up = r.nextDouble() * 2 - 1, a = Math.toRadians(yaw), b = Math.toRadians(pitch);
+            double x = -Math.sin(a) * Math.cos(b) * d - Math.sin(a) * Math.sin(b) * up, y = -Math.sin(b) * d + Math.cos(b) * up, z = Math.cos(a) * Math.cos(b) * d + Math.cos(a) * Math.sin(b) * up;
+            if (corvid.feature.NameTags.near(x, y, z, yaw, pitch) != (d > 0 && d < 0.8)) wrong++;
+        }
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getMinecraft(); mc.gameSettings.thirdPersonView = 0; net.minecraft.client.renderer.entity.RenderManager rm = (net.minecraft.client.renderer.entity.RenderManager) raw(net.minecraft.client.renderer.entity.RenderManager.class); set(mc, net.minecraft.client.Minecraft.class, net.minecraft.client.renderer.entity.RenderManager.class, 0, rm);
+        net.minecraft.client.entity.EntityPlayerSP me = (net.minecraft.client.entity.EntityPlayerSP) raw(net.minecraft.client.entity.EntityPlayerSP.class); set(mc, net.minecraft.client.Minecraft.class, net.minecraft.entity.Entity.class, 0, me); rm.viewerPosX = 10; rm.viewerPosY = 64; rm.viewerPosZ = 10;
+        for (double off : new double[] {0, 0.3, 0.6, 2}) { net.minecraft.client.entity.EntityOtherPlayerMP o = (net.minecraft.client.entity.EntityOtherPlayerMP) raw(net.minecraft.client.entity.EntityOtherPlayerMP.class); o.posX = o.lastTickPosX = 10 + off; o.posY = o.lastTickPosY = 64; o.posZ = o.lastTickPosZ = 10; o.setEntityBoundingBox(new AxisAlignedBB(9.7 + off, 64, 9.7, 10.3 + off, 65.8, 10.3)); out.append(corvid.feature.Culling.around(o)).append(' '); }
+        mc.gameSettings.thirdPersonView = 1; System.out.println("CHECK near: " + wrong + " tags wrong, players around the camera " + out + "itself " + corvid.feature.Culling.around(me));
     }
     /** The game over screen's "Title screen" clicked again after the world is gone. */
     static void titleTwice() throws Exception {

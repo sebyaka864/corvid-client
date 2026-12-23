@@ -55,6 +55,18 @@ public final class Culling {
         return named(e) && hiddenNow(e, true);
     }
 
+    /** Another player the first person camera is inside of, as where a game puts everyone on one spot: their skin's inner sides filled the view. */
+    public static boolean around(Entity e) {
+        Entity viewer = mc.getRenderViewEntity();
+        if (!(e instanceof EntityPlayer) || viewer == null || e == viewer || mc.gameSettings.thirdPersonView != 0) {
+            return false;
+        }
+        net.minecraft.client.renderer.entity.RenderManager rm = mc.getRenderManager();
+        // Between two ticks it is drawn on the way from its last place.
+        return e.getEntityBoundingBox().addCoord(e.lastTickPosX - e.posX, e.lastTickPosY - e.posY, e.lastTickPosZ - e.posZ).expand(0.1, 0.1, 0.1)
+                .isVecInside(new net.minecraft.util.Vec3(rm.viewerPosX, rm.viewerPosY + viewer.getEyeHeight(), rm.viewerPosZ));
+    }
+
     private static boolean named(Object o) {
         return o instanceof EntityPlayer || o instanceof Entity && ((Entity) o).getAlwaysRenderNameTag() && ((Entity) o).hasCustomName();
     }

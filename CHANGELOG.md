@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.252
+
+- No more flash when walking through a name tag or hologram: Minecraft draws it over up to 70% of the screen just before it is
+  passed. In first person, tags less than 0.8 blocks in front of the camera are left out.
+- In first person, a player the camera is inside of (everyone on one spot in a waiting lobby) is not drawn, only the name: the
+  inner sides of the skin covered the view in plain colours.
+
 ## 0.11.251
 
 - New pictures in empty armour slots (helmet, chestplate, leggings, boots): sharp and light. Minecraft's are almost black and could
