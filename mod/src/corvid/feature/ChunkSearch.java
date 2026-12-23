@@ -1166,6 +1166,7 @@ public final class ChunkSearch {
      */
     @SuppressWarnings({"rawtypes", "unchecked"})
     public static void entities(boolean filled) {
+        held &= filled;
         List list = entityList;
         // A new world or render distance leaves the found sections pointing into the old ones until the next search.
         if (list == null || !filled && (list.size() != entityListSize
@@ -1240,6 +1241,23 @@ public final class ChunkSearch {
             }
         }
         net.minecraft.client.multiplayer.WorldClient world = net.minecraft.client.Minecraft.getMinecraft().theWorld;
+        if (!held || heldLayout != layout || heldWorld != world || heldSize != world.loadedEntityList.size()) {
+            hold(world);
+        }
+        for (int i = 0; i < heldCount; i++) {
+            if (inFill(picked[i])) {
+                list.add(infoOf[picked[i]]);
+            }
+        }
+    }
+
+    /** An entity changes section only in the tick, so where they are is worked out once a tick, and when one appears or goes. */
+    private static boolean held;
+    private static Object heldWorld;
+    private static int heldLayout, heldSize, heldCount;
+
+    /** The found sections holding an entity, in the walk's order, each once, in picked. */
+    private static void hold(net.minecraft.client.multiplayer.WorldClient world) {
         int found = 0;
         for (Object o : world.loadedEntityList) {
             net.minecraft.entity.Entity e = (net.minecraft.entity.Entity) o;
@@ -1263,12 +1281,16 @@ public final class ChunkSearch {
             picked[found++] = k;
         }
         java.util.Arrays.sort(picked, 0, found);
+        heldCount = 0;
         for (int i = 0; i < found; i++) {
-            int k = picked[i];
-            if ((i == 0 || picked[i - 1] != k) && inFill(k)) {
-                list.add(infoOf[k]);
+            if (i == 0 || picked[i] != picked[heldCount - 1]) {
+                picked[heldCount++] = picked[i];
             }
         }
+        held = true;
+        heldWorld = world;
+        heldLayout = layout;
+        heldSize = world.loadedEntityList.size();
     }
 
     /** Self-test: the same, asking every section. */

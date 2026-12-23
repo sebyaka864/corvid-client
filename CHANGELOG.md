@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.240
+
+- More FPS where names and holograms have symbols (stars, hearts, ranks) or struck and underlined text, as most servers'
+  do. One such character took the whole name out of Batched Name Tags, and Minecraft draws every struck or underlined
+  letter's line by itself. They are batched now too: 40 of them took 3.2 ms a frame and take 0.2 ms, measured on the
+  graphics card outside the game. The picture is the same (2 of 1.5 million pixels differ).
+- Which chunk sections hold entities is worked out once a tick, not on every frame the camera moves.
+
 ## 0.11.239
 
 - Crowded lobbies stutter less. Every tick in which any player walked into another chunk, the game added the thousand

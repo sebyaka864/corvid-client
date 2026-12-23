@@ -17,8 +17,9 @@ import net.minecraft.entity.Entity;
  * with its own background and two passes of text, a handful of draw calls and state changes per tag. Here the same
  * quads, turned to face the camera on the CPU, are collected and drawn when RenderGlobal.renderEntities ends: all
  * backgrounds, all see-through text, then all solid text, three draws in all. The letters come from the Custom Font
- * (through HdFont) or, with it off, from Minecraft's font (through FontBatch) when all of a tag's letters are on one
- * font picture; anything else, sneaking players' tags (vanilla draws those elsewhere) and shaders stay vanilla.
+ * (through HdFont) or, with it off, from Minecraft's font (through FontBatch), each of its pictures and the lines of
+ * underlined and struck text in a draw of their own; anything else, sneaking players' tags (vanilla draws those elsewhere)
+ * and shaders stay vanilla.
  */
 public final class NameTags {
     private static final Tessellator BACK = new Tessellator(0x20000), SEE = new Tessellator(0x100000), SOLID = new Tessellator(0x100000);
@@ -50,12 +51,57 @@ public final class NameTags {
     private static int tags;
     /** The frame's tags come from: 1 the Smooth Font, 2 Minecraft's font. */
     private static int mode;
-    private static int fontTexture;
     /** While Minecraft's font lays out a tag: its letters come to vanillaQuad instead of being drawn. */
     static boolean capturing;
     private static boolean spoiled;
-    private static Quads into;
-    private static Object captureTexture, vanillaTexture;
+    private static java.util.List<Quads> into;
+
+    /** What of the frame's tags is on one picture: Minecraft's (ResourceLocation), the Smooth Font's (Integer), or none (LINES). */
+    private static final class Layer {
+        final Tessellator see, solid;
+        Object texture;
+
+        Layer(Tessellator see, Tessellator solid) {
+            this.see = see;
+            this.solid = solid;
+        }
+    }
+
+    static final Object LINES = "lines";
+    private static final java.util.List<Layer> LAYERS = new java.util.ArrayList<Layer>(java.util.Arrays.asList(new Layer(SEE, SOLID)));
+    // shortcut: past eight font pictures in view the rest of the tags are drawn as vanilla does; raise it if a server's names need more.
+    private static final int MOST_LAYERS = 8;
+    private static int layers;
+
+    private static Layer layer(Object texture) {
+        for (int i = 0; i < layers; i++) {
+            if (LAYERS.get(i).texture.equals(texture)) {
+                return LAYERS.get(i);
+            }
+        }
+        if (layers == MOST_LAYERS) {
+            return null;
+        }
+        if (layers == LAYERS.size()) {
+            LAYERS.add(new Layer(new Tessellator(0x20000), new Tessellator(0x20000)));
+        }
+        Layer l = LAYERS.get(layers++);
+        l.texture = texture;
+        l.see.getWorldRenderer().begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX_COLOR);
+        l.solid.getWorldRenderer().begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX_COLOR);
+        return l;
+    }
+
+    private static void start(int from, boolean walls) {
+        BACK.getWorldRenderer().begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_COLOR);
+        collecting = true;
+        frame = Events.renderFrames;
+        tags = 0;
+        layers = 0;
+        mode = from;
+        seeThrough = walls;
+    }
+
     /** A tag the batch cannot draw (see spoil), kept so it is not laid out again every frame only to be refused. */
     private static final Object[] SPOILED = new Object[0];
     private static final java.util.HashMap<String, Object[]> VANILLA_CACHE = new java.util.HashMap<String, Object[]>();
@@ -109,15 +155,8 @@ public final class NameTags {
             stop();
         }
         if (!collecting) {
-            BACK.getWorldRenderer().begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_COLOR);
-            SEE.getWorldRenderer().begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX_COLOR);
-            SOLID.getWorldRenderer().begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX_COLOR);
-            collecting = true;
-            frame = Events.renderFrames;
-            tags = 0;
-            mode = 1;
-            fontTexture = HdFont.texture();
-            seeThrough = walls;
+            start(1, walls);
+            layer(HdFont.texture());
         }
         tags++;
         plane(entity, x, y, z, rm);
@@ -202,8 +241,7 @@ public final class NameTags {
 
     /**
      * A tag in Minecraft's font: its two passes are laid out by the font as vanilla would (FontBatch hands each letter's
-     * quad here instead of drawing it), and kept only when every letter came from one font picture, the same for all the
-     * frame's tags; otherwise vanilla draws the tag.
+     * quad here instead of drawing it) and kept, by the picture each letter is on.
      */
     private static boolean vanillaLabel(Entity entity, String text, double x, double y, double z, int maxDistance, RenderManager rm) {
         FontRenderer fr = mc.fontRendererObj;
@@ -226,15 +264,7 @@ public final class NameTags {
         }
         String tagKey = key(text);
         if (!collecting) {
-            BACK.getWorldRenderer().begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_COLOR);
-            SEE.getWorldRenderer().begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX_COLOR);
-            SOLID.getWorldRenderer().begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX_COLOR);
-            collecting = true;
-            frame = Events.renderFrames;
-            tags = 0;
-            mode = 2;
-            vanillaTexture = null;
-            seeThrough = tagWalls;
+            start(2, tagWalls);
         }
         plane(entity, x, y, z, rm);
         int shift = text.equals("deadmau5") ? -10 : 0;
@@ -242,52 +272,59 @@ public final class NameTags {
         if (kept == SPOILED) {
             return false;
         }
-        Quads see, solid;
+        Quads[] see, solid;
         int half;
-        Object texture;
         if (kept != null) {
             half = (Integer) kept[0];
-            see = (Quads) kept[1];
-            solid = (Quads) kept[2];
-            texture = kept[3];
+            see = (Quads[]) kept[1];
+            solid = (Quads[]) kept[2];
         } else {
             half = fr.getStringWidth(text) / 2;
-            see = new Quads();
-            solid = new Quads();
+            java.util.List<Quads> through = new java.util.ArrayList<Quads>(), last = new java.util.ArrayList<Quads>();
             capturing = true;
             spoiled = false;
-            captureTexture = null;
             try {
-                into = see;
+                into = through;
                 fr.drawString(text, -half, shift, tagInk & 0xFFFFFF | 0x20000000);
-                into = solid;
+                into = last;
                 fr.drawString(text, -half, shift, tagInk, tagShadow);
             } finally {
                 capturing = false;
                 into = null;
             }
-            if (spoiled) {
+            // Drawn picture by picture, one's shadow would come over another's letters.
+            if (spoiled || tagShadow && last.size() > 1) {
                 if (!obfuscated(text)) {
                     VANILLA_CACHE.put(tagKey, SPOILED);
                 }
                 return false;
             }
-            texture = captureTexture;
+            see = through.toArray(new Quads[0]);
+            solid = last.toArray(new Quads[0]);
             if (!obfuscated(text)) {
-                VANILLA_CACHE.put(tagKey, new Object[] {half, see, solid, texture});
+                VANILLA_CACHE.put(tagKey, new Object[] {half, see, solid});
             }
         }
-        if (texture != null && vanillaTexture != null && texture != vanillaTexture || !see.fits(SEE.getWorldRenderer())
-                || !solid.fits(SOLID.getWorldRenderer())) {
-            return false;
+        for (Quads q : see) {
+            Layer l = layer(q.texture);
+            if (l == null || !q.fits(l.see.getWorldRenderer())) {
+                return false;
+            }
         }
-        if (texture != null) {
-            vanillaTexture = texture;
+        for (Quads q : solid) {
+            Layer l = layer(q.texture);
+            if (l == null || !q.fits(l.solid.getWorldRenderer())) {
+                return false;
+            }
         }
         tags++;
         back(half, shift);
-        see.emit(SEE.getWorldRenderer());
-        solid.emit(SOLID.getWorldRenderer());
+        for (Quads q : see) {
+            q.emit(layer(q.texture).see.getWorldRenderer());
+        }
+        for (Quads q : solid) {
+            q.emit(layer(q.texture).solid.getWorldRenderer());
+        }
         GlStateManager.color(1, 1, 1, 1);
         return true;
     }
@@ -297,26 +334,66 @@ public final class NameTags {
         if (spoiled) {
             return;
         }
-        if (captureTexture == null) {
-            captureTexture = texture;
-        } else if (texture != captureTexture) {
+        if (texture != LINES && !(texture instanceof net.minecraft.util.ResourceLocation)) {
             spoiled = true;
             return;
         }
-        into.add(x, y, u, v, order, argb);
+        for (Quads q : into) {
+            if (q.texture.equals(texture)) {
+                q.add(x, y, u, v, order, argb);
+                return;
+            }
+        }
+        Quads q = new Quads(texture);
+        q.add(x, y, u, v, order, argb);
+        into.add(q);
     }
 
-    /** FontBatch: this tag's text needs something the batch cannot do (another picture, a line, an unknown colour). */
+    private static final float[] NONE = new float[4];
+    private static final int[] AROUND = {0, 1, 2, 3};
+
+    /**
+     * FontRenderer.doDraw, after each letter: true when the letter's lines (struck, underlined; the same rectangles it
+     * draws one by one) went to the tag being laid out.
+     */
+    public static boolean lines(float x, float y, float width, boolean struck, boolean underlined, int height) {
+        if (!capturing || !struck && !underlined) {
+            return false;
+        }
+        if (!corvid.GlCache.knowsColor()) {
+            spoiled = true;
+            return true;
+        }
+        if (struck) {
+            line(x, x + width, y + height / 2);
+        }
+        if (underlined) {
+            line(x - 1, x + width, y + height);
+        }
+        return true;
+    }
+
+    private static void line(float left, float right, float bottom) {
+        vanillaQuad(new float[] {left, right, right, left}, new float[] {bottom, bottom, bottom - 1, bottom - 1}, NONE, NONE, AROUND,
+                corvid.GlCache.color(), LINES);
+    }
+
+    /** FontBatch: this tag's text needs something the batch cannot do (an unknown colour, a call of a mod's own). */
     static void spoil() {
         spoiled = true;
     }
 
     /** Letters of Minecraft's font in font units on the tag: four corners (a, b, u, v) and a colour each. */
     private static final class Quads {
+        final Object texture;
         float[] q = new float[16 * 16];
         int[] color = new int[16];
         int count;
         int[] data;
+
+        Quads(Object texture) {
+            this.texture = texture;
+        }
 
         void add(float[] x, float[] y, float[] u, float[] v, int[] order, int argb) {
             if (count == color.length) {
@@ -480,7 +557,7 @@ public final class NameTags {
         }
         collecting = false;
         lastTags = tags;
-        lastLetters = SOLID.getWorldRenderer().getVertexCount() / 4;
+        lastLetters = 0;
         boolean lighting = GL11.glIsEnabled(GL11.GL_LIGHTING), blend = GL11.glIsEnabled(GL11.GL_BLEND), depth = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
         GlStateManager.disableLighting();
         GlStateManager.disableCull();
@@ -496,21 +573,21 @@ public final class NameTags {
         BACK.draw();
         GlStateManager.enableTexture2D();
         GlStateManager.alphaFunc(GL11.GL_GREATER, 0.004f);
-        if (mode == 2) {
-            if (vanillaTexture instanceof net.minecraft.util.ResourceLocation) {
-                mc.getTextureManager().bindTexture((net.minecraft.util.ResourceLocation) vanillaTexture);
+        for (int i = 0; i < layers; i++) {
+            Layer l = LAYERS.get(i);
+            if (seeThrough) {
+                draw(l, l.see);
+            } else {
+                l.see.getWorldRenderer().finishDrawing();
             }
-        } else {
-            GlStateManager.bindTexture(fontTexture);
-        }
-        if (seeThrough) {
-            SEE.draw();
-        } else {
-            SEE.getWorldRenderer().finishDrawing();
         }
         GlStateManager.enableDepth();
         GlStateManager.depthMask(true);
-        SOLID.draw();
+        for (int i = 0; i < layers; i++) {
+            Layer l = LAYERS.get(i);
+            lastLetters += l.solid.getWorldRenderer().getVertexCount() / 4;
+            draw(l, l.solid);
+        }
         GlStateManager.alphaFunc(GL11.GL_GREATER, 0.1f);
         GlStateManager.enableCull();
         GlStateManager.color(1, 1, 1, 1);
@@ -525,10 +602,26 @@ public final class NameTags {
         }
     }
 
+    private static void draw(Layer l, Tessellator quads) {
+        if (l.texture == LINES) {
+            GlStateManager.disableTexture2D();
+        } else if (l.texture instanceof Integer) {
+            GlStateManager.bindTexture((Integer) l.texture);
+        } else {
+            mc.getTextureManager().bindTexture((net.minecraft.util.ResourceLocation) l.texture);
+        }
+        quads.draw();
+        if (l.texture == LINES) {
+            GlStateManager.enableTexture2D();
+        }
+    }
+
     private static void stop() {
         BACK.getWorldRenderer().finishDrawing();
-        SEE.getWorldRenderer().finishDrawing();
-        SOLID.getWorldRenderer().finishDrawing();
+        for (int i = 0; i < layers; i++) {
+            LAYERS.get(i).see.getWorldRenderer().finishDrawing();
+            LAYERS.get(i).solid.getWorldRenderer().finishDrawing();
+        }
         collecting = false;
     }
 

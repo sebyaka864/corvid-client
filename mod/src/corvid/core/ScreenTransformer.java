@@ -423,6 +423,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                 }
                 if (font && (m.name.equals("func_78255_a") && m.desc.equals("(Ljava/lang/String;Z)V") || m.name.equals("doDraw") && m.desc.equals("(F)V"))) {
                     changes += fontFlushes(m);
+                    if (m.name.equals("doDraw")) {
+                        m.instructions.insert(tagLines());
+                    }
                 }
                 if (font && m.name.equals("getCharWidthFloat") && m.desc.equals("(C)F")) {
                     // OptiFine measures text with its own float widths; without this, text drawn in Corvid's font is
@@ -4789,6 +4792,33 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             }
         }
         return n;
+    }
+
+    /** doDraw: {@code if (NameTags.lines(posX, posY, width, struck, underlined, FONT_HEIGHT)) { posX += width; return; }} */
+    private static InsnList tagLines() {
+        InsnList list = new InsnList();
+        LabelNode vanilla = new LabelNode();
+        list.add(new VarInsnNode(ALOAD, 0));
+        list.add(new FieldInsnNode(GETFIELD, FONT, "field_78295_j", "F"));
+        list.add(new VarInsnNode(ALOAD, 0));
+        list.add(new FieldInsnNode(GETFIELD, FONT, "field_78296_k", "F"));
+        list.add(new VarInsnNode(FLOAD, 1));
+        for (String[] field : new String[][] {{"field_78299_w", "Z"}, {"field_78300_v", "Z"}, {"field_78288_b", "I"}}) {
+            list.add(new VarInsnNode(ALOAD, 0));
+            list.add(new FieldInsnNode(GETFIELD, FONT, field[0], field[1]));
+        }
+        list.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/NameTags", "lines", "(FFFZZI)Z", false));
+        list.add(new JumpInsnNode(IFEQ, vanilla));
+        list.add(new VarInsnNode(ALOAD, 0));
+        list.add(new InsnNode(DUP));
+        list.add(new FieldInsnNode(GETFIELD, FONT, "field_78295_j", "F"));
+        list.add(new VarInsnNode(FLOAD, 1));
+        list.add(new InsnNode(FADD));
+        list.add(new FieldInsnNode(PUTFIELD, FONT, "field_78295_j", "F"));
+        list.add(new InsnNode(RETURN));
+        list.add(vanilla);
+        list.add(new FrameNode(F_NEW, 2, new Object[] {FONT, FLOAT}, 0, new Object[0]));
+        return list;
     }
 
     /** renderDefaultChar and renderUnicodeChar: {@code float w = HdFont.draw(this, posX, posY, ch, italic); if (w >= 0) return w;} */

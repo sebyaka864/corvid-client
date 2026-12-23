@@ -27,6 +27,7 @@ public class Check {
         titleTwice();
         crowd();
         beam();
+        tags();
     }
     /** The game over screen's "Title screen" clicked again after the world is gone. */
     static void titleTwice() throws Exception {
@@ -140,6 +141,14 @@ public class Check {
             left++; for (int y = at.getY(); y <= 256; y++) for (int c = 0; c < 4; c++) { boolean in = true; double[] p = {at.getX() + c % 2 - eye[0], y - eye[1], at.getZ() + c / 2 - eye[2]}; for (float[] q : h.frustum) in &= q[0] * p[0] + q[1] * p[1] + q[2] * p[2] + q[3] > 0; if (in) lost++; }
         }
         System.out.println("CHECK beam: " + lost + " points in view lost, left out more than half " + (left > shown) + ", some drawn " + (shown > 100));
+    }
+    /** NameTags: a tag's letters are kept by the font picture they are on; one on no known picture leaves the tag to the game. */
+    static void tags() throws Exception {
+        Class<?> c = corvid.feature.NameTags.class; Field into = c.getDeclaredField("into"), spoiled = c.getDeclaredField("spoiled"); into.setAccessible(true); spoiled.setAccessible(true); List<Object> groups = new ArrayList<Object>(); into.set(null, groups);
+        Method quad = c.getDeclaredMethod("vanillaQuad", float[].class, float[].class, float[].class, float[].class, int[].class, int.class, Object.class), line = c.getDeclaredMethod("line", float.class, float.class, float.class); quad.setAccessible(true); line.setAccessible(true);
+        float[] at = new float[4]; int[] order = {0, 1, 3, 2}; for (int i = 0; i < 40; i++) { quad.invoke(null, at, at, at, at, order, -1, new ResourceLocation(i % 3 == 0 ? "unicode_page_27.png" : "ascii.png")); line.invoke(null, i * 6f, i * 6f + 6, 4f); }
+        String sizes = ""; for (Object g : groups) { Field n = g.getClass().getDeclaredField("count"), t = g.getClass().getDeclaredField("texture"); n.setAccessible(true); t.setAccessible(true); sizes += t.get(g) + " " + n.get(g) + ", "; }
+        boolean before = spoiled.getBoolean(null); quad.invoke(null, at, at, at, at, order, -1, null); System.out.println("CHECK tags: " + sizes + "left to the game " + before + " then " + spoiled.get(null)); spoiled.set(null, false); into.set(null, null);
     }
     static void unload() throws Exception {
         for (int run = 0; run < 3; run++) for (final int chunks : new int[] {1, 100}) {
