@@ -63,6 +63,12 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         }
         if (transformedName.equals("net.minecraft.client.renderer.chunk.RenderChunk")) {
             bytes = sectionMatrix(bytes);
+            bytes = faceOrder(bytes, "func_178584_a", INVOKEVIRTUAL, "func_178977_d", "built", "corvid.facesBuilt", 5, 1,
+                    "(Lnet/minecraft/client/renderer/WorldRenderer;Lnet/minecraft/util/EnumWorldBlockLayer;)V");
+        }
+        if (transformedName.equals("net.minecraft.client.renderer.chunk.ChunkRenderDispatcher")) {
+            bytes = faceOrder(bytes, "func_178506_a", RETURN, null, "uploaded", "corvid.facesUploaded", 1, 2,
+                    "(Lnet/minecraft/client/renderer/WorldRenderer;Lnet/minecraft/client/renderer/vertex/VertexBuffer;)V");
         }
         if (transformedName.equals("net.minecraft.client.gui.GuiGameOver")) {
             bytes = titleTwice(bytes);
@@ -1004,6 +1010,7 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                 System.out.println("[corvid] VertexBuffer not as expected; each section makes its own buffers first");
                 return bytes;
             }
+            node.fields.add(new org.objectweb.asm.tree.FieldNode(ACC_PUBLIC, "corvidFaces", "Ljava/lang/Object;", null, null));
             ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
             node.accept(writer);
             return writer.toByteArray();
@@ -1047,6 +1054,50 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         } catch (RuntimeException e) {
             System.setProperty("corvid.secondPass", name); // cannot be read: assume it draws there
         }
+    }
+
+    /** FaceOrder.to(two of the method's arguments) after its one call of `after`, or before its one return. */
+    private static byte[] faceOrder(byte[] bytes, String method, int opcode, String after, String to, String hooked, int a, int b, String desc) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, 0);
+            AbstractInsnNode at = null;
+            MethodNode in = null;
+            int found = 0;
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (!m.name.equals(method)) {
+                    continue;
+                }
+                for (AbstractInsnNode insn : m.instructions.toArray()) {
+                    if (insn.getOpcode() == opcode && (after == null ? desc.equals(m.desc) : ((MethodInsnNode) insn).name.equals(after))) {
+                        at = insn;
+                        in = m;
+                        found++;
+                    }
+                }
+            }
+            if (found == 1) {
+                InsnList call = new InsnList();
+                call.add(new VarInsnNode(ALOAD, a));
+                call.add(new VarInsnNode(ALOAD, b));
+                call.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/FaceOrder", to, desc, false));
+                if (after == null) {
+                    in.instructions.insertBefore(at, call);
+                } else {
+                    in.instructions.insert(at, call);
+                }
+                ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+                node.accept(writer);
+                bytes = writer.toByteArray();
+                System.setProperty(hooked, "true");
+            } else {
+                System.out.println("[corvid] " + node.name + "." + method + " not as expected; every side of the terrain drawn");
+            }
+        } catch (Throwable t) {
+            System.out.println("[corvid] every side of the terrain drawn: " + t);
+        }
+        return bytes;
     }
 
     /** RenderChunk.initModelviewMatrix: only the first section asks OpenGL. */

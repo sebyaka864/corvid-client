@@ -1454,6 +1454,7 @@ public final class ChunkSearch {
      */
     private static final int[][] RANGES = new int[4][0];
     private static final Object[][] RANGE_REGION = new Object[4][0];
+    private static final FaceOrder[][] FACES = new FaceOrder[4][0];
     private static int rangeVersion = 1;
     private static int[] firsts = new int[0], sizes = new int[0];
 
@@ -1487,6 +1488,17 @@ public final class ChunkSearch {
     }
 
     private static boolean directFailed;
+    /** VboRegion's lists of draws hold this many. */
+    private static final int REGION_DRAWS = 4096;
+
+    /** Are the sections drawn from here, with OptiFine's regions? */
+    static boolean direct() {
+        try {
+            return enabled && !directFailed && D.OK && (boolean) D.REGIONS.invokeExact();
+        } catch (Throwable t) {
+            return false;
+        }
+    }
 
     /** A region's half-made list of draws dropped, so the next layer does not start with it. */
     private static void empty(Object region) {
@@ -1504,15 +1516,18 @@ public final class ChunkSearch {
         if (RANGES[l].length < chunks.length * 3) {
             RANGES[l] = new int[chunks.length * 3];
             RANGE_REGION[l] = new Object[chunks.length];
+            FACES[l] = new FaceOrder[chunks.length];
         }
         int n = LAYER_COUNT[l], run = 0, at = 0;
-        if (firsts.length < n) {
-            firsts = new int[Math.max(1024, n * 2)];
-            sizes = new int[firsts.length];
+        if (firsts.length < REGION_DRAWS) {
+            firsts = new int[REGION_DRAWS];
+            sizes = new int[REGION_DRAWS];
         }
+        boolean sided = FaceOrder.camera(list);
         boolean back = layer == net.minecraft.util.EnumWorldBlockLayer.TRANSLUCENT;
         int[] ks = LAYERS[l], ranges = RANGES[l];
         Object[] regions = RANGE_REGION[l];
+        FaceOrder[] faces = FACES[l];
         Object region = null;
         int head = -1;
         for (int i = 0; i < n; i++) {
@@ -1524,6 +1539,7 @@ public final class ChunkSearch {
                 ranges[r + 1] = (int) D.POSITION.invokeExact(range);
                 ranges[r + 2] = (int) D.SIZE.invokeExact(range);
                 regions[k] = (Object) D.REGION.invokeExact(buffer);
+                faces[k] = FaceOrder.of(buffer, ranges[r + 2]);
             }
             int here = regionOf[k] >>> 8;
             if (regions[k] != region || here != at) {
@@ -1533,8 +1549,13 @@ public final class ChunkSearch {
                 head = k;
                 run = 0;
             }
-            firsts[run] = ranges[r + 1];
-            sizes[run++] = ranges[r + 2];
+            // With room left for one draw of every section still to come.
+            if (sided && faces[k] != null && run + n - i < REGION_DRAWS - FaceOrder.GROUPS) {
+                run = faces[k].pieces(ranges[r + 1], posX[k] & ~0xFF, posZ[k] & ~0xFF, firsts, sizes, run);
+            } else {
+                firsts[run] = ranges[r + 1];
+                sizes[run++] = ranges[r + 2];
+            }
         }
         drawRun(list, l, head, region, run);
     }
@@ -1543,10 +1564,13 @@ public final class ChunkSearch {
         if (run == 0) {
             return;
         }
-        // The first one through OptiFine, which sets the region's draw mode by it.
+        // One through OptiFine, which sets the region's draw mode by it; then the real list from its place on.
         chunks[head].getVertexBufferByLayer(l).drawArrays(org.lwjgl.opengl.GL11.GL_QUADS);
-        ((java.nio.IntBuffer) D.INDEX.invokeExact(region)).put(firsts, 1, run - 1);
-        ((java.nio.IntBuffer) D.COUNT.invokeExact(region)).put(sizes, 1, run - 1);
+        java.nio.IntBuffer index = (java.nio.IntBuffer) D.INDEX.invokeExact(region), count = (java.nio.IntBuffer) D.COUNT.invokeExact(region);
+        index.position(index.position() - 1);
+        count.position(count.position() - 1);
+        index.put(firsts, 0, run);
+        count.put(sizes, 0, run);
         D.DRAW.invokeExact(list, posX[head] & ~0xFF, posZ[head] & ~0xFF, region);
     }
 

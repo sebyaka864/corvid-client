@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.11.237
+
+- Less terrain for the graphics card: the sides of blocks that face away from the camera are not sent to it any more. The
+  card used to throw them away only after working out their corners. About a third fewer corners per frame, about 3% more
+  FPS looking over normal terrain and 1 to 2% while turning. The threads that build chunks do the sorting. It works with
+  VBOs and Render Regions on, and stays out of the way with shaders.
+- Checked from 150 random places in a real world, underground too: no block side is missing.
+- Correction: the comparison with OptiFine published with 0.11.236 ran OptiFine without the resource packs Corvid had. It
+  is measured again with the same packs in both: 973 against 451 FPS with 100 mobs, 1730 against 1715 standing still, 1744
+  against 1804 while turning. The site has the new numbers.
+
 ## 0.11.236
 
 - Steadier frames with the theme's Pulse, Rainbow or Wave animation on (Pulse is the default): the window's icon was made

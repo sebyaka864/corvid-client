@@ -22,6 +22,7 @@ public class Check {
         Bootstrap.register();
         tick();
         unload();
+        faces();
         titleTwice();
     }
     /** The game over screen's "Title screen" clicked again after the world is gone. */
@@ -54,6 +55,29 @@ public class Check {
         Method ub = null; for (Method m : WorldServer.class.getDeclaredMethods()) if (m.getName().equals("func_147456_g")) ub = m;
         ub.setAccessible(true); ub.invoke(w); Collections.sort(asked);
         System.out.println("CHECK tick asked for " + asked + " (1,0 is queued; 2,0 is queued but already there)");
+    }
+    /** FaceOrder: the same quads after grouping, and from any place every quad that shows its front is in a piece. */
+    static void faces() throws Exception {
+        Class<?> c = Class.forName("corvid.feature.FaceOrder"); Method sort = c.getDeclaredMethod("sort", java.nio.IntBuffer.class, int.class, int.class);
+        Method pieces = c.getDeclaredMethod("pieces", int.class, double.class, double.class, double.class, int[].class, int[].class, int.class); sort.setAccessible(true); pieces.setAccessible(true);
+        Random r = new Random(2); int quads = 600, lost = 0, hidden = 0; float[][] at = new float[quads][12]; java.nio.IntBuffer data = java.nio.IntBuffer.allocate(quads * 28);
+        for (int q = 0; q < quads; q++) {
+            int axis = r.nextInt(3), plane = r.nextInt(17), a = r.nextInt(16), b = r.nextInt(16); boolean back = r.nextBoolean(), slanted = r.nextInt(5) == 0;
+            for (int i = 0; i < 4; i++) {
+                int k = back ? 3 - i : i; at[q][i * 3 + axis] = plane + (slanted && k > 1 ? 1 : 0); at[q][i * 3 + (axis + 1) % 3] = a + (k == 1 || k == 2 ? 1 : 0); at[q][i * 3 + (axis + 2) % 3] = b + (k > 1 ? 1 : 0);
+                for (int j = 0; j < 7; j++) data.put(j < 3 ? Float.floatToRawIntBits(at[q][i * 3 + j]) : q);
+            }
+        }
+        data.rewind(); Object order = sort.invoke(null, data, quads * 4, 7); Set<Integer> kept = new HashSet<Integer>(); for (int q = 0; q < quads; q++) kept.add(data.get(q * 28 + 3));
+        for (int view = 0; view < 200; view++) {
+            double[] eye = {r.nextInt(480) / 10.0 - 16, r.nextInt(480) / 10.0 - 16, r.nextInt(480) / 10.0 - 16}; int[] firsts = new int[9], sizes = new int[9]; BitSet drawn = new BitSet();
+            int n = (Integer) pieces.invoke(order, 0, eye[0], eye[1], eye[2], firsts, sizes, 0); for (int i = 0; i < n; i++) drawn.set(firsts[i] / 4, (firsts[i] + sizes[i]) / 4);
+            for (int q = 0; q < quads; q++) {
+                float[] v = at[data.get(q * 28 + 3)]; double[] s = new double[3], t = new double[3], e = new double[3]; for (int j = 0; j < 3; j++) { s[j] = v[3 + j] - v[j]; t[j] = v[6 + j] - v[j]; e[j] = eye[j] - v[j]; }
+                boolean front = (s[1] * t[2] - s[2] * t[1]) * e[0] + (s[2] * t[0] - s[0] * t[2]) * e[1] + (s[0] * t[1] - s[1] * t[0]) * e[2] > 0; if (front && !drawn.get(q)) lost++; if (!drawn.get(q)) hidden++;
+            }
+        }
+        System.out.println("CHECK faces: " + kept.size() + " quads kept, " + lost + " lost, skips some " + (hidden > 0));
     }
     static void unload() throws Exception {
         for (int run = 0; run < 3; run++) for (final int chunks : new int[] {1, 100}) {
