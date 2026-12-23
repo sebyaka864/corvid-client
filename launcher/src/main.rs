@@ -837,12 +837,12 @@ impl App {
         if settings.fullscreen {
             extra.push("--fullscreen".into());
         }
-        if let Some(address) = &server {
-            let (host, port) = servers::split(address);
-            extra.extend(["--server".into(), host, "--port".into(), port.to_string()]);
-        }
         let ctx2 = ctx.clone();
         self.spawn(ctx, move |home, status, report| {
+            if let Some(address) = &server {
+                let (host, port) = servers::resolve(address);
+                extra.extend(["--server".into(), host, "--port".into(), port.to_string()]);
+            }
             let (mut child, account) = play(home, &settings, &Local::default(), report, &extra,
                 &|account| status.lock().unwrap().account = Some(account.clone()))?;
             {

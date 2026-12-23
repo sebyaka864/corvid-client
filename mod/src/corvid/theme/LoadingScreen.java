@@ -4,7 +4,10 @@ import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.awt.image.AreaAveragingScaleFilter;
 import java.awt.image.BufferedImage;
+import java.awt.image.FilteredImageSource;
+import java.awt.image.PixelGrabber;
 import java.io.InputStream;
 import java.util.Iterator;
 
@@ -27,7 +30,8 @@ import net.minecraftforge.fml.common.ProgressManager;
 public final class LoadingScreen {
     private static Thread thread;
     private static long last, start;
-    private static int emblem = -1, wordmark = -1, text = -1, wordW, wordH, textW, textH;
+    private static int emblem = -1, wordmark = -1, text = -1, emblemW, wordW, wordH, textW, textH;
+    private static Font font;
     private static String textShown;
     private static boolean failed;
     private static float shownProgress;
@@ -72,20 +76,6 @@ public final class LoadingScreen {
     private static void frame() throws Exception {
         last = System.currentTimeMillis();
         frames++;
-        if (emblem < 0) {
-            accent = savedAccent();
-            emblem = upload(tinted(read("emblem.png")));
-            BufferedImage atlas = tinted(read("logo.png"));
-            int u = atlas.getWidth() / 256;
-            BufferedImage word = new BufferedImage(274 * u, 44 * u, BufferedImage.TYPE_INT_ARGB);
-            Graphics2D g = word.createGraphics();
-            g.drawImage(atlas.getSubimage(0, 0, 155 * u, 44 * u), 0, 0, null);
-            g.drawImage(atlas.getSubimage(0, 45 * u, 119 * u, 44 * u), 155 * u, 0, null);
-            g.dispose();
-            wordW = word.getWidth();
-            wordH = word.getHeight();
-            wordmark = upload(word);
-        }
         String step = step();
         float progress = progress();
         shownProgress += (progress - shownProgress) * 0.35f;
@@ -109,6 +99,9 @@ public final class LoadingScreen {
         GlStateManager.disableTexture2D();
         quad(0, 0, w, h, 0xFF0B0B0F, 0xFF17151C);
         float unit = Math.min(w, h) / 480f;
+        if (emblemW != Math.max(1, Math.round(150 * unit))) {
+            art(Math.max(1, Math.round(150 * unit)));
+        }
         float cx = w / 2f, cy = h / 2f - 30 * unit;
         // A soft red light behind the crow, breathing slowly.
         float breathe = 0.5f + 0.5f * (float) Math.sin((System.currentTimeMillis() - start) / 700.0);
@@ -118,13 +111,14 @@ public final class LoadingScreen {
 
         // The crow eases in over the first half second (Apple's curve), then floats.
         float in = corvid.gui.Draw.apple(Math.min(1, (System.currentTimeMillis() - start) / 600f));
-        float size = 150 * unit * (0.94f + 0.06f * in), float_ = (float) Math.sin((System.currentTimeMillis() - start) / 900.0) * 2 * unit;
+        float size = emblemW * (0.94f + 0.06f * in), float_ = (float) Math.sin((System.currentTimeMillis() - start) / 900.0) * 2 * unit;
         GlStateManager.enableTexture2D();
         image(emblem, cx - size / 2, cy - size / 2 + float_ + (1 - in) * 10 * unit, size, size, in);
-        float ww = 180 * unit, wh = ww * wordH / wordW, wy = cy + size / 2 + 14 * unit;
-        image(wordmark, cx - ww / 2, wy, ww, wh, in);
+        // On whole pixels, or the video card's filter smears it.
+        int wy = Math.round(cy + size / 2 + 14 * unit);
+        image(wordmark, Math.round(cx - wordW / 2f), wy, wordW, wordH, in);
 
-        float barW = 220 * unit, barH = Math.max(3, 4 * unit), by = wy + wh + 26 * unit;
+        float barW = 220 * unit, barH = Math.max(3, Math.round(4 * unit)), by = Math.round(wy + wordH + 26 * unit);
         GlStateManager.disableTexture2D();
         quad(cx - barW / 2, by, cx + barW / 2, by + barH, 0x30FFFFFF, 0x30FFFFFF);
         quad(cx - barW / 2, by, cx - barW / 2 + barW * shownProgress, by + barH, 0xFF000000 | accent, 0xFF000000 | darker(accent));
@@ -145,6 +139,43 @@ public final class LoadingScreen {
             capture(w, h);
         }
         Display.update();
+    }
+
+    /** The crow and the wordmark at their size in this window. */
+    private static void art(int size) throws Exception {
+        if (emblem < 0) {
+            accent = savedAccent();
+        } else {
+            TextureUtil.deleteTexture(emblem);
+            TextureUtil.deleteTexture(wordmark);
+        }
+        emblemW = size;
+        emblem = upload(scaled(tinted(read("emblem.png")), size, size));
+        BufferedImage atlas = tinted(read("logo.png"));
+        int u = atlas.getWidth() / 256;
+        BufferedImage word = new BufferedImage(274 * u, 44 * u, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = word.createGraphics();
+        g.drawImage(atlas.getSubimage(0, 0, 155 * u, 44 * u), 0, 0, null);
+        g.drawImage(atlas.getSubimage(0, 45 * u, 119 * u, 44 * u), 155 * u, 0, null);
+        g.dispose();
+        wordW = Math.max(1, Math.round(size * 1.2f));
+        wordH = Math.max(1, Math.round(wordW * 44 / 274f));
+        wordmark = upload(scaled(word, wordW, wordH));
+    }
+
+    /**
+     * A picture made smaller, each pixel the average of all it covers. The video card reads only four of them, which left
+     * the crow and the wordmark jagged. One that would grow is left to the video card.
+     */
+    public static BufferedImage scaled(BufferedImage image, int w, int h) throws InterruptedException {
+        if (w >= image.getWidth()) {
+            return image;
+        }
+        int[] argb = new int[w * h];
+        new PixelGrabber(new FilteredImageSource(image.getSource(), new AreaAveragingScaleFilter(w, h)), 0, 0, w, h, argb, 0, w).grabPixels();
+        BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        out.setRGB(0, 0, w, h, argb, 0, w);
+        return out;
     }
 
     /** Frames drawn; the self-test keeps one from loading as screenshots/corvid-loading.png. */
@@ -195,26 +226,44 @@ public final class LoadingScreen {
     }
 
     private static void setText(String s, int px) {
-        Font font = new Font("SansSerif", Font.PLAIN, px);
-        BufferedImage probe = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D pg = probe.createGraphics();
-        FontMetrics fm = pg.getFontMetrics(font);
-        pg.dispose();
-        int width = Math.max(1, fm.stringWidth(s) + 4), height = fm.getHeight() + 2;
-        BufferedImage img = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = img.createGraphics();
-        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-        g.setFont(font);
-        g.setColor(new java.awt.Color(0x9A9AA4));
-        g.drawString(s, 2, fm.getAscent() + 1);
-        g.dispose();
+        BufferedImage img = label(s, px);
         if (text >= 0) {
             TextureUtil.deleteTexture(text);
         }
         text = upload(img);
-        textW = width;
-        textH = height;
+        textW = img.getWidth();
+        textH = img.getHeight();
         textShown = s;
+    }
+
+    /** The words in Corvid's font, or in Windows' when it cannot be read or lacks a letter. */
+    static BufferedImage label(String s, int px) {
+        if (font == null) {
+            try (InputStream in = LoadingScreen.class.getResourceAsStream("/assets/corvid/fonts/Montserrat-Medium.ttf")) {
+                font = Font.createFont(Font.TRUETYPE_FONT, in);
+            } catch (Exception e) {
+                font = new Font("SansSerif", Font.PLAIN, 1);
+            }
+        }
+        Font used = font.canDisplayUpTo(s) < 0 ? font.deriveFont((float) px) : new Font("SansSerif", Font.PLAIN, px);
+        BufferedImage img = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = smooth(img);
+        FontMetrics fm = g.getFontMetrics(used);
+        img = new BufferedImage(fm.stringWidth(s) + 4, fm.getHeight() + 2, BufferedImage.TYPE_INT_ARGB);
+        g.dispose();
+        g = smooth(img);
+        g.setFont(used);
+        g.setColor(new java.awt.Color(0x9A9AA4));
+        g.drawString(s, 2, fm.getAscent() + 1);
+        g.dispose();
+        return img;
+    }
+
+    private static Graphics2D smooth(BufferedImage image) {
+        Graphics2D g = image.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
+        return g;
     }
 
     private static final int RED = 0xE5263C;

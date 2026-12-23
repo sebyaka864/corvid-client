@@ -45,6 +45,68 @@ pub fn split(address: &str) -> (String, u16) {
     }
 }
 
+/// Where the game must connect: the address, or on the plain port what its SRV record names, as Minecraft's own server
+/// list does. Asks the DNS server, so not on the window's thread.
+pub fn resolve(address: &str) -> (String, u16) {
+    let (host, port) = split(address);
+    if port != 25565 || host.parse::<std::net::IpAddr>().is_ok() {
+        return (host, port);
+    }
+    srv(&format!("_minecraft._tcp.{host}")).unwrap_or((host, port))
+}
+
+#[cfg(windows)]
+fn srv(name: &str) -> Option<(String, u16)> {
+    const SRV: u16 = 33;
+    // DNS_RECORDW, with the SRV answer in its union.
+    #[repr(C)]
+    struct Record {
+        next: *mut Record,
+        name: *mut u16,
+        kind: u16,
+        data_length: u16,
+        flags: u32,
+        ttl: u32,
+        reserved: u32,
+        target: *mut u16,
+        priority: u16,
+        weight: u16,
+        port: u16,
+        pad: u16,
+    }
+    #[link(name = "dnsapi")]
+    unsafe extern "system" {
+        fn DnsQuery_W(name: *const u16, kind: u16, options: u32, extra: *mut u8, results: *mut *mut Record, reserved: *mut u8) -> i32;
+        fn DnsFree(data: *mut Record, kind: i32);
+    }
+    let wide: Vec<u16> = name.encode_utf16().chain([0]).collect();
+    let mut first: *mut Record = std::ptr::null_mut();
+    let mut best: Option<(u16, String, u16)> = None;
+    unsafe {
+        if DnsQuery_W(wide.as_ptr(), SRV, 0, std::ptr::null_mut(), &mut first, std::ptr::null_mut()) != 0 {
+            return None;
+        }
+        let mut at = first;
+        while !at.is_null() {
+            // Other kinds of record may come along, and only an SRV one is as long as Record.
+            if (*at).kind == SRV && !(*at).target.is_null() && best.as_ref().is_none_or(|b| (*at).priority < b.0) {
+                let target = (*at).target;
+                let length = (0..).take_while(|&i| *target.add(i) != 0).count();
+                let host = String::from_utf16_lossy(std::slice::from_raw_parts(target, length));
+                best = Some(((*at).priority, host.trim_end_matches('.').to_string(), (*at).port));
+            }
+            at = (*at).next;
+        }
+        DnsFree(first, 1); // DnsFreeRecordList
+    }
+    best.filter(|(_, host, _)| !host.is_empty()).map(|(_, host, port)| (host, port))
+}
+
+#[cfg(not(windows))]
+fn srv(_name: &str) -> Option<(String, u16)> {
+    None
+}
+
 fn varint(mut value: u32, out: &mut Vec<u8>) {
     loop {
         if value & !0x7F == 0 {
@@ -77,7 +139,7 @@ fn packet(body: &[u8]) -> Vec<u8> {
 }
 
 pub fn ping(address: &str) -> Result<Status> {
-    let (host, port) = split(address);
+    let (host, port) = resolve(address);
     let target = (host.as_str(), port).to_socket_addrs()?.next().context("no address")?;
     let timeout = Duration::from_secs(4);
     let started = Instant::now();
@@ -112,7 +174,23 @@ pub fn ping(address: &str) -> Result<Status> {
 }
 
 #[cfg(test)]
-mod favicon_tests {
+mod tests {
+    #[test]
+    fn own_port_and_ip_ask_no_dns() {
+        assert_eq!(super::resolve(" play.example.invalid:25570 "), ("play.example.invalid".to_string(), 25570));
+        assert_eq!(super::resolve("127.0.0.1"), ("127.0.0.1".to_string(), 25565));
+        assert_eq!(super::resolve("nothing.invalid"), ("nothing.invalid".to_string(), 25565));
+    }
+
+    /// Needs the network: any SRV record shows the answer is read right.
+    #[test]
+    #[ignore]
+    fn srv_record_read() {
+        let (host, port) = super::srv("_xmpp-client._tcp.jabber.org").unwrap();
+        println!("{host}:{port}");
+        assert!(host.contains('.') && port == 5222);
+    }
+
     #[test]
     fn png_out_of_a_favicon() {
         let status = serde_json::json!({ "favicon": "data:image/png;base64,iVBO\nRw==" });

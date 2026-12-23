@@ -11,7 +11,7 @@ switched-on modules come first. The pause menu has a **Corvid** button too.
 
 **Corvid Options** (on the title screen) has two tabs. **Settings**: pages General, Graphics and Menus (switches,
 sliders, choices and keys for the client's own options, such as the menu key, the font, menu blur, menu animations and
-their speed) with a search box. **Profiles**: your saved setups as cards (load, copy, delete), New Profile saves every
+their speed) with a search box. **Profiles**: your saved setups as cards (load, copy, delete after a second click), New Profile saves every
 module, HUD place and option under a name, Open Folder opens `config/corvid-profiles`, and Profile Settings sets the
 look of every HUD module at once (text colour and shadow, background, its colour, opacity, corners, border). Short
 notices (a waypoint added, a profile loaded, a module that switched itself off) show as toasts in the bottom-right

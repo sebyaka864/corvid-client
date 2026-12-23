@@ -43,6 +43,8 @@ public class OptionsScreen extends GuiScreen {
     private GuiTextField search, name;
     private final List<Row> rows = new ArrayList<Row>();
     private List<String> saved = new ArrayList<String>();
+    /** The profile whose × was clicked once: the next click deletes it, moving off its card lets it be. */
+    private String sure;
     private int scroll, view, contentHeight;
     private Row dragging, binding;
     private ColorPicker picker;
@@ -481,12 +483,30 @@ public class OptionsScreen extends GuiScreen {
                         on ? accent : Draw.WEAK);
             }
             // Delete stays apart from the rest, in the corner, red when the mouse is on it.
-            boolean del = mouseX >= x + CARD_W - 13 && mouseX < x + CARD_W - 2 && mouseY >= y + 2 && mouseY < y + 13;
-            if (hover || del) {
-                Render.box(x + CARD_W - 13, y + 2, x + CARD_W - 2, y + 13, del ? 0xC0E5263C : 0x40FFFFFF, del ? 0xC0B81C30 : 0x40FFFFFF, true);
-                Draw.centered("×", x + CARD_W - 7, y + 3, del ? 0xFFFFFFFF : Draw.WEAK);
+            boolean asks = saved.get(i).equals(sure);
+            if (asks && !hover) {
+                sure = null;
+            }
+            boolean del = onDelete(mouseX, mouseY, i);
+            if (hover) {
+                int dx = x + CARD_W - 2 - deleteW(i);
+                Render.box(dx, y + 2, x + CARD_W - 2, y + 13, asks ? 0xFFE5263C : del ? 0xC0E5263C : 0x40FFFFFF, asks ? 0xFFB81C30 : del ? 0xC0B81C30 : 0x40FFFFFF, true);
+                if (asks) {
+                    Draw.small("Sure?", dx + (deleteW(i) - (int) (Draw.width("Sure?") * 0.75f)) / 2, y + 4, 0xFFFFFFFF);
+                } else {
+                    Draw.centered("×", x + CARD_W - 7, y + 3, del ? 0xFFFFFFFF : Draw.WEAK);
+                }
             }
         }
+    }
+
+    private int deleteW(int i) {
+        return saved.get(i).equals(sure) ? 30 : 11;
+    }
+
+    private boolean onDelete(int mouseX, int mouseY, int i) {
+        int right = cardX(i) + CARD_W - 2, y = cardY(i);
+        return mouseX >= right - deleteW(i) && mouseX < right && mouseY >= y + 2 && mouseY < y + 13;
     }
 
     private int marketY(int i) {
@@ -739,12 +759,17 @@ public class OptionsScreen extends GuiScreen {
     private void profileClicked(int mouseX, int mouseY) {
         for (int i = 0; i < saved.size(); i++) {
             int x = cardX(i), y = cardY(i), ay = y + CARD_H - 16;
-            boolean del = mouseX >= x + CARD_W - 13 && mouseX < x + CARD_W - 2 && mouseY >= y + 2 && mouseY < y + 13;
+            boolean del = onDelete(mouseX, mouseY, i);
             if (!del && (mouseY < ay || mouseY >= ay + 12 || mouseX < x + 4 || mouseX >= x + 97)) {
                 continue;
             }
             String p = saved.get(i);
             int k = del ? 3 : (mouseX - x - 4) / 31;
+            if (del && !p.equals(sure)) {
+                sure = p;
+                click();
+                return;
+            }
             if (k == 2) {
                 corvid.feature.ProfileMarket.share(p, msg -> Toasts.show("Marketplace", msg));
                 click();
@@ -759,6 +784,7 @@ public class OptionsScreen extends GuiScreen {
                 if (p.equals(Config.active)) {
                     Config.active = null;
                 }
+                sure = null;
                 Toasts.show("Profiles", Config.deleteProfile(p) ? "Deleted " + p : "Could not delete " + p);
             }
             saved = Config.profiles();

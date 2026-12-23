@@ -328,7 +328,10 @@ public class Check {
         for (int count : new int[] {0, 5, 8}) { if (count > 0) mc.thePlayer.inventory.mainInventory[3] = new net.minecraft.item.ItemStack(Items.iron_ingot, count); for (int k = 0; k < (count == 5 ? 30 : 3); k++) hud.tick(); picked.append(corvid.hud.PickupHud.seen - seen).append(' '); }
         net.minecraft.client.gui.GuiNewChat chat = new net.minecraft.client.gui.GuiNewChat(mc) { public boolean getChatOpen() { return true; } }; List<Object> drawn = new ArrayList<>(); drawn.add(new net.minecraft.client.gui.ChatLine(0, new ChatComponentText("a link"), 0)); set(chat, net.minecraft.client.gui.GuiNewChat.class, List.class, 2, drawn);
         mc.gameSettings.chatScale = mc.gameSettings.chatWidth = mc.gameSettings.chatHeightFocused = 1; int f = new net.minecraft.client.gui.ScaledResolution(mc).getScaleFactor(); StringBuilder link = new StringBuilder(); for (int up : new int[] {0, 40}) { corvid.feature.Chat.lifted = up; link.append(chat.getChatComponent(6 * f, 31 * f) != null).append(' ').append(chat.getChatComponent(6 * f, 71 * f) != null).append(' '); }
-        corvid.feature.Chat.lifted = 0; System.out.println("CHECK again: shader loads " + tried + "pickups " + picked + "links " + link + "end");
+        // The loading screen's art: one white column in four becomes a quarter white everywhere, none of them skipped.
+        java.awt.image.BufferedImage art = new java.awt.image.BufferedImage(16, 4, 2), small; for (int i = 0; i < 64; i++) art.setRGB(i % 16, i / 16, i % 4 == 1 ? 0xFFFFFFFF : 0);
+        small = corvid.theme.LoadingScreen.scaled(art, 4, 1); boolean even = small.getWidth() == 4 && small.getHeight() == 1; for (int i = 0; i < 4 && even; i++) even = Math.abs((small.getRGB(i, 0) >>> 24) - 64) < 2 && (small.getRGB(i, 0) & 0xFF) > 250;
+        corvid.feature.Chat.lifted = 0; System.out.println("CHECK again: shader loads " + tried + "pickups " + picked + "links " + link + "loading art " + even + " end");
     }
     static void closing(net.minecraft.client.Minecraft mc) throws Exception {
         mc.gameSettings.guiScale = 2; mc.theWorld = (net.minecraft.client.multiplayer.WorldClient) raw(net.minecraft.client.multiplayer.WorldClient.class); mc.thePlayer = (net.minecraft.client.entity.EntityPlayerSP) raw(net.minecraft.client.entity.EntityPlayerSP.class);

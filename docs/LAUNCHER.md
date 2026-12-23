@@ -23,7 +23,7 @@ their player count and **Play**, which starts the game straight onto that server
 ## Quick play
 
 Add servers (name and address, `host` or `host:port`) or remove them. The player count and ping come from the
-server itself (the server list ping, as in the game's server list). Hypixel, Minemen Club and PvP Legacy are there
+server itself (the server list ping, as in the game's server list; SRV records are followed). Hypixel, Minemen Club and PvP Legacy are there
 at first.
 
 ## Mods, resource packs, shaders and Browse
@@ -33,7 +33,10 @@ at first.
   OptiFine goes through its own check (below).
 - **Browse**: search **Modrinth** or **CurseForge**, only what is made for 1.8.9 (and Forge, for mods): mods,
   resource packs or shaders, by category, sorted by popularity, downloads, date published or date updated;
-  **Install** puts the newest 1.8.9 file in its folder.
+  **Install** puts the newest 1.8.9 file in its folder, checked against the site's SHA-1.
+
+A newer version of a mod, from Browse or dropped on the window, renames the old jar to `.jar.old` (same mod id in
+`mcmod.info`). A mod without that file is not recognised: remove its old jar by hand.
 
 ## Settings
 

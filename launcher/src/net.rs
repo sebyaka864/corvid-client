@@ -123,45 +123,56 @@ pub fn download(agent: &ureq::Agent, job: &Job) -> Result<()> {
     }
     let mut last = anyhow!("no URL for {}", job.dest.display());
     for url in &job.urls {
-        let response = match agent.get(url).call() {
-            Ok(r) => r,
-            Err(e) => {
-                last = anyhow!("{url}: {e}");
-                continue;
-            }
-        };
-        if response.status().as_u16() != 200 {
-            last = anyhow!("{url}: HTTP {}", response.status().as_u16());
-            continue;
-        }
-        let part = job.dest.with_extension("part");
-        let mut out = File::create(&part)?;
-        let mut reader = response.into_body().into_reader();
-        let mut hasher = Sha1::new();
-        let mut buffer = vec![0u8; 1 << 16];
-        loop {
-            let n = reader.read(&mut buffer).with_context(|| url.clone())?;
-            if n == 0 {
-                break;
-            }
-            hasher.update(&buffer[..n]);
-            out.write_all(&buffer[..n])?;
-        }
-        drop(out);
-        let got = hex(&hasher.finalize());
-        if let Some(sha1) = &job.sha1 {
-            if !got.eq_ignore_ascii_case(sha1) {
-                let _ = fs::remove_file(&part);
-                bail!("{url}: checksum {got}, expected {sha1}");
+        // A dropped connection among a thousand files must not stop Play: each address gets three tries.
+        for wait in [0, 1, 3] {
+            std::thread::sleep(Duration::from_secs(wait));
+            match agent.get(url).call() {
+                Ok(response) if response.status().as_u16() == 200 => match save(response, job) {
+                    Ok(()) => return Ok(()),
+                    Err(e) => last = e.context(url.clone()),
+                },
+                Ok(response) => {
+                    let status = response.status().as_u16();
+                    last = anyhow!("{url}: HTTP {status}");
+                    if status < 500 && status != 429 {
+                        break;
+                    }
+                }
+                Err(e) => last = anyhow!("{url}: {e}"),
             }
         }
-        fs::rename(&part, &job.dest)?;
-        return Ok(());
     }
     Err(last)
 }
 
-/// Eight downloads at a time; stops at the first failure.
+/// Writes an answer to the job's file, once it is whole and its checksum is right.
+fn save(response: ureq::http::Response<ureq::Body>, job: &Job) -> Result<()> {
+    let part = job.dest.with_extension("part");
+    let mut out = File::create(&part)?;
+    let mut reader = response.into_body().into_reader();
+    let mut hasher = Sha1::new();
+    let mut buffer = vec![0u8; 1 << 16];
+    loop {
+        let n = reader.read(&mut buffer)?;
+        if n == 0 {
+            break;
+        }
+        hasher.update(&buffer[..n]);
+        out.write_all(&buffer[..n])?;
+    }
+    drop(out);
+    let got = hex(&hasher.finalize());
+    if let Some(sha1) = &job.sha1 {
+        if !got.eq_ignore_ascii_case(sha1) {
+            let _ = fs::remove_file(&part);
+            bail!("checksum {got}, expected {sha1}");
+        }
+    }
+    fs::rename(&part, &job.dest)?;
+    Ok(())
+}
+
+/// Eight downloads at a time; stops at the first that fails all its tries.
 pub fn download_all(agent: &ureq::Agent, jobs: &[Job], label: &str, progress: Progress) -> Result<()> {
     let mut seen = std::collections::HashSet::new();
     let jobs: Vec<&Job> = jobs.iter().filter(|j| seen.insert(j.dest.clone())).collect();
@@ -215,6 +226,41 @@ pub fn unzip(archive: &Path, dest: &Path, keep: impl Fn(&str) -> Option<PathBuf>
 
 #[cfg(test)]
 mod tests {
+    use std::io::{Read, Write};
+
+    /// A server on this computer gives one answer to each connection; returns its address.
+    fn server(answers: Vec<&'static str>) -> (String, std::thread::JoinHandle<()>) {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/a.jar", listener.local_addr().unwrap());
+        (url, std::thread::spawn(move || {
+            for answer in answers {
+                let (mut stream, _) = listener.accept().unwrap();
+                let _ = stream.read(&mut [0u8; 4096]);
+                stream.write_all(answer.as_bytes()).unwrap();
+            }
+        }))
+    }
+
+    #[test]
+    fn a_cut_download_is_tried_again() {
+        let dest = std::env::temp_dir().join(format!("corvid-net-test-{}.jar", std::process::id()));
+        let _ = std::fs::remove_file(&dest);
+        let sha1 = Some(super::hex(&<sha1::Sha1 as sha1::Digest>::digest(b"hello")));
+        let (url, done) = server(vec!["HTTP/1.1 200 OK\r\nContent-Length: 5\r\nConnection: close\r\n\r\nhe",
+                                      "HTTP/1.1 200 OK\r\nContent-Length: 5\r\nConnection: close\r\n\r\nhello"]);
+        super::download(&super::agent(), &super::Job::new(url, dest.clone(), sha1.clone())).unwrap();
+        done.join().unwrap();
+        assert_eq!(std::fs::read(&dest).unwrap(), b"hello");
+        std::fs::remove_file(&dest).unwrap();
+        // Not there is an answer, not a dropped connection: asked once, and the next address is used.
+        let (missing, first) = server(vec!["HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"]);
+        let (url, second) = server(vec!["HTTP/1.1 200 OK\r\nContent-Length: 5\r\nConnection: close\r\n\r\nhello"]);
+        super::download(&super::agent(), &super::Job { urls: vec![missing, url], dest: dest.clone(), sha1, size: None }).unwrap();
+        first.join().unwrap();
+        second.join().unwrap();
+        std::fs::remove_file(&dest).unwrap();
+    }
+
     /// Needs the network: a second ask within the minute is answered from the kept copy, without a call.
     #[test]
     #[ignore]

@@ -49,5 +49,5 @@ if ($results[1][18] -ne "lists: hidden character 0 wide, smooth True True, at 60
 if ($results[1][19] -ne "market: drawing True, own drawing kept True, saved preset True, built in True, bad pictures let in 0, texts False, fits True") { throw "FAIL: a shared profile loses its crosshair, or carries more" }
 if ($results[1][20] -ne "closing: starts as the screen True, the game darkened True, over the game only when drawn True, goes back 0, in steps True, ends as the game True, dropped for another screen True, depth test True, words left null") { throw "FAIL: a closed screen, the HUD's depth test or the crosshair page is wrong" }
 if ($results[1][21] -ne "near: 0 tags wrong, players around the camera true true false false itself false, sneaking name left out near true far false, skin cubes 0 wrong of some true") { throw "FAIL: a name tag or player at the camera is handled wrong" }
-if ($results[1][22] -ne "again: shader loads 1 2 3 pickups 0 0 1 links true false false true end") { throw "FAIL: Motion Blur after F5, an inventory sent by the server or a lifted chat's links" }
+if ($results[1][22] -ne "again: shader loads 1 2 3 pickups 0 0 1 links true false false true loading art true end") { throw "FAIL: Motion Blur after F5, an inventory sent by the server a lifted chat's links or the loading screen's art" }
 "PASS"

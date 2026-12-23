@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.11.256
+
+- The loading screen's crow and wordmark are smooth: they are made at their exact size in your window instead of being shrunk by the
+  video card, which left jagged edges. The text under the bar is in Corvid's font.
+- The × on a saved profile asks "Sure?" and deletes at the second click.
+
+In the launcher (1.0.10):
+
+- Servers whose address points to another host or port (SRV records) show their players and ping, and Play joins them.
+- A download that breaks off is tried three times before Play stops.
+- Mods, packs and shaders from Modrinth and CurseForge are checked against the site's SHA-1.
+- A newer version of a mod, from Browse or dropped on the window, sets the old jar aside as `.jar.old`: with both, Forge did not start.
+
 ## 0.11.255
 
 A check of the whole project, line by line. Fixed in the client:
