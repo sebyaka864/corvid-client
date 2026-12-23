@@ -56,7 +56,7 @@ public final class HdFont extends Module {
         final float[] widths = new float[COLUMNS * COLUMNS];
         /** How far right of the middle of its advance each letter's ink is centred, in font units. */
         final float[] inkShift = new float[COLUMNS * COLUMNS];
-        /** Characters outside Minecraft's font: 0 not seen yet, -1 Minecraft's, else their cell. */
+        /** By character: 0 not seen yet, -1 Minecraft's, else its cell. */
         final short[] cells = new short[65536];
         int used = 256;
     }
@@ -134,6 +134,10 @@ public final class HdFont extends Module {
      * relies on that), so such text keeps full alpha here too.
      */
     public static int begin(FontRenderer renderer, int color) {
+        if (begun) {
+            begun = false;
+            return begunColor;
+        }
         if (wrapped || NameTags.target != null || !applies(renderer)) {
             return color;
         }
@@ -170,6 +174,36 @@ public final class HdFont extends Module {
             return passes ? color | 0xFF000000 : color & 0x00FFFFFF | 0x01000000;
         }
         return color;
+    }
+
+    private static boolean begun;
+    private static int begunColor;
+
+    /** FontBatch, just before begin: does its work and leaves it the colour, by which the string may be kept already. */
+    static int beginEarly(FontRenderer renderer, int color) {
+        begunColor = begin(renderer, color);
+        begun = true;
+        return begunColor;
+    }
+
+    /** What a kept string's letters were made with; another weight, size or font is another one. */
+    static Object face(FontRenderer renderer, boolean unicode) {
+        return unicode ? null : face(renderer);
+    }
+
+    /** Between beginEarly and the string's layout: its letters as they were collected last time (see FontBatch.smooth), instead of it. */
+    static void replay(Object face, int[] letters) {
+        begun = false;
+        if (letters.length > 0) {
+            FontBatch.flush();
+            net.minecraft.client.renderer.WorldRenderer w = BATCH.getWorldRenderer();
+            w.begin(GL11.GL_QUADS, net.minecraft.client.renderer.vertex.DefaultVertexFormats.POSITION_TEX_COLOR);
+            w.addVertexData(letters);
+            batchTexture = ((Face) face).texture;
+            batching = true;
+            drawn += letters.length / 24;
+        }
+        end();
     }
 
     /** FontRenderer.renderString, after. */
@@ -279,12 +313,9 @@ public final class HdFont extends Module {
 
     /** The character's cell in the font's picture, or -1 for one Minecraft draws. */
     private static int cell(Face face, char c) {
-        int index = index(c);
-        if (index >= 0 && c != 0) {
-            return face.widths[index] < 0 ? -1 : index;
-        }
         if (face.cells[c] == 0) {
-            face.cells[c] = (short) add(face, c);
+            int index = index(c);
+            face.cells[c] = (short) (index < 0 || c == 0 ? add(face, c) : face.widths[index] < 0 ? -1 : index);
         }
         return face.cells[c];
     }
@@ -373,8 +404,10 @@ public final class HdFont extends Module {
                 p = quadVertex(p, left + side - skew, y + side, u + t, v + t, packed);
                 quadVertex(p, left + side + skew, y, u + t, v, packed);
                 w.addVertexData(QUAD);
+                FontBatch.smooth(QUAD);
                 return face.widths[index];
             }
+            FontBatch.unkept();
             w.pos(left + skew, y, 0).tex(u, v).color(r, g, b, a).endVertex();
             w.pos(left - skew, y + side, 0).tex(u, v + t).color(r, g, b, a).endVertex();
             w.pos(left + side - skew, y + side, 0).tex(u + t, v + t).color(r, g, b, a).endVertex();

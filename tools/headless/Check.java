@@ -1,4 +1,4 @@
-import java.lang.reflect.*; import java.util.*;
+import java.lang.reflect.*; import java.util.*; import org.lwjgl.opengl.GL11;
 import net.minecraft.block.Block; import net.minecraft.block.state.IBlockState; import net.minecraft.init.*; import net.minecraft.util.*; import net.minecraft.world.*;
 import net.minecraft.world.chunk.*; import net.minecraft.world.chunk.storage.*; import net.minecraft.world.gen.ChunkProviderServer; import net.minecraft.world.storage.WorldInfo;
 /** Run by tools/check-headless.ps1 inside the game's class loader, with and without Corvid: prints what the two must agree on. */
@@ -31,6 +31,7 @@ public class Check {
         sky();
         lightRound();
         torches();
+        text();
     }
     /** The game over screen's "Title screen" clicked again after the world is gone. */
     static void titleTwice() throws Exception {
@@ -219,6 +220,32 @@ public class Check {
         long took = 0; for (int t = 0; t < 4000; t++) { long from = System.nanoTime(); w.doVoidFogParticles(3, 64, -5); if (t >= 2000) took += System.nanoTime() - from; }
         long still = 0; for (int t = 0; t < 4000; t++) { long from = System.nanoTime(); w.doVoidFogParticles(3, 200, -5); if (t >= 2000) still += System.nanoTime() - from; }
         System.out.printf(Locale.ROOT, "CHECK torches: %d a tick, reaching %s, %.0f us a tick, %.0f in the air%n", Math.round(sum[0] / 4000 / 8) * 8, Arrays.toString(Arrays.copyOfRange(sum, 1, 7)), took / 2e6, still / 2e6);
+    }
+    /** Strings in the Smooth Font, laid out each time and kept, in a window nobody sees: the same pixels, result and OpenGL state. */
+    static void text() throws Exception {
+        org.lwjgl.glfw.GLFW.glfwInit(); org.lwjgl.glfw.GLFW.glfwWindowHint(org.lwjgl.glfw.GLFW.GLFW_VISIBLE, 0); long win = org.lwjgl.glfw.GLFW.glfwCreateWindow(1024, 768, "check", 0, 0);
+        org.lwjgl.glfw.GLFW.glfwMakeContextCurrent(win); org.lwjgl.opengl.GL.createCapabilities(); net.minecraft.client.renderer.OpenGlHelper.initializeTextures(); net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getMinecraft();
+        for (Field g : net.minecraft.client.Minecraft.class.getDeclaredFields()) { if (g.getType() == Thread.class) U.putObject(mc, U.objectFieldOffset(g), Thread.currentThread()); if (g.getType() == java.io.File.class) U.putObject(mc, U.objectFieldOffset(g), new java.io.File(System.getProperty("head.home"))); }
+        net.minecraft.client.resources.data.IMetadataSerializer meta = new net.minecraft.client.resources.data.IMetadataSerializer(); meta.registerMetadataSectionType(new net.minecraft.client.resources.data.TextureMetadataSectionSerializer(), net.minecraft.client.resources.data.TextureMetadataSection.class); meta.registerMetadataSectionType(new net.minecraft.client.resources.data.FontMetadataSectionSerializer(), net.minecraft.client.resources.data.FontMetadataSection.class);
+        net.minecraft.client.resources.SimpleReloadableResourceManager res = new net.minecraft.client.resources.SimpleReloadableResourceManager(meta); res.reloadResourcePack(new net.minecraft.client.resources.DefaultResourcePack(new HashMap<String, java.io.File>())); set(mc, net.minecraft.client.Minecraft.class, net.minecraft.client.resources.IReloadableResourceManager.class, 0, res);
+        net.minecraft.client.renderer.texture.TextureManager tm = new net.minecraft.client.renderer.texture.TextureManager(res); set(mc, net.minecraft.client.Minecraft.class, net.minecraft.client.renderer.texture.TextureManager.class, 0, tm);
+        net.minecraft.client.gui.FontRenderer fr = mc.fontRendererObj = new net.minecraft.client.gui.FontRenderer(mc.gameSettings, new ResourceLocation("textures/font/ascii.png"), tm, false); fr.onResourceManagerReload(res); corvid.theme.Menus.ready = true;
+        String[] texts = {"Player_123", "\u00a7a[VIP] \u00a7lSomeone\u00a7r: hello", "\u00a77\u00a7m-----", "\u00a7b\u00a7l\u00a7nCLICK", "\u00a76[\u272a500] \u00a7fName", "\u00a7oslanted \u00a7eand", "\u2588 bar \u2591", "", "  ", "\u00a7", "caf\u00e9 \u0219i \u00c0", "Kills: \u00a7a12"};
+        corvid.Setting bold = null; for (Field g : corvid.feature.HdFont.class.getDeclaredFields()) if (g.getName().equals("bold")) { g.setAccessible(true); bold = (corvid.Setting) g.get(corvid.Modules.hdFont); }
+        Random r = new Random(3); long differ = 0, lit = 0, kept = corvid.feature.FontBatch.replays; int states = 0; java.nio.IntBuffer px = org.lwjgl.BufferUtils.createIntBuffer(1024 * 700);
+        for (int t = 0; t < 120; t++) {
+            if (t % 30 == 29) { bold.set(bold.on() ? 0 : 1); Thread.sleep(260); }
+            String s = texts[t % texts.length] + (t % 5 == 4 ? (char) (0x2700 + t) : ""); float x = r.nextInt(250) + (t % 2 == 0 ? 0 : r.nextFloat()), y = 30 + r.nextInt(190); int c = new int[] {-1, 0x20FFFFFF, 0xFF5555, 0x80FFAA00, 0x03FFFFFF}[r.nextInt(5)]; boolean shadow = r.nextBoolean(), blend = r.nextInt(3) > 0, alpha = r.nextInt(4) > 0, own = r.nextInt(8) == 0;
+            int[][] seen = new int[3][1024 * 700]; String[] after = new String[3];
+            for (int way = 0; way < 3; way++) {
+                corvid.feature.FontBatch.replay = way > 0; net.minecraft.client.renderer.GlStateManager.clearColor(0.2f, 0.5f, 0.3f, 1); net.minecraft.client.renderer.GlStateManager.clear(16640); GL11.glMatrixMode(5889); GL11.glLoadIdentity(); GL11.glOrtho(0, 341.3, 256, 0, -100, 100); GL11.glMatrixMode(5888); GL11.glLoadIdentity(); GL11.glDisable(2929); net.minecraft.client.renderer.GlStateManager.enableTexture2D();
+                if (blend) net.minecraft.client.renderer.GlStateManager.enableBlend(); else net.minecraft.client.renderer.GlStateManager.disableBlend(); if (alpha) net.minecraft.client.renderer.GlStateManager.enableAlpha(); else net.minecraft.client.renderer.GlStateManager.disableAlpha();
+                net.minecraft.client.renderer.GlStateManager.alphaFunc(516, 0.1f); net.minecraft.client.renderer.GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0); net.minecraft.client.renderer.GlStateManager.color(1, 0.5f, 1, 1); fr.setUnicodeFlag(own);
+                after[way] = fr.drawString(s, x, y, c, shadow) + " " + GL11.glIsEnabled(3042) + GL11.glIsEnabled(3008) + GL11.glGetInteger(0x80C9) + " " + GL11.glGetInteger(0x80C8) + " " + GL11.glGetFloat(GL11.GL_ALPHA_TEST_REF) + " " + corvid.GlCache.color(); GL11.glReadPixels(0, 0, 1024, 700, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, px); px.get(seen[way]); px.clear();
+            }
+            for (int way = 1; way < 3; way++) { if (!after[way].equals(after[0])) states++; for (int i = 0; i < seen[0].length; i++) { if (seen[0][i] != seen[0][0]) lit++; if (seen[way][i] != seen[0][i]) differ++; } }
+        }
+        System.out.println("CHECK text: some drawn " + (lit > 100000) + ", " + differ + " pixels differ, " + states + " other results or states, some kept " + (corvid.feature.FontBatch.replays - kept > 60) + ", GL error " + GL11.glGetError()); org.lwjgl.glfw.GLFW.glfwDestroyWindow(win);
     }
     static void unload() throws Exception {
         for (int run = 0; run < 3; run++) for (final int chunks : new int[] {1, 100}) {

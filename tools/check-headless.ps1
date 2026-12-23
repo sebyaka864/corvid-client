@@ -8,7 +8,7 @@ $cp = (Get-Content (Join-Path $Modern189 "build\classpath-launch.txt") -Raw).Tri
 $asm = @($cp -split ";" | Where-Object { $_ -like "*asm-all*" })[0]
 $game = "$build\minecraft-1.8.9-mcp.jar;$build\forge-1.8.9-mcp.jar"
 Remove-Item -Recurse -Force $work -ErrorAction SilentlyContinue
-"mcp", "srg", "head", "home" | ForEach-Object { New-Item -ItemType Directory -Force (Join-Path $work $_) | Out-Null }
+"mcp", "srg", "head" | ForEach-Object { New-Item -ItemType Directory -Force (Join-Path $work $_) | Out-Null }
 javac -source 8 -target 8 -nowarn -Xlint:none -cp "$game;$build\mod-mcp;$cp" -d "$work\mcp" "$PSScriptRoot\headless\Check.java"
 if ($LASTEXITCODE -ne 0) { throw "Check.java failed to compile" }
 java -cp $asm "$PSScriptRoot\McpTools.java" reobf "$work\mcp" "$build\srg-1.8.9.srg" "$build\mcp" "$work\srg" "$build\minecraft-1.8.9-mcp.jar" "$build\forge-1.8.9-mcp.jar" | Out-Null
@@ -16,18 +16,21 @@ javac -nowarn -cp $cp -d "$work\head" "$PSScriptRoot\headless\Head.java"
 if ($LASTEXITCODE -ne 0) { throw "Head.java failed to compile" }
 $opens = "java.lang", "java.lang.reflect", "java.lang.invoke", "java.util", "java.io", "java.nio", "java.net", "java.security", "jdk.internal.misc",
   "jdk.internal.loader" | ForEach-Object { "--add-opens=java.base/$_=ALL-UNNAMED" }
-# The game logs into the current folder.
-Push-Location $work
-$results = foreach ($plain in "true", "false") {
-  $log = java @opens "--enable-native-access=ALL-UNNAMED" "--sun-misc-unsafe-memory-access=allow" "-javaagent:$Modern189\build\boot.jar" "-Dm189.classpath=$Modern189\build\classpath-launch.txt" "-Dhead.plain=$plain" "-Dhead.home=$work\home" `
-    "-Dhead.cp=$work\srg;$build\mod;$Modern189\run\versions\1.8.9\1.8.9.jar;$cp" -cp "$work\head;$cp" Head 2>$null
-  , @($log | Where-Object { $_ -match "CHECK " } | ForEach-Object { $_ -replace "^.*CHECK ", "" })
+# Both at once, each in its own folder: the game logs into the current one.
+$jobs = foreach ($plain in "true", "false") {
+  $folder = Join-Path $work "run-$plain"
+  New-Item -ItemType Directory -Force "$folder\home" | Out-Null
+  $run = $opens + "--enable-native-access=ALL-UNNAMED", "--sun-misc-unsafe-memory-access=allow", "-javaagent:$Modern189\build\boot.jar", "-Dm189.classpath=$Modern189\build\classpath-launch.txt",
+    "-Dhead.plain=$plain", "-Dhead.home=$folder\home", "-Dhead.cp=$work\srg;$build\mod;$Modern189\run\versions\1.8.9\1.8.9.jar;$cp", "-cp", "$work\head;$cp", "Head"
+  Start-Job -ArgumentList $folder, $run { param($folder, $run) Set-Location $folder; java @run 2>$null }
 }
-Pop-Location
+$results = foreach ($job in $jobs) {
+  , @(Receive-Job $job -Wait -AutoRemoveJob | Where-Object { $_ -match "CHECK " } | ForEach-Object { $_ -replace "^.*CHECK ", "" })
+}
 $results[0] | ForEach-Object { "vanilla  $_" }
 $results[1] | ForEach-Object { "corvid   $_" }
 $saved = $results | ForEach-Object { , (@($_ | Where-Object { $_ -like "unload*" } | ForEach-Object { $_ -replace ", [\d.]+ ms", "" }) -join "|") }
-if ($results[0].Count -ne 17 -or $results[1].Count -ne 17) { throw "FAIL: the check did not run to its end" }
+if ($results[0].Count -ne 18 -or $results[1].Count -ne 18) { throw "FAIL: the check did not run to its end" }
 if ($saved[0] -ne $saved[1]) { throw "FAIL: chunks saved while unloading differ" }
 if ($results[1][0] -notmatch "^tick asked for \[0,0, 0,0, 2,0, 2,0, 3,0, 3,0\]") { throw "FAIL: a queued chunk was made by the block tick" }
 if ($results[1][7] -ne "faces: 600 quads kept, 0 lost, skips some true") { throw "FAIL: terrain sides grouped wrong" }
@@ -39,4 +42,5 @@ if ($results[1][13] -ne "tags: minecraft:unicode_page_27.png 14, lines 40, minec
 if (($results[0][14] -replace ", [\d.]+ us.*") -ne ($results[1][14] -replace ", [\d.]+ us.*")) { throw "FAIL: the sky's colour differs" }
 if (($results[0][15] -replace ", \d+ us.*") -ne ($results[1][15] -replace ", \d+ us.*")) { throw "FAIL: chunks whose light is checked differ" }
 if (($results[0][16] -replace ", \d+ us.*") -ne ($results[1][16] -replace ", \d+ us.*")) { throw "FAIL: blocks show their particles differently" }
+if ($results[1][17] -ne "text: some drawn True, 0 pixels differ, 0 other results or states, some kept True, GL error 0") { throw "FAIL: a kept string looks different" }
 "PASS"

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.11.242
+
+- Cheaper redraws of the HUD with the Smooth Font. The whole HUD (sidebar, chat, hotbar) is redrawn a set number of times a
+  second, all in one frame, and in five profiles that took 170 to 960 microseconds. Text was the largest part of it, and
+  each string was laid out again letter by letter. Its letters are now kept from the last time, as Minecraft's own font
+  already had: 25 lines of sidebar and chat take about 34 to 50 microseconds instead of 90 to 120, outside the game. The
+  same goes for Smooth Font text in menus. Every pixel is the same, checked on the graphics card for texts in many colours,
+  styles and places. Text that moves or changes is still laid out when it does.
+
 ## 0.11.241
 
 - Steadier frames while walking: each time you step onto another block, Forge blends the sky's colour from 1681 biomes, all

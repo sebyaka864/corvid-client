@@ -49,6 +49,9 @@ public final class FontBatch {
     private static int[] recColors = new int[64];
     private static Object[] recTextures = new Object[64];
     private static int recQuads;
+    /** The string recorded is in Corvid's font: its letters as HdFont hands them to WorldRenderer. */
+    private static boolean recSmooth;
+    private static int[] recData = new int[24 * 64];
 
     private static final class Key {
         Object renderer;
@@ -79,6 +82,8 @@ public final class FontBatch {
         int[] colors;
         Object[] textures;
         int quads, finalColor, returned;
+        /** The letters of a string in Corvid's font, instead of all the above but the colour and result. */
+        int[] smooth;
         /** Each run of quads on one texture as POSITION_TEX_COLOR vertex data, ready for addVertexData. */
         int[][] runs;
     }
@@ -118,25 +123,34 @@ public final class FontBatch {
      * otherwise Integer.MIN_VALUE, and this call is recorded if it can be.
      */
     public static int cached(net.minecraft.client.gui.FontRenderer renderer, String text, float x, float y, int color, boolean shadow) {
+        boolean smooth = HdFont.wraps(renderer);
         // A tag's letters in Corvid's font go to NameTags.target: recorded here, the string would be kept empty.
-        if (!enabled || !replay || text == null || recording != null || NameTags.capturing || NameTags.target != null || HdFont.wraps(renderer) || text.indexOf('\u00a7') >= 0
+        if (!enabled || !replay || text == null || recording != null || NameTags.capturing || NameTags.target != null || text.indexOf('\u00a7') >= 0
                 && (text.indexOf("\u00a7k") >= 0 || text.indexOf("\u00a7K") >= 0)) {
             if (recording != null) {
                 recordValid = false;
             }
             return Integer.MIN_VALUE;
         }
-        PROBE.renderer = renderer;
+        PROBE.unicode = renderer.getUnicodeFlag();
+        Object face = null;
+        if (smooth) {
+            color = HdFont.beginEarly(renderer, color);
+            face = HdFont.face(renderer, PROBE.unicode);
+            if (face == null) {
+                return Integer.MIN_VALUE;
+            }
+        }
+        PROBE.renderer = smooth ? face : renderer;
         PROBE.text = text;
         PROBE.x = x;
         PROBE.y = y;
         PROBE.color = color;
         PROBE.shadow = shadow;
-        PROBE.unicode = renderer.getUnicodeFlag();
         Laid laid = LAID.get(PROBE);
         if (laid == null) {
             Key k = new Key();
-            k.renderer = renderer;
+            k.renderer = PROBE.renderer;
             k.text = text;
             k.x = x;
             k.y = y;
@@ -145,8 +159,16 @@ public final class FontBatch {
             k.unicode = PROBE.unicode;
             recording = k;
             recordValid = true;
+            recSmooth = smooth;
             recQuads = 0;
             return Integer.MIN_VALUE;
+        }
+        if (smooth) {
+            HdFont.replay(face, laid.smooth);
+            int c = laid.finalColor;
+            GlStateManager.color((c >> 16 & 0xFF) / 255f, (c >> 8 & 0xFF) / 255f, (c & 0xFF) / 255f, (c >>> 24) / 255f);
+            replays++;
+            return laid.returned;
         }
         HdFont.flushLetters();
         net.minecraft.client.renderer.texture.TextureManager textures = net.minecraft.client.Minecraft.getMinecraft().getTextureManager();
@@ -203,14 +225,34 @@ public final class FontBatch {
             return;
         }
         Laid laid = new Laid();
-        laid.quads = recQuads;
-        laid.verts = java.util.Arrays.copyOf(recVerts, recQuads * 20);
-        laid.colors = java.util.Arrays.copyOf(recColors, recQuads);
-        laid.textures = java.util.Arrays.copyOf(recTextures, recQuads);
+        if (recSmooth) {
+            laid.smooth = java.util.Arrays.copyOf(recData, recQuads * 24);
+        } else {
+            laid.quads = recQuads;
+            laid.verts = java.util.Arrays.copyOf(recVerts, recQuads * 20);
+            laid.colors = java.util.Arrays.copyOf(recColors, recQuads);
+            laid.textures = java.util.Arrays.copyOf(recTextures, recQuads);
+        }
         laid.finalColor = corvid.GlCache.color();
         laid.returned = returned;
         LAID.put(k, laid);
         stored++;
+    }
+
+    /** HdFont, for each letter it collects: 24 ints of vertex data. */
+    static void smooth(int[] quad) {
+        if (recording == null || !recordValid) {
+            return;
+        }
+        if (recData.length < (recQuads + 1) * 24) {
+            recData = java.util.Arrays.copyOf(recData, recData.length * 2);
+        }
+        System.arraycopy(quad, 0, recData, recQuads++ * 24, 24);
+    }
+
+    /** The string being drawn is not kept. */
+    static void unkept() {
+        recordValid = false;
     }
 
     /** renderStringAtPos, before any other GL state change or drawing (underline, strikethrough): the string is not kept. */
@@ -330,7 +372,7 @@ public final class FontBatch {
         }
         letters++;
         if (recording != null && recordValid) {
-            if (!(texture instanceof net.minecraft.util.ResourceLocation)) {
+            if (recSmooth || !(texture instanceof net.minecraft.util.ResourceLocation)) {
                 recordValid = false;
                 return;
             }
