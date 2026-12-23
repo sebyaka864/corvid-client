@@ -3014,6 +3014,8 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             if (((MethodNode) o).name.equals(method)) {
                 changes += redirect((MethodNode) o, INVOKESTATIC, "net/minecraft/client/gui/Gui", "func_146110_a", "drawModalRectWithCustomSizedTexture",
                         "corvid/theme/ServerIcons", to, "(IIFFIIFF)V");
+                changes += redirect((MethodNode) o, INVOKESTATIC, "net/minecraft/client/gui/Gui", "func_73734_a", "drawRect",
+                        "corvid/theme/ServerIcons", "dim", "(IIIII)V");
             }
         }
         System.out.println("[corvid] server list icons in " + node.name + ": " + changes);

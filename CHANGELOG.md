@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.250
+
+- New arrows over a server's picture (join, move up, move down): sharp at any GUI scale, in the accent colour under the mouse, on
+  a darker picture so they stand out.
+
 ## 0.11.249
 
 - Fixed: the words of buttons that cannot be pressed, such as Open to LAN on a server, were lost over a bright sky. Those buttons

@@ -1,10 +1,11 @@
 package corvid.theme;
 
+import corvid.Modules;
 import corvid.Render;
 import corvid.gui.Icons;
 import net.minecraft.client.gui.Gui;
 
-/** The server list's ping bars and Forge's marks under them, drawn smooth at any size instead of from their small pictures. */
+/** The server list's ping bars, Forge's marks under them and the arrows over a server's picture, drawn smooth at any size instead of from their small pictures. */
 public final class ServerIcons {
     private static final int GREEN = 0xFF45D483, YELLOW = 0xFFF5C542, ORANGE = 0xFFF58A42, RED = 0xFFF05252, OFF = 0x38FFFFFF;
     private static final int[] LEVELS = {RED, ORANGE, YELLOW, GREEN, GREEN};
@@ -15,9 +16,24 @@ public final class ServerIcons {
     private ServerIcons() {
     }
 
-    /** Gui.drawModalRectWithCustomSizedTexture in ServerListEntryNormal.drawEntry: the bars are its only 10 by 8 picture. */
+    /** Gui.drawRect over the server's picture under the mouse: darker than Minecraft's grey, the arrows stand out on it. */
+    public static void dim(int x1, int y1, int x2, int y2, int color) {
+        Gui.drawRect(x1, y1, x2, y2, Menus.art() ? 0xA8101014 : color);
+    }
+
+    /** Gui.drawModalRectWithCustomSizedTexture in ServerListEntryNormal.drawEntry: the ping bars, 10 by 8, or an arrow. */
     public static void entry(int x, int y, float u, float v, int w, int h, float sheetW, float sheetH) {
-        if (w != 10 || h != 8 || !Menus.art()) {
+        if (Menus.art() && w == 32) {
+            // Each where Minecraft takes its click: the right half joins, the left one's quarters move the server. v is 32 under the mouse.
+            int color = v > 0 ? Modules.theme.accent() : 0xFFFFFFFF;
+            if (u == 0) {
+                Icons.draw("+join", x + 23, y + 16, 18, color);
+            } else {
+                Icons.draw(u == 96 ? "+up" : "+down", x + 8, y + (u == 96 ? 9 : 23), 14, color);
+            }
+            return;
+        }
+        if (w != 10 || !Menus.art()) {
             Gui.drawModalRectWithCustomSizedTexture(x, y, u, v, w, h, sheetW, sheetH);
             return;
         }
