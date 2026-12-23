@@ -1,6 +1,6 @@
 {
-    "version":  "1.0.9",
-    "size":  13181440,
-    "sha256":  "1b58230c6d938b9a40cfff1fb6ecebb59a9c6633976ff2d914e1869f143f7745",
-    "notes":  "fixes for accounts, uninstall, failed installs and Browse"
+    "version":  "1.0.10",
+    "size":  13198336,
+    "sha256":  "39be7cdd4417235a7bdc56bf2943b678c04364d7a63161808272a47656c637a3",
+    "notes":  "Launcher 1.0.10: SRV servers, retried and checked downloads, old mod jars set aside"
 }
