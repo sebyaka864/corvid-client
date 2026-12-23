@@ -685,6 +685,17 @@ public final class ChunkSearch {
     private static boolean fill(List infos, List entities, List tiles, BlockPos camera, ICamera view, int frame, int renderDistanceSq,
             boolean fog) throws Throwable {
         float[][] p = planes(view);
+        if (p != null && again(p, infos, entities, tiles, camera, view, renderDistanceSq, fog)) {
+            return true;
+        }
+        wide = reuse && marks && p != null && few && !markFrames && !check;
+        if (wide) {
+            for (int i = 0; i < 6; i++) {
+                System.arraycopy(p[i], 0, WIDE[i], 0, 4);
+                WIDE[i][3] += WIDER;
+            }
+            p = WIDE;
+        }
         boolean layered = infos.isEmpty() && LAYER_VALUES.length == LAYERS.length;
         boolean alone = infos.isEmpty();
         java.util.Arrays.fill(LAYER_COUNT, 0);
@@ -795,7 +806,20 @@ public final class ChunkSearch {
             }
         }
         if (p != null) {
-            hide(p, vx, vy, vz, words);
+            int in = 0;
+            for (int w = 0; w < words; w++) {
+                in += Long.bitCount(pass[w]);
+            }
+            boolean many = in >= HIDE_FROM && hide && wOcclusion;
+            if (many && wide) {
+                // What is hidden depends on the exact view, so this many sections are looked for in it.
+                few = false;
+                return fill(infos, entities, tiles, camera, view, frame, renderDistanceSq, fog);
+            }
+            few = in < HIDE_FROM * 7 / 8 || !hide || !wOcclusion;
+            if (many) {
+                hide(p, vx, vy, vz, words);
+            }
         }
         for (int w = 0; w < words; w++) {
             for (long bits = pass[w]; bits != 0; bits &= bits - 1) {
@@ -825,7 +849,77 @@ public final class ChunkSearch {
         if (layered) {
             layerVersion++;
         }
+        wide &= layered;
+        if (wide) {
+            keptTick = Culling.ticks;
+            keptLayout = layout;
+            keptCount = count;
+            keep(KEPT, infos);
+            keep(KEPT_TILES, tiles);
+        }
         return layered;
+    }
+
+    /** Off only to measure: the sections are looked for again whenever the camera moves at all. */
+    public static volatile boolean reuse = true;
+    public static long reused;
+    /**
+     * With few sections in view (islands, a lobby) they are looked for in a view this many blocks wider on every side, and
+     * the lists stay for the next frames whose view is inside it, a tick at most: at 3000 FPS a turning camera moves a
+     * twentieth of a degree a frame.
+     */
+    private static final float WIDER = 2;
+    private static final float[][] WIDE = new float[6][4];
+    /** The last fill was for the wider view; the last one found few enough sections for the next to be. */
+    private static boolean wide, few;
+    private static int keptTick, keptLayout, keptCount;
+    private static final java.util.ArrayList<Object> KEPT = new java.util.ArrayList<Object>(), KEPT_TILES = new java.util.ArrayList<Object>(),
+        KEPT_ENTITIES = new java.util.ArrayList<Object>();
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private static void keep(java.util.ArrayList<Object> kept, List list) {
+        kept.clear();
+        kept.addAll(list);
+    }
+
+    /** The last fill's lists once more, when nothing they were made from changed and this view is inside the one they are for. */
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private static boolean again(float[][] p, List infos, List entities, List tiles, BlockPos camera, ICamera view, int renderDistanceSq,
+            boolean fog) throws IllegalAccessException {
+        if (!wide || !reuse || check || keptTick != Culling.ticks || keptLayout != layout || keptCount != count || snapshotStale || compiledStale
+                || updatesStale || layersStale || camera.getX() != lastBx || camera.getZ() != lastBz || renderDistanceSq != lastRsq || fog != lastFog
+                || entityWorld != net.minecraft.client.Minecraft.getMinecraft().theWorld
+                || !infos.isEmpty() || !entities.isEmpty() || !tiles.isEmpty()
+                || !inside(p, H.X.getDouble(view), H.Y.getDouble(view), H.Z.getDouble(view), Math.sqrt(renderDistanceSq) + 40)) {
+            return false;
+        }
+        infos.addAll(KEPT);
+        tiles.addAll(KEPT_TILES);
+        entities.addAll(KEPT_ENTITIES);
+        waitingOwner = infos;
+        waitingSize = infos.size();
+        entityList = entities;
+        entityListSize = entities.size();
+        reused++;
+        return true;
+    }
+
+    /**
+     * Is all that the planes p let through from x, y, z also let through by LAST, for blocks no further than reach to the
+     * sides? Plane by plane, at the corner of those blocks where the two differ most.
+     */
+    private static boolean inside(float[][] p, double x, double y, double z, double reach) {
+        double dx = x - lastX, dy = y - lastY, dz = z - lastZ, low = -y, high = countY * 16 - y;
+        for (int i = 0; i < 6; i++) {
+            float[] q = p[i], w = LAST[i];
+            double a = w[0] - q[0], b = w[1] - q[1], c = w[2] - q[2];
+            double least = Math.min(b * low, b * high) - (Math.abs(a) + Math.abs(c)) * reach + w[0] * dx + w[1] * dy + w[2] * dz + w[3] - q[3];
+            // The tests are in floats: a hundredth of a block is far more than they are off by.
+            if (!(least > 0.01)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** Off only to measure: sections OptiFine's walk would not come to are drawn too. */
@@ -850,13 +944,6 @@ public final class ChunkSearch {
      * not come to is taken out of `pass`, so the picture is the one it would draw.
      */
     private static void hide(float[][] p, double vx, double vy, double vz, int words) {
-        int in = 0;
-        for (int w = 0; w < words; w++) {
-            in += Long.bitCount(pass[w]);
-        }
-        if (!hide || !wOcclusion || in < HIDE_FROM) {
-            return;
-        }
         if (linkLayout != layout) {
             linkLayout = layout;
             linked = link();
@@ -1107,6 +1194,7 @@ public final class ChunkSearch {
             }
             entityListSize = list.size();
             entitySections = entityListSize;
+            keep(KEPT_ENTITIES, list);
         } catch (Throwable t) {
             entityList = null;
             failed = true;

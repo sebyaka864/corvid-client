@@ -23,6 +23,7 @@ public class Check {
         tick();
         unload();
         faces();
+        views();
         titleTwice();
     }
     /** The game over screen's "Title screen" clicked again after the world is gone. */
@@ -78,6 +79,30 @@ public class Check {
             }
         }
         System.out.println("CHECK faces: " + kept.size() + " quads kept, " + lost + " lost, skips some " + (hidden > 0));
+    }
+    /** ChunkSearch.inside: when it says a view is inside the one the lists are for, no block seen in it is outside that one. */
+    static void views() throws Exception {
+        Class<?> c = Class.forName("corvid.feature.ChunkSearch"); Method inside = c.getDeclaredMethod("inside", float[][].class, double.class, double.class, double.class, double.class); inside.setAccessible(true);
+        Field last = c.getDeclaredField("LAST"), high = c.getDeclaredField("countY"); last.setAccessible(true); high.setAccessible(true); high.setInt(null, 16); float[][] wide = (float[][]) last.get(null);
+        Random r = new Random(4); int yes = 0, no = 0, lost = 0;
+        for (int t = 0; t < 4000; t++) {
+            float[][] p = new float[6][4]; double turn = r.nextDouble() * 0.03; double[] move = {r.nextGaussian() / 4, r.nextGaussian() / 4, r.nextGaussian() / 4};
+            for (int i = 0; i < 6; i++) {
+                double a = r.nextDouble() * 6.3, b = r.nextDouble() * 3 - 1.5, d = r.nextDouble() * 4 - 1; double[][] n = {{Math.cos(a) * Math.cos(b), Math.sin(b), Math.sin(a) * Math.cos(b)}, {Math.cos(a + turn) * Math.cos(b), Math.sin(b), Math.sin(a + turn) * Math.cos(b)}};
+                for (int j = 0; j < 3; j++) { wide[i][j] = (float) n[0][j]; p[i][j] = (float) n[1][j]; } wide[i][3] = (float) d + 2; p[i][3] = (float) d;
+            }
+            for (int j = 0; j < 3; j++) { Field f = c.getDeclaredField(new String[] {"lastX", "lastY", "lastZ"}[j]); f.setAccessible(true); f.setDouble(null, 80 - move[j]); }
+            if (!(Boolean) inside.invoke(null, p, 80.0, 80.0, 80.0, 120.0)) { no++; continue; }
+            yes++;
+            for (int q = 0; q < 200; q++) {
+                double[] at = {r.nextInt(241) - 120, r.nextInt(257) - 80, r.nextInt(241) - 120};
+                for (int i = 0; i < 6; i++) {
+                    double here = p[i][3], there = wide[i][3]; for (int j = 0; j < 3; j++) { here += p[i][j] * at[j]; there += wide[i][j] * (at[j] + move[j]); }
+                    if (here > 0 && there <= 0) lost++;
+                }
+            }
+        }
+        System.out.println("CHECK views: " + lost + " blocks lost, some inside " + (yes > 100) + ", some not " + (no > 100));
     }
     static void unload() throws Exception {
         for (int run = 0; run < 3; run++) for (final int chunks : new int[] {1, 100}) {

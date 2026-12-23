@@ -27,9 +27,10 @@ Pop-Location
 $results[0] | ForEach-Object { "vanilla  $_" }
 $results[1] | ForEach-Object { "corvid   $_" }
 $saved = $results | ForEach-Object { , (@($_ | Where-Object { $_ -like "unload*" } | ForEach-Object { $_ -replace ", [\d.]+ ms", "" }) -join "|") }
-if ($results[0].Count -ne 10 -or $results[1].Count -ne 10) { throw "FAIL: the check did not run to its end" }
+if ($results[0].Count -ne 11 -or $results[1].Count -ne 11) { throw "FAIL: the check did not run to its end" }
 if ($saved[0] -ne $saved[1]) { throw "FAIL: chunks saved while unloading differ" }
 if ($results[1][0] -notmatch "^tick asked for \[0,0, 0,0, 2,0, 2,0, 3,0, 3,0\]") { throw "FAIL: a queued chunk was made by the block tick" }
 if ($results[1][7] -ne "faces: 600 quads kept, 0 lost, skips some true") { throw "FAIL: terrain sides grouped wrong" }
-if ($results[1][8] -notmatch "nothing$" -or $results[1][9] -notmatch "nothing$") { throw "FAIL: a second click on Title screen crashes" }
+if ($results[1][8] -ne "views: 0 blocks lost, some inside true, some not true") { throw "FAIL: kept sections miss blocks in view" }
+if ($results[1][9] -notmatch "nothing$" -or $results[1][10] -notmatch "nothing$") { throw "FAIL: a second click on Title screen crashes" }
 "PASS"

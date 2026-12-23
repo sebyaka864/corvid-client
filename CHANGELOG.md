@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.238
+
+- On maps made of islands (Bed Wars, SkyWars, lobbies) the chunk sections in view are not looked for again on every frame
+  the camera moves. They are found for a view two blocks wider on every side and kept while the camera's view stays inside
+  it, for one tick at most. Finding them took 11 microseconds a frame and takes 0.6 to 1.8 now (6.6 in a
+  very fast flick); a frame at 3000 FPS is 333. Measured without the game, along a walking and turning camera: no section, entity or chest
+  in view is missing. Normal terrain, where more than about 500 sections are in view, works as before.
+
 ## 0.11.237
 
 - Less terrain for the graphics card: the sides of blocks that face away from the camera are not sent to it any more. The
