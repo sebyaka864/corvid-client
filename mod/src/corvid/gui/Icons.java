@@ -20,7 +20,7 @@ public final class Icons {
             + "chunkborders glintcolour itemsize itemphysics nametags ownnametag skinlayers fog scoreboard tablist corvidusers "
             + "bossbar debugmenu menublur backgroundblur motionblur fullbright dynamiclights cleanscreen damagetint tnttimer time "
             + "chat autogg autotext friends sharecoords nickhider invites soundfilter reconnect durabilitywarn durability "
-            + "foodtooltip backgroundfps waypoints +All +HUD +PvP +Visual +Chat +Utility +settings +disable +save +folder +reset +undo +yes +no +bukkit +vanilla +unknown +blocked +cross +join +up +down").split(" "));
+            + "foodtooltip backgroundfps waypoints +All +HUD +PvP +Visual +Chat +Utility +settings +disable +save +folder +reset +undo +yes +no +bukkit +vanilla +unknown +blocked +cross +join +up +down +helmet +chestplate +leggings +boots").split(" "));
     private static final int ROWS = (ORDER.size() + COLUMNS - 1) / COLUMNS;
 
     /** Not modules: the HUD editor's settings and switch-off buttons. */

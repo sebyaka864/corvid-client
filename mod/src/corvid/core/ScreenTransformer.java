@@ -98,6 +98,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (transformedName.equals("net.minecraft.client.gui.ServerListEntryNormal")) {
             bytes = serverIcons(bytes, "func_180790_a", "entry");
         }
+        if (transformedName.equals("net.minecraft.client.gui.inventory.GuiContainer")) {
+            bytes = slotIcons(bytes);
+        }
         if (transformedName.equals("net.minecraftforge.fml.client.FMLClientHandler")) {
             bytes = serverIcons(bytes, "enhanceServerListEntry", "forge");
         }
@@ -3003,6 +3006,23 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             System.out.println("[corvid] list sky left out: " + t);
             return bytes;
         }
+    }
+
+    /** The picture of an empty slot goes through SlotIcons.draw. */
+    private static byte[] slotIcons(byte[] bytes) {
+        ClassNode node = new ClassNode();
+        new ClassReader(bytes).accept(node, 0);
+        int changes = 0;
+        for (Object o : node.methods) {
+            if (is((MethodNode) o, "func_146977_a", "drawSlot", "(Lnet/minecraft/inventory/Slot;)V")) {
+                changes += redirect((MethodNode) o, INVOKEVIRTUAL, node.name, "func_175175_a", "drawTexturedModalRect", "corvid/theme/SlotIcons", "draw",
+                        "(Lnet/minecraft/client/gui/Gui;IILnet/minecraft/client/renderer/texture/TextureAtlasSprite;II)V");
+            }
+        }
+        System.out.println("[corvid] pictures of empty slots: " + changes);
+        ClassWriter writer = new ClassWriter(0);
+        node.accept(writer);
+        return writer.toByteArray();
     }
 
     /** The pictures `method` draws go through ServerIcons.`to`, which draws Corvid's for some. */

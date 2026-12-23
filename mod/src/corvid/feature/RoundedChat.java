@@ -65,7 +65,8 @@ public final class RoundedChat extends Module {
 
     public static void rect(int x1, int y1, int x2, int y2, int color) {
         if (!active()) {
-            Gui.drawRect(x1, y1, x2, y2, color);
+            // The smooth font's g and p reach a pixel lower than Minecraft's: under the last line they stuck out of its strip.
+            Gui.drawRect(x1, y1, x2, y2 == 0 && x2 - x1 > 4 && Modules.hdFont.enabled() ? 1 : y2, color);
         } else if (x2 - x1 > 4) {
             left = Math.min(left, x1);
             top = Math.min(top, y1);
@@ -110,7 +111,9 @@ public final class RoundedChat extends Module {
                 }
             }
             GlStateManager.pushMatrix();
-            GlStateManager.translate(0, motion[0], 0);
+            // Minecraft moves 3 to the left for an open chat's scroll bar, after the lines: they are drawn only now.
+            int bar = mc.ingameGUI.getChatGUI().getChatOpen() ? 3 : 0;
+            GlStateManager.translate(bar, motion[0], 0);
             moved = true;
             if (right > left) {
                 // Timestamps and "(x2)" are added after Minecraft fitted a line to the chat's width, and a smooth
@@ -155,6 +158,7 @@ public final class RoundedChat extends Module {
                 GlStateManager.disableAlpha();
                 GlStateManager.disableBlend();
             }
+            GlStateManager.translate(-bar, 0, 0);
             for (int[] r : others) {
                 Gui.drawRect(r[0], r[1], r[2], r[3], r[4]);
             }

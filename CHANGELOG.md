@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.251
+
+- New pictures in empty armour slots (helmet, chestplate, leggings, boots): sharp and light. Minecraft's are almost black and could
+  not be seen on a dark resource pack.
+- Fixed: with Rounded Chat, opening chat moved its text 3 pixels to the left, cutting the first letters at the screen's edge.
+- Fixed: with the smooth font, letters such as g and p stuck out under the last line of chat.
+
 ## 0.11.250
 
 - New arrows over a server's picture (join, move up, move down): sharp at any GUI scale, in the accent colour under the mouse, on
