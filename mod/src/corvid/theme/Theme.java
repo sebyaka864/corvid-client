@@ -73,8 +73,9 @@ public final class Theme extends Module {
         return 6 + corner();
     }
 
-    private float corner() {
-        return (float) buttonRadius.get();
+    /** How round buttons are. */
+    public float corner() {
+        return enabled() ? (float) buttonRadius.get() : 2;
     }
 
     /** A button, box or card in the clean look, lit from 0 to 1 under the mouse; false when the theme is off. */

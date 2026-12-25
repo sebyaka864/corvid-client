@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.257
+
+- With Theme's Rounded Corners at the maximum, the three lines of the mod size button no longer touch its circle.
+- Disabled, Reset, Cancel, the × on a profile and the light under the mouse in the left column follow Rounded Corners too; they stayed
+  square.
+
 ## 0.11.256
 
 - The loading screen's crow and wordmark are smooth: they are made at their exact size in your window instead of being shrunk by the

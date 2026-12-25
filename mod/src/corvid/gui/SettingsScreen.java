@@ -272,7 +272,7 @@ public class SettingsScreen extends GuiScreen {
             int y = sectionY(i);
             float lit = Draw.motion(sections.get(i) + "-section", i == sectionAt(mouseX, mouseY) && i != section());
             if (lit > 0) {
-                Render.box(12, y, 12 + Header.SIDE, y + 16, Render.alpha(0x30FFFFFF, lit), Render.alpha(0x30FFFFFF, lit), true);
+                Render.smoothBox(12, y, 12 + Header.SIDE, y + 16, Modules.theme.corner(), Render.alpha(0x30FFFFFF, lit), 0, 0);
             }
             int wide = Math.min(Header.SIDE - 12, Draw.width(sections.get(i)));
             Draw.fitted(sections.get(i), 12 + (Header.SIDE - wide) / 2, y + 4, wide, Draw.TEXT);
@@ -353,7 +353,7 @@ public class SettingsScreen extends GuiScreen {
     }
 
     private static void red(int x1, int y1, int x2, int y2, float hover) {
-        Render.smoothBox(x1, y1, x2, y2, 2, Render.mix(0xFFD93C3C, 0xFFF05050, hover), 0x60FFFFFF, 1);
+        Render.smoothBox(x1, y1, x2, y2, Modules.theme.corner(), Render.mix(0xFFD93C3C, 0xFFF05050, hover), 0x60FFFFFF, 1);
     }
 
     private static final int ASK_W = 250, ASK_H = 74;
@@ -362,14 +362,14 @@ public class SettingsScreen extends GuiScreen {
         Draw.tip(null, null, null, mouseX, mouseY, width);
         Render.smoothBox(0, 0, width, height, Modules.theme.windowCorner(), 0xA0000000, 0, 0);
         int x = (width - ASK_W) / 2, y = (height - ASK_H) / 2, at = askAt(mouseX, mouseY);
-        Render.smoothBox(x, y, x + ASK_W, y + ASK_H, 3, 0xF0121217, 0x60FFFFFF, 1);
+        Render.smoothBox(x, y, x + ASK_W, y + ASK_H, Modules.theme.corner() + 1, 0xF0121217, 0x60FFFFFF, 1);
         Draw.text("Reset Mod", x + 6, y + 8, Draw.TEXT);
         Header.pane(x + ASK_W - 21, y + 4, x + ASK_W - 5, y + 20, Draw.motion("ask-close", at == 2));
         Draw.centered("x", x + ASK_W - 13, y + 8, Draw.TEXT);
         Draw.text(Draw.fit("Are you sure you want to reset " + module.name, ASK_W - 12), x + 6, y + 33, Draw.TEXT);
         red(x + 27, y + 52, x + 102, y + 69, Draw.motion("ask-reset", at == 0));
         Draw.centered("Reset", x + 64, y + 57, Draw.TEXT);
-        Render.smoothBox(x + 148, y + 52, x + 223, y + 69, 2, Render.mix(0xFF4A4A4E, 0xFF66666C, Draw.motion("ask-cancel", at == 1)), 0x60FFFFFF, 1);
+        Render.smoothBox(x + 148, y + 52, x + 223, y + 69, Modules.theme.corner(), Render.mix(0xFF4A4A4E, 0xFF66666C, Draw.motion("ask-cancel", at == 1)), 0x60FFFFFF, 1);
         Draw.centered("Cancel", x + 185, y + 57, Draw.TEXT);
     }
 

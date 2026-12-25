@@ -229,7 +229,7 @@ public class MenuScreen extends GuiScreen {
             int y = tabY(i);
             float lit = Draw.motion(TABS[i] + "-tab", i == hoveredTab && i != selectedTab);
             if (lit > 0) {
-                Render.box(12, y, 12 + Header.SIDE, y + 16, Render.alpha(0x30FFFFFF, lit), Render.alpha(0x30FFFFFF, lit), true);
+                Render.smoothBox(12, y, 12 + Header.SIDE, y + 16, Modules.theme.corner(), Render.alpha(0x30FFFFFF, lit), 0, 0);
             }
             Icons.draw("+" + TABS[i], 23, y + 8, 10);
             Draw.text(TABS[i], 32 + Math.round(2 * Draw.motion(TABS[i] + "-tab-in", i == hoveredTab || i == selectedTab)), y + 4, Draw.TEXT);

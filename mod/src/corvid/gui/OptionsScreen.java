@@ -362,7 +362,7 @@ public class OptionsScreen extends GuiScreen {
             boolean hover = mouseX >= 12 && mouseX < 12 + SIDE && mouseY >= y && mouseY < y + 16;
             float lit = Draw.motion(side[i] + "-side", hover && i != selected);
             if (lit > 0) {
-                Render.box(12, y, 12 + SIDE, y + 16, Render.alpha(0x30FFFFFF, lit), Render.alpha(0x30FFFFFF, lit), true);
+                Render.smoothBox(12, y, 12 + SIDE, y + 16, Modules.theme.corner(), Render.alpha(0x30FFFFFF, lit), 0, 0);
             }
             int wide = Math.min(SIDE - 12, Draw.width(side[i]));
             Draw.fitted(side[i], 12 + (SIDE - wide) / 2, y + 4, wide, Draw.TEXT);
@@ -490,7 +490,7 @@ public class OptionsScreen extends GuiScreen {
             boolean del = onDelete(mouseX, mouseY, i);
             if (hover) {
                 int dx = x + CARD_W - 2 - deleteW(i);
-                Render.box(dx, y + 2, x + CARD_W - 2, y + 13, asks ? 0xFFE5263C : del ? 0xC0E5263C : 0x40FFFFFF, asks ? 0xFFB81C30 : del ? 0xC0B81C30 : 0x40FFFFFF, true);
+                Render.smoothBox(dx, y + 2, x + CARD_W - 2, y + 13, Modules.theme.corner(), asks ? 0xFFD02238 : del ? 0xC0D02238 : 0x40FFFFFF, 0, 0);
                 if (asks) {
                     Draw.small("Sure?", dx + (deleteW(i) - (int) (Draw.width("Sure?") * 0.75f)) / 2, y + 4, 0xFFFFFFFF);
                 } else {

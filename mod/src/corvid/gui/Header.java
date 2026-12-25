@@ -51,9 +51,13 @@ final class Header {
     static void size(int width, boolean hover) {
         int x = searchX(width) - 20;
         pane(x, 30, x + 16, 46, Draw.motion("header-size", hover));
+        // Small enough for a circle, which the button is at the roundest corners; half a pixel down is its middle.
+        GlStateManager.pushMatrix();
+        GlStateManager.translate(0, 0.5f, 0);
         for (int i = 0; i < 3; i++) {
-            Gui.drawRect(x + 3, 34 + i * 4 - 1, x + 13, 34 + i * 4, Draw.TEXT);
+            Gui.drawRect(x + 4, 34 + i * 3, x + 12, 35 + i * 3, Draw.TEXT);
         }
+        GlStateManager.popMatrix();
     }
 
     static GuiTextField search(int width, String text) {
