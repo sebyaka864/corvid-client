@@ -22,8 +22,8 @@ public final class FaceOrder {
     public static volatile boolean enabled = true;
     /** Sections built and not uploaded yet, by the builder that holds their vertices (OptiFine has a fixed few). */
     private static final ConcurrentHashMap<WorldRenderer, FaceOrder> BUILT = new ConcurrentHashMap<WorldRenderer, FaceOrder>();
-    /** The game's camera for this layer, in the world. */
-    private static double cameraX, cameraY, cameraZ;
+    /** The block the game's camera is in for this layer: what is drawn holds for all of it, so the draws are kept inside it. */
+    static int cameraX, cameraY, cameraZ;
     /** West, north, up, any other direction, east, south, down: mostly one or two pieces are left to draw. */
     static final int GROUPS = 7, OTHER = 3;
     private static final int[] AXIS = {0, 2, 1, -1, 0, 2, 1};
@@ -82,9 +82,9 @@ public final class FaceOrder {
         if (p.get(15) != 0 || p.get(11) == 0) {
             return false;
         }
-        cameraX = (double) H.X.invokeExact(list) + eye.xCoord;
-        cameraY = (double) H.Y.invokeExact(list) + eye.yCoord;
-        cameraZ = (double) H.Z.invokeExact(list) + eye.zCoord;
+        cameraX = net.minecraft.util.MathHelper.floor_double((double) H.X.invokeExact(list) + eye.xCoord);
+        cameraY = net.minecraft.util.MathHelper.floor_double((double) H.Y.invokeExact(list) + eye.yCoord);
+        cameraZ = net.minecraft.util.MathHelper.floor_double((double) H.Z.invokeExact(list) + eye.zCoord);
         return true;
     }
 
@@ -156,13 +156,13 @@ public final class FaceOrder {
         return Float.intBitsToFloat(v[i]);
     }
 
-    /** Can any quad of the group show its front to a camera at x, y, z (in the vertices' coordinates)? */
+    /** Can any quad of the group show its front to a camera in the block from x, y, z on (in the vertices' coordinates)? */
     private boolean seen(int g, double x, double y, double z) {
         if (g == OTHER) {
             return true;
         }
         double c = AXIS[g] == 0 ? x : AXIS[g] == 1 ? y : z;
-        return POSITIVE[g] ? c > planes[g] - MARGIN : c < planes[g] + MARGIN;
+        return POSITIVE[g] ? c + 1 > planes[g] - MARGIN : c < planes[g] + MARGIN;
     }
 
     /** The pieces to draw of a section whose vertices start at first, written from n on. Returns the new n. */

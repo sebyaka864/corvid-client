@@ -20,6 +20,7 @@ import net.minecraftforge.client.ForgeHooksClient;
 import net.minecraftforge.client.MinecraftForgeClient;
 import net.minecraftforge.fml.common.eventhandler.Event;
 import net.minecraftforge.fml.common.eventhandler.EventBus;
+import net.minecraftforge.fml.common.eventhandler.IEventListener;
 
 /**
  * Direct calls for the Forge methods OptiFine reaches through its Reflector on every draw, entity and tile entity
@@ -437,7 +438,13 @@ public final class OptiFineCalls {
                 return 1;
             }
         }
-        return unheard(constructor) ? 0 : -1;
+        IEventListener[] heard = listeners(constructor);
+        if (heard != null && (heard.length == 0 || a != null && a.length > 0 && a[0] instanceof Entity
+                && !(a[0] instanceof net.minecraft.entity.player.EntityPlayer) && playersOnly(heard))) {
+            unheardEvents++;
+            return 0;
+        }
+        return -1;
     }
 
     private static boolean namePre(Object constructor) {
@@ -457,22 +464,36 @@ public final class OptiFineCalls {
 
     /** True when no listener would see the event OptiFine is about to build (RenderLivingEvent for every entity), so it is not built. */
     public static boolean unheard(Object constructor) {
-        if (broken || constructor == null) {
+        IEventListener[] heard = listeners(constructor);
+        if (heard == null || heard.length > 0) {
             return false;
+        }
+        unheardEvents++;
+        return true;
+    }
+
+    /** The listeners of the event this constructor makes (or of this event class), or null when that cannot be told. */
+    private static IEventListener[] listeners(Object constructor) {
+        if (broken || constructor == null) {
+            return null;
         }
         try {
             Object list = listenerLists.get(constructor);
             if (list == null) {
-                java.lang.reflect.Constructor<?> c = (java.lang.reflect.Constructor<?>) constructor.getClass().getMethod("getTargetConstructor").invoke(constructor);
-                if (c == null || !Event.class.isAssignableFrom(c.getDeclaringClass())) {
-                    listenerLists.put(constructor, Boolean.FALSE);
-                    return false;
+                Class<?> event = constructor instanceof Class ? (Class<?>) constructor : null;
+                if (event == null) {
+                    java.lang.reflect.Constructor<?> c = (java.lang.reflect.Constructor<?>) constructor.getClass().getMethod("getTargetConstructor").invoke(constructor);
+                    event = c == null ? Object.class : c.getDeclaringClass();
                 }
-                java.lang.reflect.Field f = c.getDeclaringClass().getDeclaredField("LISTENER_LIST");
+                if (!Event.class.isAssignableFrom(event)) {
+                    listenerLists.put(constructor, Boolean.FALSE);
+                    return null;
+                }
+                java.lang.reflect.Field f = event.getDeclaredField("LISTENER_LIST");
                 f.setAccessible(true);
                 list = f.get(null);
                 if (list == null) {
-                    return false;
+                    return null;
                 }
                 if (busId < 0) {
                     java.lang.reflect.Field id = EventBus.class.getDeclaredField("busID");
@@ -481,17 +502,38 @@ public final class OptiFineCalls {
                 }
                 listenerLists.put(constructor, list);
             }
-            if (list instanceof net.minecraftforge.fml.common.eventhandler.ListenerList
-                    && ((net.minecraftforge.fml.common.eventhandler.ListenerList) list).getListeners(busId).length == 0) {
-                unheardEvents++;
-                return true;
-            }
-            return false;
+            return list instanceof net.minecraftforge.fml.common.eventhandler.ListenerList
+                    ? ((net.minecraftforge.fml.common.eventhandler.ListenerList) list).getListeners(busId) : null;
         } catch (Throwable t) {
             listenerLists.put(constructor, Boolean.FALSE);
             System.out.println("[corvid] OptiFine event kept: " + t);
-            return false;
+            return null;
         }
+    }
+
+    /** By a list of listeners (Forge makes a new array when they change): whether only 3D Skins is in it, which passes over all but players. */
+    private static final java.util.IdentityHashMap<Object, Boolean> PLAYERS_ONLY = new java.util.IdentityHashMap<Object, Boolean>();
+
+    private static boolean playersOnly(IEventListener[] heard) {
+        Boolean only = PLAYERS_ONLY.get(heard);
+        if (only == null) {
+            only = true;
+            for (IEventListener l : heard) {
+                only &= l instanceof net.minecraftforge.fml.common.eventhandler.EventPriority || l.toString().startsWith("ASM: corvid.feature.SkinLayers$Listener@");
+            }
+            if (PLAYERS_ONLY.size() > 64) {
+                PLAYERS_ONLY.clear();
+            }
+            PLAYERS_ONLY.put(heard, only);
+        }
+        return only;
+    }
+
+    /** No mod listens to RenderLivingEvent.Pre or Post for anything but players. */
+    static boolean livingUnheard() {
+        IEventListener[] pre = listeners(net.minecraftforge.client.event.RenderLivingEvent.Pre.class);
+        IEventListener[] post = listeners(net.minecraftforge.client.event.RenderLivingEvent.Post.class);
+        return pre != null && post != null && playersOnly(pre) && playersOnly(post);
     }
 
     public static Object eventBus(Object field) {

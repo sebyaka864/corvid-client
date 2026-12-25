@@ -1044,7 +1044,7 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
 
     /** RenderGlobal.renderEntities with OptiFine: `pass` is the first int stored, both lists go through SecondPass.sections. */
     private static void secondPassLists(MethodNode m) {
-        int pass = -1, lists = 0;
+        int pass = -1, lists = 0, asks = 0;
         for (AbstractInsnNode insn : m.instructions.toArray()) {
             if (pass < 0 && insn.getOpcode() == ISTORE) {
                 pass = ((VarInsnNode) insn).var;
@@ -1055,9 +1055,13 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                 list.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/SecondPass", "sections", "(Ljava/util/List;I)Ljava/util/List;", false));
                 m.instructions.insert(insn, list);
                 lists++;
+            } else if (insn.getOpcode() == GETSTATIC && ((FieldInsnNode) insn).name.equals("ForgeEntity_shouldRenderInPass")
+                    && insn.getNext() instanceof MethodInsnNode && ((MethodInsnNode) insn.getNext()).name.equals("exists")) {
+                m.instructions.insert(insn.getNext(), new MethodInsnNode(INVOKESTATIC, "corvid/feature/SecondPass", "asks", "(Z)Z", false));
+                asks++;
             }
         }
-        System.out.println("[corvid] second entity pass: " + lists + " of 2 lists");
+        System.out.println("[corvid] second entity pass: " + lists + " of 2 lists, " + asks + " of 1 question");
     }
 
     /** An entity or tile entity of a mod that answers shouldRenderInPass itself: SecondPass leaves Forge's second pass alone. */
@@ -3773,9 +3777,10 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                     list.add(locked);
                     list.add(new FrameNode(F_NEW, 2, new Object[] {node.name, INTEGER}, 0, new Object[0]));
                     m.instructions.insert(list);
+                    boolean flat = flatBytes(node);
                     ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
                     node.accept(writer);
-                    System.out.println("[corvid] entity data read without a lock on the client thread");
+                    System.out.println("[corvid] entity data read without a lock on the client thread, flags kept in place: " + flat);
                     return writer.toByteArray();
                 }
             }
@@ -3785,6 +3790,99 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             System.out.println("[corvid] DataWatcher left as it was: " + t);
             return bytes;
         }
+    }
+
+    /**
+     * DataWatcher.getWatchableObjectByte: ids 0 to 15 (an entity's flags, asked several times a frame) also kept in two longs
+     * of the watcher itself, corvid$has telling which. Each time one of its entries is set, all are forgotten.
+     */
+    private static boolean flatBytes(ClassNode node) {
+        MethodNode read = null;
+        java.util.List<AbstractInsnNode> sets = new java.util.ArrayList<AbstractInsnNode>();
+        java.util.List<MethodNode> in = new java.util.ArrayList<MethodNode>();
+        for (Object o : node.methods) {
+            MethodNode m = (MethodNode) o;
+            if (m.name.equals("func_75683_a") && m.desc.equals("(I)B")) {
+                read = m;
+            }
+            for (AbstractInsnNode insn : m.instructions.toArray()) {
+                if (insn instanceof MethodInsnNode && ((MethodInsnNode) insn).owner.equals(node.name + "$WatchableObject")
+                        && ((MethodInsnNode) insn).name.equals("func_75673_a")) {
+                    if ((m.access & ACC_STATIC) != 0) {
+                        return false;
+                    }
+                    sets.add(insn);
+                    in.add(m);
+                }
+            }
+        }
+        if (read == null || sets.size() != 2) {
+            return false;
+        }
+        node.fields.add(new org.objectweb.asm.tree.FieldNode(ACC_PRIVATE, "corvid$has", "I", null, null));
+        node.fields.add(new org.objectweb.asm.tree.FieldNode(ACC_PRIVATE, "corvid$low", "J", null, null));
+        node.fields.add(new org.objectweb.asm.tree.FieldNode(ACC_PRIVATE, "corvid$high", "J", null, null));
+        for (int i = 0; i < sets.size(); i++) {
+            InsnList forget = new InsnList();
+            forget.add(new VarInsnNode(ALOAD, 0));
+            forget.add(new InsnNode(ICONST_0));
+            forget.add(new FieldInsnNode(PUTFIELD, node.name, "corvid$has", "I"));
+            in.get(i).instructions.insert(sets.get(i), forget);
+        }
+        InsnList first = new InsnList();
+        LabelNode miss = new LabelNode();
+        first.add(new VarInsnNode(ALOAD, 0));
+        first.add(new FieldInsnNode(GETFIELD, node.name, "corvid$has", "I"));
+        first.add(new VarInsnNode(ILOAD, 1));
+        first.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/Watchers", "has", "(II)Z", false));
+        first.add(new JumpInsnNode(IFEQ, miss));
+        first.add(new VarInsnNode(ALOAD, 0));
+        first.add(new FieldInsnNode(GETFIELD, node.name, "corvid$low", "J"));
+        first.add(new VarInsnNode(ALOAD, 0));
+        first.add(new FieldInsnNode(GETFIELD, node.name, "corvid$high", "J"));
+        first.add(new VarInsnNode(ILOAD, 1));
+        first.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/Watchers", "value", "(JJI)B", false));
+        first.add(new InsnNode(IRETURN));
+        first.add(miss);
+        first.add(new FrameNode(F_NEW, 2, new Object[] {node.name, INTEGER}, 0, new Object[0]));
+        for (AbstractInsnNode insn : read.instructions.toArray()) {
+            if (insn.getOpcode() != IRETURN) {
+                continue;
+            }
+            InsnList keep = new InsnList();
+            LabelNode done = new LabelNode();
+            keep.add(new VarInsnNode(ISTORE, 2));
+            keep.add(new VarInsnNode(ALOAD, 0));
+            keep.add(new FieldInsnNode(GETFIELD, node.name, "field_151511_a", "Lnet/minecraft/entity/Entity;"));
+            keep.add(new VarInsnNode(ILOAD, 1));
+            keep.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/Watchers", "keeps", "(Lnet/minecraft/entity/Entity;I)Z", false));
+            keep.add(new JumpInsnNode(IFEQ, done));
+            for (int half = 0; half < 2; half++) {
+                String to = half == 0 ? "corvid$low" : "corvid$high";
+                keep.add(new VarInsnNode(ALOAD, 0));
+                keep.add(new VarInsnNode(ALOAD, 0));
+                keep.add(new FieldInsnNode(GETFIELD, node.name, to, "J"));
+                keep.add(new VarInsnNode(ILOAD, 1));
+                keep.add(new VarInsnNode(ILOAD, 2));
+                keep.add(new InsnNode(half == 0 ? ICONST_0 : ICONST_1));
+                keep.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/Watchers", "with", "(JIII)J", false));
+                keep.add(new FieldInsnNode(PUTFIELD, node.name, to, "J"));
+            }
+            keep.add(new VarInsnNode(ALOAD, 0));
+            keep.add(new InsnNode(DUP));
+            keep.add(new FieldInsnNode(GETFIELD, node.name, "corvid$has", "I"));
+            keep.add(new InsnNode(ICONST_1));
+            keep.add(new VarInsnNode(ILOAD, 1));
+            keep.add(new InsnNode(ISHL));
+            keep.add(new InsnNode(IOR));
+            keep.add(new FieldInsnNode(PUTFIELD, node.name, "corvid$has", "I"));
+            keep.add(done);
+            keep.add(new FrameNode(F_NEW, 3, new Object[] {node.name, INTEGER, INTEGER}, 0, new Object[0]));
+            keep.add(new VarInsnNode(ILOAD, 2));
+            read.instructions.insertBefore(insn, keep);
+        }
+        read.instructions.insert(first);
+        return true;
     }
 
     private static byte[] xaeroFramebuffer(String transformedName, byte[] bytes) {

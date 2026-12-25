@@ -292,12 +292,19 @@ public final class FontBatch {
     }
 
     public static void glBegin(int mode) {
+        if (NameTags.capturing) {
+            // Never drawn from here: a tag being laid out has no place in the world yet.
+            direct = false;
+            vertex = 0;
+            color = corvid.GlCache.color();
+            if (mode != GL11.GL_TRIANGLE_STRIP || !corvid.GlCache.knowsColor()) {
+                NameTags.spoil();
+            }
+            return;
+        }
         direct = !active || mode != GL11.GL_TRIANGLE_STRIP;
         if (direct) {
             recordValid = false;
-            if (NameTags.capturing) {
-                NameTags.spoil();
-            }
             GL11.glBegin(mode);
             return;
         }
@@ -308,9 +315,6 @@ public final class FontBatch {
             // The colour OpenGL has is not known here: this letter is drawn as Minecraft would.
             direct = true;
             recordValid = false;
-            if (NameTags.capturing) {
-                NameTags.spoil();
-            }
             flush();
             GL11.glBegin(mode);
         }

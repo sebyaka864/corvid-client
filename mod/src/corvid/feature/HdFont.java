@@ -119,7 +119,7 @@ public final class HdFont extends Module {
 
     /** True when renderString would be drawn by this font (FontBatch then does not replay it). */
     static boolean wraps(FontRenderer renderer) {
-        return !wrapped && NameTags.target == null && applies(renderer);
+        return !wrapped && NameTags.target == null && !NameTags.capturing && applies(renderer);
     }
 
     private static boolean wrapped, blendWas, alphaTestWas;
@@ -138,7 +138,7 @@ public final class HdFont extends Module {
             begun = false;
             return begunColor;
         }
-        if (wrapped || NameTags.target != null || !applies(renderer)) {
+        if (wrapped || NameTags.target != null || NameTags.capturing || !applies(renderer)) {
             return color;
         }
         wrapped = true;
@@ -383,7 +383,7 @@ public final class HdFont extends Module {
         float u = (index % COLUMNS) / (float) COLUMNS, v = (index / COLUMNS) / (float) COLUMNS, t = 1f / COLUMNS;
         float left = x - PAD / (float) UNIT, side = CELL / (float) UNIT, skew = italic ? 1 : 0;
         y -= (BASE - 7 * UNIT) / (float) UNIT;
-        if (NameTags.target != null) {
+        if (NameTags.target != null || NameTags.capturing) {
             NameTags.letter(left, y, side, skew, u, v, t, corvid.GlCache.color());
             return face.widths[index];
         }

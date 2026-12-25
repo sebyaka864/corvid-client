@@ -16,4 +16,9 @@ public final class SecondPass {
     public static List sections(List sections, int pass) {
         return pass == 1 && System.getProperty("corvid.secondPass") == null ? Collections.emptyList() : sections;
     }
+
+    /** RenderGlobal.renderEntities: whether each entity is asked if it is drawn in this pass; without such a class all are, in the first. */
+    public static boolean asks(boolean forge) {
+        return forge && System.getProperty("corvid.secondPass") != null;
+    }
 }

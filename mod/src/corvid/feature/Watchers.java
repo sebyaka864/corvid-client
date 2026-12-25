@@ -42,6 +42,25 @@ public final class Watchers {
         return ids;
     }
 
+    /** Whether the client thread finds the byte with this id among those kept in the watcher itself (see flatBytes). */
+    public static boolean has(int kept, int id) {
+        return (kept >>> id & 1) != 0 && (id & ~15) == 0 && Minecraft.getMinecraft().isCallingFromMinecraftThread();
+    }
+
+    public static boolean keeps(Entity owner, int id) {
+        return arrays && (id & ~15) == 0 && lockFree(owner);
+    }
+
+    /** The eight kept bytes with this one put in, when its id is in that half. */
+    public static long with(long bytes, int id, int value, int half) {
+        int at = (id & 7) * 8;
+        return id >> 3 == half ? bytes & ~(0xFFL << at) | (value & 0xFFL) << at : bytes;
+    }
+
+    public static byte value(long low, long high, int id) {
+        return (byte) ((id < 8 ? low : high) >>> (id & 7) * 8);
+    }
+
     /**
      * rotateCorpse turns an entity named Dinnerbone or Grumm upside down; a mob without a custom name cannot be one, so its
      * translated type name is not looked up and stripped of colours on every frame (null skips both).

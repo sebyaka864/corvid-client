@@ -51,7 +51,7 @@ public final class NameTags {
     private static int tags;
     /** The frame's tags come from: 1 the Smooth Font, 2 Minecraft's font. */
     private static int mode;
-    /** While Minecraft's font lays out a tag: its letters come to vanillaQuad instead of being drawn. */
+    /** While captured has the font lay out a tag: its letters come to vanillaQuad instead of being drawn. */
     static boolean capturing;
     private static boolean spoiled;
     private static java.util.List<Quads> into;
@@ -115,10 +115,21 @@ public final class NameTags {
      */
     private static final double NEAR = 0.8;
 
+    /** The way the camera looks, for this yaw and pitch: the same for every tag of a frame. */
+    private static float lookYaw = Float.NaN, lookPitch;
+    private static double lookX, lookY, lookZ;
+
     /** Whether a tag at x, y, z from the camera is about to be walked through, for a camera turned by yaw and pitch. */
     public static boolean near(double x, double y, double z, float yaw, float pitch) {
-        double a = Math.toRadians(yaw), b = Math.toRadians(pitch);
-        double ahead = -Math.sin(a) * Math.cos(b) * x - Math.sin(b) * y + Math.cos(a) * Math.cos(b) * z;
+        if (yaw != lookYaw || pitch != lookPitch) {
+            lookYaw = yaw;
+            lookPitch = pitch;
+            double a = Math.toRadians(yaw), b = Math.toRadians(pitch);
+            lookX = -Math.sin(a) * Math.cos(b);
+            lookY = -Math.sin(b);
+            lookZ = Math.cos(a) * Math.cos(b);
+        }
+        double ahead = lookX * x + lookY * y + lookZ * z;
         return ahead > 0 && ahead < NEAR;
     }
 
@@ -155,22 +166,23 @@ public final class NameTags {
         tagWalls = walls;
         String font = HdFont.usable();
         if (font == null) {
-            return vanillaLabel(entity, text, x, y, z, maxDistance, rm);
+            return captured(null, entity, text, x, y, z, maxDistance, rm);
         }
         if (collecting && frame == Events.renderFrames && (mode != 1 || !font.equals(cacheFont))) {
             return false;
         }
         long now = System.currentTimeMillis();
         // Cleared now and then too: colours can change with a resource pack, and tags come and go.
-        if (!font.equals(cacheFont) || now - cacheTime > 5000 || CACHE.size() > 512) {
+        if (!font.equals(cacheFont) || now - cacheTime > 5000 || CACHE.size() > 512 || VANILLA_CACHE.size() > 512) {
             CACHE.clear();
+            VANILLA_CACHE.clear();
             cacheFont = font;
             cacheTime = now;
         }
         String key = key(text);
         Tag cached = CACHE.get(key);
         if (cached == null && !HdFont.covers(text)) {
-            return false;
+            return captured(font, entity, text, x, y, z, maxDistance, rm);
         }
         if (entity.getDistanceSqToEntity(rm.livingPlayer) > maxDistance * maxDistance) {
             return true;
@@ -265,13 +277,15 @@ public final class NameTags {
     }
 
     /**
-     * A tag in Minecraft's font: its two passes are laid out by the font as vanilla would (FontBatch hands each letter's
-     * quad here instead of drawing it) and kept, by the picture each letter is on.
+     * A tag in Minecraft's font (font is null), or one in the Smooth Font with lines through or under it, scrambled letters
+     * or ones only Minecraft has: its two passes are laid out by the font as vanilla would (FontBatch and HdFont hand each
+     * letter's quad here instead of drawing it) and kept, by the picture each letter is on.
      */
-    private static boolean vanillaLabel(Entity entity, String text, double x, double y, double z, int maxDistance, RenderManager rm) {
+    private static boolean captured(String font, Entity entity, String text, double x, double y, double z, int maxDistance, RenderManager rm) {
         FontRenderer fr = mc.fontRendererObj;
         long now = System.currentTimeMillis();
-        String key = "minecraft:" + fr.getUnicodeFlag();
+        String key = font != null ? font : "minecraft:" + fr.getUnicodeFlag();
+        int from = font != null ? 1 : 2;
         if (!key.equals(cacheFont) || now - cacheTime > 5000 || VANILLA_CACHE.size() > 512) {
             VANILLA_CACHE.clear();
             CACHE.clear();
@@ -284,12 +298,15 @@ public final class NameTags {
         if (collecting && frame != Events.renderFrames) {
             stop();
         }
-        if (collecting && mode != 2) {
+        if (collecting && mode != from) {
             return false;
         }
         String tagKey = key(text);
         if (!collecting) {
-            start(2, tagWalls);
+            start(from, tagWalls);
+            if (font != null) {
+                layer(HdFont.texture()); // label counts on its letters being the first layer
+            }
         }
         plane(entity, x, y, z, rm);
         int shift = text.equals("deadmau5") ? -10 : 0;
@@ -359,7 +376,7 @@ public final class NameTags {
         if (spoiled) {
             return;
         }
-        if (texture != LINES && !(texture instanceof net.minecraft.util.ResourceLocation)) {
+        if (texture != LINES && !(texture instanceof Integer) && !(texture instanceof net.minecraft.util.ResourceLocation)) {
             spoiled = true;
             return;
         }
@@ -543,6 +560,14 @@ public final class NameTags {
 
     /** HdFont.draw while collecting: one letter's quad, in font units on the tag. */
     static void letter(float left, float top, float side, float skew, float u, float v, float t, int color) {
+        if (capturing) {
+            if (!corvid.GlCache.knowsColor()) {
+                spoiled = true;
+            }
+            vanillaQuad(new float[] {left + skew, left - skew, left + side - skew, left + side + skew}, new float[] {top, top + side, top + side, top},
+                    new float[] {u, u, u + t, u + t}, new float[] {v, v + t, v + t, v}, AROUND, color, HdFont.texture());
+            return;
+        }
         if (recording != null) {
             recording.add(left, top, side, skew, u, v, t, color);
         }

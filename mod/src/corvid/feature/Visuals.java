@@ -484,7 +484,7 @@ public final class Visuals extends Module {
 
     /** RendererLivingEntity.doRender, first: true draws only the name tag (a player around the camera, or behind blocks with Entity Culling). */
     public static boolean nameOnly(Entity e) {
-        return Culling.around(e) || ready() && m().culling.on() && Culling.nameOnly(e);
+        return Culling.around(e) || ready() && (m().culling.on() && Culling.nameOnly(e) || HologramTicks.onlyName(e));
     }
 
     private static boolean ready() {

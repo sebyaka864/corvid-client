@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.11.261
+
+More FPS in lobbies and on maps of islands. In two recordings of full lobbies the things below took about a quarter of the
+frame. All measured outside the game, so not in FPS.
+
+- Names and holograms with struck or underlined text, scrambled letters or signs the Smooth Font lacks were still drawn one
+  by one with the Smooth Font on (0.11.240 batched them only for Minecraft's own font). They are batched now: 40 of them took
+  641 microseconds a frame and take 190. Each one looks the same to the pixel; only where two names overlap can one lie over
+  the other differently.
+- Invisible armor stands that wear and hold nothing, which holograms are made of, are drawn as their name alone. Their body
+  was posed and their layers gone through every frame for nothing: 0.3 to 0.8 microseconds each. Stands that show anything,
+  burn, or that another mod listens for are drawn as before.
+- The list of terrain pieces to draw is kept while the sections in view and the block the camera is in stay the same, instead
+  of worked out for every layer of every frame: 3.5 to 1 microseconds on a map of islands, about 50 to 5 to 12 with thousands
+  of sections. The same pieces are drawn.
+- An entity's flags (sneaking, burning, invisible, name shown) are read from one place instead of through four objects, and
+  entities are asked whether they draw in Forge's first pass only when a mod has one that may not.
+- 3D Skins no longer makes OptiFine build two events for every mob and armor stand each frame, only for players.
+
 ## 0.11.260
 
 - The grey strip and thin grey lines flashing across the screen before Hypixel games are fixed. Players' names are scrambled there, with

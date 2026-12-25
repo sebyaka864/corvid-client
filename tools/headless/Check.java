@@ -34,6 +34,7 @@ public class Check {
         text();
         near();
         again();
+        stands();
     }
     /** Name tags about to be walked through are left out, and only those; so is a player around the camera. */
     static void near() throws Exception {
@@ -60,6 +61,27 @@ public class Check {
         Sneaker s = (Sneaker) raw(Sneaker.class); s.height = 1.8f; Object render = raw(net.minecraft.client.renderer.entity.RenderPlayer.class); boolean[] left = new boolean[2]; Viewer eyes = (Viewer) raw(Viewer.class); rm.livingPlayer = eyes;
         for (int i = 0; i < 2; i++) try { name.invoke(render, s, 0.0, -0.68, i == 0 ? 0.4 : 3.0); left[i] = true; } catch (InvocationTargetException e) { if (!(e.getCause() instanceof NullPointerException)) throw e; }
         mc.gameSettings.thirdPersonView = 1; System.out.println("CHECK near: " + wrong + " tags wrong, players around the camera " + out + "itself " + corvid.feature.Culling.around(me) + ", sneaking name left out near " + left[0] + " far " + left[1] + ", skin cubes " + bad + " wrong of some " + (close > 50));
+    }
+    static class Stand extends net.minecraft.entity.item.EntityArmorStand { boolean on; Stand(World w) { super(w); on = true; } public void onDataWatcherUpdate(int id) { if (on) for (int i : new int[] {0, 3, 4, 10}) getDataWatcher().getWatchableObjectByte(i); } }
+    static final class Me extends net.minecraft.client.entity.EntityPlayerSP { boolean ghost; Me() { super(null, null, null, null); } public boolean isSpectator() { return ghost; } }
+    static final class Extra implements net.minecraft.client.renderer.entity.layers.LayerRenderer<net.minecraft.entity.EntityLivingBase> { public void doRenderLayer(net.minecraft.entity.EntityLivingBase e, float a, float b, float c, float d, float f, float g, float h) { } public boolean shouldCombineTextures() { return false; } }
+    /** An entity's flags read as they were last set, also while a packet is being applied; and which armour stands are drawn as their name alone. */
+    static void stands() throws Exception {
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getMinecraft(); set(mc, net.minecraft.client.Minecraft.class, Thread.class, 0, Thread.currentThread()); World w = client(null); Stand s = new Stand(w); Random r = new Random(7); int wrong = 0; int[] ids = {0, 3, 4, 10};
+        for (int i = 0; i < 20000; i++) {
+            net.minecraft.entity.DataWatcher d = s.getDataWatcher();
+            if (r.nextBoolean()) d.updateObject(ids[r.nextInt(4)], (byte) r.nextInt(256)); else { List<net.minecraft.entity.DataWatcher.WatchableObject> l = new ArrayList<net.minecraft.entity.DataWatcher.WatchableObject>(); for (int id : ids) if (r.nextBoolean()) l.add(new net.minecraft.entity.DataWatcher.WatchableObject(0, id, (byte) r.nextInt(256))); d.updateWatchedObjectsFromList(l); }
+            for (net.minecraft.entity.DataWatcher.WatchableObject o : d.getAllWatched()) if (o.getObject() instanceof Byte && (d.getWatchableObjectByte(o.getDataValueId()) != (Byte) o.getObject() || d.getWatchableObjectByte(o.getDataValueId()) != (Byte) o.getObject())) wrong++;
+        }
+        Me me = (Me) raw(Me.class); mc.thePlayer = me; mc.theWorld = (net.minecraft.client.multiplayer.WorldClient) w; net.minecraft.client.renderer.entity.RenderManager rm = mc.getRenderManager(); Map<Object, Object> renders = new HashMap<Object, Object>(); set(rm, net.minecraft.client.renderer.entity.RenderManager.class, Map.class, 0, renders);
+        net.minecraft.client.renderer.entity.ArmorStandRenderer render = new net.minecraft.client.renderer.entity.ArmorStandRenderer(rm); renders.put(net.minecraft.entity.item.EntityArmorStand.class, render); Method only = corvid.feature.HologramTicks.class.getDeclaredMethod("onlyName", net.minecraft.entity.Entity.class); only.setAccessible(true);
+        net.minecraft.entity.item.EntityArmorStand e = new net.minecraft.entity.item.EntityArmorStand(w); net.minecraftforge.client.event.RenderLivingEvent.Pre.class.newInstance(); net.minecraftforge.client.event.RenderLivingEvent.Post.class.newInstance(); StringBuilder out = new StringBuilder(); out.append("visible ").append(only.invoke(null, e)); e.setInvisible(true); out.append(", invisible ").append(only.invoke(null, e));
+        e.setCurrentItemOrArmor(4, new net.minecraft.item.ItemStack(Items.golden_helmet)); out.append(", helmet ").append(only.invoke(null, e)); e.setCurrentItemOrArmor(4, null); e.getDataWatcher().updateObject(0, (byte) 0x21); out.append(", burning ").append(only.invoke(null, e)); e.getDataWatcher().updateObject(0, (byte) 0x20);
+        me.ghost = true; out.append(", spectator ").append(only.invoke(null, e)); me.ghost = false; Field bus = net.minecraftforge.fml.common.eventhandler.EventBus.class.getDeclaredField("busID"), list = net.minecraftforge.client.event.RenderLivingEvent.Pre.class.getDeclaredField("LISTENER_LIST"); bus.setAccessible(true); list.setAccessible(true);
+        net.minecraftforge.fml.common.eventhandler.ListenerList heard = (net.minecraftforge.fml.common.eventhandler.ListenerList) list.get(null); int id = bus.getInt(net.minecraftforge.common.MinecraftForge.EVENT_BUS);
+        for (final String from : new String[] {"corvid.feature.SkinLayers$Listener", "some.Mod"}) { heard.register(id, net.minecraftforge.fml.common.eventhandler.EventPriority.LOWEST, new net.minecraftforge.fml.common.eventhandler.IEventListener() { public void invoke(net.minecraftforge.fml.common.eventhandler.Event v) { } public String toString() { return "ASM: " + from + "@1 pre"; } }); out.append(", heard by ").append(from).append(' ').append(only.invoke(null, e)); if (from.startsWith("some")) heard.toString(); }
+        for (Field g : net.minecraft.client.renderer.entity.RendererLivingEntity.class.getDeclaredFields()) if (g.getType() == List.class) { g.setAccessible(true); ((List<Object>) g.get(render)).add(new Extra()); } mc.theWorld = client(null); out.append(", a mod's layer ").append(only.invoke(null, e));
+        boolean flat = false; for (Field g : net.minecraft.entity.DataWatcher.class.getDeclaredFields()) flat |= g.getName().equals("corvid$has"); System.out.println("CHECK stands: " + wrong + " flags wrong, kept in place " + flat + "; " + out);
     }
     static final class Sneaker extends net.minecraft.client.entity.EntityOtherPlayerMP { Sneaker() { super(null, null); } public boolean isSneaking() { return true; } }
     static final class Viewer extends net.minecraft.client.entity.EntityOtherPlayerMP { Viewer() { super(null, null); } public float getEyeHeight() { return 1.62f; } }
@@ -275,8 +297,16 @@ public class Check {
             }
             for (int way = 1; way < 3; way++) { if (!after[way].equals(after[0])) states++; for (int i = 0; i < seen[0].length; i++) { if (seen[0][i] != seen[0][0]) lit++; if (seen[way][i] != seen[0][i]) differ++; } }
         }
-        System.out.println("CHECK text: some drawn " + (lit > 100000) + ", " + differ + " pixels differ, " + states + " other results or states, some kept " + (corvid.feature.FontBatch.replays - kept > 60) + ", scrambled left to the game " + (corvid.feature.HdFont.covers("Name") && !corvid.feature.HdFont.covers("\u00a7a\u00a7kName")) + ", GL error " + GL11.glGetError());
+        System.out.println("CHECK text: some drawn " + (lit > 100000) + ", " + differ + " pixels differ, " + states + " other results or states, some kept " + (corvid.feature.FontBatch.replays - kept > 60) + ", odd names collected " + names(mc) + ", GL error " + GL11.glGetError());
         lists(mc, fr, meta, res); market(mc); closing(mc); org.lwjgl.glfw.GLFW.glfwDestroyWindow(win);
+    }
+    /** Name tags with lines, scrambled letters and signs the Smooth Font lacks: nothing is drawn while they are laid out, and all of them in the batch. */
+    static boolean names(net.minecraft.client.Minecraft mc) throws Exception {
+        net.minecraft.client.renderer.entity.RenderManager rm = (net.minecraft.client.renderer.entity.RenderManager) raw(net.minecraft.client.renderer.entity.RenderManager.class); set(mc, net.minecraft.client.Minecraft.class, net.minecraft.client.renderer.entity.RenderManager.class, 0, rm); net.minecraft.entity.Entity e = (net.minecraft.entity.Entity) raw(net.minecraft.entity.item.EntityArmorStand.class); rm.livingPlayer = e; mc.fontRendererObj.setUnicodeFlag(false);
+        net.minecraft.client.renderer.GlStateManager.clear(16640); GL11.glMatrixMode(5889); GL11.glLoadIdentity(); GL11.glFrustum(-0.05, 0.05, -0.05, 0.05, 0.05, 100); GL11.glMatrixMode(5888); GL11.glLoadIdentity(); java.nio.IntBuffer px = org.lwjgl.BufferUtils.createIntBuffer(1024 * 700); int[] lit = new int[2]; boolean all = corvid.feature.HdFont.covers("Name");
+        for (int i = 0; i < 40; i++) for (String s : new String[] {"\u00a7mold", "\u00a7a\u00a7kName", "\u30c4 sign", "Plain"}) all &= corvid.feature.NameTags.label(e, s, 0, -1, -4, 64);
+        for (int k = 0; k < 2; k++) { GL11.glReadPixels(0, 0, 1024, 700, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, px); for (int i = 0; i < px.capacity(); i++) if (px.get(i) != px.get(0)) lit[k]++; if (k == 0) corvid.feature.NameTags.flush(); }
+        return all && lit[0] == 0 && lit[1] > 100 && corvid.feature.NameTags.lastTags == 160;
     }
     /** A character the game's font has no picture of, and both kinds of lists moved 40 down, then watched frame by frame. */
     static void lists(net.minecraft.client.Minecraft mc, net.minecraft.client.gui.FontRenderer fr, net.minecraft.client.resources.data.IMetadataSerializer meta, net.minecraft.client.resources.IResourceManager res) throws Exception {

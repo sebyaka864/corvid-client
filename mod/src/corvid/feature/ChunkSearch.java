@@ -1566,7 +1566,21 @@ public final class ChunkSearch {
     private static final Object[][] RANGE_REGION = new Object[4][0];
     private static final FaceOrder[][] FACES = new FaceOrder[4][0];
     private static int rangeVersion = 1;
-    private static int[] firsts = new int[0], sizes = new int[0];
+
+    /**
+     * A layer's draws, kept while they stay the same: its sections (layerVersion), where their vertices are and the block
+     * the camera is in. Working them out read three objects a section, most of them far apart in memory, every frame.
+     */
+    private static final class Draws {
+        int layer = -1, ranges, sections, x, y, z;
+        boolean sided;
+        int[] firsts = new int[4096], sizes = new int[4096];
+        /** Per multi-draw: a section of its region, and where its pieces end. */
+        int[] heads = new int[64], ends = new int[64];
+        int runs;
+    }
+
+    private static final Draws[] DRAWS = {new Draws(), new Draws(), new Draws(), new Draws()};
 
     /** VboRange.setPosition and setSize: a section's vertices were uploaded or moved (only on the thread that draws). */
     public static void ranged() {
@@ -1623,23 +1637,38 @@ public final class ChunkSearch {
     }
 
     private static void drawRuns(net.minecraft.client.renderer.VboRenderList list, net.minecraft.util.EnumWorldBlockLayer layer, int l) throws Throwable {
+        Draws d = DRAWS[l];
+        boolean sided = FaceOrder.camera(list);
+        if (d.layer != layerVersion || d.ranges != rangeVersion || d.sections != LAYER_COUNT[l] || d.sided != sided
+                || sided && (d.x != FaceOrder.cameraX || d.y != FaceOrder.cameraY || d.z != FaceOrder.cameraZ)) {
+            d.layer = -1;
+            find(d, layer, l, sided);
+            d.layer = layerVersion;
+            d.ranges = rangeVersion;
+            d.sections = LAYER_COUNT[l];
+            d.sided = sided;
+            d.x = FaceOrder.cameraX;
+            d.y = FaceOrder.cameraY;
+            d.z = FaceOrder.cameraZ;
+        }
+        for (int i = 0, from = 0; i < d.runs; from = d.ends[i++]) {
+            drawRun(list, l, d, d.heads[i], from, d.ends[i] - from);
+        }
+    }
+
+    private static void find(Draws d, net.minecraft.util.EnumWorldBlockLayer layer, int l, boolean sided) throws Throwable {
         if (RANGES[l].length < chunks.length * 3) {
             RANGES[l] = new int[chunks.length * 3];
             RANGE_REGION[l] = new Object[chunks.length];
             FACES[l] = new FaceOrder[chunks.length];
         }
-        int n = LAYER_COUNT[l], run = 0, at = 0;
-        if (firsts.length < REGION_DRAWS) {
-            firsts = new int[REGION_DRAWS];
-            sizes = new int[REGION_DRAWS];
-        }
-        boolean sided = FaceOrder.camera(list);
+        int n = LAYER_COUNT[l], start = 0, to = 0, at = 0;
         boolean back = layer == net.minecraft.util.EnumWorldBlockLayer.TRANSLUCENT;
         int[] ks = LAYERS[l], ranges = RANGES[l];
         Object[] regions = RANGE_REGION[l];
         FaceOrder[] faces = FACES[l];
         Object region = null;
-        int head = -1;
+        d.runs = 0;
         for (int i = 0; i < n; i++) {
             int k = ks[back ? n - 1 - i : i], r = k * 3;
             if (ranges[r] != rangeVersion) {
@@ -1652,35 +1681,43 @@ public final class ChunkSearch {
                 faces[k] = FaceOrder.of(buffer, ranges[r + 2]);
             }
             int here = regionOf[k] >>> 8;
-            if (regions[k] != region || here != at) {
-                drawRun(list, l, head, region, run);
+            if (i == 0 || regions[k] != region || here != at) {
+                if (d.runs == d.heads.length) {
+                    d.heads = java.util.Arrays.copyOf(d.heads, d.runs * 2);
+                    d.ends = java.util.Arrays.copyOf(d.ends, d.runs * 2);
+                }
                 region = regions[k];
                 at = here;
-                head = k;
-                run = 0;
+                d.heads[d.runs++] = k;
+                start = to;
+            }
+            if (d.firsts.length < to + FaceOrder.GROUPS) {
+                d.firsts = java.util.Arrays.copyOf(d.firsts, to * 2);
+                d.sizes = java.util.Arrays.copyOf(d.sizes, to * 2);
             }
             // With room left for one draw of every section still to come.
-            if (sided && faces[k] != null && run + n - i < REGION_DRAWS - FaceOrder.GROUPS) {
-                run = faces[k].pieces(ranges[r + 1], posX[k] & ~0xFF, posZ[k] & ~0xFF, firsts, sizes, run);
+            if (sided && faces[k] != null && to - start + n - i < REGION_DRAWS - FaceOrder.GROUPS) {
+                to = faces[k].pieces(ranges[r + 1], posX[k] & ~0xFF, posZ[k] & ~0xFF, d.firsts, d.sizes, to);
             } else {
-                firsts[run] = ranges[r + 1];
-                sizes[run++] = ranges[r + 2];
+                d.firsts[to] = ranges[r + 1];
+                d.sizes[to++] = ranges[r + 2];
             }
+            d.ends[d.runs - 1] = to;
         }
-        drawRun(list, l, head, region, run);
     }
 
-    private static void drawRun(net.minecraft.client.renderer.VboRenderList list, int l, int head, Object region, int run) throws Throwable {
-        if (run == 0) {
+    private static void drawRun(net.minecraft.client.renderer.VboRenderList list, int l, Draws d, int head, int from, int pieces) throws Throwable {
+        if (pieces == 0) {
             return;
         }
+        Object region = RANGE_REGION[l][head];
         // One through OptiFine, which sets the region's draw mode by it; then the real list from its place on.
         chunks[head].getVertexBufferByLayer(l).drawArrays(org.lwjgl.opengl.GL11.GL_QUADS);
         java.nio.IntBuffer index = (java.nio.IntBuffer) D.INDEX.invokeExact(region), count = (java.nio.IntBuffer) D.COUNT.invokeExact(region);
         index.position(index.position() - 1);
         count.position(count.position() - 1);
-        index.put(firsts, 0, run);
-        count.put(sizes, 0, run);
+        index.put(d.firsts, from, pieces);
+        count.put(d.sizes, from, pieces);
         D.DRAW.invokeExact(list, posX[head] & ~0xFF, posZ[head] & ~0xFF, region);
     }
 

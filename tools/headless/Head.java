@@ -22,6 +22,7 @@ public class Head {
         l.registerTransformer("net.minecraftforge.fml.common.asm.transformers.PatchingTransformer");
         l.registerTransformer("net.minecraftforge.fml.common.asm.transformers.DeobfuscationTransformer");
         l.registerTransformer("net.minecraftforge.fml.common.asm.transformers.AccessTransformer");
+        l.registerTransformer("net.minecraftforge.fml.common.asm.transformers.EventSubscriptionTransformer");
         l.addTransformerExclusion("corvid.core.");
         if (!Boolean.getBoolean("head.plain")) { l.registerTransformer("corvid.core.ScreenTransformer"); l.addTransformerExclusion("ninefix."); l.registerTransformer("ninefix.NineFixTransformer"); }
         l.loadClass("net.minecraftforge.fml.common.Loader").getMethod("injectData", Object[].class).invoke(null, (Object) d.invoke(null));
