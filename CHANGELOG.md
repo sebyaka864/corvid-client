@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.263
+
+- OptiFine's terrain buffers keep their vertex layout in vertex array objects (OpenGL 3.0). Drawing from one took seven OpenGL
+  calls before the draw itself and takes one now. With 36 buffers in view and the processor as the limit, a frame of 236
+  microseconds takes 230 (measured outside the game). The picture is the same to the pixel. With OptiFine's shaders on,
+  or without OpenGL 3.0, everything is drawn as before.
+
 ## 0.11.262
 
 Less work when blocks change and when chunks are built. Measured outside the game, so not in FPS.

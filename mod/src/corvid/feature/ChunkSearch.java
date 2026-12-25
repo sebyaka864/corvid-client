@@ -1699,8 +1699,13 @@ public final class ChunkSearch {
             d.y = FaceOrder.cameraY;
             d.z = FaceOrder.cameraZ;
         }
-        for (int i = 0, from = 0; i < d.runs; from = d.ends[i++]) {
-            drawRun(list, l, d, d.heads[i], from, d.ends[i] - from);
+        RegionArrays.start();
+        try {
+            for (int i = 0, from = 0; i < d.runs; from = d.ends[i++]) {
+                drawRun(list, l, d, d.heads[i], from, d.ends[i] - from);
+            }
+        } finally {
+            RegionArrays.stop();
         }
     }
 

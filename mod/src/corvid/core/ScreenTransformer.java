@@ -117,6 +117,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (transformedName.equals("net.minecraft.scoreboard.Scoreboard")) {
             bytes = missingScores(bytes);
         }
+        if (transformedName.equals("net.optifine.render.VboRegion")) {
+            bytes = regionArrays(bytes);
+        }
         if (transformedName.equals("net.optifine.override.ChunkCacheOF")) {
             bytes = chunkCacheSize(bytes);
         }
@@ -1264,6 +1267,73 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             return done;
         } catch (Throwable t) {
             System.out.println("[corvid] VboRange left as it was: " + t);
+            return bytes;
+        }
+    }
+
+    /** VboRegion keeps a vertex array (RegionArrays): finishDraw binds it, and it is told whenever the region's buffer is another. */
+    private static byte[] regionArrays(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, 0);
+            String arrays = "corvid/feature/RegionArrays", field = "corvid$array";
+            int moves = 0, binds = 0;
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (m.name.equals("finishDraw") && m.desc.equals("(Lnet/minecraft/client/renderer/VboRenderList;)V")) {
+                    AbstractInsnNode buffer = null, pointers = null;
+                    for (AbstractInsnNode insn : m.instructions.toArray()) {
+                        if (insn.getOpcode() == INVOKEVIRTUAL && ((MethodInsnNode) insn).name.equals("bindBuffer")) {
+                            buffer = insn;
+                        } else if (insn.getOpcode() == INVOKEVIRTUAL && ((MethodInsnNode) insn).owner.equals("net/minecraft/client/renderer/VboRenderList")) {
+                            pointers = pointers == null ? insn : null;
+                        }
+                    }
+                    if (buffer == null || pointers == null || real(real(buffer, true), true) != null) {
+                        break;
+                    }
+                    LabelNode after = new LabelNode();
+                    InsnList bind = new InsnList();
+                    bind.add(new VarInsnNode(ALOAD, 0));
+                    bind.add(new VarInsnNode(ALOAD, 0));
+                    bind.add(new FieldInsnNode(GETFIELD, node.name, field, "I"));
+                    bind.add(new MethodInsnNode(INVOKESTATIC, arrays, "bind", "(I)I", false));
+                    bind.add(new FieldInsnNode(PUTFIELD, node.name, field, "I"));
+                    bind.add(new MethodInsnNode(INVOKESTATIC, arrays, "ready", "()Z", false));
+                    bind.add(new JumpInsnNode(IFNE, after));
+                    m.instructions.insert(bind);
+                    InsnList end = new InsnList();
+                    end.add(after);
+                    end.add(new FrameNode(F_SAME, 0, null, 0, null));
+                    m.instructions.insert(pointers, end);
+                    binds++;
+                } else if (!m.name.equals("<init>")) {
+                    for (AbstractInsnNode insn : m.instructions.toArray()) {
+                        if (insn.getOpcode() == PUTFIELD && ((FieldInsnNode) insn).name.equals("glBufferId")) {
+                            InsnList told = new InsnList();
+                            told.add(new VarInsnNode(ALOAD, 0));
+                            told.add(new VarInsnNode(ALOAD, 0));
+                            told.add(new FieldInsnNode(GETFIELD, node.name, field, "I"));
+                            told.add(new MethodInsnNode(INVOKESTATIC, arrays, m.name.equals("deleteGlBuffers") ? "deleted" : "moved", "(I)I", false));
+                            told.add(new FieldInsnNode(PUTFIELD, node.name, field, "I"));
+                            m.instructions.insert(insn, told);
+                            moves++;
+                        }
+                    }
+                }
+            }
+            if (binds != 1 || moves != 2) {
+                System.out.println("[corvid] VboRegion not as expected (" + binds + ", " + moves + "); its layout is set for every draw");
+                return bytes;
+            }
+            node.fields.add(new org.objectweb.asm.tree.FieldNode(ACC_PUBLIC, field, "I", null, null));
+            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            node.accept(writer);
+            byte[] done = writer.toByteArray();
+            System.out.println("[corvid] terrain buffers keep their layout");
+            return done;
+        } catch (Throwable t) {
+            System.out.println("[corvid] VboRegion left as it was: " + t);
             return bytes;
         }
     }

@@ -328,7 +328,17 @@ public class Check {
             for (int way = 1; way < 3; way++) { if (!after[way].equals(after[0])) states++; for (int i = 0; i < seen[0].length; i++) { if (seen[0][i] != seen[0][0]) lit++; if (seen[way][i] != seen[0][i]) differ++; } }
         }
         System.out.println("CHECK text: some drawn " + (lit > 100000) + ", " + differ + " pixels differ, " + states + " other results or states, some kept " + (corvid.feature.FontBatch.replays - kept > 60) + ", odd names collected " + names(mc) + ", GL error " + GL11.glGetError());
-        lists(mc, fr, meta, res); market(mc); closing(mc); org.lwjgl.glfw.GLFW.glfwDestroyWindow(win);
+        arrays(); lists(mc, fr, meta, res); market(mc); closing(mc); org.lwjgl.glfw.GLFW.glfwDestroyWindow(win);
+    }
+    /** RegionArrays: a buffer's array is set up once and again when the buffer is another one, and nothing stays bound after a layer. */
+    static void arrays() throws Exception {
+        Class<?> c = corvid.feature.RegionArrays.class; Method start = c.getDeclaredMethod("start"), stop = c.getDeclaredMethod("stop"); start.setAccessible(true); stop.setAccessible(true);
+        StringBuilder b = new StringBuilder(); int off = corvid.feature.RegionArrays.bind(0); b.append(off == 0 && !corvid.feature.RegionArrays.ready());
+        start.invoke(null); int name = corvid.feature.RegionArrays.bind(0); b.append(" ").append(name > 0 && !corvid.feature.RegionArrays.ready() && GL11.glIsEnabled(32884) && GL11.glIsEnabled(32886));
+        b.append(" ").append(corvid.feature.RegionArrays.bind(name) == name && corvid.feature.RegionArrays.ready() && GL11.glGetInteger(0x85B5) == name);
+        int moved = corvid.feature.RegionArrays.moved(corvid.feature.RegionArrays.moved(name)); b.append(" ").append(corvid.feature.RegionArrays.bind(moved) == name && !corvid.feature.RegionArrays.ready());
+        stop.invoke(null); b.append(" ").append(GL11.glGetInteger(0x85B5) == 0 && !GL11.glIsEnabled(32884) && corvid.feature.RegionArrays.deleted(name) == 0 && !org.lwjgl.opengl.GL30.glIsVertexArray(name));
+        System.out.println("CHECK arrays: " + b + ", GL error " + GL11.glGetError());
     }
     /** Name tags with lines, scrambled letters and signs the Smooth Font lacks: nothing is drawn while they are laid out, and all of them in the batch. */
     static boolean names(net.minecraft.client.Minecraft mc) throws Exception {
