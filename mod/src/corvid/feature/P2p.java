@@ -464,7 +464,12 @@ public final class P2p {
             t.close();
             throw new java.io.IOException("no direct path to your friend: both routers are strict (symmetric NAT)");
         }
-        t.carry(new Socket(InetAddress.getLoopbackAddress(), lanPort));
+        try {
+            t.carry(new Socket(InetAddress.getLoopbackAddress(), lanPort));
+        } catch (java.io.IOException e) {
+            t.close();
+            throw e;
+        }
     }
 
     /** Self-test: a tunnel waits past 20 s of silence for the friend's answer, but not once it had a peer. */

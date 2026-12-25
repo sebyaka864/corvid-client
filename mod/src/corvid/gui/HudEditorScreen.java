@@ -188,6 +188,12 @@ public class HudEditorScreen extends GuiScreen {
     @Override
     protected void mouseClicked(int mouseX, int mouseY, int button) {
         HudModule m = at(mouseX, mouseY);
+        // The buttons are drawn over the modules.
+        for (GuiButton b : buttonList) {
+            if (b.mousePressed(mc, mouseX, mouseY)) {
+                m = null;
+            }
+        }
         if (m != null) {
             if (button == 1 || button == 0 && onSettings(m, mouseX, mouseY)) {
                 mc.displayGuiScreen(new SettingsScreen(this, m.settingsModule()));

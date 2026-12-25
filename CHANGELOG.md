@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.11.258
+
+- Corvid Options and Profiles: a click above or below the list no longer reaches a row or a card scrolled out of sight (it could load a
+  profile or change a setting you did not see). Clicks while the window closes are ignored.
+- HUD editor: a module placed over Reset, Modules or Done no longer takes their clicks.
+- Friends: the text fields follow the theme and Rounded Corners, and the World tab's text no longer runs under its button.
+- Friend invites: a connection that fails at the last step is closed instead of being left open.
+
+In the launcher (1.0.12):
+
+- Installing a mod again under the same file name in other capital letters no longer sets the new file aside.
+
 ## 0.11.257
 
 - With Theme's Rounded Corners at the maximum, the three lines of the mod size button no longer touch its circle.

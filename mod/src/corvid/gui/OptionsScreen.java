@@ -613,6 +613,9 @@ public class OptionsScreen extends GuiScreen {
 
     @Override
     protected void mouseClicked(int mouseX, int mouseY, int button) {
+        if (window.closing()) {
+            return;
+        }
         window.inner(this);
         mouseX -= window.x;
         mouseY -= window.y;
@@ -667,6 +670,10 @@ public class OptionsScreen extends GuiScreen {
                 return;
             }
         }
+        // Rows and cards scrolled out of the list are still there, unseen.
+        if (mouseY < HEADER || mouseY >= HEADER + contentH()) {
+            return;
+        }
         if (profiles && profilePage == 0) {
             profileClicked(mouseX, mouseY);
             return;
@@ -687,7 +694,7 @@ public class OptionsScreen extends GuiScreen {
 
     private void rowClicked(int mouseX, int mouseY, int button) {
         int x = contentX(), w = contentW();
-        if (mouseY < HEADER || mouseX < x || mouseX > x + w) {
+        if (mouseX < x || mouseX > x + w) {
             return;
         }
         for (Row r : rows) {

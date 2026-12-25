@@ -9,6 +9,7 @@ import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 
 import corvid.Modules;
+import corvid.Render;
 import corvid.Setting;
 import corvid.feature.FriendInvites;
 import corvid.feature.Groups;
@@ -88,7 +89,7 @@ public final class FriendsScreen extends GuiScreen {
         int y = top + 26;
         if (tab == 0) {
             y += 12;
-            first = new GuiTextField(1, fontRendererObj, left + 1, y, right - left - 68, 18);
+            first = field(1, left, y - 1, right - left - 66);
             first.setMaxStringLength(16);
             first.setText(a);
             buttonList.add(new GuiButton(ADD, right - 60, y - 1, 60, 20, "Add"));
@@ -180,7 +181,7 @@ public final class FriendsScreen extends GuiScreen {
             buttonList.add(b);
         }
         if (!conv.isEmpty()) {
-            first = new GuiTextField(1, fontRendererObj, left + 103, height - 56, right - left - 152, 18);
+            first = field(1, left + 102, height - 57, right - left - 150);
             first.setMaxStringLength(256);
             first.setText(typed);
             first.setFocused(true);
@@ -227,11 +228,38 @@ public final class FriendsScreen extends GuiScreen {
         }
     }
 
+    /** A text field in a box 20 tall, drawn by box(). */
+    private GuiTextField field(int id, int x, int y, int w) {
+        GuiTextField f = new GuiTextField(id, fontRendererObj, x + 5, y + 6, w - 10, 10);
+        f.setEnableBackgroundDrawing(false);
+        return f;
+    }
+
+    private static void box(GuiTextField f) {
+        int x1 = f.xPosition - 5, y1 = f.yPosition - 6, x2 = x1 + f.getWidth() + 10, y2 = y1 + 20;
+        int edge = f.isFocused() ? Modules.theme.accent() : 0;
+        if (!Modules.theme.clean(x1, y1, x2, y2, 0, edge)) {
+            Render.box(x1, y1, x2, y2, 0x70000000, 0x70000000, true);
+            Render.outline(x1, y1, x2, y2, edge != 0 ? edge : 0x50FFFFFF, true);
+        }
+        f.drawTextBox();
+    }
+
+    /** The whole box takes the click, not only where the letters are. */
+    private static void click(GuiTextField f, int x, int y, int button) {
+        int dx = x - f.xPosition, dy = y - f.yPosition, w = f.getWidth();
+        if (dx >= -5 && dx < w + 5 && dy >= -6 && dy < 14) {
+            x = f.xPosition + Math.max(0, Math.min(w - 1, dx));
+            y = f.yPosition;
+        }
+        f.mouseClicked(x, y, button);
+    }
+
     private void fields(int y, String a, String b, int maxA, int maxB) {
-        first = new GuiTextField(1, fontRendererObj, left + 1, y, 110, 18);
+        first = field(1, left, y - 1, 112);
         first.setMaxStringLength(maxA);
         first.setText(a);
-        second = new GuiTextField(2, fontRendererObj, left + 117, y, right - left - 184, 18);
+        second = field(2, left + 116, y - 1, right - left - 182);
         second.setMaxStringLength(maxB);
         second.setText(b);
     }
@@ -432,10 +460,10 @@ public final class FriendsScreen extends GuiScreen {
         }
         super.mouseClicked(x, y, button);
         if (first != null) {
-            first.mouseClicked(x, y, button);
+            click(first, x, y, button);
         }
         if (second != null) {
-            second.mouseClicked(x, y, button);
+            click(second, x, y, button);
         }
     }
 
@@ -490,10 +518,10 @@ public final class FriendsScreen extends GuiScreen {
         } else if (tab == 1) {
             drawConversation();
             if (first != null) {
-                first.drawTextBox();
+                box(first);
             }
         } else if (tab == 2) {
-            fontRendererObj.drawStringWithShadow("Requests, invites and blocked players", left, y + 6, grey);
+            fontRendererObj.drawStringWithShadow(Draw.fit("Requests, invites and blocked", right - left - 136), left, y + 6, grey);
             heading(actions.isEmpty() ? "Nothing waiting" : "Waiting for you");
         } else if (tab == 3) {
             fontRendererObj.drawStringWithShadow("A name, then friends: Steve, Alex", left, y, grey);
@@ -502,8 +530,8 @@ public final class FriendsScreen extends GuiScreen {
         } else {
             {
                 String text = WorldHost.server() != null ? "Players in your world" : mc.getIntegratedServer() != null
-                        ? "Invite a friend to open your world" : "Only in your own singleplayer world";
-                fontRendererObj.drawStringWithShadow(text, left, y + 6, grey);
+                        ? "Invite a friend to open it" : "Only in singleplayer worlds";
+                fontRendererObj.drawStringWithShadow(Draw.fit(text, right - left - 166), left, y + 6, grey);
             }
             heading(WorldHost.server() == null ? "" : actions.isEmpty() ? "Nobody else is here yet" : "Players");
         }
@@ -541,16 +569,16 @@ public final class FriendsScreen extends GuiScreen {
     }
 
     private void placeholders(String a, String b) {
-        first.drawTextBox();
+        box(first);
         if (first.getText().isEmpty() && !first.isFocused()) {
-            fontRendererObj.drawString(a, first.xPosition + 4, first.yPosition + 5, 0xFF707078);
+            fontRendererObj.drawString(a, first.xPosition, first.yPosition, 0xFF707078);
         }
         if (second == null) {
             return;
         }
-        second.drawTextBox();
+        box(second);
         if (second.getText().isEmpty() && !second.isFocused()) {
-            fontRendererObj.drawString(b, second.xPosition + 4, second.yPosition + 5, 0xFF707078);
+            fontRendererObj.drawString(b, second.xPosition, second.yPosition, 0xFF707078);
         }
     }
 }

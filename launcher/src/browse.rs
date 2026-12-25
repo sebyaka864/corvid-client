@@ -256,7 +256,9 @@ fn replace_old(kind: Kind, new: &Path, had: bool) -> Result<()> {
     let ids = if kind == Kind::Mod { mod_ids(new) } else { Vec::new() };
     let folder = new.parent().context("folder")?;
     for path in fs::read_dir(folder)?.flatten().map(|e| e.path()) {
-        if path.file_name() == new.file_name() || path.extension().is_none_or(|e| !e.eq_ignore_ascii_case("jar")) {
+        // Windows keeps the first spelling of a name: FOO.jar written over Foo.jar is listed as Foo.jar.
+        let itself = path.file_name().zip(new.file_name()).is_some_and(|(a, b)| a.eq_ignore_ascii_case(b));
+        if itself || path.extension().is_none_or(|e| !e.eq_ignore_ascii_case("jar")) {
             continue;
         }
         let old = mod_ids(&path);
@@ -334,7 +336,7 @@ mod tests {
         jar("bundle.jar", r#"[{"modid": "a"}, {"modid": "b"}]"#);
         jar("template.jar", r#"[{"modid": "examplemod"}]"#);
         jar("unknown.jar", "not json");
-        replace_old(Kind::Mod, &folder.join("a-2.jar"), false).unwrap();
+        replace_old(Kind::Mod, &folder.join("A-2.jar"), false).unwrap();
         let mut left: Vec<String> = fs::read_dir(&folder).unwrap().flatten().map(|e| e.file_name().to_string_lossy().to_string()).collect();
         left.sort();
         fs::remove_dir_all(&folder).unwrap();
