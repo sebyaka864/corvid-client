@@ -37,6 +37,7 @@ public class Check {
         stands();
         touched();
         kept();
+        slide();
     }
     /** Name tags about to be walked through are left out, and only those; so is a player around the camera. */
     static void near() throws Exception {
@@ -67,6 +68,16 @@ public class Check {
     static class Stand extends net.minecraft.entity.item.EntityArmorStand { boolean on; Stand(World w) { super(w); on = true; } public void onDataWatcherUpdate(int id) { if (on) for (int i : new int[] {0, 3, 4, 10}) getDataWatcher().getWatchableObjectByte(i); } }
     static final class Me extends net.minecraft.client.entity.EntityPlayerSP { boolean ghost; Me() { super(null, null, null, null); } public boolean isSpectator() { return ghost; } }
     static final class Extra implements net.minecraft.client.renderer.entity.layers.LayerRenderer<net.minecraft.entity.EntityLivingBase> { public void doRenderLayer(net.minecraft.entity.EntityLivingBase e, float a, float b, float c, float d, float f, float g, float h) { } public boolean shouldCombineTextures() { return false; } }
+    /** The tab list comes down and goes back up without a jump, also when the key is let go or held again on the way. */
+    static void slide() {
+        long at = 5_000_000_000L; float was = 0, most = 0; boolean ends = true; int frames = 0; corvid.feature.Animations.tabList(false, at);
+        for (int round = 0; round < 40; round++) for (int way = 0; way < 2; way++) {
+            int ms = round < 4 ? 400 : 5 + round * 7 % 150; if (way == 0 && was == 0) at += 3_000_000_000L;
+            for (int i = 0; i < ms; i += 5) { at += 5_000_000L; float now = corvid.feature.Animations.tabList(way == 0, at); frames++; if (way == 0 ? now < was : now > was) ends = false; most = Math.max(most, Math.abs(now - was)); was = now; }
+            if (round < 4) ends &= was == 1 - way;
+        }
+        System.out.println("CHECK slide: right way " + ends + ", no jump " + (most < 0.11f && frames > 999) + ", players from inside " + System.getProperty("corvid.insideHooked"));
+    }
     /** Culling's answer and the tile entity's box kept in the object: always what the map holds, also after it forgets some or all. */
     static void kept() throws Exception {
         Class<?> c = corvid.feature.Culling.class; Method now = c.getDeclaredMethod("hiddenNow", Object.class, boolean.class), state = c.getDeclaredMethod("state", Object.class); now.setAccessible(true); state.setAccessible(true); Map<?, ?> states = (Map<?, ?>) hidden(c, "states").get(null);

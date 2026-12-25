@@ -211,6 +211,8 @@ public final class SkinLayers extends Module {
             ModelRenderer[] parts = base(model);
             // Arms reach 0.6 out of the player's box.
             boolean near = Culling.around(player, 0.6);
+            // The cubes' lists were never made for culling, which Visuals.cullModel may have turned on.
+            GlStateManager.disableCull();
             for (int i = 0; i < 6; i++) {
                 if ((hidden & 1 << i) != 0) {
                     GlStateManager.pushMatrix();
@@ -227,6 +229,7 @@ public final class SkinLayers extends Module {
                     GlStateManager.popMatrix();
                 }
             }
+            Visuals.cullModel(player);
             if (blend) {
                 GlStateManager.disableBlend();
             }

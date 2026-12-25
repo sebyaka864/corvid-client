@@ -61,7 +61,12 @@ public final class TabList extends Module {
     private final Setting rowColor = add(Setting.colorArgb("rowcolor", "Rows color", 0x20FFFFFF));
     private final Setting highlight = add(Setting.bool("highlight", "Highlight own name", false));
     private final Setting highlightColor = add(Setting.color("highlightcolor", "Own name color", 3).showIf(() -> highlight.on()));
-    private boolean pushed;
+    private boolean pushed, held;
+    /** What the game last drew the list with, for the way back up after the key is let go. */
+    private GuiPlayerTabOverlay lastTab;
+    private int lastWidth, bottom;
+    private Scoreboard lastScores;
+    private ScoreObjective lastObjective;
     private static Field headerField, footerField, orderField;
     private static Method scores, ping;
 
@@ -90,11 +95,41 @@ public final class TabList extends Module {
 
     public void begin(ScaledResolution res) {
         drawn++;
+        held = true;
+        place(res, Animations.tabList(true, System.nanoTime()));
+    }
+
+    /** After the whole overlay: the list goes back up once the key is let go. */
+    public void leaving(ScaledResolution res) {
+        boolean now = held;
+        held = false;
+        if (now || lastTab == null) {
+            return;
+        }
+        float open = Animations.tabList(false, System.nanoTime());
+        if (open <= 0 || !enabled() || mc.thePlayer == null) {
+            lastTab = null;
+            lastScores = null;
+            lastObjective = null;
+            return;
+        }
+        GlStateManager.disableLighting();
+        GlStateManager.enableAlpha();
+        GlStateManager.enableBlend();
+        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+        place(res, open);
+        try {
+            render(lastTab, lastWidth, lastScores, lastObjective);
+        } finally {
+            end();
+        }
+    }
+
+    private void place(ScaledResolution res, float open) {
         float f = scale.index() == 0 ? 1 : scale.index() / (float) res.getScaleFactor();
-        float open = Animations.tabList();
         GlStateManager.pushMatrix();
-        GlStateManager.translate(res.getScaledWidth() / 2f, (open - 1) * 12, 0);
-        GlStateManager.scale(f, f * (0.85f + 0.15f * open), 1);
+        GlStateManager.translate(res.getScaledWidth() / 2f, (open - 1) * (bottom == 0 ? res.getScaledHeight() : bottom * f), 0);
+        GlStateManager.scale(f, f, 1);
         GlStateManager.translate(-res.getScaledWidth() / 2f, 0, 0);
         pushed = true;
     }
@@ -138,6 +173,10 @@ public final class TabList extends Module {
         }
         int was = HdFont.use(m.font);
         try {
+            m.lastTab = tab;
+            m.lastWidth = width;
+            m.lastScores = scoreboard;
+            m.lastObjective = objective;
             m.draw(tab, width, scoreboard, objective);
         } catch (ReflectiveOperationException | RuntimeException e) {
             Failures.report(m, e);
@@ -269,6 +308,7 @@ public final class TabList extends Module {
 
     /** The background and border of the whole list: header, players and footer are one shape. */
     private void panel(int x1, int y1, int x2, int y2) {
+        bottom = y2 + edge();
         float r = roundness();
         blur(x1, y1, x2, y2, r, r, edge(), true);
         Render.softEdge(x1, y1, x2, y2, r, r, edge(), background.color());

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.11.266
+
+- Players no longer vanish when you walk into them. Since 0.11.252 a player around the camera was left out whole, as the inner
+  sides of the skin covered the view. Now only those inner sides are left out: the view stays clear and the rest of the player
+  is still there.
+- The tab list slides down from the top of the screen when you hold the key and back up when you let it go. The old animation
+  was too small to be seen, and there was none on the way out. Works with the Tab List module on; Options > Animations > "Tab
+  List Slides In and Out" turns it off.
+
 ## 0.11.265
 
 - Slightly less work for every entity and chest in view. Whether it is behind a wall, and its box, were looked up in a table

@@ -320,6 +320,8 @@ public final class Events {
             Modules.bossBar.end();
         } else if (event.type == RenderGameOverlayEvent.ElementType.PLAYER_LIST) {
             Modules.tabList.end();
+        } else if (event.type == RenderGameOverlayEvent.ElementType.ALL) {
+            Modules.tabList.leaving(event.resolution);
         }
     }
 

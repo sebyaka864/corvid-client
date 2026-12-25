@@ -482,9 +482,26 @@ public final class Visuals extends Module {
         return Modules.visuals;
     }
 
-    /** RendererLivingEntity.doRender, first: true draws only the name tag (a player around the camera, or behind blocks with Entity Culling). */
+    /** RendererLivingEntity.doRender, first: true draws only the name tag (behind blocks with Entity Culling). */
     public static boolean nameOnly(Entity e) {
-        return Culling.around(e) || ready() && (m().culling.on() && Culling.nameOnly(e) || HologramTicks.onlyName(e));
+        return ready() && (m().culling.on() && Culling.nameOnly(e) || HologramTicks.onlyName(e));
+    }
+
+    /** Render.doRenderShadowAndFire: neither for what is drawn as its name tag, nor for a player around the camera, whose fire covers the view. */
+    public static boolean noShadow(Entity e) {
+        return Culling.around(e) || nameOnly(e);
+    }
+
+    /**
+     * RendererLivingEntity.doRender's disableCull: a player around the camera is drawn without the sides turned away, as
+     * from the inside they covered the view in plain colours.
+     */
+    public static void cullModel(Entity e) {
+        if (Culling.around(e)) {
+            net.minecraft.client.renderer.GlStateManager.enableCull();
+        } else {
+            net.minecraft.client.renderer.GlStateManager.disableCull();
+        }
     }
 
     private static boolean ready() {

@@ -13,7 +13,7 @@ public final class Animations extends Module {
     private final Setting hotbarBounce = add(Setting.bool("hotbarbounce", "Hotbar item bounce", true));
     private final Setting inventoryOpen = add(Setting.bool("inventoryopen", "Inventory open animation", true));
     public final Setting closing = add(Setting.bool("closing", "Menu and inventory close animation", true));
-    private final Setting tabOpen = add(Setting.bool("tabopen", "Tab list drop-down", true));
+    private final Setting tabOpen = add(Setting.bool("tabopen", "Tab list slides in and out", true));
     private final Setting backgroundFade = add(Setting.bool("backgroundfade", "Menu background fades in", true));
     private final Setting appearing = add(Setting.bool("appear", "Scoreboard, boss bar and title screen slide in", true));
     private final java.util.Map<String, long[]> shown = new java.util.HashMap<String, long[]>();
@@ -86,10 +86,24 @@ public final class Animations extends Module {
         pushed = true;
     }
 
-    /** The tab list's unfolding when it appears: 0 to 1 over 180 ms, 1 when off. */
-    public static float tabList() {
+    private float tab;
+    private long tabAt;
+
+    /**
+     * How far the tab list has come down, 0 (above the screen) to 1: over 220 ms while the key is held and back up over
+     * 160 ms once it is let go, from wherever it is.
+     */
+    public static float tabList(boolean held, long now) {
         Animations m = Modules.animations;
-        return m.tabOpen.on() ? m.appear("tab", 180) : 1;
+        if (!m.tabOpen.on()) {
+            m.tab = held ? 1 : 0;
+        } else if (held || m.tab > 0) {
+            float passed = m.tab == 0 ? 0 : (now - m.tabAt) / 1e6f;
+            m.tab = Math.max(0, Math.min(1, m.tab + (held ? Math.max(passed / 220, 1e-3f) : -passed / 160)));
+        }
+        m.tabAt = now;
+        float left = 1 - m.tab;
+        return 1 - left * left * left;
     }
 
     /** The scoreboard, the boss bar or the title screen: 0 to 1 over `ms` once it shows, 1 when off. */

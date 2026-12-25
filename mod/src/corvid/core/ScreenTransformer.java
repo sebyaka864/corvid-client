@@ -3744,7 +3744,7 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         }
     }
 
-    /** Render.doRenderShadowAndFire: {@code if (Visuals.nameOnly(entity)) return;} first, for players culled behind blocks. */
+    /** Render.doRenderShadowAndFire: {@code if (Visuals.noShadow(entity)) return;} first. */
     private static byte[] culledShadows(byte[] bytes) {
         try {
             ClassNode node = new ClassNode();
@@ -3757,7 +3757,7 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                 InsnList list = new InsnList();
                 LabelNode go = new LabelNode();
                 list.add(new VarInsnNode(ALOAD, 1));
-                list.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/Visuals", "nameOnly", "(Lnet/minecraft/entity/Entity;)Z", false));
+                list.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/Visuals", "noShadow", "(Lnet/minecraft/entity/Entity;)Z", false));
                 list.add(new JumpInsnNode(IFEQ, go));
                 list.add(new InsnNode(RETURN));
                 list.add(go);
@@ -3817,6 +3817,13 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                 list.add(new FrameNode(F_NEW, 7, new Object[] {node.name, "net/minecraft/entity/EntityLivingBase", DOUBLE, DOUBLE, DOUBLE, FLOAT,
                         FLOAT}, 0, new Object[0]));
                 m.instructions.insert(list);
+                for (AbstractInsnNode insn : m.instructions.toArray()) {
+                    if (insn.getOpcode() == INVOKESTATIC && ((MethodInsnNode) insn).name.equals("func_179129_p")) {
+                        m.instructions.insertBefore(insn, new VarInsnNode(ALOAD, 1));
+                        m.instructions.set(insn, new MethodInsnNode(INVOKESTATIC, "corvid/feature/Visuals", "cullModel", "(Lnet/minecraft/entity/Entity;)V", false));
+                        System.setProperty("corvid.insideHooked", "true");
+                    }
+                }
                 ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
                 node.accept(writer);
                 System.out.println("[corvid] entity culling: players behind blocks drawn as their name tag");

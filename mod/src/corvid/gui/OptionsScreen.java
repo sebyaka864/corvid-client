@@ -197,7 +197,7 @@ public class OptionsScreen extends GuiScreen {
                         setting("Menu Animation Speed", "theme", "menuspeed"),
                         setting("Smooth Hotbar", "animations", "hotbarslide"), setting("Hotbar Item Bounce", "animations", "hotbarbounce"),
                         setting("Inventory Open Animation", "animations", "inventoryopen"),
-                        setting("Close Animation", "menus and inventory", "animations", "closing"), setting("Tab List Drop-down", "animations", "tabopen"),
+                        setting("Close Animation", "menus and inventory", "animations", "closing"), setting("Tab List Slides In and Out", "animations", "tabopen"),
                         setting("Menu Background Fade", "animations", "backgroundfade"),
                         setting("Scoreboard and Titles Slide In", "animations", "appear"));
                 if (Modules.nineFix.available()) {
