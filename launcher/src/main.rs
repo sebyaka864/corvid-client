@@ -406,9 +406,9 @@ struct App {
     /// The server row being edited on Quick play.
     editing: Option<usize>,
     reset_armed: bool,
-    wordmark: egui::TextureHandle,
-    icon: egui::TextureHandle,
-    art: egui::TextureHandle,
+    wordmark: Picture,
+    icon: Picture,
+    art: Picture,
     /// When the theme colour last changed, while its pictures are not redone yet: dragging in the picker redoes them
     /// once it rests, not every frame.
     theme_changed: Option<std::time::Instant>,
@@ -475,9 +475,62 @@ fn theme_icon(home: &Home, theme: &str) {
     });
 }
 
-fn themed_texture(ctx: &egui::Context, name: &str, png: &[u8], theme: &str) -> egui::TextureHandle {
-    let i = themed(png, theme);
-    ctx.load_texture(name, egui::ColorImage::from_rgba_unmultiplied([i.width() as usize, i.height() as usize], i.as_raw()), egui::TextureOptions::LINEAR)
+/// The logo, wordmark or background in the theme's colour, made again at each size it is shown. The video card reads four
+/// pixels of a picture and skips the rest, so one shrunk by it more than twice is jagged.
+struct Picture {
+    name: &'static str,
+    /// Colours multiplied by alpha, so clear pixels do not darken the edges when it shrinks.
+    full: image::RgbaImage,
+    sizes: Mutex<HashMap<u32, egui::TextureHandle>>,
+}
+
+impl Picture {
+    fn new(name: &'static str, png: &[u8], theme: &str) -> Picture {
+        let mut full = themed(png, theme);
+        for p in full.pixels_mut() {
+            let [r, g, b, a] = p.0;
+            p.0 = egui::Color32::from_rgba_unmultiplied(r, g, b, a).to_array();
+        }
+        Picture { name, full, sizes: Default::default() }
+    }
+
+    /// `width` pixels wide, or as it is when that is less.
+    fn scaled(&self, width: u32) -> image::RgbaImage {
+        let (w, h) = self.full.dimensions();
+        if width >= w {
+            return self.full.clone();
+        }
+        let height = (h as f32 * width as f32 / w as f32).round().max(1.0) as u32;
+        let mut small = image::imageops::resize(&self.full, width.max(1), height, image::imageops::FilterType::CatmullRom);
+        // The filter sharpens edges, which can leave a colour above its alpha: a bright speck.
+        for p in small.pixels_mut() {
+            let [r, g, b, a] = p.0;
+            p.0 = [r.min(a), g.min(a), b.min(a), a];
+        }
+        small
+    }
+
+    fn at(&self, ctx: &egui::Context, width: u32) -> egui::TextureHandle {
+        let mut sizes = self.sizes.lock().unwrap();
+        // Dragging the window's edge asks for a new size every frame.
+        if sizes.len() > 8 && !sizes.contains_key(&width) {
+            sizes.clear();
+        }
+        sizes.entry(width).or_insert_with(|| {
+            let i = self.scaled(width);
+            ctx.load_texture(self.name, egui::ColorImage::from_rgba_premultiplied([i.width() as usize, i.height() as usize], i.as_raw()),
+                egui::TextureOptions::LINEAR)
+        }).clone()
+    }
+
+    /// The picture `width` points wide, on whole pixels.
+    fn show(&self, ctx: &egui::Context, width: f32) -> egui::Image<'static> {
+        let scale = ctx.pixels_per_point();
+        let pixels = (width * scale).round();
+        let texture = self.at(ctx, pixels as u32);
+        let [w, h] = texture.size().map(|n| n as f32);
+        egui::Image::new((texture.id(), egui::vec2(w, h))).fit_to_exact_size(egui::vec2(pixels, (pixels * h / w).round()) / scale)
+    }
 }
 
 fn open(target: &str) {
@@ -594,16 +647,21 @@ fn card<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
 
 /// Paints `art` over `rect` like a cover image (cropped, never stretched, `zoom` times closer), `focus` the part kept in
 /// view (0 to 1), then a shade from `left` to `right` alpha so text stays readable on it.
-fn paint_art(rect: egui::Rect, art: &egui::TextureHandle, focus: egui::Vec2, zoom: f32, radius: f32, left: u8, right: u8)
+fn paint_art(ctx: &egui::Context, rect: egui::Rect, art: &Picture, focus: egui::Vec2, zoom: f32, radius: f32, left: u8, right: u8)
         -> egui::Shape {
-    let [w, h] = art.size();
+    let (w, h) = art.full.dimensions();
     let (image, area) = (w as f32 / h as f32, rect.width() / rect.height());
     let (uw, vh) = if area > image { (1.0, image / area) } else { (area / image, 1.0) };
     let (uw, vh) = (uw / zoom, vh / zoom);
     let u0 = ((focus.x - uw / 2.0).max(0.0)).min(1.0 - uw);
     let v0 = ((focus.y - vh / 2.0).max(0.0)).min(1.0 - vh);
     let uv = egui::Rect::from_min_size(egui::pos2(u0, v0), egui::vec2(uw, vh));
-    let image = egui::epaint::RectShape::filled(rect, radius, egui::Color32::WHITE).with_texture(art.id(), uv);
+    // It zooms, so not a copy for each size: the smallest half, quarter... that still has a pixel for each on the screen.
+    let mut width = w;
+    while (width / 2) as f32 >= rect.width() / uw * ctx.pixels_per_point() {
+        width /= 2;
+    }
+    let image = egui::epaint::RectShape::filled(rect, radius, egui::Color32::WHITE).with_texture(art.at(ctx, width).id(), uv);
     // The shade has the picture's rounded corners (a square one showed dark corners past them), a fan from the middle.
     let mut shade = egui::Mesh::default();
     let colour = |x: f32| egui::Color32::from_black_alpha(
@@ -761,8 +819,8 @@ impl App {
             query: String::new(), sort: Sort::Popularity, category: None, all_categories: false,
             server_name: String::new(), server_address: String::new(), editing: None, reset_armed: false,
             license_text: String::new(), license, gift_name: String::new(), gift_rank: 0,
-            wordmark: themed_texture(ctx, "wordmark", WORDMARK, &settings.theme), icon: themed_texture(ctx, "icon", ICON, &settings.theme),
-            art: themed_texture(ctx, "art", ART, &settings.theme), theme_changed: None, shown: (page, SettingsTab::Game, std::time::Instant::now()), said: (String::new(), std::time::Instant::now()), faces: Default::default(), icons: HashMap::new(), previews: HashMap::new(), wardrobe_asked: String::new(), home, settings,
+            wordmark: Picture::new("wordmark", WORDMARK, &settings.theme), icon: Picture::new("icon", ICON, &settings.theme),
+            art: Picture::new("art", ART, &settings.theme), theme_changed: None, shown: (page, SettingsTab::Game, std::time::Instant::now()), said: (String::new(), std::time::Instant::now()), faces: Default::default(), icons: HashMap::new(), previews: HashMap::new(), wardrobe_asked: String::new(), home, settings,
         };
         app.settings.open_settings = false;
         app.ping_all(ctx);
@@ -992,7 +1050,7 @@ impl App {
     fn wizard(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         let full = ui.max_rect();
         let alpha = if self.step == 0 { 70 } else { 170 };
-        ui.painter().add(paint_art(ui.ctx().content_rect(), &self.art, egui::vec2(0.5, 0.4), 1.0, 0.0, alpha, alpha));
+        ui.painter().add(paint_art(ui.ctx(), ui.ctx().content_rect(), &self.art, egui::vec2(0.5, 0.4), 1.0, 0.0, alpha, alpha));
         let bottom = egui::Rect::from_min_max(egui::pos2(full.left() + 24.0, full.bottom() - 60.0),
                                               egui::pos2(full.right() - 24.0, full.bottom() - 20.0));
         let body = egui::Rect::from_min_max(full.min + egui::vec2(60.0, 40.0), egui::pos2(full.right() - 60.0, bottom.top()));
@@ -1006,7 +1064,7 @@ impl App {
                 ui.vertical_centered(|ui| {
                     ui.add_space(body.height() * 0.18);
                     let width = (body.width() * 0.5).min(420.0);
-                    ui.add(egui::Image::new(&self.wordmark).fit_to_exact_size(egui::vec2(width, width * 176.0 / 1240.0)));
+                    ui.add(self.wordmark.show(ui.ctx(), width));
                     ui.add_space(18.0);
                     ui.label(egui::RichText::new(i18n::t(lang, "installed_title")).size(22.0).color(gray(210)));
                     ui.add_space(6.0);
@@ -1032,7 +1090,7 @@ impl App {
                     ui.label(egui::RichText::new(i18n::t(lang, "welcome")).size(26.0).color(gray(210)));
                     ui.add_space(14.0);
                     let width = (body.width() * 0.7).min(560.0);
-                    ui.add(egui::Image::new(&self.wordmark).fit_to_exact_size(egui::vec2(width, width * 176.0 / 1240.0)));
+                    ui.add(self.wordmark.show(ui.ctx(), width));
                 });
             }
             1 => {
@@ -1137,7 +1195,7 @@ impl App {
         ui.add_space(18.0);
         ui.horizontal(|ui| {
             ui.add_space(14.0);
-            ui.add(egui::Image::new(&self.icon).fit_to_exact_size(egui::vec2(30.0, 30.0)));
+            ui.add(self.icon.show(ui.ctx(), 30.0));
             ui.label(egui::RichText::new("Corvid").size(20.0).strong().color(text_strong()));
         });
         ui.add_space(22.0);
@@ -1237,7 +1295,7 @@ impl App {
                             ui.painter().galley(egui::pos2(left, corner.y), text, egui::Color32::WHITE);
                         }
                         ui.add_space(26.0);
-                        ui.add(egui::Image::new(&self.wordmark).fit_to_exact_size(egui::vec2(300.0, 300.0 * 176.0 / 1240.0)));
+                        ui.add(self.wordmark.show(ctx, 300.0));
                         ui.add_space(16.0);
                         let label = if running { tr("playing") } else if busy { tr("wait") } else { tr("launch") };
                         let version = match &installed.0 {
@@ -1274,8 +1332,7 @@ impl App {
                         let middle = rect.top() + 49.0;
                         painter.circle(egui::pos2(left + size / 2.0, middle), size / 2.0 + 1.5, egui::Color32::from_black_alpha(120),
                             egui::Stroke::new(1.0, egui::Color32::from_white_alpha(90)));
-                        painter.image(self.icon.id(), egui::Rect::from_center_size(egui::pos2(left + size / 2.0, middle), egui::vec2(size, size)),
-                            egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), egui::Color32::WHITE);
+                        self.icon.show(ctx, size).paint_at(ui, egui::Rect::from_center_size(egui::pos2(left + size / 2.0, middle), egui::vec2(size, size)));
                         painter.galley(egui::pos2(left + size + gap, middle - line.size().y / 2.0), line, on_accent());
                         // While getting ready the button fills with the progress, smoothed so it does not jump.
                         let progress = if busy && !running { self.status.lock().unwrap().progress } else { 0.0 };
@@ -1354,7 +1411,7 @@ impl App {
                     // Pointing at the picture (or the button on it) moves the camera in a little.
                     let closer = glide(ctx, egui::Id::new("hero zoom"), if ui.rect_contains_pointer(rect) { 1.0 } else { 0.0 },
                         if self.settings.animations { 0.38 } else { 0.0 }, quart_out);
-                    ui.painter().set(behind, paint_art(rect, &self.art, focus, 1.12 + 0.07 * closer, 10.0, 210, 30));
+                    ui.painter().set(behind, paint_art(ui.ctx(), rect, &self.art, focus, 1.12 + 0.07 * closer, 10.0, 210, 30));
                     ui.add_space(12.0);
                     card(ui, |ui| {
                         heading(ui, tr("news"));
@@ -2329,9 +2386,9 @@ impl App {
                 } else {
                     self.theme_changed = None;
                     let theme = self.settings.theme.clone();
-                    self.wordmark = themed_texture(ctx, "wordmark", WORDMARK, &theme);
-                    self.icon = themed_texture(ctx, "icon", ICON, &theme);
-                    self.art = themed_texture(ctx, "art", ART, &theme);
+                    self.wordmark = Picture::new("wordmark", WORDMARK, &theme);
+                    self.icon = Picture::new("icon", ICON, &theme);
+                    self.art = Picture::new("art", ART, &theme);
                     let i = themed(ICON, &theme);
                     ctx.send_viewport_cmd(egui::ViewportCommand::Icon(Some(Arc::new(egui::IconData {
                         width: i.width(), height: i.height(), rgba: i.into_raw() }))));
@@ -2501,7 +2558,7 @@ impl App {
             ui.label(egui::RichText::new("PLAYING A GAME").small().strong().color(egui::Color32::from_gray(170)));
             ui.horizontal(|ui| {
                 if p.show_logo {
-                    ui.add(egui::Image::new(&self.icon).fit_to_exact_size(egui::vec2(56.0, 56.0)).corner_radius(8.0));
+                    ui.add(self.icon.show(ui.ctx(), 56.0).corner_radius(8.0));
                 }
                 ui.vertical(|ui| {
                     ui.label(egui::RichText::new(TITLE).strong().color(egui::Color32::WHITE));
@@ -2850,5 +2907,23 @@ mod tests {
     #[test]
     fn thousands_get_dots() {
         assert_eq!([super::thousands(7), super::thousands(29000), super::thousands(1234567)], ["7", "29.000", "1.234.567"]);
+    }
+}
+
+#[cfg(test)]
+mod picture_tests {
+    use super::*;
+
+    #[test]
+    fn shrinking_skips_no_pixels_and_keeps_clear_edges_clean() {
+        // One white column in four, clear between them: a quarter white everywhere.
+        let art = image::RgbaImage::from_fn(64, 16, |x, _| image::Rgba(if x % 4 == 1 { [255; 4] } else { [0; 4] }));
+        let picture = Picture { name: "test", full: art, sizes: Default::default() };
+        let small = picture.scaled(16);
+        assert_eq!(small.dimensions(), (16, 4));
+        for p in small.pixels() {
+            assert!((p.0[3] as i32 - 64).abs() < 12 && p.0[0] == p.0[3], "{:?}", p.0);
+        }
+        assert_eq!(picture.scaled(100), picture.full);
     }
 }

@@ -1,6 +1,6 @@
 {
-    "version":  "1.0.10",
-    "size":  13198336,
-    "sha256":  "39be7cdd4417235a7bdc56bf2943b678c04364d7a63161808272a47656c637a3",
-    "notes":  "Launcher 1.0.10: SRV servers, retried and checked downloads, old mod jars set aside"
+    "version":  "1.0.11",
+    "size":  13206016,
+    "sha256":  "ff041a16bfbf8be33d60413d701d56e440f44740fa2339bc6cfd362cb3651687",
+    "notes":  "Launcher 1.0.11: smooth logo, wordmark and background"
 }

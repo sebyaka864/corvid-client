@@ -6,6 +6,10 @@
   video card, which left jagged edges. The text under the bar is in Corvid's font.
 - The × on a saved profile asks "Sure?" and deletes at the second click.
 
+In the launcher (1.0.11):
+
+- The logo, the wordmark and the background picture are smooth: each is made at the size it is shown, on any Windows scaling.
+
 In the launcher (1.0.10):
 
 - Servers whose address points to another host or port (SRV records) show their players and ping, and Play joins them.
