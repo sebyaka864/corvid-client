@@ -221,6 +221,19 @@ public final class Render {
         }
     }
 
+    /** The points of a rounded box's edge, STEPS to a corner, and rim's bands through them (at most 11, softEdge's). */
+    private static final int STEPS = 6, AROUND = 4 * (STEPS + 1);
+    private static final double[] COS = new double[AROUND], SIN = new double[AROUND];
+    private static final int[] RIM = new int[AROUND * 11 * 2];
+
+    static {
+        for (int k = 0; k < AROUND; k++) {
+            double a = Math.PI / 2 * (k / (STEPS + 1)) + Math.PI / 2 * (k % (STEPS + 1)) / STEPS;
+            COS[k] = Math.cos(a);
+            SIN[k] = Math.sin(a);
+        }
+    }
+
     public static void roundRect(float x1, float y1, float x2, float y2, float r, int c) {
         roundRect(x1, y1, x2, y2, r, r, c);
     }
@@ -239,13 +252,12 @@ public final class Render {
         w.pos((x1 + x2) / 2, (y1 + y2) / 2, 0).color(red, green, blue, alpha).endVertex();
         float[] radii = {right, left, left, right};
         float[][] corners = {{x2 - right, y1 + right}, {x1 + left, y1 + left}, {x1 + left, y2 - left}, {x2 - right, y2 - right}};
-        int steps = 6;
         for (int corner = 0; corner <= 4; corner++) {
             float[] p = corners[corner % 4];
             float r = radii[corner % 4];
-            for (int i = 0; i <= (corner == 4 ? 0 : steps); i++) {
-                double a = Math.PI / 2 * (corner % 4) + Math.PI / 2 * i / steps;
-                w.pos(p[0] + Math.cos(a) * r, p[1] - Math.sin(a) * r, 0).color(red, green, blue, alpha).endVertex();
+            for (int i = 0; i <= (corner == 4 ? 0 : STEPS); i++) {
+                int k = corner % 4 * (STEPS + 1) + i;
+                w.pos(p[0] + COS[k] * r, p[1] - SIN[k] * r, 0).color(red, green, blue, alpha).endVertex();
             }
         }
         tessellator.draw();
@@ -275,6 +287,13 @@ public final class Render {
         rim(x1, y1, x2, y2, left, right, past, share, c);
     }
 
+    private static int rimVertex(int[] data, int p, int point, int colour) {
+        data[p] = RIM[point * 2];
+        data[p + 1] = RIM[point * 2 + 1];
+        data[p + 3] = colour;
+        return p + 4;
+    }
+
     /** Bands around a box whose corners are rounded by left and right: `share` of c's alpha at each distance `past` its edge. */
     private static void rim(float x1, float y1, float x2, float y2, float left, float right, float[] past, float[] share, int c) {
         if (c >>> 24 == 0) {
@@ -285,7 +304,6 @@ public final class Render {
         right = Math.max(0, Math.min(right, most));
         float[] radii = {right, left, left, right};
         float[][] corners = {{x2 - right, y1 + right}, {x1 + left, y1 + left}, {x1 + left, y2 - left}, {x2 - right, y2 - right}};
-        int steps = 6, around = 4 * (steps + 1);
         GlStateManager.disableTexture2D();
         GlStateManager.enableBlend();
         // The alpha test would cut the faint end off.
@@ -296,20 +314,27 @@ public final class Render {
         WorldRenderer w = tessellator.getWorldRenderer();
         w.begin(7, DefaultVertexFormats.POSITION_COLOR);
         int red = c >> 16 & 0xFF, green = c >> 8 & 0xFF, blue = c & 0xFF, alpha = faded(c);
-        for (int k = 0; k < around; k++) {
-            int next = (k + 1) % around, ca = k / (steps + 1), cb = next / (steps + 1);
-            double a = Math.PI / 2 * ca + Math.PI / 2 * (k % (steps + 1)) / steps, b = Math.PI / 2 * cb + Math.PI / 2 * (next % (steps + 1)) / steps;
-            double ax = Math.cos(a), ay = Math.sin(a), bx = Math.cos(b), by = Math.sin(b);
-            float ra = radii[ca], rb = radii[cb];
-            for (int i = 0; i + 1 < past.length; i++) {
-                float in = past[i], out = past[i + 1];
-                int from = Math.round(alpha * share[i]), to = Math.round(alpha * share[i + 1]);
-                w.pos(corners[ca][0] + ax * (ra + in), corners[ca][1] - ay * (ra + in), 0).color(red, green, blue, from).endVertex();
-                w.pos(corners[ca][0] + ax * (ra + out), corners[ca][1] - ay * (ra + out), 0).color(red, green, blue, to).endVertex();
-                w.pos(corners[cb][0] + bx * (rb + out), corners[cb][1] - by * (rb + out), 0).color(red, green, blue, to).endVertex();
-                w.pos(corners[cb][0] + bx * (rb + in), corners[cb][1] - by * (rb + in), 0).color(red, green, blue, from).endVertex();
+        // The bytes pos, color and endVertex would write, in one copy: a menu draws hundreds of these a frame.
+        int n = past.length, points = 0, p = 0;
+        for (int k = 0; k < AROUND; k++) {
+            int corner = k / (STEPS + 1);
+            for (int i = 0; i < n; i++) {
+                RIM[points++] = Float.floatToRawIntBits((float) (corners[corner][0] + COS[k] * (radii[corner] + past[i])));
+                RIM[points++] = Float.floatToRawIntBits((float) (corners[corner][1] - SIN[k] * (radii[corner] + past[i])));
             }
         }
+        int[] data = new int[AROUND * (n - 1) * 16];
+        for (int k = 0; k < AROUND; k++) {
+            int here = k * n, there = (k + 1) % AROUND * n;
+            for (int i = 0; i + 1 < n; i++) {
+                int from = Math.round(alpha * share[i]) << 24 | blue << 16 | green << 8 | red, to = Math.round(alpha * share[i + 1]) << 24 | blue << 16 | green << 8 | red;
+                p = rimVertex(data, p, here + i, from);
+                p = rimVertex(data, p, here + i + 1, to);
+                p = rimVertex(data, p, there + i + 1, to);
+                p = rimVertex(data, p, there + i, from);
+            }
+        }
+        w.addVertexData(data);
         tessellator.draw();
         GlStateManager.shadeModel(7424);
         GlStateManager.disableBlend();

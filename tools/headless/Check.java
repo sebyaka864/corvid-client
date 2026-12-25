@@ -40,6 +40,7 @@ public class Check {
         slide();
         vertices();
         boxes();
+        System.out.println("CHECK " + panels);
     }
     /** Name tags about to be walked through are left out, and only those; so is a player around the camera. */
     static void near() throws Exception {
@@ -70,6 +71,18 @@ public class Check {
     static class Stand extends net.minecraft.entity.item.EntityArmorStand { boolean on; Stand(World w) { super(w); on = true; } public void onDataWatcherUpdate(int id) { if (on) for (int i : new int[] {0, 3, 4, 10}) getDataWatcher().getWatchableObjectByte(i); } }
     static final class Me extends net.minecraft.client.entity.EntityPlayerSP { boolean ghost; Me() { super(null, null, null, null); } public boolean isSpectator() { return ghost; } }
     static final class Extra implements net.minecraft.client.renderer.entity.layers.LayerRenderer<net.minecraft.entity.EntityLivingBase> { public void doRenderLayer(net.minecraft.entity.EntityLivingBase e, float a, float b, float c, float d, float f, float g, float h) { } public boolean shouldCombineTextures() { return false; } }
+    static String panels;
+    /** The vertices of rounded boxes, their edges and the blurred panes: the same bytes as when each was written by itself (the sum is from then). */
+    static String panels() throws Exception {
+        Method rim = null; for (Method m : corvid.Render.class.getDeclaredMethods()) if (m.getName().equals("rim")) rim = m; rim.setAccessible(true); Field ready = corvid.theme.Frost.class.getDeclaredField("ready"); ready.setAccessible(true); ready.setBoolean(null, true); for (String n : new String[] {"width", "height"}) { Field f = corvid.theme.Frost.class.getDeclaredField(n); f.setAccessible(true); f.setInt(null, 700); }
+        GL11.glMatrixMode(5889); GL11.glLoadIdentity(); GL11.glOrtho(0, 512, 384, 0, -100, 100); GL11.glMatrixMode(5888); GL11.glLoadIdentity(); Random r = new Random(8); long sum = 0; java.nio.ByteBuffer b = net.minecraft.client.renderer.Tessellator.getInstance().getWorldRenderer().getByteBuffer();
+        for (int i = 0; i < 400; i++) {
+            float x = r.nextInt(300) + (i % 2) * r.nextFloat(), y = r.nextInt(200), x2 = x + r.nextInt(200), y2 = y + r.nextInt(90), left = r.nextInt(12), right = i % 3 == 0 ? left : r.nextInt(12); int c = r.nextInt(); corvid.Render.fade = i % 5 == 0 ? r.nextFloat() : 1;
+            if (i % 4 == 0) { corvid.Render.softEdge(x, y, x2, y2, left, right, 1 + r.nextInt(9), c); } else if (i % 4 == 1) { corvid.Render.roundRect(x, y, x2, y2, left, right, c); } else if (i % 4 == 2) { rim.invoke(null, x, y, x2, y2, left, right, new float[] {0, 0.5f, 1, 1.5f}, new float[] {0, 1, 1, 0}, c); } else { boolean inside = r.nextBoolean(); int edge = r.nextInt(3) * 4; corvid.theme.Frost.blur(x, y, x2, y2, left, right, edge, 6, inside); }
+            b = net.minecraft.client.renderer.Tessellator.getInstance().getWorldRenderer().getByteBuffer(); for (int k = 0; k < b.limit(); k++) sum = sum * 31 + b.get(k);
+        }
+        corvid.Render.fade = 1; ready.setBoolean(null, false); return "panels: " + Long.toHexString(sum) + ", GL error " + GL11.glGetError();
+    }
     /** InView.box against all eight corners worked out as OptiFine does, also for boxes that touch a plane, endless ones and planes along an axis. */
     static void boxes() {
         Random r = new Random(9); float[][] p = new float[6][4]; int wrong = 0, in = 0, out = 0; float[] odd = {0, -0f, 1, -1, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY, 1e30f, Float.NaN};
@@ -378,7 +391,7 @@ public class Check {
             for (int way = 1; way < 3; way++) { if (!after[way].equals(after[0])) states++; for (int i = 0; i < seen[0].length; i++) { if (seen[0][i] != seen[0][0]) lit++; if (seen[way][i] != seen[0][i]) differ++; } }
         }
         System.out.println("CHECK text: some drawn " + (lit > 100000) + ", " + differ + " pixels differ, " + states + " other results or states, some kept " + (corvid.feature.FontBatch.replays - kept > 60) + ", odd names collected " + names(mc) + ", GL error " + GL11.glGetError());
-        arrays(); models(); lists(mc, fr, meta, res); market(mc); closing(mc); org.lwjgl.glfw.GLFW.glfwDestroyWindow(win);
+        arrays(); models(); lists(mc, fr, meta, res); market(mc); closing(mc); GL11.glGetError(); panels = panels(); org.lwjgl.glfw.GLFW.glfwDestroyWindow(win);
     }
     /** ModelBatch: parts kept while they do not move give the same vertices, to the bit, as parts turned every time. */
     static void models() throws Exception {

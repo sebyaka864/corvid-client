@@ -157,26 +157,29 @@ public final class Frost {
         Tessellator t = Tessellator.getInstance();
         WorldRenderer wr = t.getWorldRenderer();
         wr.begin(7, DefaultVertexFormats.POSITION_TEX_COLOR);
+        int[] data = new int[TAPS.length * AROUND * (rings + (inside ? 1 : 0)) * 24];
+        int p = 0;
         for (int tap = 0; tap < TAPS.length; tap++) {
             float du = TAPS[tap][0] * wide / width, dv = TAPS[tap][1] * wide / height;
             float alpha = Math.min(1, corvid.Render.fade) / (tap + 1);
             for (int k = 0; k < AROUND; k++) {
                 int next = (k + 1) % AROUND;
                 if (inside) {
-                    vertex(wr, middle, du, dv, alpha);
-                    vertex(wr, points[0][k], du, dv, alpha);
-                    vertex(wr, points[0][next], du, dv, alpha);
-                    vertex(wr, points[0][next], du, dv, alpha);
+                    p = vertex(data, p, middle, du, dv, alpha);
+                    p = vertex(data, p, points[0][k], du, dv, alpha);
+                    p = vertex(data, p, points[0][next], du, dv, alpha);
+                    p = vertex(data, p, points[0][next], du, dv, alpha);
                 }
                 for (int i = 0; i < rings; i++) {
                     float from = alpha * corvid.Render.softness(i, rings), to = alpha * corvid.Render.softness(i + 1, rings);
-                    vertex(wr, points[i][k], du, dv, from);
-                    vertex(wr, points[i + 1][k], du, dv, to);
-                    vertex(wr, points[i + 1][next], du, dv, to);
-                    vertex(wr, points[i][next], du, dv, from);
+                    p = vertex(data, p, points[i][k], du, dv, from);
+                    p = vertex(data, p, points[i + 1][k], du, dv, to);
+                    p = vertex(data, p, points[i + 1][next], du, dv, to);
+                    p = vertex(data, p, points[i][next], du, dv, from);
                 }
             }
         }
+        wr.addVertexData(data);
         t.draw();
         GlStateManager.shadeModel(7424);
         GlStateManager.disableBlend();
@@ -206,8 +209,14 @@ public final class Frost {
         return new float[] {x, y, (clip[0] / clip[3] + 1) / 2, (clip[1] / clip[3] + 1) / 2};
     }
 
-    private static void vertex(WorldRenderer wr, float[] p, float du, float dv, float alpha) {
-        wr.pos(p[0], p[1], 0).tex(p[2] + du, p[3] + dv).color(1, 1, 1, alpha).endVertex();
+    /** What pos, tex, color and endVertex write; all of a pane's go to the buffer in one copy. */
+    private static int vertex(int[] data, int at, float[] p, float du, float dv, float alpha) {
+        data[at] = Float.floatToRawIntBits(p[0]);
+        data[at + 1] = Float.floatToRawIntBits(p[1]);
+        data[at + 3] = Float.floatToRawIntBits(p[2] + du);
+        data[at + 4] = Float.floatToRawIntBits(p[3] + dv);
+        data[at + 5] = (int) (alpha * 255) << 24 | 0xFFFFFF;
+        return at + 6;
     }
 
     private static int menuTexture = -1, menuWidth, menuHeight;

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.270
+
+- Menus, buttons and HUD backgrounds take less work to draw: the smoothed edges and soft shadows of rounded boxes, and the blur
+  behind them, are written for the graphics card in one copy instead of number by number. Outlines take about half the time, soft
+  edges a quarter and blurred backgrounds a third of it (measured outside the game with OptiFine). They look the same, to the byte.
+
 ## 0.11.269
 
 - Whether an entity, a chest or a beacon beam is in view is worked out faster with OptiFine: from one corner of its box for each
