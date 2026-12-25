@@ -328,7 +328,25 @@ public class Check {
             for (int way = 1; way < 3; way++) { if (!after[way].equals(after[0])) states++; for (int i = 0; i < seen[0].length; i++) { if (seen[0][i] != seen[0][0]) lit++; if (seen[way][i] != seen[0][i]) differ++; } }
         }
         System.out.println("CHECK text: some drawn " + (lit > 100000) + ", " + differ + " pixels differ, " + states + " other results or states, some kept " + (corvid.feature.FontBatch.replays - kept > 60) + ", odd names collected " + names(mc) + ", GL error " + GL11.glGetError());
-        arrays(); lists(mc, fr, meta, res); market(mc); closing(mc); org.lwjgl.glfw.GLFW.glfwDestroyWindow(win);
+        arrays(); models(); lists(mc, fr, meta, res); market(mc); closing(mc); org.lwjgl.glfw.GLFW.glfwDestroyWindow(win);
+    }
+    /** ModelBatch: parts kept while they do not move give the same vertices, to the bit, as parts turned every time. */
+    static void models() throws Exception {
+        net.minecraft.client.model.ModelPlayer p = new net.minecraft.client.model.ModelPlayer(0, false); net.minecraft.client.model.ModelBiped armor = new net.minecraft.client.model.ModelBiped(1); net.minecraft.client.model.ModelRenderer child = new net.minecraft.client.model.ModelRenderer(p, 0, 0); child.addBox(0, 0, 0, 2, 3, 4); p.bipedHead.addChild(child);
+        net.minecraft.client.model.ModelRenderer[] parts = {p.bipedHead, p.bipedBody, p.bipedLeftLeg, p.bipedRightLeg, p.bipedLeftArm, p.bipedBodyWear, armor.bipedBody, armor.bipedLeftLeg}; Random r = new Random(2); long differ = 0, vertices = 0; float[] still = new float[parts.length * 7];
+        for (int f = 0; f < 400; f++) {
+            for (int i = 0; i < still.length; i++) if (r.nextInt(8) == 0) still[i] = r.nextInt(3) == 0 ? (r.nextBoolean() ? 0f : -0f) : r.nextFloat() * 4 - 2;
+            List<List<float[]>> ways = new ArrayList<List<float[]>>();
+            for (int way = 0; way < 2; way++) {
+                corvid.feature.ModelBatch.keep = way == 1; ways.add(corvid.feature.ModelBatch.captured = new ArrayList<float[]>()); corvid.feature.ModelBatch.enter();
+                for (int i = 0; i < parts.length; i++) { net.minecraft.client.model.ModelRenderer m = parts[i]; int o = i * 7; m.rotateAngleX = still[o]; m.rotateAngleY = still[o + 1]; m.rotateAngleZ = still[o + 2]; m.rotationPointX = still[o + 3]; m.rotationPointY = still[o + 4]; m.offsetZ = still[o + 5]; if (m == p.bipedHead) child.rotateAngleX = still[o + 6]; m.render(f % 50 < 25 ? 0.0625f : 0.05f); }
+                corvid.feature.ModelBatch.exit();
+            }
+            if (ways.get(0).size() != ways.get(1).size()) differ++;
+            for (int i = 0; i < Math.min(ways.get(0).size(), ways.get(1).size()); i++) { vertices += ways.get(0).get(i).length / 8; if (!Arrays.equals(ways.get(0).get(i), ways.get(1).get(i))) differ++; }
+        }
+        corvid.feature.ModelBatch.captured = null; corvid.feature.ModelBatch.keep = true;
+        System.out.println("CHECK models: " + vertices + " vertices, " + differ + " batches differ, GL error " + GL11.glGetError());
     }
     /** RegionArrays: a buffer's array is set up once and again when the buffer is another one, and nothing stays bound after a layer. */
     static void arrays() throws Exception {

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.264
+
+- More FPS around players and mobs that stand still, as in lobbies. The body, legs and armor of a model that did not move were
+  worked out again for every player in every frame; they are kept now until they turn. With 40 armored players standing, a
+  frame of 419 microseconds takes 392 (measured outside the game). Running players take as long as before. The models are
+  the same to the bit.
+
 ## 0.11.263
 
 - OptiFine's terrain buffers keep their vertex layout in vertex array objects (OpenGL 3.0). Drawing from one took seven OpenGL

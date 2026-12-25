@@ -1,5 +1,8 @@
 package corvid.feature;
 
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.lang.reflect.Field;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -277,11 +280,12 @@ public final class ModelBatch {
     /** Only parts drawn the plain way: no OptiFine custom model texture, animation, sprites or scale. */
     private static boolean plain(ModelRenderer part) {
         try {
-            if (R.TEXTURE != null && (R.TEXTURE.get(part) != null || R.UPDATER.get(part) != null || !((List<?>) R.SPRITES.get(part)).isEmpty()
-                    || R.SCALE_X.getFloat(part) != 1 || R.SCALE_Y.getFloat(part) != 1 || R.SCALE_Z.getFloat(part) != 1)) {
+            if (R.TEXTURE != null && ((Object) R.TEXTURE.invokeExact(part) != null || (Object) R.UPDATER.invokeExact(part) != null
+                    || !((List<?>) R.SPRITES.invokeExact(part)).isEmpty() || (float) R.SCALE_X.invokeExact(part) != 1
+                    || (float) R.SCALE_Y.invokeExact(part) != 1 || (float) R.SCALE_Z.invokeExact(part) != 1)) {
                 return false;
             }
-        } catch (IllegalAccessException | RuntimeException e) {
+        } catch (Throwable e) {
             return false;
         }
         if (part.childModels != null) {
@@ -318,10 +322,12 @@ public final class ModelBatch {
         int n = v.length / FLOATS;
         if (n > 0) {
             reserve(n);
-            float[] out = scratch(v.length);
             boolean once = quick && shared;
-            if (once) {
+            float[] out = once ? mesh.turned : scratch(v.length);
+            // The body and legs of everyone who stands still are turned the same, for every player and in every frame.
+            if (once && !(keep && java.util.Arrays.equals(m, mesh.by))) {
                 turn(mesh, m, out);
+                System.arraycopy(m, 0, mesh.by, 0, m.length);
             }
             // A quad's four corners share one normal (TexturedQuad's): it is turned once per quad.
             for (int q = 0; quick && !once && q < v.length; q += FLOATS * 4) {
@@ -448,6 +454,8 @@ public final class ModelBatch {
     private static float[] scratch = new float[1024], cornerScratch = new float[256];
     /** Self-test: false turns every vertex, as before (each box's corners 3 times). */
     public static volatile boolean shared = true;
+    /** Off only to measure: every part turned again. */
+    public static boolean keep = true;
 
     private static float[] cornerScratch(int n) {
         if (cornerScratch.length < n) {
@@ -526,13 +534,15 @@ public final class ModelBatch {
         /** The last angles' bits (-1 is a NaN no angle has here) and their cosines and sines. */
         int ax = -1, ay = -1, az = -1;
         double cx, sx, cy, sy, cz, sz;
+        /** The vertices as they were last turned, and the matrix that did it. */
+        final float[] turned;
+        final double[] by = new double[12];
 
         Mesh() {
             scale = 0;
             boxes = 0;
-            data = new float[0];
+            data = turned = new float[0];
         }
-
         Mesh(ModelRenderer part, float scale) {
             this.scale = scale;
             this.boxes = part.cubeList.size();
@@ -573,6 +583,7 @@ public final class ModelBatch {
                 throw new IllegalStateException(e);
             }
             data = new float[out.size()];
+            turned = new float[data.length];
             for (int i = 0; i < data.length; i++) {
                 data[i] = out.get(i);
             }
@@ -604,21 +615,24 @@ public final class ModelBatch {
     /** ModelBox's quads, TexturedQuad's flip and OptiFine's extra part fields. */
     private static final class R {
         static final boolean OK;
-        static final Field QUADS, INVERT, TEXTURE, UPDATER, SPRITES, SCALE_X, SCALE_Y, SCALE_Z;
+        static final Field QUADS, INVERT;
+        /** Asked for every part drawn: a constant handle is a plain field read there. */
+        static final MethodHandle TEXTURE, UPDATER, SPRITES, SCALE_X, SCALE_Y, SCALE_Z;
 
         static {
-            Field quads = null, invert = null, texture = null, updater = null, sprites = null, sx = null, sy = null, sz = null;
+            Field quads = null, invert = null;
+            MethodHandle texture = null, updater = null, sprites = null, sx = null, sy = null, sz = null;
             boolean ok = false;
             try {
                 quads = field(ModelBox.class, "field_78254_i", "quadList");
                 invert = field(TexturedQuad.class, "field_78238_c", "invertNormal");
                 try {
-                    texture = field(ModelRenderer.class, "textureLocation");
-                    updater = field(ModelRenderer.class, "modelUpdater");
-                    sprites = field(ModelRenderer.class, "spriteList");
-                    sx = field(ModelRenderer.class, "scaleX");
-                    sy = field(ModelRenderer.class, "scaleY");
-                    sz = field(ModelRenderer.class, "scaleZ");
+                    texture = getter("textureLocation", Object.class);
+                    updater = getter("modelUpdater", Object.class);
+                    sprites = getter("spriteList", List.class);
+                    sx = getter("scaleX", float.class);
+                    sy = getter("scaleY", float.class);
+                    sz = getter("scaleZ", float.class);
                 } catch (NoSuchFieldException e) {
                     texture = null;
                 }
@@ -635,6 +649,10 @@ public final class ModelBatch {
             SCALE_X = sx;
             SCALE_Y = sy;
             SCALE_Z = sz;
+        }
+
+        private static MethodHandle getter(String name, Class<?> type) throws ReflectiveOperationException {
+            return MethodHandles.lookup().unreflectGetter(field(ModelRenderer.class, name)).asType(MethodType.methodType(type, ModelRenderer.class));
         }
 
         private static Field field(Class<?> owner, String... names) throws NoSuchFieldException {

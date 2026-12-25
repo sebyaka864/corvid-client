@@ -32,7 +32,7 @@ $results = foreach ($job in $jobs) {
 $results[0] | ForEach-Object { "vanilla  $_" }
 $results[1] | ForEach-Object { "corvid   $_" }
 $saved = $results | ForEach-Object { , (@($_ | Where-Object { $_ -like "unload*" } | ForEach-Object { $_ -replace ", [\d.]+ ms", "" }) -join "|") }
-if ($results[0].Count -ne 26 -or $results[1].Count -ne 26) { throw "FAIL: the check did not run to its end" }
+if ($results[0].Count -ne 27 -or $results[1].Count -ne 27) { throw "FAIL: the check did not run to its end" }
 if ($saved[0] -ne $saved[1]) { throw "FAIL: chunks saved while unloading differ" }
 if ($results[1][0] -notmatch "^tick asked for \[0,0, 0,0, 2,0, 2,0, 3,0, 3,0\]") { throw "FAIL: a queued chunk was made by the block tick" }
 if ($results[1][7] -ne "faces: 600 quads kept, 0 lost, skips some true") { throw "FAIL: terrain sides grouped wrong" }
@@ -45,12 +45,13 @@ if (($results[0][14] -replace ", [\d.]+ us.*") -ne ($results[1][14] -replace ", 
 if (($results[0][15] -replace ", \d+ us.*") -ne ($results[1][15] -replace ", \d+ us.*")) { throw "FAIL: chunks whose light is checked differ" }
 if (($results[0][16] -replace ", \d+ us.*") -ne ($results[1][16] -replace ", \d+ us.*")) { throw "FAIL: blocks show their particles differently" }
 if ($results[1][17] -ne "text: some drawn True, 0 pixels differ, 0 other results or states, some kept True, odd names collected True, GL error 0") { throw "FAIL: a kept string looks different, or a name with lines or scrambled letters is drawn wrong" }
-if ($results[1][19] -ne "lists: hidden character 0 wide, smooth True True, at 60.0 60.0, GL error 0") { throw "FAIL: a list or a hidden character is wrong" }
-if ($results[1][20] -ne "market: drawing True, own drawing kept True, saved preset True, built in True, bad pictures let in 0, texts False, fits True") { throw "FAIL: a shared profile loses its crosshair, or carries more" }
-if ($results[1][21] -ne "closing: starts as the screen True, the game darkened True, over the game only when drawn True, goes back 0, in steps True, ends as the game True, dropped for another screen True, depth test True, words left null") { throw "FAIL: a closed screen, the HUD's depth test or the crosshair page is wrong" }
-if ($results[1][22] -ne "near: 0 tags wrong, players around the camera true true false false itself false, sneaking name left out near true far false, skin cubes 0 wrong of some true") { throw "FAIL: a name tag or player at the camera is handled wrong" }
-if ($results[1][23] -ne "again: shader loads 1 2 3 pickups 0 0 1 links true false false true loading art true end") { throw "FAIL: Motion Blur after F5, an inventory sent by the server a lifted chat's links or the loading screen's art" }
-if ($results[1][24] -ne "stands: 0 flags wrong, kept in place True; visible False, invisible True, helmet False, burning False, spectator False, heard by corvid.feature.SkinLayers`$Listener True, heard by some.Mod False, a mod's layer False") { throw "FAIL: an entity's flags are read wrong, or an armour stand that shows is left out" }
-if ($results[1][25] -ne "touched: hooked True, some changed True, 0 differ") { throw "FAIL: sections marked or rebuilt are not all read again" }
+if ($results[1][20] -ne "lists: hidden character 0 wide, smooth True True, at 60.0 60.0, GL error 0") { throw "FAIL: a list or a hidden character is wrong" }
+if ($results[1][21] -ne "market: drawing True, own drawing kept True, saved preset True, built in True, bad pictures let in 0, texts False, fits True") { throw "FAIL: a shared profile loses its crosshair, or carries more" }
+if ($results[1][22] -ne "closing: starts as the screen True, the game darkened True, over the game only when drawn True, goes back 0, in steps True, ends as the game True, dropped for another screen True, depth test True, words left null") { throw "FAIL: a closed screen, the HUD's depth test or the crosshair page is wrong" }
+if ($results[1][23] -ne "near: 0 tags wrong, players around the camera true true false false itself false, sneaking name left out near true far false, skin cubes 0 wrong of some true") { throw "FAIL: a name tag or player at the camera is handled wrong" }
+if ($results[1][24] -ne "again: shader loads 1 2 3 pickups 0 0 1 links true false false true loading art true end") { throw "FAIL: Motion Blur after F5, an inventory sent by the server a lifted chat's links or the loading screen's art" }
+if ($results[1][25] -ne "stands: 0 flags wrong, kept in place True; visible False, invisible True, helmet False, burning False, spectator False, heard by corvid.feature.SkinLayers`$Listener True, heard by some.Mod False, a mod's layer False") { throw "FAIL: an entity's flags are read wrong, or an armour stand that shows is left out" }
+if ($results[1][26] -ne "touched: hooked True, some changed True, 0 differ") { throw "FAIL: sections marked or rebuilt are not all read again" }
 if ($results[1][18] -ne "arrays: True True True True True, GL error 0") { throw "FAIL: a terrain buffer is drawn with another one's layout" }
+if ($results[1][19] -ne "models: 86400 vertices, 0 batches differ, GL error 0") { throw "FAIL: a model part that was kept is not where it should be" }
 "PASS"
