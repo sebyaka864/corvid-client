@@ -1607,7 +1607,7 @@ public final class ChunkSearch {
     private static final boolean[] DIRECT = new boolean[4];
     /**
      * Per layer and section: where its vertices are in its region's buffer (the RANGE_VERSION it was read at, first vertex,
-     * count), and that region. Following each section's objects to them, five deep, for every layer of every frame was
+     * count, draw mode), and that region. Following each section's objects to them, five deep, for every layer of every frame was
      * more than the draw calls' own time.
      */
     private static final int[][] RANGES = new int[4][0];
@@ -1710,8 +1710,8 @@ public final class ChunkSearch {
     }
 
     private static void find(Draws d, net.minecraft.util.EnumWorldBlockLayer layer, int l, boolean sided) throws Throwable {
-        if (RANGES[l].length < chunks.length * 3) {
-            RANGES[l] = new int[chunks.length * 3];
+        if (RANGES[l].length < chunks.length * 4) {
+            RANGES[l] = new int[chunks.length * 4];
             RANGE_REGION[l] = new Object[chunks.length];
             FACES[l] = new FaceOrder[chunks.length];
         }
@@ -1723,13 +1723,15 @@ public final class ChunkSearch {
         Object region = null;
         d.runs = 0;
         for (int i = 0; i < n; i++) {
-            int k = ks[back ? n - 1 - i : i], r = k * 3;
+            int k = ks[back ? n - 1 - i : i], r = k * 4;
             if (ranges[r] != rangeVersion) {
                 net.minecraft.client.renderer.vertex.VertexBuffer buffer = chunks[k].getVertexBufferByLayer(l);
                 Object range = (Object) D.RANGE.invokeExact(buffer);
                 ranges[r] = rangeVersion;
                 ranges[r + 1] = (int) D.POSITION.invokeExact(range);
                 ranges[r + 2] = (int) D.SIZE.invokeExact(range);
+                int mode = (int) D.BUFFER_MODE.invokeExact(buffer);
+                ranges[r + 3] = mode > 0 ? mode : org.lwjgl.opengl.GL11.GL_QUADS;
                 regions[k] = (Object) D.REGION.invokeExact(buffer);
                 faces[k] = FaceOrder.of(buffer, ranges[r + 2]);
             }
@@ -1764,11 +1766,9 @@ public final class ChunkSearch {
             return;
         }
         Object region = RANGE_REGION[l][head];
-        // One through OptiFine, which sets the region's draw mode by it; then the real list from its place on.
-        chunks[head].getVertexBufferByLayer(l).drawArrays(org.lwjgl.opengl.GL11.GL_QUADS);
+        // As VboRegion.drawArrays does for each section, without going to the section, its buffer and its range again.
+        D.MODE.invokeExact(region, RANGES[l][head * 4 + 3]);
         java.nio.IntBuffer index = (java.nio.IntBuffer) D.INDEX.invokeExact(region), count = (java.nio.IntBuffer) D.COUNT.invokeExact(region);
-        index.position(index.position() - 1);
-        count.position(count.position() - 1);
         index.put(d.firsts, from, pieces);
         count.put(d.sizes, from, pieces);
         D.DRAW.invokeExact(list, posX[head] & ~0xFF, posZ[head] & ~0xFF, region);
@@ -1777,11 +1777,11 @@ public final class ChunkSearch {
     /** OptiFine's render regions, for drawLayer. */
     private static final class D {
         static final boolean OK;
-        static final MethodHandle REGIONS, REGION, RANGE, POSITION, SIZE, INDEX, COUNT, DRAW;
+        static final MethodHandle REGIONS, REGION, RANGE, POSITION, SIZE, INDEX, COUNT, DRAW, MODE, BUFFER_MODE;
 
         static {
             boolean ok = false;
-            MethodHandle regions = null, region = null, range = null, position = null, size = null, index = null, count = null, draw = null;
+            MethodHandle regions = null, region = null, range = null, position = null, size = null, index = null, count = null, draw = null, mode = null, bufferMode = null;
             try {
                 MethodHandles.Lookup lookup = MethodHandles.lookup();
                 Class<?> buffer = net.minecraft.client.renderer.vertex.VertexBuffer.class, list = net.minecraft.client.renderer.VboRenderList.class;
@@ -1794,6 +1794,8 @@ public final class ChunkSearch {
                 MethodType ints = MethodType.methodType(java.nio.IntBuffer.class, Object.class);
                 index = lookup.unreflectGetter(field(regionClass, "bufferIndexVertex", "bufferIndexVertex")).asType(ints);
                 count = lookup.unreflectGetter(field(regionClass, "bufferCountVertex", "bufferCountVertex")).asType(ints);
+                mode = lookup.unreflectSetter(field(regionClass, "drawMode", "drawMode")).asType(MethodType.methodType(void.class, Object.class, int.class));
+                bufferMode = lookup.unreflectGetter(field(buffer, "drawMode", "drawMode"));
                 java.lang.reflect.Method m = list.getDeclaredMethod("drawRegion", int.class, int.class, regionClass);
                 m.setAccessible(true);
                 draw = lookup.unreflect(m).asType(MethodType.methodType(void.class, list, int.class, int.class, Object.class));
@@ -1810,6 +1812,8 @@ public final class ChunkSearch {
             INDEX = index;
             COUNT = count;
             DRAW = draw;
+            MODE = mode;
+            BUFFER_MODE = bufferMode;
         }
     }
 

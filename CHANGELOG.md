@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.268
+
+- Less work to draw the terrain. For each region of the world, on every frame, a section, its buffer and its place in memory were
+  read again only to tell OptiFine to draw squares; what is needed is kept from when the sections were found. Preparing the
+  terrain's draws takes 9 to 29% less time (measured outside the game with OptiFine). The draws are the same.
+
 ## 0.11.267
 
 - Everything Minecraft draws one vertex at a time (menus, panels, clouds, beacon beams, particles, other mods' overlays) is
