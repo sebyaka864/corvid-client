@@ -275,7 +275,7 @@ public class Check {
             }
             for (int way = 1; way < 3; way++) { if (!after[way].equals(after[0])) states++; for (int i = 0; i < seen[0].length; i++) { if (seen[0][i] != seen[0][0]) lit++; if (seen[way][i] != seen[0][i]) differ++; } }
         }
-        System.out.println("CHECK text: some drawn " + (lit > 100000) + ", " + differ + " pixels differ, " + states + " other results or states, some kept " + (corvid.feature.FontBatch.replays - kept > 60) + ", GL error " + GL11.glGetError());
+        System.out.println("CHECK text: some drawn " + (lit > 100000) + ", " + differ + " pixels differ, " + states + " other results or states, some kept " + (corvid.feature.FontBatch.replays - kept > 60) + ", scrambled left to the game " + (corvid.feature.HdFont.covers("Name") && !corvid.feature.HdFont.covers("\u00a7a\u00a7kName")) + ", GL error " + GL11.glGetError());
         lists(mc, fr, meta, res); market(mc); closing(mc); org.lwjgl.glfw.GLFW.glfwDestroyWindow(win);
     }
     /** A character the game's font has no picture of, and both kinds of lists moved 40 down, then watched frame by frame. */

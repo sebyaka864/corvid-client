@@ -249,7 +249,8 @@ public final class HdFont extends Module {
 
     /**
      * True when this font draws every letter of the text (Minecraft's font, unicode off; no underline or strikethrough,
-     * which Minecraft draws itself), so the letters all come through {@link #draw}.
+     * which Minecraft draws itself), so the letters all come through {@link #draw}. Scrambled text (code k) never counts:
+     * Minecraft swaps in random letters as it draws, box lines this font does not have among them.
      */
     public static boolean covers(String text) {
         FontRenderer fr = mc.fontRendererObj;
@@ -262,7 +263,7 @@ public final class HdFont extends Module {
             if (c == '\u00a7') {
                 if (i + 1 < text.length()) {
                     char code = Character.toLowerCase(text.charAt(++i));
-                    if (code == 'm' || code == 'n') {
+                    if (code == 'm' || code == 'n' || code == 'k') {
                         return false;
                     }
                 }

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.260
+
+- The grey strip and thin grey lines flashing across the screen before Hypixel games are fixed. Players' names are scrambled there, with
+  random letters in every frame. When a letter was one Smooth Font does not have (box lines such as a vertical bar), it was drawn
+  blocks tall right through where you stand instead of on the name. Scrambled names are now drawn by the game itself.
+- The check on the screenshot key from 0.11.259 is gone.
+
 ## 0.11.259
 
 - The grey strip across the screen before Hypixel games is NOT fixed yet: 0.11.254 fixed a different case. To find what draws it, holding
