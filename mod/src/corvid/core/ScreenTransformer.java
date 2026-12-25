@@ -153,6 +153,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             bytes = lightCache(bytes, "func_70070_b", "(F)I");
             bytes = lightCache(bytes, "func_70013_c", "(F)F");
         }
+        if (transformedName.equals("net.minecraft.entity.Entity") || transformedName.equals("net.minecraft.tileentity.TileEntity")) {
+            bytes = kept(bytes);
+        }
         if (transformedName.equals("net.minecraft.client.renderer.WorldVertexBufferUploader")) {
             bytes = colourAfterDraw(bytes);
         }
@@ -1267,6 +1270,36 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             return done;
         } catch (Throwable t) {
             System.out.println("[corvid] VboRange left as it was: " + t);
+            return bytes;
+        }
+    }
+
+    /** corvid.feature.Kept: two fields, last so mods that count the class's fields find theirs, and a getter and setter for each. */
+    private static byte[] kept(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, 0);
+            String object = "Ljava/lang/Object;";
+            for (String name : new String[] {"corvid$state", "corvid$box"}) {
+                node.fields.add(new org.objectweb.asm.tree.FieldNode(ACC_PRIVATE | ACC_TRANSIENT | ACC_SYNTHETIC, name, object, null, null));
+                MethodNode get = new MethodNode(ACC_PUBLIC | ACC_SYNTHETIC, name, "()" + object, null, null);
+                get.visitVarInsn(ALOAD, 0);
+                get.visitFieldInsn(GETFIELD, node.name, name, object);
+                get.visitInsn(ARETURN);
+                node.methods.add(get);
+                MethodNode set = new MethodNode(ACC_PUBLIC | ACC_SYNTHETIC, name, "(" + object + ")V", null, null);
+                set.visitVarInsn(ALOAD, 0);
+                set.visitVarInsn(ALOAD, 1);
+                set.visitFieldInsn(PUTFIELD, node.name, name, object);
+                set.visitInsn(RETURN);
+                node.methods.add(set);
+            }
+            node.interfaces.add("corvid/feature/Kept");
+            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            node.accept(writer);
+            return writer.toByteArray();
+        } catch (RuntimeException e) {
+            System.out.println("[corvid] nothing kept in entities: " + e);
             return bytes;
         }
     }

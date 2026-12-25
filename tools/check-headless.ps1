@@ -32,7 +32,7 @@ $results = foreach ($job in $jobs) {
 $results[0] | ForEach-Object { "vanilla  $_" }
 $results[1] | ForEach-Object { "corvid   $_" }
 $saved = $results | ForEach-Object { , (@($_ | Where-Object { $_ -like "unload*" } | ForEach-Object { $_ -replace ", [\d.]+ ms", "" }) -join "|") }
-if ($results[0].Count -ne 27 -or $results[1].Count -ne 27) { throw "FAIL: the check did not run to its end" }
+if ($results[0].Count -ne 28 -or $results[1].Count -ne 28) { throw "FAIL: the check did not run to its end" }
 if ($saved[0] -ne $saved[1]) { throw "FAIL: chunks saved while unloading differ" }
 if ($results[1][0] -notmatch "^tick asked for \[0,0, 0,0, 2,0, 2,0, 3,0, 3,0\]") { throw "FAIL: a queued chunk was made by the block tick" }
 if ($results[1][7] -ne "faces: 600 quads kept, 0 lost, skips some true") { throw "FAIL: terrain sides grouped wrong" }
@@ -54,4 +54,5 @@ if ($results[1][25] -ne "stands: 0 flags wrong, kept in place True; visible Fals
 if ($results[1][26] -ne "touched: hooked True, some changed True, 0 differ") { throw "FAIL: sections marked or rebuilt are not all read again" }
 if ($results[1][18] -ne "arrays: True True True True True, GL error 0") { throw "FAIL: a terrain buffer is drawn with another one's layout" }
 if ($results[1][19] -ne "models: 86400 vertices, 0 batches differ, GL error 0") { throw "FAIL: a model part that was kept is not where it should be" }
+if ($results[1][27] -ne "kept: in the object true, 0 wrong, held and forgotten true, 180 of 180 boxes") { throw "FAIL: what is kept in an entity is not what the map holds" }
 "PASS"

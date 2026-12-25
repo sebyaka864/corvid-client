@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.265
+
+- Slightly less work for every entity and chest in view. Whether it is behind a wall, and its box, were looked up in a table
+  on every frame; the answer is now kept in the entity or chest itself. With 300 of them in view the lookups take 3.6
+  microseconds a frame instead of 5.0 (measured outside the game). What is drawn is the same.
+
 ## 0.11.264
 
 - More FPS around players and mobs that stand still, as in lobbies. The body, legs and armor of a model that did not move were

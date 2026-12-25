@@ -40,6 +40,20 @@ public final class Culling {
         double x, y, z, ex, ey, ez;
         boolean hidden;
         int seen;
+        /** No longer in `states`: the object that still holds this one starts over. */
+        boolean gone;
+    }
+
+    /** Off only to measure: found in the map every time. */
+    public static boolean inObject = true;
+
+    /** The state in `states`, read from the object itself: the map was searched for everything in view on every frame. */
+    private static State state(Object o) {
+        if (!inObject || !(o instanceof Kept)) {
+            return states.get(o);
+        }
+        State state = (State) ((Kept) o).corvid$state();
+        return state == null || state.gone ? null : state;
     }
 
     private Culling() {
@@ -83,7 +97,7 @@ public final class Culling {
         if (world == null || viewer == null || mc.gameSettings.thirdPersonView != 0) {
             return false;
         }
-        State state = states.get(o);
+        State state = state(o);
         // Asked for every entity on every frame: the clock is read only when there is something to work out.
         if (state != null && perTick && world == checkedWorld && sameView(state, o, viewer)) {
             return state.hidden;
@@ -91,7 +105,7 @@ public final class Culling {
         long now = System.nanoTime();
         if (world != checkedWorld || now - purgedAt > 1_000_000_000L) {
             purge(world, now);
-            state = states.get(o);
+            state = state(o);
         }
         if (state != null && !perTick && (named ? state.frame == corvid.Events.renderFrames : now - state.at < KEEP_NANOS)) {
             return state.hidden;
@@ -107,6 +121,9 @@ public final class Culling {
         if (state == null) {
             state = new State();
             states.put(o, state);
+            if (o instanceof Kept) {
+                ((Kept) o).corvid$state(state);
+            }
         }
         boolean wasHidden = state.hidden;
         state.hidden = check(o, viewer, world, state);
@@ -155,6 +172,9 @@ public final class Culling {
         purgedAt = now;
         if (world != checkedWorld) {
             checkedWorld = world;
+            for (State state : states.values()) {
+                state.gone = true;
+            }
             states.clear();
             chunk = null;
             hiddenCount = 0;
@@ -167,6 +187,7 @@ public final class Culling {
                 if (state.hidden) {
                     hiddenCount--;
                 }
+                state.gone = true;
                 it.remove();
             }
         }

@@ -157,7 +157,7 @@ public final class OptiFineCalls {
         return callBoolean(tile, m, a);
     }
 
-    private static final java.util.IdentityHashMap<Object, Object> BOXES = new java.util.IdentityHashMap<Object, Object>();
+    private static final java.util.ArrayList<Kept> BOXED = new java.util.ArrayList<Kept>();
     private static int boxTicks;
     /** Self-test: false works every box out each time, as before. */
     public static boolean keepBoxes = true;
@@ -166,7 +166,10 @@ public final class OptiFineCalls {
     public static void tickBoxes() {
         if (++boxTicks >= 20) {
             boxTicks = 0;
-            BOXES.clear();
+            for (Kept tile : BOXED) {
+                tile.corvid$box(null);
+            }
+            BOXED.clear();
         }
     }
 
@@ -177,11 +180,13 @@ public final class OptiFineCalls {
     public static Object tileBox(Object tile, Object m, Object[] a) {
         if (!broken && TILE_BOX != null && tile instanceof TileEntity && (a == null || a.length == 0)) {
             try {
-                if (keepBoxes) {
-                    Object box = BOXES.get(tile);
+                if (keepBoxes && tile instanceof Kept) {
+                    Kept kept = (Kept) tile;
+                    Object box = kept.corvid$box();
                     if (box == null) {
                         box = (Object) TILE_BOX.invokeExact(tile);
-                        BOXES.put(tile, box);
+                        kept.corvid$box(box);
+                        BOXED.add(kept);
                     }
                     return box;
                 }

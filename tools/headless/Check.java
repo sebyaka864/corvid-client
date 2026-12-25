@@ -36,6 +36,7 @@ public class Check {
         again();
         stands();
         touched();
+        kept();
     }
     /** Name tags about to be walked through are left out, and only those; so is a player around the camera. */
     static void near() throws Exception {
@@ -66,6 +67,19 @@ public class Check {
     static class Stand extends net.minecraft.entity.item.EntityArmorStand { boolean on; Stand(World w) { super(w); on = true; } public void onDataWatcherUpdate(int id) { if (on) for (int i : new int[] {0, 3, 4, 10}) getDataWatcher().getWatchableObjectByte(i); } }
     static final class Me extends net.minecraft.client.entity.EntityPlayerSP { boolean ghost; Me() { super(null, null, null, null); } public boolean isSpectator() { return ghost; } }
     static final class Extra implements net.minecraft.client.renderer.entity.layers.LayerRenderer<net.minecraft.entity.EntityLivingBase> { public void doRenderLayer(net.minecraft.entity.EntityLivingBase e, float a, float b, float c, float d, float f, float g, float h) { } public boolean shouldCombineTextures() { return false; } }
+    /** Culling's answer and the tile entity's box kept in the object: always what the map holds, also after it forgets some or all. */
+    static void kept() throws Exception {
+        Class<?> c = corvid.feature.Culling.class; Method now = c.getDeclaredMethod("hiddenNow", Object.class, boolean.class), state = c.getDeclaredMethod("state", Object.class); now.setAccessible(true); state.setAccessible(true); Map<?, ?> states = (Map<?, ?>) hidden(c, "states").get(null);
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getMinecraft(); mc.gameSettings.thirdPersonView = 0; Random r = new Random(4); Object[] all = new Object[120]; int wrong = 0, held = 0, forgotten = 0; Object before = mc.theWorld;
+        for (int i = 0; i < all.length; i++) if (i % 2 == 0) { net.minecraft.entity.Entity e = (net.minecraft.entity.Entity) raw(net.minecraft.entity.item.EntityItem.class); e.setEntityBoundingBox(new AxisAlignedBB(900 + i, 64, 900, 901 + i, 65, 901)); all[i] = e; } else { net.minecraft.tileentity.TileEntity e = new net.minecraft.tileentity.TileEntityChest(); e.setPos(new BlockPos(900 + i, 64, 900)); for (Field f : net.minecraft.tileentity.TileEntity.class.getDeclaredFields()) if (f.getType() == Block.class) U.putObject(e, U.objectFieldOffset(f), Blocks.chest); all[i] = e; }
+        corvid.feature.Culling.faceGrid = 0; for (int i = 0; i < 4000; i++) {
+            if (i % 900 == 0) mc.theWorld = (net.minecraft.client.multiplayer.WorldClient) raw(net.minecraft.client.multiplayer.WorldClient.class);
+            if (r.nextInt(40) == 0) { for (Object s : states.values()) if (r.nextBoolean()) hidden(s.getClass(), "at").setLong(s, System.nanoTime() - 2_000_000_000L); hidden(c, "purgedAt").setLong(null, System.nanoTime() - 2_000_000_000L); corvid.feature.Culling.ticks++; }
+            now.invoke(null, all[r.nextInt(all.length)], false); if (i % 10 == 0) for (Object o : all) { Object s = states.get(o); if (state.invoke(null, o) != s) wrong++; if (s != null) held++; else forgotten++; }
+        }
+        corvid.feature.Culling.faceGrid = 4; int boxes = 0; for (int second = 0; second < 3; second++) { for (int i = 1; i < all.length; i += 2) { corvid.feature.OptiFineCalls.keepBoxes = false; Object fresh = corvid.feature.OptiFineCalls.tileBox(all[i], null, null); corvid.feature.OptiFineCalls.keepBoxes = true; Object a = corvid.feature.OptiFineCalls.tileBox(all[i], null, null), b = corvid.feature.OptiFineCalls.tileBox(all[i], null, null); if (fresh != null && fresh.toString().equals(a.toString()) && (a == b) == (all[i] instanceof corvid.feature.Kept)) boxes++; } for (int i = 0; i < 20; i++) corvid.feature.OptiFineCalls.tickBoxes(); for (int i = 1; i < all.length; i += 2) if (all[i] instanceof corvid.feature.Kept && ((corvid.feature.Kept) all[i]).corvid$box() != null) boxes--; }
+        mc.theWorld = (net.minecraft.client.multiplayer.WorldClient) before; System.out.println("CHECK kept: in the object " + (all[0] instanceof corvid.feature.Kept && all[1] instanceof corvid.feature.Kept) + ", " + wrong + " wrong, held and forgotten " + (held > 9999 && forgotten > 999) + ", " + boxes + " of 180 boxes");
+    }
     /** ChunkSearch.refresh reading the columns of the sections marked or rebuilt again: the same as reading every section. */
     static void touched() throws Exception {
         Class<?> c = corvid.feature.ChunkSearch.class; int side = 5, n = side * side * 16; Random r = new Random(8);
