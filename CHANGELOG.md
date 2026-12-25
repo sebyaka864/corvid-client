@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.269
+
+- Whether an entity, a chest or a beacon beam is in view is worked out faster with OptiFine: from one corner of its box for each
+  side of the view instead of up to eight. A test takes about a fifth less time (measured outside the game). The answers are the same.
+
 ## 0.11.268
 
 - Less work to draw the terrain. For each region of the world, on every frame, a section, its buffer and its place in memory were

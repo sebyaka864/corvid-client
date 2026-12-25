@@ -39,6 +39,7 @@ public class Check {
         kept();
         slide();
         vertices();
+        boxes();
     }
     /** Name tags about to be walked through are left out, and only those; so is a player around the camera. */
     static void near() throws Exception {
@@ -69,6 +70,17 @@ public class Check {
     static class Stand extends net.minecraft.entity.item.EntityArmorStand { boolean on; Stand(World w) { super(w); on = true; } public void onDataWatcherUpdate(int id) { if (on) for (int i : new int[] {0, 3, 4, 10}) getDataWatcher().getWatchableObjectByte(i); } }
     static final class Me extends net.minecraft.client.entity.EntityPlayerSP { boolean ghost; Me() { super(null, null, null, null); } public boolean isSpectator() { return ghost; } }
     static final class Extra implements net.minecraft.client.renderer.entity.layers.LayerRenderer<net.minecraft.entity.EntityLivingBase> { public void doRenderLayer(net.minecraft.entity.EntityLivingBase e, float a, float b, float c, float d, float f, float g, float h) { } public boolean shouldCombineTextures() { return false; } }
+    /** InView.box against all eight corners worked out as OptiFine does, also for boxes that touch a plane, endless ones and planes along an axis. */
+    static void boxes() {
+        Random r = new Random(9); float[][] p = new float[6][4]; int wrong = 0, in = 0, out = 0; float[] odd = {0, -0f, 1, -1, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY, 1e30f, Float.NaN};
+        for (int i = 0; i < 400000; i++) {
+            if (i % 8 == 0) for (float[] q : p) for (int k = 0; k < 4; k++) q[k] = r.nextInt(12) == 0 ? odd[r.nextInt(4)] : k == 3 ? r.nextFloat() * 40 - 4 : r.nextFloat() * 2 - 1;
+            double[] b = new double[6]; for (int k = 0; k < 3; k++) { b[k] = r.nextInt(3) == 0 ? r.nextInt(9) - 4 : r.nextDouble() * 60 - 30; b[k + 3] = b[k] + (r.nextInt(9) == 0 ? 0 : r.nextDouble() * 3); } if (r.nextInt(30) == 0) b[r.nextInt(6)] = odd[r.nextInt(odd.length)]; if (r.nextInt(50) == 0) b = new double[] {-1 / 0.0, -1 / 0.0, -1 / 0.0, 1 / 0.0, 1 / 0.0, 1 / 0.0};
+            boolean seen = true; for (float[] q : p) { boolean all = true; for (int c = 0; c < 8; c++) all &= q[0] * (float) b[(c & 1) * 3] + q[1] * (float) b[1 + (c >> 1 & 1) * 3] + q[2] * (float) b[2 + (c >> 2) * 3] + q[3] <= 0; seen &= !all; }
+            if (corvid.feature.InView.box(p, false, b[0], b[1], b[2], b[3], b[4], b[5]) != seen) wrong++; if (seen) in++; else out++;
+        }
+        System.out.println("CHECK boxes: " + wrong + " wrong, some in view " + (in > 9999) + ", some not " + (out > 9999));
+    }
     /** Every kind of vertex the game writes one value at a time, also in a format with padding that grows: the same bytes with and without Corvid. */
     static void vertices() throws Exception {
         net.minecraft.client.renderer.vertex.VertexFormat own = new net.minecraft.client.renderer.vertex.VertexFormat(); own.addElement(net.minecraft.client.renderer.vertex.DefaultVertexFormats.POSITION_3F); own.addElement(net.minecraft.client.renderer.vertex.DefaultVertexFormats.PADDING_1B); long sum = own.getOffset(1) + own.getNextOffset(); own.addElement(net.minecraft.client.renderer.vertex.DefaultVertexFormats.COLOR_4UB); own.addElement(net.minecraft.client.renderer.vertex.DefaultVertexFormats.TEX_2F); own.addElement(net.minecraft.client.renderer.vertex.DefaultVertexFormats.PADDING_1B); own.addElement(net.minecraft.client.renderer.vertex.DefaultVertexFormats.PADDING_1B);

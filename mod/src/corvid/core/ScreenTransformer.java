@@ -156,6 +156,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (transformedName.equals("net.minecraft.entity.Entity") || transformedName.equals("net.minecraft.tileentity.TileEntity")) {
             bytes = kept(bytes);
         }
+        if (transformedName.equals("net.minecraft.client.renderer.culling.ClippingHelper")) {
+            bytes = boxInView(bytes);
+        }
         if (transformedName.equals("net.minecraft.client.renderer.vertex.VertexFormat")) {
             bytes = formatArrays(bytes);
         }
@@ -1278,6 +1281,39 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             System.out.println("[corvid] VboRange left as it was: " + t);
             return bytes;
         }
+    }
+
+    /** ClippingHelper.isBoxInFrustum by InView.box. Only OptiFine's, known by its `disabled`: the game's own sums are in doubles. */
+    private static byte[] boxInView(byte[] bytes) {
+        ClassNode node = new ClassNode();
+        new ClassReader(bytes).accept(node, 0);
+        boolean optifine = false;
+        for (Object o : node.fields) {
+            optifine |= ((org.objectweb.asm.tree.FieldNode) o).name.equals("disabled");
+        }
+        if (!optifine) {
+            return bytes;
+        }
+        for (Object o : node.methods) {
+            MethodNode m = (MethodNode) o;
+            if (m.name.equals("func_78553_b") && m.desc.equals("(DDDDDD)Z")) {
+                m.instructions.clear();
+                m.tryCatchBlocks.clear();
+                m.localVariables = null;
+                m.visitVarInsn(ALOAD, 0);
+                m.visitFieldInsn(GETFIELD, node.name, "field_78557_a", "[[F");
+                m.visitVarInsn(ALOAD, 0);
+                m.visitFieldInsn(GETFIELD, node.name, "disabled", "Z");
+                for (int i = 1; i <= 11; i += 2) {
+                    m.visitVarInsn(DLOAD, i);
+                }
+                m.visitMethodInsn(INVOKESTATIC, "corvid/feature/InView", "box", "([[FZDDDDDD)Z", false);
+                m.visitInsn(IRETURN);
+            }
+        }
+        ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+        node.accept(writer);
+        return writer.toByteArray();
     }
 
     private static final String FORMAT = "net/minecraft/client/renderer/vertex/VertexFormat", FORMAT_ELEMENT = FORMAT + "Element",
