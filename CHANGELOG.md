@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.259
+
+- The grey strip across the screen before Hypixel games is NOT fixed yet: 0.11.254 fixed a different case. To find what draws it, holding
+  the screenshot key (F2) while something is right at the camera now writes to the log what it is. Nothing is sent anywhere, and nothing
+  runs while the key is up.
+
 ## 0.11.258
 
 - Corvid Options and Profiles: a click above or below the list no longer reaches a row or a card scrolled out of sight (it could load a

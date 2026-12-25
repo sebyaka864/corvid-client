@@ -193,6 +193,11 @@ public final class Events {
             return;
         }
         try {
+            corvid.feature.CameraProbe.frame(event.partialTicks);
+        } catch (RuntimeException e) {
+            System.out.println("[corvid] camera probe: " + e);
+        }
+        try {
             Modules.hitboxes.draw(event.partialTicks);
         } catch (RuntimeException e) {
             Failures.report(Modules.hitboxes, e);
