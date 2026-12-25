@@ -1,6 +1,6 @@
 {
-    "version":  "1.0.11",
+    "version":  "1.0.12",
     "size":  13206016,
-    "sha256":  "ff041a16bfbf8be33d60413d701d56e440f44740fa2339bc6cfd362cb3651687",
-    "notes":  "Launcher 1.0.11: smooth logo, wordmark and background"
+    "sha256":  "e6898930253b3e0da51be0a2b193e40d3f64d3193a974865c0facc1b02132ade",
+    "notes":  "Launcher 1.0.12: a mod installed again under other capitals stays"
 }
