@@ -214,36 +214,71 @@ public final class ChunkSearch {
     }
 
     /** RenderChunk.setNeedsUpdate: an empty section waiting for a rebuild goes in OptiFine's list. */
-    public static void marked(boolean needsUpdate) {
+    public static void marked(RenderChunk c, boolean needsUpdate) {
+        touch(c);
         if (needsUpdate) {
             updatesStale = true;
         }
     }
 
+    /** The sections marked or rebuilt since refresh last ran, or everything when they are many (or nothing takes them). */
+    private static final java.util.concurrent.ConcurrentLinkedQueue<RenderChunk> TOUCHED = new java.util.concurrent.ConcurrentLinkedQueue<RenderChunk>();
+    private static final java.util.concurrent.atomic.AtomicInteger TOUCHES = new java.util.concurrent.atomic.AtomicInteger();
+    private static volatile boolean allTouched;
+    /** Off only to measure: every section read again after any change. */
+    public static boolean byColumn = true;
+
+    private static void touch(RenderChunk c) {
+        if (allTouched) {
+            return;
+        }
+        if (TOUCHES.incrementAndGet() > 512) {
+            allTouched = true;
+        } else {
+            TOUCHED.add(c);
+        }
+    }
+
     /**
-     * RenderChunk.setCompiledChunk: the walk only reads which sides of a section see which, so a rebuild that keeps
-     * those (a block placed or broken inside) changes nothing; otherwise the walk goes on from the section.
+     * RenderChunk.setCompiledChunk, first: the walk only reads which sides of a section see which, so a rebuild that keeps
+     * those (a block placed or broken inside) changes nothing; otherwise the walk goes on from the section. Told in built,
+     * once the section has it: workers call this too, and the client thread would read the old one.
      */
     public static void compiled(RenderChunk c, CompiledChunk next) {
         CompiledChunk old = c.compiledChunk;
         if (old == next) {
             return;
         }
-        layersStale = true;
-        // A section keeps its render info for life; only the compiled chunks are read again.
-        compiledStale = true;
-        if (old == null || next == null) {
-            REBUILT.add(c);
-            return;
-        }
+        CHANGING.put(c, old == null || next == null || !sameSides(old, next));
+    }
+
+    /** The sections between compiled and built, and whether their open sides change. */
+    private static final java.util.concurrent.ConcurrentHashMap<RenderChunk, Boolean> CHANGING = new java.util.concurrent.ConcurrentHashMap<RenderChunk, Boolean>();
+
+    private static boolean sameSides(CompiledChunk old, CompiledChunk next) {
         for (EnumFacing a : FACINGS) {
             for (EnumFacing b : FACINGS) {
                 if (old.isVisible(a, b) != next.isVisible(a, b)) {
-                    REBUILT.add(c);
-                    return;
+                    return false;
                 }
             }
         }
+        return true;
+    }
+
+    /** RenderChunk.setCompiledChunk, before it returns. */
+    public static void built(RenderChunk c) {
+        Boolean sides = CHANGING.remove(c);
+        if (sides == null) {
+            return;
+        }
+        if (sides) {
+            REBUILT.add(c);
+        }
+        touch(c);
+        layersStale = true;
+        // A section keeps its render info for life; only the compiled chunks are read again.
+        compiledStale = true;
     }
 
     /** Self-test: the search has not given up and left the work to OptiFine. */
@@ -1091,6 +1126,9 @@ public final class ChunkSearch {
             colLow = new int[colAt.length];
             colHigh = new int[colAt.length];
         }
+        TOUCHES.set(0);
+        boolean all = moved || !marks || !byColumn || allTouched;
+        allTouched = false;
         if (moved) {
             ranged();
         }
@@ -1100,8 +1138,13 @@ public final class ChunkSearch {
             // away from where the world was joined a region's sections are in up to four buffers, a draw at each change.
             regionOf[k] = (posX[k] >> 8 & 0xFFF) << 20 | (posZ[k] >> 8 & 0xFFF) << 8 | colOf[k] / countX >> 4 << 4 | colOf[k] % countX >> 4;
         }
-        top = 0;
-        for (int col = 0; col < colAt.length; col++) {
+        DIRTY.clear();
+        // Taken before any is read: one marked again meanwhile is in the queue for the next time.
+        for (RenderChunk c; (c = TOUCHED.poll()) != null;) {
+            BlockPos p = c.getPosition();
+            DIRTY.set(Math.floorMod(p.getX() >> 4, countX) + Math.floorMod(p.getZ() >> 4, countZ) * countX);
+        }
+        for (int col = all ? 0 : DIRTY.nextSetBit(0); col >= 0 && col < colAt.length; col = all ? col + 1 : DIRTY.nextSetBit(col + 1)) {
             int end = colStart[col], low = Integer.MAX_VALUE, high = Integer.MIN_VALUE;
             for (int i = end; i < colStart[col + 1]; i++) {
                 int k = colKs[i];
@@ -1130,9 +1173,14 @@ public final class ChunkSearch {
             wantEnd[col] = end;
             colLow[col] = low;
             colHigh[col] = high;
+        }
+        top = 0;
+        for (int high : colHigh) {
             top = Math.max(top, high);
         }
     }
+
+    private static final java.util.BitSet DIRTY = new java.util.BitSet();
 
     /** RenderChunk.setNeedsUpdate is reported here; without that every section is looked at. */
     private static final boolean marks = Boolean.getBoolean("corvid.marksHooked");

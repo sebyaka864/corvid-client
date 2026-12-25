@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.11.262
+
+Less work when blocks change and when chunks are built. Measured outside the game, so not in FPS.
+
+- After a block changed, every section in render distance was read again to find what to draw. Only the columns of the changed
+  sections are now: a frame's search over 9,800 sections with changes in it takes 78 microseconds instead of 120. The lists are the same.
+- OptiFine's block cache for building a section covered the 27 sections around it and was emptied for each one: 110,592 places,
+  of which a section needs 8,000. It has 8,000 now. Nearly empty sections are read 20 to 50% faster; full ones take as long as before.
+- Name tags are laid out about 15% faster: the letters' places are worked out once for both of a tag's passes.
+- A section finished on a worker thread could be read just before it was in place, and be missing until something else changed.
+  The search is told after now.
+
 ## 0.11.261
 
 More FPS in lobbies and on maps of islands. In two recordings of full lobbies the things below took about a quarter of the

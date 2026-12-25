@@ -202,8 +202,8 @@ public final class NameTags {
         int half = cached != null ? cached.half : fr.getStringWidth(text) / 2;
         back(half, shift);
         if (cached != null && cached.see.fits(SEE.getWorldRenderer()) && cached.solid.fits(SOLID.getWorldRenderer())) {
-            cached.see.emit(SEE.getWorldRenderer());
-            cached.solid.emit(SOLID.getWorldRenderer());
+            cached.see.emit(SEE.getWorldRenderer(), null);
+            cached.solid.emit(SOLID.getWorldRenderer(), tagShadow ? null : cached.see);
             return true;
         }
         Letters see = new Letters(), solid = new Letters();
@@ -528,29 +528,43 @@ public final class NameTags {
             return (w.getVertexCount() + count * 4) * 6 <= w.getByteBuffer().capacity() / 4;
         }
 
-        /** The letters' quads, as letter() would put them, in one copy. */
-        void emit(WorldRenderer w) {
+        /**
+         * The letters' quads, as letter() would put them, in one copy. The places are the same sums, but each side of a
+         * letter is worked out once, and not again for the second pass (first, null for the first one).
+         */
+        void emit(WorldRenderer w, Letters first) {
             if (count == 0) {
                 return;
             }
             if (data == null) {
                 data = new int[count * 24];
             }
+            if (first != null && first.count == count && first.data != null) {
+                System.arraycopy(first.data, 0, data, 0, data.length);
+                for (int i = 0, d = 5; i < count; i++) {
+                    for (int corner = 0; corner < 4; corner++, d += 6) {
+                        data[d] = color[i];
+                    }
+                }
+                w.addVertexData(data);
+                return;
+            }
             for (int i = 0, o = 0, d = 0; i < count; i++, o += 7) {
                 float left = at[o], top = at[o + 1], side = at[o + 2], skew = at[o + 3], u = at[o + 4], v = at[o + 5], t = at[o + 6];
                 int c = color[i];
-                d = put(d, left + skew, top, u, v, c);
-                d = put(d, left - skew, top + side, u, v + t, c);
-                d = put(d, left + side - skew, top + side, u + t, v + t, c);
-                d = put(d, left + side + skew, top, u + t, v, c);
+                double b0 = top, b1 = top + side, x0 = b0 * vx, y0 = b0 * vy, z0 = b0 * vz, x1 = b1 * vx, y1 = b1 * vy, z1 = b1 * vz;
+                d = put(d, left + skew, x0, y0, z0, u, v, c);
+                d = put(d, left - skew, x1, y1, z1, u, v + t, c);
+                d = put(d, left + side - skew, x1, y1, z1, u + t, v + t, c);
+                d = put(d, left + side + skew, x0, y0, z0, u + t, v, c);
             }
             w.addVertexData(data);
         }
 
-        private int put(int d, double a, double b, float u, float v, int c) {
-            data[d] = Float.floatToRawIntBits((float) (ox + a * ux + b * vx));
-            data[d + 1] = Float.floatToRawIntBits((float) (oy + a * uy + b * vy));
-            data[d + 2] = Float.floatToRawIntBits((float) (oz + a * uz + b * vz));
+        private int put(int d, double a, double x, double y, double z, float u, float v, int c) {
+            data[d] = Float.floatToRawIntBits((float) (ox + a * ux + x));
+            data[d + 1] = Float.floatToRawIntBits((float) (oy + a * uy + y));
+            data[d + 2] = Float.floatToRawIntBits((float) (oz + a * uz + z));
             data[d + 3] = Float.floatToRawIntBits(u);
             data[d + 4] = Float.floatToRawIntBits(v);
             data[d + 5] = c;

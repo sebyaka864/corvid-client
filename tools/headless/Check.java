@@ -35,6 +35,7 @@ public class Check {
         near();
         again();
         stands();
+        touched();
     }
     /** Name tags about to be walked through are left out, and only those; so is a player around the camera. */
     static void near() throws Exception {
@@ -65,6 +66,35 @@ public class Check {
     static class Stand extends net.minecraft.entity.item.EntityArmorStand { boolean on; Stand(World w) { super(w); on = true; } public void onDataWatcherUpdate(int id) { if (on) for (int i : new int[] {0, 3, 4, 10}) getDataWatcher().getWatchableObjectByte(i); } }
     static final class Me extends net.minecraft.client.entity.EntityPlayerSP { boolean ghost; Me() { super(null, null, null, null); } public boolean isSpectator() { return ghost; } }
     static final class Extra implements net.minecraft.client.renderer.entity.layers.LayerRenderer<net.minecraft.entity.EntityLivingBase> { public void doRenderLayer(net.minecraft.entity.EntityLivingBase e, float a, float b, float c, float d, float f, float g, float h) { } public boolean shouldCombineTextures() { return false; } }
+    /** ChunkSearch.refresh reading the columns of the sections marked or rebuilt again: the same as reading every section. */
+    static void touched() throws Exception {
+        Class<?> c = corvid.feature.ChunkSearch.class; int side = 5, n = side * side * 16; Random r = new Random(8);
+        net.minecraft.client.renderer.chunk.RenderChunk[] cs = new net.minecraft.client.renderer.chunk.RenderChunk[n]; int[][] at = new int[4][n];
+        net.minecraft.client.renderer.chunk.CompiledChunk[] built = new net.minecraft.client.renderer.chunk.CompiledChunk[6];
+        for (int i = 0; i < built.length; i++) { built[i] = new net.minecraft.client.renderer.chunk.CompiledChunk(); if (i % 2 == 0) for (Field f : built[i].getClass().getDeclaredFields()) if (f.getName().equals("field_178498_d") || f.getName().equals("empty")) U.putBoolean(built[i], U.objectFieldOffset(f), false); }
+        for (int k = 0; k < n; k++) { cs[k] = (net.minecraft.client.renderer.chunk.RenderChunk) raw(net.minecraft.client.renderer.chunk.RenderChunk.class); int x = k / 16 % side - 2, z = k / 16 / side - 2, y = k % 16; at[0][k] = x * 16; at[1][k] = y * 16; at[2][k] = z * 16; at[3][k] = Math.floorMod(x, side) + Math.floorMod(z, side) * side;
+            for (Field f : cs[k].getClass().getDeclaredFields()) { if (f.getType() == net.minecraft.util.BlockPos.class) U.putObject(cs[k], U.objectFieldOffset(f), new net.minecraft.util.BlockPos(x * 16, y * 16, z * 16)); if (f.getType() == java.util.concurrent.locks.ReentrantLock.class && (f.getModifiers() & 8) == 0) U.putObject(cs[k], U.objectFieldOffset(f), new java.util.concurrent.locks.ReentrantLock()); if (f.getType() == built[1].getClass()) U.putObject(cs[k], U.objectFieldOffset(f), built[1]); } }
+        Object[][] st = {{"chunks", cs}, {"posX", at[0]}, {"posY", at[1]}, {"posZ", at[2]}, {"colOf", at[3]}, {"count", n}, {"countX", side}, {"countZ", side}, {"countY", 16}, {"chunkOf", new net.minecraft.world.chunk.Chunk[side * side]}, {"infoOf", new Object[n]}, {"compiledNow", new net.minecraft.client.renderer.chunk.CompiledChunk[n]}, {"filled", new long[n + 63 >> 6]}, {"marked", new long[n + 63 >> 6]}, {"wantKs", new int[n]}, {"regionOf", new int[n]}, {"snapshotStale", false}, {"compiledStale", true}, {"byColumn", false}};
+        for (Object[] s : st) hidden(c, (String) s[0]).set(null, s[1]);
+        Method sort = c.getDeclaredMethod("sortByColumn"), refresh = c.getDeclaredMethod("refresh"); sort.setAccessible(true); refresh.setAccessible(true); sort.invoke(null); refresh.invoke(null);
+        int differ = 0, changed = 0; String last = kept(c);
+        for (int i = 0; i < 3000; i++) {
+            for (int j = i % 100 == 99 ? 900 : r.nextInt(4); j >= 0; j--) { net.minecraft.client.renderer.chunk.RenderChunk s = cs[r.nextInt(n)]; if (r.nextBoolean()) s.setNeedsUpdate(r.nextBoolean()); else s.setCompiledChunk(built[r.nextInt(built.length)]); }
+            hidden(c, "byColumn").set(null, true); refresh.invoke(null); String fast = kept(c); if (!fast.equals(last)) changed++;
+            // Marks taken away alone wait for the next change, in both: read all again only when something asked for it.
+            hidden(c, "byColumn").set(null, false); hidden(c, "compiledStale").set(null, true); boolean waits = !((java.util.Collection<?>) hidden(c, "TOUCHED").get(null)).isEmpty(); refresh.invoke(null); last = kept(c); if (!waits && !fast.equals(last)) differ++;
+        }
+        hidden(c, "byColumn").set(null, true);
+        System.out.println("CHECK touched: hooked " + Boolean.getBoolean("corvid.marksHooked") + ", some changed " + (changed > 2000) + ", " + differ + " differ");
+    }
+    static Field hidden(Class<?> c, String name) throws Exception { Field f = c.getDeclaredField(name); f.setAccessible(true); return f; }
+    static String kept(Class<?> c) throws Exception {
+        int[] want = (int[]) hidden(c, "wantKs").get(null), end = (int[]) hidden(c, "wantEnd").get(null), start = (int[]) hidden(c, "colStart").get(null); StringBuilder b = new StringBuilder().append(hidden(c, "top").get(null));
+        for (int i = 0; i < end.length; i++) b.append(java.util.Arrays.toString(java.util.Arrays.copyOfRange(want, start[i], end[i])));
+        for (String s : new String[] {"filled", "marked"}) b.append(java.util.Arrays.toString((long[]) hidden(c, s).get(null)));
+        for (String s : new String[] {"colLow", "colHigh"}) b.append(java.util.Arrays.toString((int[]) hidden(c, s).get(null)));
+        return b.toString();
+    }
     /** An entity's flags read as they were last set, also while a packet is being applied; and which armour stands are drawn as their name alone. */
     static void stands() throws Exception {
         net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getMinecraft(); set(mc, net.minecraft.client.Minecraft.class, Thread.class, 0, Thread.currentThread()); World w = client(null); Stand s = new Stand(w); Random r = new Random(7); int wrong = 0; int[] ids = {0, 3, 4, 10};

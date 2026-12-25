@@ -117,6 +117,9 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (transformedName.equals("net.minecraft.scoreboard.Scoreboard")) {
             bytes = missingScores(bytes);
         }
+        if (transformedName.equals("net.optifine.override.ChunkCacheOF")) {
+            bytes = chunkCacheSize(bytes);
+        }
         if (transformedName.equals("net.minecraft.client.renderer.RegionRenderCache")) {
             bytes = regionEdge(bytes);
         }
@@ -2067,6 +2070,69 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         }
     }
 
+    /**
+     * OptiFine's block and light cache for a section being built covers the 3x3x3 sections around it: 110,592 places emptied
+     * for every build, most of them never asked for and too many for the processor's cache. It covers the blocks asked for
+     * now (its constructor's box and margin); others are read past it, as they were beyond the 27 sections.
+     */
+    private static byte[] chunkCacheSize(byte[] bytes) {
+        try {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, 0);
+            String pos = "net/minecraft/util/BlockPos";
+            for (Object o : node.methods) {
+                MethodNode m = (MethodNode) o;
+                if (!m.name.equals("<init>") || !m.desc.equals("(Lnet/minecraft/world/ChunkCache;L" + pos + ";L" + pos + ";I)V")) {
+                    continue;
+                }
+                InsnList list = new InsnList();
+                String[] axes = {"X", "Y", "Z"}, getters = {"func_177958_n", "func_177956_o", "func_177952_p"};
+                for (int i = 0; i < 3; i++) {
+                    list.add(new VarInsnNode(ALOAD, 0));
+                    list.add(new VarInsnNode(ALOAD, 2));
+                    list.add(new MethodInsnNode(INVOKEVIRTUAL, pos, getters[i], "()I", false));
+                    list.add(new VarInsnNode(ILOAD, 4));
+                    list.add(new InsnNode(ISUB));
+                    list.add(new FieldInsnNode(PUTFIELD, node.name, "pos" + axes[i], "I"));
+                    list.add(new VarInsnNode(ALOAD, 0));
+                    list.add(new VarInsnNode(ALOAD, 3));
+                    list.add(new MethodInsnNode(INVOKEVIRTUAL, pos, getters[i], "()I", false));
+                    list.add(new VarInsnNode(ILOAD, 4));
+                    list.add(new InsnNode(IADD));
+                    list.add(new InsnNode(ICONST_1));
+                    list.add(new InsnNode(IADD));
+                    list.add(new VarInsnNode(ALOAD, 0));
+                    list.add(new FieldInsnNode(GETFIELD, node.name, "pos" + axes[i], "I"));
+                    list.add(new InsnNode(ISUB));
+                    list.add(new FieldInsnNode(PUTFIELD, node.name, "size" + axes[i], "I"));
+                }
+                String[][] products = {{"sizeXY", "sizeX", "sizeY"}, {"arraySize", "sizeXY", "sizeZ"}};
+                for (String[] p : products) {
+                    list.add(new VarInsnNode(ALOAD, 0));
+                    list.add(new VarInsnNode(ALOAD, 0));
+                    list.add(new FieldInsnNode(GETFIELD, node.name, p[1], "I"));
+                    list.add(new VarInsnNode(ALOAD, 0));
+                    list.add(new FieldInsnNode(GETFIELD, node.name, p[2], "I"));
+                    list.add(new InsnNode(IMUL));
+                    list.add(new FieldInsnNode(PUTFIELD, node.name, p[0], "I"));
+                }
+                AbstractInsnNode end = m.instructions.getLast();
+                while (end.getOpcode() != RETURN) {
+                    end = end.getPrevious();
+                }
+                m.instructions.insertBefore(end, list);
+                ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+                node.accept(writer);
+                System.out.println("[corvid] chunk building cache as small as the section");
+                return writer.toByteArray();
+            }
+            System.out.println("[corvid] ChunkCacheOF not as expected");
+        } catch (Throwable t) {
+            System.out.println("[corvid] ChunkCacheOF left as it was: " + t);
+        }
+        return bytes;
+    }
+
     /** RenderChunk: the constructor reports the hook, setCompiledChunk that a chunk was built. */
     private static byte[] compiledHook(byte[] bytes) {
         try {
@@ -2085,8 +2151,10 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                 } else if (m.name.equals("func_178575_a") && m.desc.equals("(Z)V")) {
                     for (AbstractInsnNode insn : m.instructions.toArray()) {
                         if (insn.getOpcode() == RETURN) {
+                            m.instructions.insertBefore(insn, new VarInsnNode(ALOAD, 0));
                             m.instructions.insertBefore(insn, new VarInsnNode(ILOAD, 1));
-                            m.instructions.insertBefore(insn, new MethodInsnNode(INVOKESTATIC, "corvid/feature/ChunkSearch", "marked", "(Z)V", false));
+                            m.instructions.insertBefore(insn, new MethodInsnNode(INVOKESTATIC, "corvid/feature/ChunkSearch", "marked",
+                                    "(Lnet/minecraft/client/renderer/chunk/RenderChunk;Z)V", false));
                             marked = true;
                         }
                     }
@@ -2105,6 +2173,13 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             visibility.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/ChunkSearch", "compiled",
                     "(Lnet/minecraft/client/renderer/chunk/RenderChunk;Lnet/minecraft/client/renderer/chunk/CompiledChunk;)V", false));
             set.instructions.insert(visibility);
+            for (AbstractInsnNode insn : set.instructions.toArray()) {
+                if (insn.getOpcode() == RETURN) {
+                    set.instructions.insertBefore(insn, new VarInsnNode(ALOAD, 0));
+                    set.instructions.insertBefore(insn, new MethodInsnNode(INVOKESTATIC, "corvid/feature/ChunkSearch", "built",
+                            "(Lnet/minecraft/client/renderer/chunk/RenderChunk;)V", false));
+                }
+            }
             for (MethodNode init : inits) {
                 for (AbstractInsnNode insn : init.instructions.toArray()) {
                     if (insn.getOpcode() == RETURN) {
