@@ -38,6 +38,7 @@ public class Check {
         touched();
         kept();
         slide();
+        vertices();
     }
     /** Name tags about to be walked through are left out, and only those; so is a player around the camera. */
     static void near() throws Exception {
@@ -68,6 +69,18 @@ public class Check {
     static class Stand extends net.minecraft.entity.item.EntityArmorStand { boolean on; Stand(World w) { super(w); on = true; } public void onDataWatcherUpdate(int id) { if (on) for (int i : new int[] {0, 3, 4, 10}) getDataWatcher().getWatchableObjectByte(i); } }
     static final class Me extends net.minecraft.client.entity.EntityPlayerSP { boolean ghost; Me() { super(null, null, null, null); } public boolean isSpectator() { return ghost; } }
     static final class Extra implements net.minecraft.client.renderer.entity.layers.LayerRenderer<net.minecraft.entity.EntityLivingBase> { public void doRenderLayer(net.minecraft.entity.EntityLivingBase e, float a, float b, float c, float d, float f, float g, float h) { } public boolean shouldCombineTextures() { return false; } }
+    /** Every kind of vertex the game writes one value at a time, also in a format with padding that grows: the same bytes with and without Corvid. */
+    static void vertices() throws Exception {
+        net.minecraft.client.renderer.vertex.VertexFormat own = new net.minecraft.client.renderer.vertex.VertexFormat(); own.addElement(net.minecraft.client.renderer.vertex.DefaultVertexFormats.POSITION_3F); own.addElement(net.minecraft.client.renderer.vertex.DefaultVertexFormats.PADDING_1B); long sum = own.getOffset(1) + own.getNextOffset(); own.addElement(net.minecraft.client.renderer.vertex.DefaultVertexFormats.COLOR_4UB); own.addElement(net.minecraft.client.renderer.vertex.DefaultVertexFormats.TEX_2F); own.addElement(net.minecraft.client.renderer.vertex.DefaultVertexFormats.PADDING_1B); own.addElement(net.minecraft.client.renderer.vertex.DefaultVertexFormats.PADDING_1B);
+        List<net.minecraft.client.renderer.vertex.VertexFormat> all = new ArrayList<net.minecraft.client.renderer.vertex.VertexFormat>(); for (Field f : net.minecraft.client.renderer.vertex.DefaultVertexFormats.class.getDeclaredFields()) if (f.getType() == net.minecraft.client.renderer.vertex.VertexFormat.class) all.add((net.minecraft.client.renderer.vertex.VertexFormat) f.get(null)); all.add(own);
+        net.minecraft.client.renderer.WorldRenderer w = new net.minecraft.client.renderer.WorldRenderer(4096); Random r = new Random(6); int written = 0;
+        for (net.minecraft.client.renderer.vertex.VertexFormat f : all) {
+            w.begin(7, f); w.setTranslation(r.nextDouble(), 2, 3);
+            for (int v = 0; v < 400; v++) { int uv = 0; for (int i = 0; i < f.getElementCount(); i++) { net.minecraft.client.renderer.vertex.VertexFormatElement e = f.getElement(i); sum = sum * 31 + f.getOffset(i); switch (e.getUsage()) { case POSITION: w.pos(r.nextDouble() * 9, r.nextDouble(), r.nextDouble()); break; case COLOR: w.color(r.nextInt(256), r.nextInt(256), r.nextInt(256), 255); break; case NORMAL: w.normal(r.nextFloat(), r.nextFloat(), 1); break; case UV: if (uv++ == 0) w.tex(r.nextDouble(), r.nextDouble()); else w.lightmap(r.nextInt(240), r.nextInt(240)); break; default: } } w.endVertex(); written++; }
+            w.finishDrawing(); java.nio.ByteBuffer b = w.getByteBuffer(); for (int i = 0; i < b.limit(); i++) sum = sum * 31 + b.get(i); w.reset(); w.setTranslation(0, 0, 0);
+        }
+        boolean arrays = false; for (Method m : own.getClass().getDeclaredMethods()) arrays |= m.getName().equals("corvid$arrays"); System.out.println("CHECK vertices: " + written + " in " + all.size() + " formats, checksum " + Long.toHexString(sum) + ", from arrays " + arrays);
+    }
     /** The tab list comes down and goes back up without a jump, also when the key is let go or held again on the way. */
     static void slide() {
         long at = 5_000_000_000L; float was = 0, most = 0; boolean ends = true; int frames = 0; corvid.feature.Animations.tabList(false, at);

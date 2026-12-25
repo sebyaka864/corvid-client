@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.267
+
+- Everything Minecraft draws one vertex at a time (menus, panels, clouds, beacon beams, particles, other mods' overlays) is
+  put together faster. For every position, colour and texture place the game searched two lists; they are plain arrays now. A
+  vertex takes 4 to 27% less time, by its kind (measured outside the game with OptiFine). The bytes written are the same.
+
 ## 0.11.266
 
 - Players no longer vanish when you walk into them. Since 0.11.252 a player around the camera was left out whole, as the inner

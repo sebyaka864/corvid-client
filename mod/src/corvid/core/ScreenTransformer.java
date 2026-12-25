@@ -156,6 +156,12 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         if (transformedName.equals("net.minecraft.entity.Entity") || transformedName.equals("net.minecraft.tileentity.TileEntity")) {
             bytes = kept(bytes);
         }
+        if (transformedName.equals("net.minecraft.client.renderer.vertex.VertexFormat")) {
+            bytes = formatArrays(bytes);
+        }
+        if (transformedName.equals("net.minecraft.client.renderer.WorldRenderer")) {
+            bytes = nextElement(bytes);
+        }
         if (transformedName.equals("net.minecraft.client.renderer.WorldVertexBufferUploader")) {
             bytes = colourAfterDraw(bytes);
         }
@@ -1272,6 +1278,105 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             System.out.println("[corvid] VboRange left as it was: " + t);
             return bytes;
         }
+    }
+
+    private static final String FORMAT = "net/minecraft/client/renderer/vertex/VertexFormat", FORMAT_ELEMENT = FORMAT + "Element",
+            ARRAYS = "corvid/feature/FormatArrays";
+
+    /** VertexFormat: getElement and getOffset read corvid.feature.FormatArrays, made on first use and dropped by addElement and clear. */
+    private static byte[] formatArrays(byte[] bytes) {
+        ClassNode node = new ClassNode();
+        new ClassReader(bytes).accept(node, 0);
+        String field = "corvid$arrays", type = "L" + ARRAYS + ";";
+        node.fields.add(new org.objectweb.asm.tree.FieldNode(ACC_PRIVATE | ACC_TRANSIENT | ACC_SYNTHETIC, field, type, null, null));
+        for (Object o : node.methods) {
+            MethodNode m = (MethodNode) o;
+            boolean element = m.name.equals("func_177348_c");
+            if (element || m.name.equals("func_181720_d")) {
+                m.instructions.clear();
+                m.tryCatchBlocks.clear();
+                m.localVariables = null;
+                m.visitVarInsn(ALOAD, 0);
+                m.visitMethodInsn(INVOKEVIRTUAL, FORMAT, field, "()" + type, false);
+                m.visitFieldInsn(GETFIELD, ARRAYS, element ? "elements" : "offsets", element ? "[L" + FORMAT_ELEMENT + ";" : "[I");
+                m.visitVarInsn(ILOAD, 1);
+                m.visitInsn(element ? AALOAD : IALOAD);
+                m.visitInsn(element ? ARETURN : IRETURN);
+            } else if (m.name.equals("func_181721_a") || m.name.equals("func_177339_a")) {
+                for (AbstractInsnNode insn : m.instructions.toArray()) {
+                    if (insn.getOpcode() == ARETURN || insn.getOpcode() == RETURN) {
+                        InsnList drop = new InsnList();
+                        drop.add(new VarInsnNode(ALOAD, 0));
+                        drop.add(new InsnNode(ACONST_NULL));
+                        drop.add(new FieldInsnNode(PUTFIELD, FORMAT, field, type));
+                        m.instructions.insertBefore(insn, drop);
+                    }
+                }
+            }
+        }
+        MethodNode get = new MethodNode(ACC_PUBLIC | ACC_SYNTHETIC, field, "()" + type, null, null);
+        org.objectweb.asm.Label made = new org.objectweb.asm.Label();
+        get.visitVarInsn(ALOAD, 0);
+        get.visitFieldInsn(GETFIELD, FORMAT, field, type);
+        get.visitVarInsn(ASTORE, 1);
+        get.visitVarInsn(ALOAD, 1);
+        get.visitJumpInsn(IFNONNULL, made);
+        get.visitVarInsn(ALOAD, 0);
+        get.visitFieldInsn(GETFIELD, FORMAT, "field_177355_b", "Ljava/util/List;");
+        get.visitVarInsn(ALOAD, 0);
+        get.visitFieldInsn(GETFIELD, FORMAT, "field_177356_c", "Ljava/util/List;");
+        get.visitMethodInsn(INVOKESTATIC, ARRAYS, "of", "(Ljava/util/List;Ljava/util/List;)" + type, false);
+        get.visitVarInsn(ASTORE, 1);
+        get.visitVarInsn(ALOAD, 0);
+        get.visitVarInsn(ALOAD, 1);
+        get.visitFieldInsn(PUTFIELD, FORMAT, field, type);
+        get.visitLabel(made);
+        get.visitFrame(F_APPEND, 1, new Object[] {ARRAYS}, 0, null);
+        get.visitVarInsn(ALOAD, 1);
+        get.visitInsn(ARETURN);
+        node.methods.add(get);
+        ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+        node.accept(writer);
+        return writer.toByteArray();
+    }
+
+    /** WorldRenderer.nextVertexFormatIndex: the place and the element after this one from FormatArrays, padding already skipped. */
+    private static byte[] nextElement(byte[] bytes) {
+        ClassNode node = new ClassNode();
+        new ClassReader(bytes).accept(node, 0);
+        String element = "L" + FORMAT_ELEMENT + ";", format = "L" + FORMAT + ";";
+        for (Object o : node.methods) {
+            MethodNode m = (MethodNode) o;
+            if (!m.name.equals("func_181667_k") || !m.desc.equals("()V")) {
+                continue;
+            }
+            m.instructions.clear();
+            m.tryCatchBlocks.clear();
+            m.localVariables = null;
+            m.visitVarInsn(ALOAD, 0);
+            m.visitFieldInsn(GETFIELD, node.name, "field_179011_q", format);
+            m.visitMethodInsn(INVOKEVIRTUAL, FORMAT, "corvid$arrays", "()L" + ARRAYS + ";", false);
+            m.visitVarInsn(ASTORE, 1);
+            m.visitVarInsn(ALOAD, 1);
+            m.visitFieldInsn(GETFIELD, ARRAYS, "next", "[I");
+            m.visitVarInsn(ALOAD, 0);
+            m.visitFieldInsn(GETFIELD, node.name, "field_181678_g", "I");
+            m.visitInsn(IALOAD);
+            m.visitVarInsn(ISTORE, 2);
+            m.visitVarInsn(ALOAD, 0);
+            m.visitVarInsn(ILOAD, 2);
+            m.visitFieldInsn(PUTFIELD, node.name, "field_181678_g", "I");
+            m.visitVarInsn(ALOAD, 0);
+            m.visitVarInsn(ALOAD, 1);
+            m.visitFieldInsn(GETFIELD, ARRAYS, "elements", "[" + element);
+            m.visitVarInsn(ILOAD, 2);
+            m.visitInsn(AALOAD);
+            m.visitFieldInsn(PUTFIELD, node.name, "field_181677_f", element);
+            m.visitInsn(RETURN);
+        }
+        ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+        node.accept(writer);
+        return writer.toByteArray();
     }
 
     /** corvid.feature.Kept: two fields, last so mods that count the class's fields find theirs, and a getter and setter for each. */
