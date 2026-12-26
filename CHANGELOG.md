@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.274
+
+- The rest of the hitch when you cross into another 16-block section, and the smaller one each time a few sections are built again
+  (new terrain coming in, blocks changing): the lists of what is in view are made from kept tables instead of thousands of objects.
+  Making them takes 0.8 ms rather than 1.3 ms after a crossing and 0.67 ms rather than 1.07 ms after rebuilds, at 16 chunks
+  (measured outside the game with OptiFine's grid). The lists are the same, in the same order.
+
 ## 0.11.273
 
 - Sliders can be told from buttons also when they are empty or full: they have a handle now, wider than the old mark and standing a

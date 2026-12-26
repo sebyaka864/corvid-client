@@ -6011,14 +6011,14 @@ final class SelfTest {
                 corvid.feature.ChunkSearch.check = false;
                 Events.spin = 0;
                 long checked = corvid.feature.ChunkSearch.checkedFrames, missing = corvid.feature.ChunkSearch.missing;
-                result("section-search", Failures.count == 0 && checked > 0 && missing == 0 && corvid.feature.ChunkSearch.mapped == 0
+                result("section-search", Failures.count == 0 && checked > 0 && missing == 0
                         && corvid.feature.ChunkSearch.quick > 0 && corvid.feature.ChunkSearch.layersServed > 0
                         && corvid.feature.ChunkSearch.layerMismatch == 0, String.format("camera turning every frame,"
                         + " 1.5 s each: OptiFine's search %.0f fps (%.0f us of client thread CPU a frame), sections found once per camera"
-                        + " section %.0f fps (%.0f us), %d walks, %d grown from rebuilt sections (%d indexed by identity, %d sections in view without OptiFine's test);"
+                        + " section %.0f fps (%.0f us), %d walks, %d grown from rebuilt sections (%d sections in view without OptiFine's test);"
                         + " %d frames checked against OptiFine's search, %d sections missing; layer lists used %d times, %d differing from"
                         + " the frame's sections", searchFps[0], searchCpu[0], searchFps[1],
-                        searchCpu[1], corvid.feature.ChunkSearch.walks, corvid.feature.ChunkSearch.grown, corvid.feature.ChunkSearch.mapped,
+                        searchCpu[1], corvid.feature.ChunkSearch.walks, corvid.feature.ChunkSearch.grown,
                         corvid.feature.ChunkSearch.quick,
                         checked, missing, corvid.feature.ChunkSearch.layersServed, corvid.feature.ChunkSearch.layerMismatch));
                 break;

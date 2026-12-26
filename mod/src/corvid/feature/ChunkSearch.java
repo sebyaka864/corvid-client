@@ -124,7 +124,7 @@ public final class ChunkSearch {
     public static int entitySections;
     public static final long[] snapNanos = new long[2], snapFills = new long[2];
     /**
-     * What keep reads from a section's compiled chunk (empty, tile entities, the layers it has), by the compiled chunk it
+     * Per place in the grid: what keep reads from the compiled chunk there (empty, tile entities, the layers it has), by the one it
      * came from: a compiled chunk does not change once set, so while the section holds the same one the answer is the
      * same, and that compiled chunk is not read from memory again each frame.
      */
@@ -197,9 +197,6 @@ public final class ChunkSearch {
 
     private static Object indexedFrustum;
     private static int countX, countY, countZ;
-    /** How many times the array had to be indexed by identity (0 when the layout is ViewFrustum's). */
-    public static volatile long mapped;
-    private static IdentityHashMap<RenderChunk, Integer> index = new IdentityHashMap<RenderChunk, Integer>();
     private static byte[] seen = new byte[0];
     private static int[] queue = new int[0];
 
@@ -460,7 +457,6 @@ public final class ChunkSearch {
             countX = field(c, "field_178165_d", "countChunksX").getInt(viewFrustum);
             countY = field(c, "field_178168_c", "countChunksY").getInt(viewFrustum);
             countZ = field(c, "field_178166_e", "countChunksZ").getInt(viewFrustum);
-            index.clear();
             indexedFrustum = viewFrustum;
             entityList = null;
             chunkOf = new net.minecraft.world.chunk.Chunk[countX * countZ];
@@ -468,13 +464,21 @@ public final class ChunkSearch {
             loadedAt = new int[countX * countZ];
             java.util.Arrays.fill(loadedAt, Integer.MIN_VALUE);
             loadedThen = new boolean[countX * countZ];
-            columnX = new int[countX];
-            columnZ = new int[countZ];
+            columnX = new int[countX * countZ];
+            columnZ = new int[countX * countZ];
             sides = new long[all.length];
             sidesFor = new Object[all.length];
-            columns(all, true);
+            compiledOf = new Object[all.length];
+            compiledBits = new int[all.length];
+            atSlot = new int[all.length];
+            sectionAt = new RenderChunk[all.length];
+            infoAt = new Object[all.length];
+            for (int i = 0; i < all.length; i++) {
+                sectionAt[(i % countX + i / countX / countY * countX) * countY + i / countX % countY] = all[i];
+            }
+            columns(true);
         } else {
-            columns(all, false);
+            columns(false);
         }
         if (seen.length != all.length) {
             seen = new byte[all.length];
@@ -496,7 +500,7 @@ public final class ChunkSearch {
         count = 0;
         sorted = false;
         layout++;
-        int seedIndex = indexOf(all, seed);
+        int seedIndex = indexOf(seed);
         if (seedIndex < 0) {
             throw new IllegalStateException("camera section not in the view frustum");
         }
@@ -504,7 +508,6 @@ public final class ChunkSearch {
         ox = origin.getX();
         oy = origin.getY();
         oz = origin.getZ();
-        wAll = all;
         wOcclusion = occlusion;
         wFog = fog;
         wMaxY = maxY;
@@ -517,7 +520,6 @@ public final class ChunkSearch {
         expand(1);
     }
 
-    private static RenderChunk[] wAll;
     private static boolean wOcclusion, wFog;
     private static int ox, oy, oz, wMaxY, wCx, wCz;
     private static double wReachSq;
@@ -530,7 +532,7 @@ public final class ChunkSearch {
         int before = count, tail = 0;
         RenderChunk c;
         while ((c = REBUILT.poll()) != null) {
-            int i = indexOf(wAll, c);
+            int i = indexOf(c);
             int was = i < 0 ? 0 : seen[i];
             if (was == 0 || (was & 0x80) != 0) {
                 continue;
@@ -562,43 +564,24 @@ public final class ChunkSearch {
         double reachSq = wReachSq;
         int head = 0;
         while (head < tail) {
-            int state = queue[head++], at = state >>> 3, entered = state & 7, row = at / countX, gx = at % countX, gz = row / countY, y = row % countY * 16;
-            int x = columnX[gx], z = columnZ[gz], ways = 0x3F;
+            int state = queue[head++], at = state >>> 3, entered = state & 7, col = at / countY, gz = col / countX, gx = col - gz * countX, y = (at - col * countY) * 16;
+            int x = columnX[col], z = columnZ[col], ways = 0x3F;
             if (occlusion) {
                 // OptiFine never steps back against a way already taken, so a path keeps each axis one way, and the
-                // ways taken are the signs of the section's offset from the camera's. Bits as EnumFacing's order.
-                ways &= ~((y < oy ? 2 : y > oy ? 1 : 0) | (z < oz ? 8 : z > oz ? 4 : 0) | (x < ox ? 32 : x > ox ? 16 : 0));
+                // ways taken are the signs of the section's offset from the camera's.
+                ways = away(x, y, z);
                 if (entered != 6) {
-                    ways &= (int) (sidesOf((gx + gz * countX) * countY + row % countY, wAll[at].compiledChunk) >>> 6 * entered);
+                    ways &= (int) (sidesOf(at, sectionAt[at].compiledChunk) >>> 6 * entered);
                 }
             }
             for (; ways != 0; ways &= ways - 1) {
-                int side = Integer.numberOfTrailingZeros(ways), nx = gx, nz = gz, ny = y, i = at;
-                switch (side) {
-                    case 0:
-                        ny -= 16;
-                        i -= countX;
-                        break;
-                    case 1:
-                        ny += 16;
-                        i += countX;
-                        break;
-                    case 2:
-                        nz = gz == 0 ? countZ - 1 : gz - 1;
-                        break;
-                    case 3:
-                        nz = gz == countZ - 1 ? 0 : gz + 1;
-                        break;
-                    case 4:
-                        nx = gx == 0 ? countX - 1 : gx - 1;
-                        break;
-                    default:
-                        nx = gx == countX - 1 ? 0 : gx + 1;
+                int side = Integer.numberOfTrailingZeros(ways), i = beside(at, side, gx, y, gz);
+                if (i < 0) {
+                    continue;
                 }
-                i += (nz - gz) * countY * countX + nx - gx;
-                int px = columnX[nx], pz = columnZ[nz];
+                int to = side < 2 ? col : i / countY, px = columnX[to], pz = columnZ[to], ny = side == 0 ? y - 16 : side == 1 ? y + 16 : y;
                 // The other end of the grid holds sections from the other end of the view.
-                if (ny < 0 || ny >= countY * 16 || ny > maxY || side > 1 && Math.abs(px - x) + Math.abs(pz - z) != 16) {
+                if (ny > maxY || side > 1 && Math.abs(px - x) + Math.abs(pz - z) != 16) {
                     continue;
                 }
                 if (fog) {
@@ -613,28 +596,79 @@ public final class ChunkSearch {
                 }
                 seen[i] = (byte) (was | bit);
                 if (was == 0) {
-                    add(wAll[i], px, ny, pz, nx + nz * countX);
+                    add(sectionAt[i], px, ny, pz, to);
                 }
                 queue[tail++] = i << 3 | side;
             }
         }
     }
 
-    /** The x and z of the grid's columns: a section is where its place in the grid says, read from thousands of objects before. */
+    /** The place in the grid beside one on a side (as EnumFacing's order), round its end; -1 above and below it. */
+    private static int beside(int at, int side, int gx, int y, int gz) {
+        switch (side) {
+            case 0:
+                return y == 0 ? -1 : at - 1;
+            case 1:
+                return y == (countY - 1) * 16 ? -1 : at + 1;
+            case 2:
+                return at + (gz == 0 ? countZ - 1 : -1) * countX * countY;
+            case 3:
+                return at + (gz == countZ - 1 ? 1 - countZ : 1) * countX * countY;
+            case 4:
+                return at + (gx == 0 ? countX - 1 : -1) * countY;
+            default:
+                return at + (gx == countX - 1 ? 1 - countX : 1) * countY;
+        }
+    }
+
+    /** The sides that lead away from the camera's section, or along it, as bits. */
+    private static int away(int x, int y, int z) {
+        return 0x3F & ~((y < oy ? 2 : y > oy ? 1 : 0) | (z < oz ? 8 : z > oz ? 4 : 0) | (x < ox ? 32 : x > ox ? 16 : 0));
+    }
+
+    /**
+     * ViewFrustum's grid, a column's sections next to each other: the section at each place, its render info (kept for
+     * life), and the x and z its column is at now. Reading those from thousands of objects held up the frame in which the
+     * camera came into another section.
+     */
+    private static RenderChunk[] sectionAt = new RenderChunk[0];
+    private static Object[] infoAt = new Object[0];
     private static int[] columnX = new int[0], columnZ = new int[0];
 
     /** Where ViewFrustum has moved the grid's columns to; the first time every section is checked to be laid out as it does. */
-    private static void columns(RenderChunk[] all, boolean every) {
+    private static void columns(boolean every) {
         for (int x = 0; x < countX; x++) {
-            columnX[x] = all[x].getPosition().getX();
+            int at = sectionAt[x * countY].getPosition().getX();
+            for (int z = 0; z < countZ; z++) {
+                columnX[x + z * countX] = at;
+            }
         }
         for (int z = 0; z < countZ; z++) {
-            columnZ[z] = all[z * countY * countX].getPosition().getZ();
+            java.util.Arrays.fill(columnZ, z * countX, (z + 1) * countX, sectionAt[z * countX * countY].getPosition().getZ());
         }
-        for (int i = 0; every && i < all.length; i++) {
-            BlockPos p = all[i].getPosition();
-            if (p.getX() != columnX[i % countX] || p.getZ() != columnZ[i / countX / countY] || p.getY() != i / countX % countY * 16) {
+        for (int i = 0; every && i < sectionAt.length; i++) {
+            if (indexOf(sectionAt[i]) != i || sectionAt[i].getPosition().getX() != columnX[i / countY]
+                    || sectionAt[i].getPosition().getZ() != columnZ[i / countY]) {
                 throw new IllegalStateException("sections laid out otherwise");
+            }
+        }
+    }
+
+    /** The place in the grid of the found section k. */
+    private static int place(int k) {
+        return colOf[k] * countY + (posY[k] >> 4);
+    }
+
+    /** Per place in the grid: which found section is there, or -1. */
+    private static int[] atSlot = new int[0];
+    private static int slotLayout = -1;
+
+    private static void slots() {
+        if (slotLayout != layout) {
+            slotLayout = layout;
+            java.util.Arrays.fill(atSlot, -1);
+            for (int k = 0; k < count; k++) {
+                atSlot[place(k)] = k;
             }
         }
     }
@@ -692,28 +726,15 @@ public final class ChunkSearch {
         java.util.Arrays.fill(c, 0, count, null);
     }
 
-    /**
-     * The section's place in the view frustum's array, worked out from its position as ViewFrustum.getRenderChunk does;
-     * looked up by identity only if the array is laid out otherwise.
-     */
-    private static int indexOf(RenderChunk[] all, RenderChunk c) {
+    /** The section's place in the grid by its position, or -1 when it is not the one there. */
+    private static int indexOf(RenderChunk c) {
         BlockPos p = c.getPosition();
         int y = p.getY() >> 4;
-        if (countX > 0 && countZ > 0 && y >= 0 && y < countY) {
-            int i = Math.floorMod(p.getX() >> 4, countX) + (Math.floorMod(p.getZ() >> 4, countZ) * countY + y) * countX;
-            if (i < all.length && all[i] == c) {
-                return i;
-            }
+        if (y < 0 || y >= countY) {
+            return -1;
         }
-        if (index.size() != all.length) {
-            index.clear();
-            for (int i = 0; i < all.length; i++) {
-                index.put(all[i], i);
-            }
-            mapped++;
-        }
-        Integer i = index.get(c);
-        return i == null ? -1 : i;
+        int i = (Math.floorMod(p.getX() >> 4, countX) + Math.floorMod(p.getZ() >> 4, countZ) * countX) * countY + y;
+        return sectionAt[i] == c ? i : -1;
     }
 
     private static void add(RenderChunk c, int x, int y, int z, int col) {
@@ -1003,9 +1024,11 @@ public final class ChunkSearch {
     /** Above every section with something in it: a way that goes up there never comes back down. */
     private static int top;
     /** Per found section: the one after it on each side, where `goes` has that side's bit; its place in the grid. */
-    private static int[] ways = new int[0], links = new int[0], slot = new int[0], atSlot = new int[0];
+    private static int[] ways = new int[0], links = new int[0];
     /** Per place in the grid: for each side it is entered by, the sides that way goes on through (6 bits each), and for which compiled chunk. */
     private static long[] sides = new long[0];
+    /** In sides: the section has blocks or tile entities. */
+    private static final long SOMETHING = 1L << 62;
     private static Object[] sidesFor = new Object[0];
     /** Per column: 1 out of view, 2 wholly in it, 3 in part. */
     private static byte[] goes = new byte[0], colView = new byte[0];
@@ -1044,7 +1067,7 @@ public final class ChunkSearch {
         for (int head = 0; head < tail; head++) {
             int k = q[head] >>> 3, by = q[head] & 7, out = goes[k];
             if (by != 6) {
-                out &= (int) (sidesOf(slot[k], compiledNow[k]) >>> 6 * by);
+                out &= (int) (sidesOf(place(k), compiledNow[k]) >>> 6 * by);
             }
             for (; out != 0; out &= out - 1) {
                 int side = Integer.numberOfTrailingZeros(out), next = links[k * 6 + side], w = next >> 6;
@@ -1082,6 +1105,9 @@ public final class ChunkSearch {
                     }
                 }
             }
+            if (!compiled.isEmpty() || compiled.getTileEntities().size() > 0) {
+                s |= SOMETHING;
+            }
             sides[at] = s;
             sidesFor[at] = compiled;
         }
@@ -1090,45 +1116,28 @@ public final class ChunkSearch {
 
     /** Links between the found sections; false when they are not laid out as expected (then nothing is hidden). */
     private static boolean link() {
-        int slots = countX * countZ * countY;
-        if (atSlot.length != slots) {
-            atSlot = new int[slots];
+        if (colView.length != countX * countZ) {
             colView = new byte[countX * countZ];
         }
-        if (slot.length < count) {
-            slot = new int[chunks.length];
+        if (goes.length < count) {
             links = new int[chunks.length * 6];
             ways = new int[chunks.length];
             goes = new byte[chunks.length];
             reached = new long[chunks.length + 63 >> 6];
         }
-        java.util.Arrays.fill(atSlot, -1);
+        slots();
         for (int k = 0; k < count; k++) {
-            int y = posY[k] >> 4;
-            if (y < 0 || y >= countY) {
-                return false;
-            }
-            slot[k] = colOf[k] * countY + y;
-            atSlot[slot[k]] = k;
-        }
-        for (int k = 0; k < count; k++) {
-            int rx = posX[k] - ox, ry = posY[k] - oy, rz = posZ[k] - oz, to = 0;
-            for (EnumFacing side : FACINGS) {
-                int dx = side.getFrontOffsetX(), dy = side.getFrontOffsetY(), dz = side.getFrontOffsetZ(), next = -1;
-                int x = posX[k] + dx * 16, y = posY[k] + dy * 16, z = posZ[k] + dz * 16;
-                if (rx * dx >= 0 && ry * dy >= 0 && rz * dz >= 0 && y >= 0 && y < countY * 16) {
-                    next = atSlot[(Math.floorMod(x >> 4, countX) + Math.floorMod(z >> 4, countZ) * countX) * countY + (y >> 4)];
-                    if (next >= 0 && (posX[next] != x || posZ[next] != z)) {
-                        next = -1;
-                    }
-                    if (next >= 0 && next <= k) {
-                        return false;
-                    }
+            int col = colOf[k], at = place(k), x = posX[k], y = posY[k], z = posZ[k], to = 0;
+            for (int out = away(x, y, z); out != 0; out &= out - 1) {
+                int side = Integer.numberOfTrailingZeros(out), i = beside(at, side, col % countX, y, col / countX), next = i < 0 ? -1 : atSlot[i];
+                if (next < 0 || side > 1 && Math.abs(posX[next] - x) + Math.abs(posZ[next] - z) != 16) {
+                    continue;
                 }
-                if (next >= 0) {
-                    links[k * 6 + side.ordinal()] = next;
-                    to |= 1 << side.ordinal();
+                if (next <= k) {
+                    return false;
                 }
+                links[k * 6 + side] = next;
+                to |= 1 << side;
             }
             goes[k] = (byte) to;
         }
@@ -1166,7 +1175,11 @@ public final class ChunkSearch {
             ranged();
         }
         for (int k = 0; moved && k < count; k++) {
-            infoOf[k] = H.RENDER_INFO.invokeExact(chunks[k]);
+            int at = place(k);
+            if (infoAt[at] == null) {
+                infoAt[at] = H.RENDER_INFO.invokeExact(chunks[k]);
+            }
+            infoOf[k] = infoAt[at];
             // OptiFine never moves a section to another region's buffer: it stays in that of its place in the grid, and
             // away from where the world was joined a region's sections are in up to four buffers, a draw at each change.
             regionOf[k] = (posX[k] >> 8 & 0xFFF) << 20 | (posZ[k] >> 8 & 0xFFF) << 8 | colOf[k] / countX >> 4 << 4 | colOf[k] % countX >> 4;
@@ -1185,7 +1198,7 @@ public final class ChunkSearch {
                 CompiledChunk compiled = c.compiledChunk;
                 if (moved || compiledNow[k] != compiled) {
                     compiledNow[k] = compiled;
-                    if (!compiled.isEmpty() || compiled.getTileEntities().size() > 0) {
+                    if ((sidesOf(place(k), compiled) & SOMETHING) != 0) {
                         filled[k >> 6] |= 1L << k;
                     } else {
                         filled[k >> 6] &= ~(1L << k);
@@ -1288,13 +1301,8 @@ public final class ChunkSearch {
     public static boolean verify;
     public static long verifyPasses, verifyMismatches;
     public static final long[] verifyNanos = new long[2];
-    private static int layout, tableLayout = -1, tableMask;
-    private static long[] tableKeys = new long[0];
-    private static int[] tableValues = new int[0], picked = new int[64];
-
-    private static long sectionKey(int cx, int cy, int cz) {
-        return (long) (cx & 0x3FFFFFF) << 38 | (long) (cz & 0x3FFFFFF) << 12 | cy & 0xFFF;
-    }
+    private static int layout;
+    private static int[] picked = new int[64];
 
     /**
      * The sections in view holding an entity, in the walk's order, as fromSections finds them: from the world's entities,
@@ -1302,25 +1310,7 @@ public final class ChunkSearch {
      */
     @SuppressWarnings({"rawtypes", "unchecked"})
     private static void fromEntities(List list) throws Throwable {
-        if (tableLayout != layout) {
-            tableLayout = layout;
-            int size = Integer.highestOneBit(Math.max(16, count * 2)) * 2;
-            if (tableKeys.length != size) {
-                tableKeys = new long[size];
-                tableValues = new int[size];
-            }
-            java.util.Arrays.fill(tableValues, -1);
-            tableMask = size - 1;
-            for (int k = 0; k < count; k++) {
-                long key = sectionKey(posX[k] >> 4, posY[k] >> 4, posZ[k] >> 4);
-                int h = (int) (key ^ key >>> 29) * 0x9E3779B1 & tableMask;
-                while (tableValues[h] >= 0) {
-                    h = h + 1 & tableMask;
-                }
-                tableKeys[h] = key;
-                tableValues[h] = k;
-            }
-        }
+        slots();
         net.minecraft.client.multiplayer.WorldClient world = net.minecraft.client.Minecraft.getMinecraft().theWorld;
         if (!held || heldLayout != layout || heldWorld != world || heldSize != world.loadedEntityList.size()) {
             hold(world);
@@ -1345,15 +1335,9 @@ public final class ChunkSearch {
             if (!e.addedToChunk) {
                 continue;
             }
-            long key = sectionKey(e.chunkCoordX, e.chunkCoordY, e.chunkCoordZ);
-            int h = (int) (key ^ key >>> 29) * 0x9E3779B1 & tableMask, k = -1;
-            for (int v; (v = tableValues[h]) >= 0; h = h + 1 & tableMask) {
-                if (tableKeys[h] == key) {
-                    k = v;
-                    break;
-                }
-            }
-            if (k < 0) {
+            int x = e.chunkCoordX, y = e.chunkCoordY, z = e.chunkCoordZ;
+            int k = y < 0 || y >= countY ? -1 : atSlot[(Math.floorMod(x, countX) + Math.floorMod(z, countZ) * countX) * countY + y];
+            if (k < 0 || posX[k] >> 4 != x || posZ[k] >> 4 != z) {
                 continue;
             }
             if (found == picked.length) {
@@ -1397,9 +1381,9 @@ public final class ChunkSearch {
         }
         Object info = snapshot ? infoOf[k] : H.RENDER_INFO.invokeExact(c);
         CompiledChunk compiled = snapshot ? compiledNow[k] : c.compiledChunk;
-        int bits;
-        if (keepBits && k < compiledOf.length && compiledOf[k] == compiled) {
-            bits = compiledBits[k];
+        int bits, at = place(k);
+        if (keepBits && compiledOf[at] == compiled) {
+            bits = compiledBits[at];
         } else {
             bits = (compiled.isEmpty() ? 1 : 0) | (compiled.getTileEntities().size() > 0 ? 2 : 0);
             for (int l = 0; l < LAYERS.length && l < 8; l++) {
@@ -1408,12 +1392,8 @@ public final class ChunkSearch {
                 }
             }
             if (keepBits) {
-                if (compiledOf.length < chunks.length) {
-                    compiledOf = new Object[chunks.length];
-                    compiledBits = new int[chunks.length];
-                }
-                compiledOf[k] = compiled;
-                compiledBits[k] = bits;
+                compiledOf[at] = compiled;
+                compiledBits[at] = bits;
                 for (int l = 0; l < SEEN.length && l < LAYERS.length && B.SPRITES != null; l++) {
                     java.util.BitSet s = (bits & 4 << l) == 0 ? null : (java.util.BitSet) B.SPRITES.invokeExact(compiled, LAYER_VALUES[l]);
                     if (s != null) {
@@ -1431,13 +1411,13 @@ public final class ChunkSearch {
                 int region = buffers ? regionOf[k] : regionOf[k] & ~0xFF;
                 for (int l = 0; l < LAYERS.length; l++) {
                     if ((bits & 4 << l) != 0) {
-                        int at = LAYER_COUNT[l]++;
-                        if (LAYERS[l].length <= at) {
-                            LAYERS[l] = java.util.Arrays.copyOf(LAYERS[l], Math.max(1024, at * 2));
+                        int n = LAYER_COUNT[l]++;
+                        if (LAYERS[l].length <= n) {
+                            LAYERS[l] = java.util.Arrays.copyOf(LAYERS[l], Math.max(1024, n * 2));
                             layerRegion[l] = java.util.Arrays.copyOf(layerRegion[l], LAYERS[l].length);
                         }
-                        LAYERS[l][at] = k;
-                        layerRegion[l][at] = region;
+                        LAYERS[l][n] = k;
+                        layerRegion[l][n] = region;
                     }
                 }
             }
