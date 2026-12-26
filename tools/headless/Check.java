@@ -53,6 +53,13 @@ public class Check {
         net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getMinecraft(); mc.gameSettings.thirdPersonView = 0; net.minecraft.client.renderer.entity.RenderManager rm = (net.minecraft.client.renderer.entity.RenderManager) raw(net.minecraft.client.renderer.entity.RenderManager.class); set(mc, net.minecraft.client.Minecraft.class, net.minecraft.client.renderer.entity.RenderManager.class, 0, rm);
         net.minecraft.client.entity.EntityPlayerSP me = (net.minecraft.client.entity.EntityPlayerSP) raw(net.minecraft.client.entity.EntityPlayerSP.class); set(mc, net.minecraft.client.Minecraft.class, net.minecraft.entity.Entity.class, 0, me); rm.viewerPosX = 10; rm.viewerPosY = 64; rm.viewerPosZ = 10;
         for (double off : new double[] {0, 0.3, 0.6, 2}) { net.minecraft.client.entity.EntityOtherPlayerMP o = (net.minecraft.client.entity.EntityOtherPlayerMP) raw(net.minecraft.client.entity.EntityOtherPlayerMP.class); o.posX = o.lastTickPosX = 10 + off; o.posY = o.lastTickPosY = 64; o.posZ = o.lastTickPosZ = 10; o.setEntityBoundingBox(new AxisAlignedBB(9.7 + off, 64, 9.7, 10.3 + off, 65.8, 10.3)); out.append(corvid.feature.Culling.around(o)).append(' '); }
+        // Players on the move, against the box the game's own classes give.
+        net.minecraft.client.entity.EntityOtherPlayerMP o = (net.minecraft.client.entity.EntityOtherPlayerMP) raw(net.minecraft.client.entity.EntityOtherPlayerMP.class); Random q = new Random(6); int inside = 0;
+        for (int i = 0; i < 20000; i++) {
+            o.posX = 9 + q.nextInt(9) * 0.25; o.posY = 63 + q.nextInt(9) * 0.25; o.posZ = 9 + q.nextInt(9) * 0.25; o.lastTickPosX = o.posX + q.nextInt(5) * 0.25 - 0.5; o.lastTickPosY = o.posY + q.nextInt(5) * 0.25 - 0.5; o.lastTickPosZ = o.posZ + q.nextInt(5) * 0.25 - 0.5; o.setEntityBoundingBox(new AxisAlignedBB(o.posX - 0.3, o.posY, o.posZ - 0.3, o.posX + 0.3, o.posY + 1.8, o.posZ + 0.3));
+            boolean want = o.getEntityBoundingBox().addCoord(o.lastTickPosX - o.posX, o.lastTickPosY - o.posY, o.lastTickPosZ - o.posZ).expand(0.1, 0.1, 0.1).isVecInside(new Vec3(rm.viewerPosX, rm.viewerPosY + me.getEyeHeight(), rm.viewerPosZ)); if (want) inside++; if (corvid.feature.Culling.around(o) != want) wrong++;
+        }
+        if (inside < 1000 || inside > 19000) wrong++;
         // The camera at a known place around a turned and moved arm: its cubes are left out only within 2.5 pixels.
         int[] arm = {48, 48, -1, -2, -2, 4, 12, 4}; int bad = 0, close = 0; java.nio.FloatBuffer at = java.nio.FloatBuffer.allocate(16);
         for (int i = 0; i < 2000; i++) {

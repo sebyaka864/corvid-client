@@ -277,8 +277,21 @@ public final class HdFont extends Module {
     /** The font's key while this font draws text in the world (see covers), else null; a new key means new letters. */
     static String usable() {
         FontRenderer fr = mc.fontRendererObj;
-        return !fr.getUnicodeFlag() && face(fr) != null ? current(fr) + look : null;
+        if (fr.getUnicodeFlag() || face(fr) == null) {
+            return null;
+        }
+        // Asked for every name tag: the text is only put together when one of the two changed.
+        int font = current(fr);
+        if (key == null || font != keyFont || look != keyLook) {
+            keyFont = font;
+            keyLook = look;
+            key = font + look;
+        }
+        return key;
     }
+
+    private static String key, keyLook;
+    private static int keyFont;
 
     static int texture() {
         return face(mc.fontRendererObj).texture;

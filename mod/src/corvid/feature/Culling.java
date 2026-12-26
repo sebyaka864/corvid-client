@@ -82,8 +82,13 @@ public final class Culling {
         }
         net.minecraft.client.renderer.entity.RenderManager rm = mc.getRenderManager();
         // Between two ticks it is drawn on the way from its last place.
-        return e.getEntityBoundingBox().addCoord(e.lastTickPosX - e.posX, e.lastTickPosY - e.posY, e.lastTickPosZ - e.posZ).expand(more, more, more)
-                .isVecInside(new net.minecraft.util.Vec3(rm.viewerPosX, rm.viewerPosY + viewer.getEyeHeight(), rm.viewerPosZ));
+        net.minecraft.util.AxisAlignedBB b = e.getEntityBoundingBox();
+        return within(rm.viewerPosX, b.minX, b.maxX, e.lastTickPosX - e.posX, more) && within(rm.viewerPosZ, b.minZ, b.maxZ, e.lastTickPosZ - e.posZ, more)
+                && within(rm.viewerPosY + viewer.getEyeHeight(), b.minY, b.maxY, e.lastTickPosY - e.posY, more);
+    }
+
+    private static boolean within(double v, double min, double max, double moved, double more) {
+        return v > (moved < 0 ? min + moved : min) - more && v < (moved > 0 ? max + moved : max) + more;
     }
 
     private static boolean named(Object o) {

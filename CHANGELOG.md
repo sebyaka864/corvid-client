@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.277
+
+- The sky's colour is blended from up to 1681 blocks around you, again for each block you walk. The colours of blocks already known
+  are now kept, so a step only works out the new row: about half the time in the slowest frame (42 to 21-26 microseconds, measured
+  outside the game). The sky has the same colours.
+- Checking whether the camera is inside a player no longer makes objects, and the key of the name tags' font is not put together
+  again for every tag.
+
 ## 0.11.276
 
 - OptiFine asks Forge about every entity, chest, sign and draw, and made an array with boxed numbers for each question. In a recording

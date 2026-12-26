@@ -40,7 +40,23 @@ public final class SkyBlend {
         return colour;
     }
 
+    /**
+     * The colour each block gave last, by where it is and how high (two heights, for jumping): on the next block all but one
+     * row of them are the same. Forgotten every ten seconds, for mods whose biomes change colour.
+     */
+    private static final int WIDTH = 64;
+    private static final long[] PLACE = new long[WIDTH * WIDTH * 2];
+    private static final BiomeGenBase[] BIOME = new BiomeGenBase[PLACE.length];
+    private static final int[] COLOUR = new int[PLACE.length];
+    private static final BlockPos.MutableBlockPos POS = new BlockPos.MutableBlockPos();
+    private static long since;
+
     private static void start(World in, BlockPos at) {
+        long now = System.nanoTime();
+        if (now - since > 10_000_000_000L) {
+            since = now;
+            java.util.Arrays.fill(BIOME, null);
+        }
         GameSettings settings = Minecraft.getMinecraft().gameSettings;
         int[] ranges = ForgeModContainer.blendRanges;
         int chunks = settings.renderDistanceChunks;
@@ -52,9 +68,16 @@ public final class SkyBlend {
 
     private static void blend(World world, int end) {
         for (; next < end; next++) {
-            BlockPos pos = center.add(next / side - side / 2, 0, next % side - side / 2);
-            BiomeGenBase biome = world.getBiomeGenForCoords(pos);
-            int c = biome.getSkyColorByTemp(biome.getFloatTemperature(pos));
+            int x = center.getX() + next / side - side / 2, y = center.getY(), z = center.getZ() + next % side - side / 2;
+            BiomeGenBase biome = world.getBiomeGenForCoords(POS.set(x, y, z));
+            int i = ((x & WIDTH - 1) * WIDTH + (z & WIDTH - 1)) * 2 + (y & 1);
+            long place = (long) x << 38 | (z & 0x3FFFFFFL) << 12 | y & 0xFFF;
+            if (BIOME[i] != biome || PLACE[i] != place) {
+                BIOME[i] = biome;
+                PLACE[i] = place;
+                COLOUR[i] = biome.getSkyColorByTemp(biome.getFloatTemperature(POS));
+            }
+            int c = COLOUR[i];
             red += c >> 16 & 255;
             green += c >> 8 & 255;
             blue += c & 255;
