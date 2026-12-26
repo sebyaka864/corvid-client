@@ -40,7 +40,7 @@ public class Check {
         slide();
         vertices();
         boxes();
-        System.out.println("CHECK " + panels);
+        System.out.println("CHECK " + panels); System.out.println("CHECK " + walk);
     }
     /** Name tags about to be walked through are left out, and only those; so is a player around the camera. */
     static void near() throws Exception {
@@ -71,7 +71,22 @@ public class Check {
     static class Stand extends net.minecraft.entity.item.EntityArmorStand { boolean on; Stand(World w) { super(w); on = true; } public void onDataWatcherUpdate(int id) { if (on) for (int i : new int[] {0, 3, 4, 10}) getDataWatcher().getWatchableObjectByte(i); } }
     static final class Me extends net.minecraft.client.entity.EntityPlayerSP { boolean ghost; Me() { super(null, null, null, null); } public boolean isSpectator() { return ghost; } }
     static final class Extra implements net.minecraft.client.renderer.entity.layers.LayerRenderer<net.minecraft.entity.EntityLivingBase> { public void doRenderLayer(net.minecraft.entity.EntityLivingBase e, float a, float b, float c, float d, float f, float g, float h) { } public boolean shouldCombineTextures() { return false; } }
-    static String panels;
+    static String panels, walk;
+    /** ChunkSearch.walk over the game's own grid of sections as the camera crosses them: the sections, and their order, of a walk from one position to the next. */
+    static String walk() throws Exception {
+        Class<?> c = corvid.feature.ChunkSearch.class; Method walk = null; for (Method m : c.getDeclaredMethods()) if (m.getName().equals("walk")) walk = m; walk.setAccessible(true); final Random r = new Random(5); net.minecraft.util.EnumFacing[] F = net.minecraft.util.EnumFacing.values(); Field vis = null, comp = null;
+        for (Field g : net.minecraft.client.renderer.chunk.CompiledChunk.class.getDeclaredFields()) if (g.getType() == net.minecraft.client.renderer.chunk.SetVisibility.class) vis = g; for (Field g : net.minecraft.client.renderer.chunk.RenderChunk.class.getDeclaredFields()) if (g.getType() == net.minecraft.client.renderer.chunk.CompiledChunk.class) comp = g;
+        net.minecraft.client.multiplayer.WorldClient w = (net.minecraft.client.multiplayer.WorldClient) raw(net.minecraft.client.multiplayer.WorldClient.class); net.minecraft.client.renderer.ViewFrustum vf = new net.minecraft.client.renderer.ViewFrustum(w, 4, null, new net.minecraft.client.renderer.chunk.ListChunkFactory()); long found = 0; int wrong = 0; double x = 8, z = 8;
+        for (int round = 0; round < 80; round++) {
+            x += r.nextInt(3) * 16 - 16; z += r.nextInt(3) * 16 - 16; int y = r.nextInt(16); vf.updateChunkPositions(x, z); Map<BlockPos, net.minecraft.client.renderer.chunk.RenderChunk> at = new HashMap<BlockPos, net.minecraft.client.renderer.chunk.RenderChunk>();
+            for (net.minecraft.client.renderer.chunk.RenderChunk s : vf.renderChunks) { at.put(s.getPosition(), s); if (s.compiledChunk != net.minecraft.client.renderer.chunk.CompiledChunk.DUMMY && r.nextInt(9) > 0) continue; net.minecraft.client.renderer.chunk.CompiledChunk made = new net.minecraft.client.renderer.chunk.CompiledChunk(); net.minecraft.client.renderer.chunk.SetVisibility v = new net.minecraft.client.renderer.chunk.SetVisibility(); for (net.minecraft.util.EnumFacing a : F) for (net.minecraft.util.EnumFacing b : F) v.setVisible(a, b, r.nextInt(3) > 0); U.putObject(made, U.objectFieldOffset(vis), v); U.putObject(s, U.objectFieldOffset(comp), made); }
+            BlockPos from = new BlockPos((int) Math.floor(x) >> 4 << 4, y * 16, (int) Math.floor(z) >> 4 << 4); boolean occlusion = round % 5 > 0; int maxY = round % 3 == 0 ? 160 : 256, far = 64; double reach = far + 12;
+            List<Object> want = new ArrayList<Object>(); Set<Object> been = new HashSet<Object>(); Deque<Object[]> todo = new ArrayDeque<Object[]>(); todo.add(new Object[] {from, null}); want.add(at.get(from));
+            while (!todo.isEmpty()) { Object[] now = todo.poll(); BlockPos p = (BlockPos) now[0]; for (net.minecraft.util.EnumFacing s : F) { if (occlusion && now[1] != null && !at.get(p).compiledChunk.isVisible(((net.minecraft.util.EnumFacing) now[1]).getOpposite(), s)) continue; BlockPos q = p.offset(s, 16); if (occlusion && q.distanceSq(from) < p.distanceSq(from)) continue; double dx = from.getX() + 8 - q.getX(), dz = from.getZ() + 8 - q.getZ(); if (!at.containsKey(q) || q.getY() > maxY || dx * dx + dz * dz > reach * reach || !been.add(q.toString() + s)) continue; if (!want.contains(at.get(q))) want.add(at.get(q)); todo.add(new Object[] {q, s}); } }
+            walk.invoke(null, vf, at.get(from), from.getX() >> 4, from.getZ() >> 4, far * far, occlusion, true, maxY); int n = hidden(c, "count").getInt(null); Object[] got = (Object[]) hidden(c, "chunks").get(null); found += n; if (n != want.size()) wrong++; else for (int k = 0; k < n; k++) if (got[k] != want.get(k) || ((int[]) hidden(c, "posX").get(null))[k] != ((net.minecraft.client.renderer.chunk.RenderChunk) got[k]).getPosition().getX()) wrong++;
+        }
+        return "walk: " + wrong + " wrong, enough found " + (found > 20000);
+    }
     /** The vertices of rounded boxes, their edges and the blurred panes: the same bytes as when each was written by itself (the sum is from then). */
     static String panels() throws Exception {
         Method rim = null; for (Method m : corvid.Render.class.getDeclaredMethods()) if (m.getName().equals("rim")) rim = m; rim.setAccessible(true); Field ready = corvid.theme.Frost.class.getDeclaredField("ready"); ready.setAccessible(true); ready.setBoolean(null, true); for (String n : new String[] {"width", "height"}) { Field f = corvid.theme.Frost.class.getDeclaredField(n); f.setAccessible(true); f.setInt(null, 700); }
@@ -391,7 +406,7 @@ public class Check {
             for (int way = 1; way < 3; way++) { if (!after[way].equals(after[0])) states++; for (int i = 0; i < seen[0].length; i++) { if (seen[0][i] != seen[0][0]) lit++; if (seen[way][i] != seen[0][i]) differ++; } }
         }
         System.out.println("CHECK text: some drawn " + (lit > 100000) + ", " + differ + " pixels differ, " + states + " other results or states, some kept " + (corvid.feature.FontBatch.replays - kept > 60) + ", odd names collected " + names(mc) + ", GL error " + GL11.glGetError());
-        arrays(); models(); lists(mc, fr, meta, res); market(mc); closing(mc); GL11.glGetError(); panels = panels(); org.lwjgl.glfw.GLFW.glfwDestroyWindow(win);
+        arrays(); models(); lists(mc, fr, meta, res); market(mc); closing(mc); GL11.glGetError(); panels = panels(); walk = walk(); org.lwjgl.glfw.GLFW.glfwDestroyWindow(win);
     }
     /** ModelBatch: parts kept while they do not move give the same vertices, to the bit, as parts turned every time. */
     static void models() throws Exception {

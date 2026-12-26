@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.272
+
+- A shorter hitch when you cross from one 16-block section into the next: Corvid then looks up every section of the world that can
+  be reached from yours, reading thousands of objects scattered over memory. It works out where they are instead: 1.2 ms rather than
+  3.4 ms at 16 chunks (measured outside the game with OptiFine's grid). The same sections are found, in the same order.
+
 ## 0.11.271
 
 - Sliders: long words such as "Anisotropic Filtering: OFF" no longer touch the slider's mark when it stands at either end, at any

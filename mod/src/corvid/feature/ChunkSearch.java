@@ -468,6 +468,13 @@ public final class ChunkSearch {
             loadedAt = new int[countX * countZ];
             java.util.Arrays.fill(loadedAt, Integer.MIN_VALUE);
             loadedThen = new boolean[countX * countZ];
+            columnX = new int[countX];
+            columnZ = new int[countZ];
+            sides = new long[all.length];
+            sidesFor = new Object[all.length];
+            columns(all, true);
+        } else {
+            columns(all, false);
         }
         if (seen.length != all.length) {
             seen = new byte[all.length];
@@ -505,7 +512,7 @@ public final class ChunkSearch {
         wCz = cz;
         wReachSq = reachSq;
         seen[seedIndex] = (byte) 0x40;
-        add(seed);
+        add(seed, ox, oy, oz, Math.floorMod(ox >> 4, countX) + Math.floorMod(oz >> 4, countZ) * countX);
         queue[0] = seedIndex << 3 | 6;
         expand(1);
     }
@@ -549,54 +556,85 @@ public final class ChunkSearch {
     }
 
     /** The walk's queue, the first tail entries waiting, run until empty. */
-    private static void expand(int tail) throws Throwable {
-        RenderChunk[] all = wAll;
+    private static void expand(int tail) {
         boolean occlusion = wOcclusion, fog = wFog;
         int maxY = wMaxY, cx = wCx, cz = wCz;
         double reachSq = wReachSq;
         int head = 0;
         while (head < tail) {
-            int state = queue[head++], at = state >>> 3, entered = state & 7;
-            RenderChunk from = all[at];
-            CompiledChunk compiled = from.compiledChunk;
-            BlockPos f = from.getPosition();
-            int rx = Integer.signum(f.getX() - ox), ry = Integer.signum(f.getY() - oy), rz = Integer.signum(f.getZ() - oz);
-            for (EnumFacing side : FACINGS) {
-                if (occlusion && entered != 6 && !compiled.isVisible(FACINGS[entered].getOpposite(), side)) {
-                    continue;
-                }
+            int state = queue[head++], at = state >>> 3, entered = state & 7, row = at / countX, gx = at % countX, gz = row / countY, y = row % countY * 16;
+            int x = columnX[gx], z = columnZ[gz], ways = 0x3F;
+            if (occlusion) {
                 // OptiFine never steps back against a way already taken, so a path keeps each axis one way, and the
-                // ways taken are the signs of the section's offset from the camera's.
-                if (occlusion && (rx * side.getFrontOffsetX() < 0 || ry * side.getFrontOffsetY() < 0 || rz * side.getFrontOffsetZ() < 0)) {
-                    continue;
+                // ways taken are the signs of the section's offset from the camera's. Bits as EnumFacing's order.
+                ways &= ~((y < oy ? 2 : y > oy ? 1 : 0) | (z < oz ? 8 : z > oz ? 4 : 0) | (x < ox ? 32 : x > ox ? 16 : 0));
+                if (entered != 6) {
+                    ways &= (int) (sidesOf((gx + gz * countX) * countY + row % countY, wAll[at].compiledChunk) >>> 6 * entered);
                 }
-                RenderChunk next = (RenderChunk) H.NEIGHBOUR.invokeExact(from, side);
-                if (next == null) {
-                    continue;
+            }
+            for (; ways != 0; ways &= ways - 1) {
+                int side = Integer.numberOfTrailingZeros(ways), nx = gx, nz = gz, ny = y, i = at;
+                switch (side) {
+                    case 0:
+                        ny -= 16;
+                        i -= countX;
+                        break;
+                    case 1:
+                        ny += 16;
+                        i += countX;
+                        break;
+                    case 2:
+                        nz = gz == 0 ? countZ - 1 : gz - 1;
+                        break;
+                    case 3:
+                        nz = gz == countZ - 1 ? 0 : gz + 1;
+                        break;
+                    case 4:
+                        nx = gx == 0 ? countX - 1 : gx - 1;
+                        break;
+                    default:
+                        nx = gx == countX - 1 ? 0 : gx + 1;
                 }
-                BlockPos p = next.getPosition();
-                if (p.getY() > maxY) {
+                i += (nz - gz) * countY * countX + nx - gx;
+                int px = columnX[nx], pz = columnZ[nz];
+                // The other end of the grid holds sections from the other end of the view.
+                if (ny < 0 || ny >= countY * 16 || ny > maxY || side > 1 && Math.abs(px - x) + Math.abs(pz - z) != 16) {
                     continue;
                 }
                 if (fog) {
-                    double dx = cx - p.getX(), dz = cz - p.getZ();
+                    double dx = cx - px, dz = cz - pz;
                     if (dx * dx + dz * dz > reachSq) {
                         continue;
                     }
                 }
-                int i = indexOf(all, next);
-                if (i < 0) {
-                    continue;
-                }
-                int bit = 1 << side.ordinal(), was = seen[i];
+                int bit = 1 << side, was = seen[i];
                 if ((was & bit) != 0) {
                     continue;
                 }
                 seen[i] = (byte) (was | bit);
                 if (was == 0) {
-                    add(next);
+                    add(wAll[i], px, ny, pz, nx + nz * countX);
                 }
-                queue[tail++] = i << 3 | side.ordinal();
+                queue[tail++] = i << 3 | side;
+            }
+        }
+    }
+
+    /** The x and z of the grid's columns: a section is where its place in the grid says, read from thousands of objects before. */
+    private static int[] columnX = new int[0], columnZ = new int[0];
+
+    /** Where ViewFrustum has moved the grid's columns to; the first time every section is checked to be laid out as it does. */
+    private static void columns(RenderChunk[] all, boolean every) {
+        for (int x = 0; x < countX; x++) {
+            columnX[x] = all[x].getPosition().getX();
+        }
+        for (int z = 0; z < countZ; z++) {
+            columnZ[z] = all[z * countY * countX].getPosition().getZ();
+        }
+        for (int i = 0; every && i < all.length; i++) {
+            BlockPos p = all[i].getPosition();
+            if (p.getX() != columnX[i % countX] || p.getZ() != columnZ[i / countX / countY] || p.getY() != i / countX % countY * 16) {
+                throw new IllegalStateException("sections laid out otherwise");
             }
         }
     }
@@ -678,13 +716,12 @@ public final class ChunkSearch {
         return i == null ? -1 : i;
     }
 
-    private static void add(RenderChunk c) {
-        BlockPos p = c.getPosition();
+    private static void add(RenderChunk c, int x, int y, int z, int col) {
         chunks[count] = c;
-        posX[count] = p.getX();
-        posY[count] = p.getY();
-        posZ[count] = p.getZ();
-        colOf[count] = Math.floorMod(p.getX() >> 4, countX) + Math.floorMod(p.getZ() >> 4, countZ) * countX;
+        posX[count] = x;
+        posY[count] = y;
+        posZ[count] = z;
+        colOf[count] = col;
         count++;
         sorted = false;
         layout++;
@@ -1007,7 +1044,7 @@ public final class ChunkSearch {
         for (int head = 0; head < tail; head++) {
             int k = q[head] >>> 3, by = q[head] & 7, out = goes[k];
             if (by != 6) {
-                out &= (int) (sidesOf(k) >>> 6 * by);
+                out &= (int) (sidesOf(slot[k], compiledNow[k]) >>> 6 * by);
             }
             for (; out != 0; out &= out - 1) {
                 int side = Integer.numberOfTrailingZeros(out), next = links[k * 6 + side], w = next >> 6;
@@ -1035,9 +1072,7 @@ public final class ChunkSearch {
                 && sectionIn(p, k, vx, vy, vz);
     }
 
-    private static long sidesOf(int k) {
-        int at = slot[k];
-        CompiledChunk compiled = compiledNow[k];
+    private static long sidesOf(int at, CompiledChunk compiled) {
         if (sidesFor[at] != compiled) {
             long s = 0;
             for (EnumFacing way : FACINGS) {
@@ -1056,9 +1091,7 @@ public final class ChunkSearch {
     /** Links between the found sections; false when they are not laid out as expected (then nothing is hidden). */
     private static boolean link() {
         int slots = countX * countZ * countY;
-        if (sides.length != slots) {
-            sides = new long[slots];
-            sidesFor = new Object[slots];
+        if (atSlot.length != slots) {
             atSlot = new int[slots];
             colView = new byte[countX * countZ];
         }
