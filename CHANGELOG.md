@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.271
+
+- Sliders: long words such as "Anisotropic Filtering: OFF" no longer touch the slider's mark when it stands at either end, at any
+  GUI scale. Words that do not fit between the two are drawn a little smaller.
+
 ## 0.11.270
 
 - Menus, buttons and HUD backgrounds take less work to draw: the smoothed edges and soft shadows of rounded boxes, and the blur

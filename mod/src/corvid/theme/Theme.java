@@ -200,7 +200,8 @@ public final class Theme extends Module {
         }
         Render.roundRect(x + 1, y + 1, at, y + h - 1, Math.max(0, corner() - 1), 0, Render.alpha(accent, 0.4f + 0.15f * lit));
         Render.smoothBox(at - 1.5f, y + 1, at + 1.5f, y + h - 1, 1.5f, accent, 0, 0);
-        label(font, text, x, y, w, h, active);
+        // Long words stop short of where the mark stands at either end, and are drawn smaller when that leaves too little.
+        label(font, text, x + 5, y, w - 10, h, active);
     }
 
     /** A button with an icon before its words, or only the icon. */
