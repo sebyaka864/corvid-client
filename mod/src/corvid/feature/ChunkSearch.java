@@ -21,8 +21,8 @@ import net.minecraft.util.EnumFacing;
  * edge of the view. So here the walk is done once per camera section without the view, through every way a section can
  * be entered (which reaches every section OptiFine's walk can reach, from any view), and each frame only keeps those in
  * view, in the order the walk found them, with OptiFine's own tests. Whenever a section moves or is rebuilt with other
- * open sides the walk is done again; until the camera's section and the world have stayed the same for a few frames, OptiFine searches as
- * before. Hooked in at the start of OptiFine's loop (see ScreenTransformer#chunkSearch), which then finds the queue
+ * open sides the walk is done again, at once when nothing had changed for a few frames, otherwise OptiFine searches as before until
+ * nothing has. Hooked in at the start of OptiFine's loop (see ScreenTransformer#chunkSearch), which then finds the queue
  * empty.
  */
 public final class ChunkSearch {
@@ -372,6 +372,7 @@ public final class ChunkSearch {
             if (!enabled || queue.size() != 1 || !ready()) {
                 BAILS[queue.size() != 1 ? 0 : 1]++;
                 stable = 0;
+                cacheValid = false;
                 REBUILT.clear();
                 return;
             }
@@ -388,8 +389,9 @@ public final class ChunkSearch {
             }
             boolean same = seed == keySeed && viewFrustum == keyFrustum && sx == keySx && sy == keySy && sz == keySz
                     && renderDistanceSq == keyRsq && maxY == keyMaxY && occlusion == keyFlag && fog == keyFog && v == keyVersion;
+            int why = same ? 6 : seed != keySeed ? 3 : v != keyVersion ? 4 : 5;
+            boolean leave = settling(same, viewFrustum == keyFrustum);
             if (!same) {
-                BAILS[seed != keySeed ? 3 : v != keyVersion ? 4 : 5]++;
                 keySeed = seed;
                 keyFrustum = viewFrustum;
                 keySx = sx;
@@ -400,17 +402,14 @@ public final class ChunkSearch {
                 keyFlag = occlusion;
                 keyFog = fog;
                 keyVersion = v;
-                cacheValid = false;
-                stable = 0;
+            }
+            if (leave) {
+                BAILS[why]++;
                 REBUILT.clear();
                 return;
             }
             if (!cacheValid) {
                 REBUILT.clear();
-                if (++stable < STABLE_FRAMES) {
-                    BAILS[6]++;
-                    return;
-                }
                 walk(viewFrustum, seed, sx, sz, renderDistanceSq, occlusion, fog, maxY);
                 cacheValid = true;
                 walks++;
@@ -446,6 +445,14 @@ public final class ChunkSearch {
             failed = true;
             System.out.println("[corvid] section search left to OptiFine: " + t);
         }
+    }
+
+    /** Is this frame left to OptiFine? Yes while changes come so close together that a walk for each would be thrown away. */
+    private static boolean settling(boolean same, boolean sameFrustum) {
+        boolean settled = stable >= STABLE_FRAMES && sameFrustum;
+        cacheValid &= same;
+        stable = same ? Math.min(stable + 1, STABLE_FRAMES) : 0;
+        return !settled && !cacheValid && stable < STABLE_FRAMES;
     }
 
     /** Every section reachable from the seed, through any side it can be entered by, in the order first reached. */

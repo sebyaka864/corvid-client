@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.275
+
+- When you cross into another 16-block section, the sections in view are found by Corvid from the first frame. OptiFine used to
+  search for them itself for three more frames each time. When crossings come right after each other it still does.
+- Fixed: after the camera had been above or below the world, terrain built in the meantime could stay missing until you moved into
+  another section.
+
 ## 0.11.274
 
 - The rest of the hitch when you cross into another 16-block section, and the smaller one each time a few sections are built again

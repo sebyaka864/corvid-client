@@ -85,7 +85,10 @@ public class Check {
             while (!todo.isEmpty()) { Object[] now = todo.poll(); BlockPos p = (BlockPos) now[0]; for (net.minecraft.util.EnumFacing s : F) { if (occlusion && now[1] != null && !at.get(p).compiledChunk.isVisible(((net.minecraft.util.EnumFacing) now[1]).getOpposite(), s)) continue; BlockPos q = p.offset(s, 16); if (occlusion && q.distanceSq(from) < p.distanceSq(from)) continue; double dx = from.getX() + 8 - q.getX(), dz = from.getZ() + 8 - q.getZ(); if (!at.containsKey(q) || q.getY() > maxY || dx * dx + dz * dz > reach * reach || !been.add(q.toString() + s)) continue; if (!want.contains(at.get(q))) want.add(at.get(q)); todo.add(new Object[] {q, s}); } }
             walk.invoke(null, vf, at.get(from), from.getX() >> 4, from.getZ() >> 4, far * far, occlusion, true, maxY); int n = hidden(c, "count").getInt(null); Object[] got = (Object[]) hidden(c, "chunks").get(null); found += n; if (n != want.size()) wrong++; else for (int k = 0; k < n; k++) if (got[k] != want.get(k) || ((int[]) hidden(c, "posX").get(null))[k] != ((net.minecraft.client.renderer.chunk.RenderChunk) got[k]).getPosition().getX()) wrong++;
         }
-        return "walk: " + wrong + " wrong, enough found " + (found > 20000);
+        // Frames in which the camera's section changed (x) or not (.): left to OptiFine (o) until it stands still, then served (s), a change on its own at once.
+        Method settling = c.getDeclaredMethod("settling", boolean.class, boolean.class); settling.setAccessible(true); hidden(c, "stable").setInt(null, 0); hidden(c, "cacheValid").setBoolean(null, false); String served = "";
+        for (char f : "x....x...xx.x....".toCharArray()) { boolean leave = (Boolean) settling.invoke(null, f == '.', true); if (!leave) hidden(c, "cacheValid").setBoolean(null, true); served += leave ? 'o' : 's'; }
+        return "walk: " + wrong + " wrong, enough found " + (found > 20000) + ", " + served;
     }
     /** The vertices of rounded boxes, their edges and the blurred panes: the same bytes as when each was written by itself (the sum is from then). */
     static String panels() throws Exception {

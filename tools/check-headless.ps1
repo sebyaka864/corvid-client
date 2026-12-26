@@ -59,5 +59,5 @@ if ($results[1][28] -ne "slide: right way true, no jump true, players from insid
 if ($results[1][29] -ne ($results[0][29] -replace "arrays false", "arrays true")) { throw "FAIL: vertices are not written as the game writes them" }
 if ($results[1][30] -ne "boxes: 0 wrong, some in view true, some not true") { throw "FAIL: a box is in view for the game and not for Corvid, or the other way" }
 if ($results[1][31] -ne "panels: a637d23ec8f13b4f, GL error 0") { throw "FAIL: rounded boxes, their edges or the blur are drawn with other vertices" }
-if ($results[1][32] -ne "walk: 0 wrong, enough found true") { throw "FAIL: the walk over the sections finds others, or in another order" }
+if ($results[1][32] -ne "walk: 0 wrong, enough found true, ooosssssssoooooss") { throw "FAIL: the walk over the sections finds others, or in another order" }
 "PASS"
