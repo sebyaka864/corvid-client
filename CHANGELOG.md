@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.278
+
+- Preparing the terrain's draws takes about a third of the time it did: 48 to 17 microseconds a frame when looking around, 30 to 10
+  standing still, with sections being built meanwhile (measured outside the game with OptiFine's classes). Which sides of a section
+  can be seen is worked out once per block the camera is in, not on every turn of the camera, and a section built again no longer
+  makes every other one be looked up again. The same draws are made.
+
 ## 0.11.277
 
 - The sky's colour is blended from up to 1681 blocks around you, again for each block you walk. The colours of blocks already known

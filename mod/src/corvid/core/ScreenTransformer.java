@@ -1334,7 +1334,11 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                     if (insn.getOpcode() == PUTFIELD && ((FieldInsnNode) insn).desc.equals("I") && !m.name.equals("<init>")) {
                         writes++;
                         if (m.name.equals("setPosition") || m.name.equals("setSize")) {
-                            m.instructions.insert(insn, new MethodInsnNode(INVOKESTATIC, "corvid/feature/ChunkSearch", "ranged", "()V", false));
+                            InsnList tell = new InsnList();
+                            tell.add(new VarInsnNode(ALOAD, 0));
+                            tell.add(new FieldInsnNode(GETFIELD, node.name, "corvidRow", "I"));
+                            tell.add(new MethodInsnNode(INVOKESTATIC, "corvid/feature/ChunkSearch", "ranged", "(I)V", false));
+                            m.instructions.insert(insn, tell);
                             told++;
                         }
                     }
@@ -1344,6 +1348,7 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                 System.out.println("[corvid] VboRange not as expected; terrain drawn by OptiFine's list");
                 return bytes;
             }
+            node.fields.add(new org.objectweb.asm.tree.FieldNode(ACC_PUBLIC, "corvidRow", "I", null, null));
             ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
             node.accept(writer);
             byte[] done = writer.toByteArray();

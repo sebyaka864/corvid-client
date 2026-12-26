@@ -1179,7 +1179,8 @@ public final class ChunkSearch {
         boolean all = moved || !marks || !byColumn || allTouched;
         allTouched = false;
         if (moved) {
-            ranged();
+            rangeVersion++;
+            pieceVersion++;
         }
         for (int k = 0; moved && k < count; k++) {
             int at = place(k);
@@ -1626,21 +1627,25 @@ public final class ChunkSearch {
     /** Layers bulkAdd left out of the container's list, for drawLayer. */
     private static final boolean[] DIRECT = new boolean[4];
     /**
-     * Per layer and section: where its vertices are in its region's buffer (the RANGE_VERSION it was read at, first vertex,
-     * count, draw mode), and that region. Following each section's objects to them, five deep, for every layer of every frame was
+     * Per layer and section, ROW numbers: where its vertices are in its region's buffer (the rangeVersion it was read at, first
+     * vertex, count, draw mode), and the pieces of it that can be seen from the camera's block (the pieceVersion they were
+     * worked out at, how many, and the first vertex and count of up to three). And that region. Following each section's objects to them, five deep, for every layer of every frame was
      * more than the draw calls' own time.
      */
     private static final int[][] RANGES = new int[4][0];
     private static final Object[][] RANGE_REGION = new Object[4][0];
     private static final FaceOrder[][] FACES = new FaceOrder[4][0];
-    private static int rangeVersion = 1;
+    private static final int ROW = 12, PIECES = 3;
+    private static int rangeVersion = 1, pieceVersion = 1, pieceX, pieceY, pieceZ;
+    /** Bumped when any section's vertices were uploaded or moved. */
+    private static int uploads;
 
     /**
      * A layer's draws, kept while they stay the same: its sections (layerVersion), where their vertices are and the block
      * the camera is in. Working them out read three objects a section, most of them far apart in memory, every frame.
      */
     private static final class Draws {
-        int layer = -1, ranges, sections, x, y, z;
+        int layer = -1, ranges, rows, sections, x, y, z;
         boolean sided;
         int[] firsts = new int[4096], sizes = new int[4096];
         /** Per multi-draw: a section of its region, and where its pieces end. */
@@ -1650,9 +1655,13 @@ public final class ChunkSearch {
 
     private static final Draws[] DRAWS = {new Draws(), new Draws(), new Draws(), new Draws()};
 
-    /** VboRange.setPosition and setSize: a section's vertices were uploaded or moved (only on the thread that draws). */
-    public static void ranged() {
-        rangeVersion++;
+    /** VboRange.setPosition and setSize, with the row find gave it: a section's vertices were uploaded or moved (only on the thread that draws). */
+    public static void ranged(int row) {
+        uploads++;
+        int l = row & 3, r = (row >> 2) * ROW;
+        if (r < RANGES[l].length) {
+            RANGES[l][r] = 0;
+        }
     }
 
     /**
@@ -1707,12 +1716,13 @@ public final class ChunkSearch {
     private static void drawRuns(net.minecraft.client.renderer.VboRenderList list, net.minecraft.util.EnumWorldBlockLayer layer, int l) throws Throwable {
         Draws d = DRAWS[l];
         boolean sided = FaceOrder.camera(list);
-        if (d.layer != layerVersion || d.ranges != rangeVersion || d.sections != LAYER_COUNT[l] || d.sided != sided
+        if (d.layer != layerVersion || d.ranges != uploads || d.rows != rangeVersion || d.sections != LAYER_COUNT[l] || d.sided != sided
                 || sided && (d.x != FaceOrder.cameraX || d.y != FaceOrder.cameraY || d.z != FaceOrder.cameraZ)) {
             d.layer = -1;
             find(d, layer, l, sided);
             d.layer = layerVersion;
-            d.ranges = rangeVersion;
+            d.ranges = uploads;
+            d.rows = rangeVersion;
             d.sections = LAYER_COUNT[l];
             d.sided = sided;
             d.x = FaceOrder.cameraX;
@@ -1730,8 +1740,14 @@ public final class ChunkSearch {
     }
 
     private static void find(Draws d, net.minecraft.util.EnumWorldBlockLayer layer, int l, boolean sided) throws Throwable {
-        if (RANGES[l].length < chunks.length * 4) {
-            RANGES[l] = new int[chunks.length * 4];
+        if (sided && (pieceX != FaceOrder.cameraX || pieceY != FaceOrder.cameraY || pieceZ != FaceOrder.cameraZ)) {
+            pieceVersion++;
+            pieceX = FaceOrder.cameraX;
+            pieceY = FaceOrder.cameraY;
+            pieceZ = FaceOrder.cameraZ;
+        }
+        if (RANGES[l].length < chunks.length * ROW) {
+            RANGES[l] = new int[chunks.length * ROW];
             RANGE_REGION[l] = new Object[chunks.length];
             FACES[l] = new FaceOrder[chunks.length];
         }
@@ -1743,7 +1759,7 @@ public final class ChunkSearch {
         Object region = null;
         d.runs = 0;
         for (int i = 0; i < n; i++) {
-            int k = ks[back ? n - 1 - i : i], r = k * 4;
+            int k = ks[back ? n - 1 - i : i], r = k * ROW;
             if (ranges[r] != rangeVersion) {
                 net.minecraft.client.renderer.vertex.VertexBuffer buffer = chunks[k].getVertexBufferByLayer(l);
                 Object range = (Object) D.RANGE.invokeExact(buffer);
@@ -1754,6 +1770,8 @@ public final class ChunkSearch {
                 ranges[r + 3] = mode > 0 ? mode : org.lwjgl.opengl.GL11.GL_QUADS;
                 regions[k] = (Object) D.REGION.invokeExact(buffer);
                 faces[k] = FaceOrder.of(buffer, ranges[r + 2]);
+                ranges[r + 4] = 0;
+                D.ROW_OF.invokeExact(range, k << 2 | l);
             }
             int here = regionOf[k] >>> 8;
             if (i == 0 || regions[k] != region || here != at) {
@@ -1771,8 +1789,23 @@ public final class ChunkSearch {
                 d.sizes = java.util.Arrays.copyOf(d.sizes, to * 2);
             }
             // With room left for one draw of every section still to come.
-            if (sided && faces[k] != null && to - start + n - i < REGION_DRAWS - FaceOrder.GROUPS) {
+            boolean room = sided && to - start + n - i < REGION_DRAWS - FaceOrder.GROUPS;
+            if (room && ranges[r + 4] == pieceVersion) {
+                for (int p = r + 6, end = p + ranges[r + 5] * 2; p < end; p += 2) {
+                    d.firsts[to] = ranges[p];
+                    d.sizes[to++] = ranges[p + 1];
+                }
+            } else if (room && faces[k] != null) {
+                int was = to;
                 to = faces[k].pieces(ranges[r + 1], posX[k] & ~0xFF, posZ[k] & ~0xFF, d.firsts, d.sizes, to);
+                if (to - was <= PIECES) {
+                    ranges[r + 4] = pieceVersion;
+                    ranges[r + 5] = to - was;
+                    for (int p = was; p < to; p++) {
+                        ranges[r + 6 + (p - was) * 2] = d.firsts[p];
+                        ranges[r + 7 + (p - was) * 2] = d.sizes[p];
+                    }
+                }
             } else {
                 d.firsts[to] = ranges[r + 1];
                 d.sizes[to++] = ranges[r + 2];
@@ -1787,7 +1820,7 @@ public final class ChunkSearch {
         }
         Object region = RANGE_REGION[l][head];
         // As VboRegion.drawArrays does for each section, without going to the section, its buffer and its range again.
-        D.MODE.invokeExact(region, RANGES[l][head * 4 + 3]);
+        D.MODE.invokeExact(region, RANGES[l][head * ROW + 3]);
         java.nio.IntBuffer index = (java.nio.IntBuffer) D.INDEX.invokeExact(region), count = (java.nio.IntBuffer) D.COUNT.invokeExact(region);
         index.put(d.firsts, from, pieces);
         count.put(d.sizes, from, pieces);
@@ -1797,11 +1830,11 @@ public final class ChunkSearch {
     /** OptiFine's render regions, for drawLayer. */
     private static final class D {
         static final boolean OK;
-        static final MethodHandle REGIONS, REGION, RANGE, POSITION, SIZE, INDEX, COUNT, DRAW, MODE, BUFFER_MODE;
+        static final MethodHandle REGIONS, REGION, RANGE, POSITION, SIZE, INDEX, COUNT, DRAW, MODE, BUFFER_MODE, ROW_OF;
 
         static {
             boolean ok = false;
-            MethodHandle regions = null, region = null, range = null, position = null, size = null, index = null, count = null, draw = null, mode = null, bufferMode = null;
+            MethodHandle regions = null, region = null, range = null, position = null, size = null, index = null, count = null, draw = null, mode = null, bufferMode = null, row = null;
             try {
                 MethodHandles.Lookup lookup = MethodHandles.lookup();
                 Class<?> buffer = net.minecraft.client.renderer.vertex.VertexBuffer.class, list = net.minecraft.client.renderer.VboRenderList.class;
@@ -1819,6 +1852,7 @@ public final class ChunkSearch {
                 java.lang.reflect.Method m = list.getDeclaredMethod("drawRegion", int.class, int.class, regionClass);
                 m.setAccessible(true);
                 draw = lookup.unreflect(m).asType(MethodType.methodType(void.class, list, int.class, int.class, Object.class));
+                row = lookup.findSetter(rangeClass, "corvidRow", int.class).asType(MethodType.methodType(void.class, Object.class, int.class));
                 ok = Boolean.getBoolean("corvid.rangesHooked") && Boolean.getBoolean("corvid.layerHooked");
             } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
                 System.out.println("[corvid] terrain drawn by OptiFine's list: " + e);
@@ -1834,6 +1868,7 @@ public final class ChunkSearch {
             DRAW = draw;
             MODE = mode;
             BUFFER_MODE = bufferMode;
+            ROW_OF = row;
         }
     }
 
