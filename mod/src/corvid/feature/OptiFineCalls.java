@@ -67,9 +67,17 @@ public final class OptiFineCalls {
     }
 
     public static void preDraw(Object usage, Object m, Object[] a) {
-        if (!broken && usage instanceof VertexFormatElement.EnumUsage && PRE_DRAW != null && drawArgs(a)) {
+        if (drawArgs(a)) {
+            preDraw(usage, m, a[0], (int) (Integer) a[1], (int) (Integer) a[2], a[3]);
+        } else {
+            callVoid(usage, m, a);
+        }
+    }
+
+    public static void preDraw(Object usage, Object m, Object format, int element, int stride, Object buffer) {
+        if (!broken && usage instanceof VertexFormatElement.EnumUsage && PRE_DRAW != null) {
             try {
-                PRE_DRAW.invokeExact(usage, (VertexFormat) a[0], (int) (Integer) a[1], (int) (Integer) a[2], (ByteBuffer) a[3]);
+                PRE_DRAW.invokeExact(usage, (VertexFormat) format, element, stride, (ByteBuffer) buffer);
                 return;
             } catch (LinkageError e) {
                 broken(e);
@@ -80,13 +88,21 @@ public final class OptiFineCalls {
                 return;
             }
         }
-        callVoid(usage, m, a);
+        callVoid(usage, m, new Object[] {format, element, stride, buffer});
     }
 
     public static void postDraw(Object usage, Object m, Object[] a) {
-        if (!broken && usage instanceof VertexFormatElement.EnumUsage && POST_DRAW != null && drawArgs(a)) {
+        if (drawArgs(a)) {
+            postDraw(usage, m, a[0], (int) (Integer) a[1], (int) (Integer) a[2], a[3]);
+        } else {
+            callVoid(usage, m, a);
+        }
+    }
+
+    public static void postDraw(Object usage, Object m, Object format, int element, int stride, Object buffer) {
+        if (!broken && usage instanceof VertexFormatElement.EnumUsage && POST_DRAW != null) {
             try {
-                POST_DRAW.invokeExact(usage, (VertexFormat) a[0], (int) (Integer) a[1], (int) (Integer) a[2], (ByteBuffer) a[3]);
+                POST_DRAW.invokeExact(usage, (VertexFormat) format, element, stride, (ByteBuffer) buffer);
                 return;
             } catch (LinkageError e) {
                 broken(e);
@@ -97,7 +113,7 @@ public final class OptiFineCalls {
                 return;
             }
         }
-        callVoid(usage, m, a);
+        callVoid(usage, m, new Object[] {format, element, stride, buffer});
     }
 
     private static boolean drawArgs(Object[] a) {
@@ -122,7 +138,11 @@ public final class OptiFineCalls {
     }
 
     public static boolean tileFast(Object tile, Object m, Object[] a) {
-        if (!broken && TILE_FAST != null && tile instanceof TileEntity && (a == null || a.length == 0)) {
+        return a == null || a.length == 0 ? tileFast(tile, m) : callBoolean(tile, m, a);
+    }
+
+    public static boolean tileFast(Object tile, Object m) {
+        if (!broken && TILE_FAST != null && tile instanceof TileEntity) {
             try {
                 return (boolean) TILE_FAST.invokeExact(tile);
             } catch (LinkageError e) {
@@ -134,17 +154,21 @@ public final class OptiFineCalls {
                 return false;
             }
         }
-        return callBoolean(tile, m, a);
+        return callBoolean(tile, m, NONE);
     }
 
     public static boolean tileInPass(Object tile, Object m, Object[] a) {
+        return a != null && a.length == 1 && a[0] instanceof Integer ? tileInPass(tile, m, (int) (Integer) a[0]) : callBoolean(tile, m, a);
+    }
+
+    public static boolean tileInPass(Object tile, Object m, int pass) {
         // RenderGlobal.renderEntities asks this for each tile entity right before drawing it; a mod's own beacon may be drawn wider.
         if (tile != null && tile.getClass() == net.minecraft.tileentity.TileEntityBeacon.class && Particles.beamHidden(((TileEntity) tile).getPos())) {
             return false;
         }
-        if (!broken && TILE_PASS != null && tile instanceof TileEntity && a != null && a.length == 1 && a[0] instanceof Integer) {
+        if (!broken && TILE_PASS != null && tile instanceof TileEntity) {
             try {
-                return (boolean) TILE_PASS.invokeExact(tile, (int) (Integer) a[0]);
+                return (boolean) TILE_PASS.invokeExact(tile, pass);
             } catch (LinkageError e) {
                 broken(e);
             } catch (RuntimeException e) {
@@ -154,7 +178,7 @@ public final class OptiFineCalls {
                 return false;
             }
         }
-        return callBoolean(tile, m, a);
+        return callBoolean(tile, m, new Object[] {pass});
     }
 
     private static final java.util.ArrayList<Kept> BOXED = new java.util.ArrayList<Kept>();
@@ -178,7 +202,11 @@ public final class OptiFineCalls {
      * on every frame; the box only changes with the block, so it is kept (boxes are immutable).
      */
     public static Object tileBox(Object tile, Object m, Object[] a) {
-        if (!broken && TILE_BOX != null && tile instanceof TileEntity && (a == null || a.length == 0)) {
+        return a == null || a.length == 0 ? tileBox(tile, m) : call(tile, m, a);
+    }
+
+    public static Object tileBox(Object tile, Object m) {
+        if (!broken && TILE_BOX != null && tile instanceof TileEntity) {
             try {
                 if (keepBoxes && tile instanceof Kept) {
                     Kept kept = (Kept) tile;
@@ -200,7 +228,7 @@ public final class OptiFineCalls {
                 return null;
             }
         }
-        return call(tile, m, a);
+        return call(tile, m, NONE);
     }
 
     public static boolean busPost(Object bus, Object m, Object[] a) {
@@ -433,19 +461,43 @@ public final class OptiFineCalls {
      * Name Distance is cancelled here, so Corvid's own listener no longer makes OptiFine build one event per entity a frame.
      */
     public static int answer(Object constructor, Object[] a) {
+        return answer(constructor, a != null && a.length > 0 ? a[0] : null);
+    }
+
+    private static MethodHandle postEvent;
+
+    /** Reflector.postForgeBusEvent for the events of a living entity being drawn: built only when somebody listens. */
+    public static boolean livingEvent(Object constructor, Object entity, Object renderer, double x, double y, double z) {
+        int known = answer(constructor, entity);
+        if (known >= 0) {
+            return known == 1;
+        }
+        try {
+            if (postEvent == null) {
+                Class<?> r = Class.forName(R, false, OptiFineCalls.class.getClassLoader());
+                postEvent = MethodHandles.publicLookup().findStatic(r, "postForgeBusEvent", MethodType.methodType(boolean.class,
+                        Class.forName("net.optifine.reflect.ReflectorConstructor", false, r.getClassLoader()), Object[].class))
+                        .asType(MethodType.methodType(boolean.class, Object.class, Object[].class));
+            }
+            return (boolean) postEvent.invokeExact(constructor, new Object[] {entity, renderer, x, y, z});
+        } catch (Throwable e) {
+            throw rethrow(e);
+        }
+    }
+
+    private static int answer(Object constructor, Object first) {
         if (constructor != null && namePre(constructor)) {
             if (!nameTagsUnhooked) {
                 nameTagsUnhooked = true;
                 net.minecraftforge.common.MinecraftForge.EVENT_BUS.unregister(corvid.Events.NAME_TAGS);
             }
-            if (a != null && a.length > 0 && a[0] instanceof net.minecraft.entity.Entity
-                    && corvid.feature.Visuals.nameHidden((net.minecraft.entity.Entity) a[0])) {
+            if (first instanceof Entity && corvid.feature.Visuals.nameHidden((Entity) first)) {
                 return 1;
             }
         }
         IEventListener[] heard = listeners(constructor);
-        if (heard != null && (heard.length == 0 || a != null && a.length > 0 && a[0] instanceof Entity
-                && !(a[0] instanceof net.minecraft.entity.player.EntityPlayer) && playersOnly(heard))) {
+        if (heard != null && (heard.length == 0 || first instanceof Entity
+                && !(first instanceof net.minecraft.entity.player.EntityPlayer) && playersOnly(heard))) {
             unheardEvents++;
             return 0;
         }

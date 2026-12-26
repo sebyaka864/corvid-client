@@ -40,7 +40,7 @@ public class Check {
         slide();
         vertices();
         boxes();
-        System.out.println("CHECK " + panels); System.out.println("CHECK " + walk);
+        System.out.println("CHECK " + panels); System.out.println("CHECK " + walk); typed();
     }
     /** Name tags about to be walked through are left out, and only those; so is a player around the camera. */
     static void near() throws Exception {
@@ -72,6 +72,21 @@ public class Check {
     static final class Me extends net.minecraft.client.entity.EntityPlayerSP { boolean ghost; Me() { super(null, null, null, null); } public boolean isSpectator() { return ghost; } }
     static final class Extra implements net.minecraft.client.renderer.entity.layers.LayerRenderer<net.minecraft.entity.EntityLivingBase> { public void doRenderLayer(net.minecraft.entity.EntityLivingBase e, float a, float b, float c, float d, float f, float g, float h) { } public boolean shouldCombineTextures() { return false; } }
     static String panels, walk;
+    /** ScreenTransformer.typed: a call that fills an array becomes one that takes the values, only when they are what it takes; and both answer the same. */
+    static void typed() throws Exception {
+        Method typed = corvid.core.ScreenTransformer.class.getDeclaredMethod("typed", org.objectweb.asm.tree.MethodNode.class, org.objectweb.asm.tree.MethodInsnNode.class); typed.setAccessible(true); String answers = "";
+        for (int kind = 0; kind < 4; kind++) {
+            // A pass as an int; the same boxed already; a place in the array left out; a branch among the values.
+            org.objectweb.asm.tree.MethodNode m = new org.objectweb.asm.tree.MethodNode(9, "t", "(Ljava/lang/Object;Ljava/lang/Object;ILjava/lang/Object;)Z", null, null); org.objectweb.asm.Label l = new org.objectweb.asm.Label();
+            m.visitVarInsn(25, 0); m.visitVarInsn(25, 1); m.visitInsn(4); m.visitTypeInsn(189, "java/lang/Object"); m.visitInsn(89); m.visitInsn(kind == 2 ? 4 : 3);
+            if (kind == 1) m.visitVarInsn(25, 3); else { m.visitVarInsn(21, 2); if (kind == 3) { m.visitJumpInsn(167, l); m.visitLabel(l); m.visitFrame(-1, 0, new Object[0], 0, new Object[0]); } m.visitMethodInsn(184, "java/lang/Integer", "valueOf", "(I)Ljava/lang/Integer;", false); }
+            m.visitInsn(83); m.visitMethodInsn(184, "corvid/feature/OptiFineCalls", "tileInPass", "(Ljava/lang/Object;Ljava/lang/Object;[Ljava/lang/Object;)Z", false); m.visitInsn(172);
+            int before = m.instructions.size(); boolean done = (Boolean) typed.invoke(null, m, m.instructions.getLast().getPrevious()); answers += (done ? "typed" : "left") + (before - m.instructions.size()) + " ";
+            if (done) { m.maxStack = 8; m.maxLocals = 4; org.objectweb.asm.tree.ClassNode c = new org.objectweb.asm.tree.ClassNode(); c.version = 50; c.access = 1; c.name = "TypedCall"; c.superName = "java/lang/Object"; c.methods.add(m); org.objectweb.asm.ClassWriter w = new org.objectweb.asm.ClassWriter(0); c.accept(w); final byte[] b = w.toByteArray();
+                Method made = new ClassLoader(Check.class.getClassLoader()) { Class<?> make() { return defineClass("TypedCall", b, 0, b.length); } }.make().getMethods()[0]; Object chest = new net.minecraft.tileentity.TileEntityChest(); for (int pass = 0; pass < 3; pass++) answers += made.invoke(null, chest, null, pass, null).equals(corvid.feature.OptiFineCalls.tileInPass(chest, null, new Object[] {pass})) + " "; }
+        }
+        System.out.println("CHECK typed: " + answers.trim());
+    }
     /** ChunkSearch.walk over the game's own grid of sections as the camera crosses them: the sections, and their order, of a walk from one position to the next. */
     static String walk() throws Exception {
         Class<?> c = corvid.feature.ChunkSearch.class; Method walk = null; for (Method m : c.getDeclaredMethods()) if (m.getName().equals("walk")) walk = m; walk.setAccessible(true); final Random r = new Random(5); net.minecraft.util.EnumFacing[] F = net.minecraft.util.EnumFacing.values(); Field vis = null, comp = null;

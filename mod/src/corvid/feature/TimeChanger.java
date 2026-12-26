@@ -76,11 +76,16 @@ public final class TimeChanger extends Module {
         }
     }
 
+    private static final java.util.Map<String, java.lang.reflect.Method> FORGE = new java.util.HashMap<String, java.lang.reflect.Method>();
+
     /** Forge's sky and cloud renderers of a world, which Corvid's compile classes do not list. */
     private Object forge(WorldProvider provider, String method, IRenderHandler value, boolean set) {
         try {
-            return set ? WorldProvider.class.getMethod(method, IRenderHandler.class).invoke(provider, value)
-                    : WorldProvider.class.getMethod(method).invoke(provider);
+            java.lang.reflect.Method m = FORGE.get(method);
+            if (m == null) {
+                FORGE.put(method, m = set ? WorldProvider.class.getMethod(method, IRenderHandler.class) : WorldProvider.class.getMethod(method));
+            }
+            return set ? m.invoke(provider, value) : m.invoke(provider);
         } catch (ReflectiveOperationException e) {
             corvid.Failures.report(this, new IllegalStateException(e));
             sky.set(0);

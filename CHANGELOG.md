@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.276
+
+- OptiFine asks Forge about every entity, chest, sign and draw, and made an array with boxed numbers for each question. In a recording
+  of a real game that was over 40% of the memory the game threw away. The values are now passed as they are. Where Java cannot leave
+  the arrays out by itself, an entity's name events go from about 30 to 16 ns and a small draw from about 965 to 795 ns
+  (measured outside the game).
+- Time Changer no longer looks up Forge's sky methods on every frame.
+
 ## 0.11.275
 
 - When you cross into another 16-block section, the sections in view are found by Corvid from the first frame. OptiFine used to

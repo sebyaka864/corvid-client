@@ -617,7 +617,8 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             "net.minecraft.client.renderer.WorldVertexBufferUploader", "net.minecraft.client.renderer.RenderGlobal",
             "net.minecraft.client.renderer.EntityRenderer", "net.minecraft.client.renderer.tileentity.TileEntityRendererDispatcher",
             "net.minecraft.client.renderer.entity.RenderItem", "net.optifine.util.ChunkUtils",
-            "net.optifine.reflect.Reflector", "net.minecraft.client.renderer.chunk.RenderChunk", "net.optifine.reflect.ReflectorForge"));
+            "net.optifine.reflect.Reflector", "net.minecraft.client.renderer.chunk.RenderChunk", "net.optifine.reflect.ReflectorForge",
+            "net.minecraft.client.renderer.entity.RendererLivingEntity"));
 
     /** Reflector field → the OptiFineCalls method that calls its Forge method directly, and the Reflector call it replaces. */
     private static final String[][] DIRECT = {
@@ -639,6 +640,71 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
             {"ForgeBlock_hasTileEntity", "blockHasTile", "callBoolean", "(Ljava/lang/Object;Lnet/optifine/reflect/ReflectorMethod;[Ljava/lang/Object;)Z"},
             {"ForgeHooksClient_setRenderLayer", "setRenderLayer", "callVoid", "(Lnet/optifine/reflect/ReflectorMethod;[Ljava/lang/Object;)V"},
     };
+
+    /**
+     * For each call OptiFine makes an array and boxes the numbers in it: half of what the client thread threw away. These
+     * take the values themselves, by the name of the call they replace.
+     */
+    private static final String[][] TYPED = {
+            {"tileBox", "tileBox", "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;"},
+            {"tileFast", "tileFast", "(Ljava/lang/Object;Ljava/lang/Object;)Z"},
+            {"tileInPass", "tileInPass", "(Ljava/lang/Object;Ljava/lang/Object;I)Z"},
+            {"preDraw", "preDraw", "(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;IILjava/lang/Object;)V"},
+            {"postDraw", "postDraw", "(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;IILjava/lang/Object;)V"},
+            {"postForgeBusEvent", "livingEvent", "(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;DDD)Z"},
+    };
+
+    /** Makes the call one of TYPED when its array is filled right before it, in order and without a branch, with the types that one takes. */
+    private static boolean typed(MethodNode m, MethodInsnNode call) {
+        AbstractInsnNode array = call.getPrevious();
+        while (array != null && !(array instanceof JumpInsnNode) && !(array instanceof FrameNode) && array.getOpcode() != ANEWARRAY) {
+            array = array.getPrevious();
+        }
+        int brackets = call.desc.indexOf("[Ljava/lang/Object;)");
+        if (array == null || array.getOpcode() != ANEWARRAY || brackets < 0) {
+            return false;
+        }
+        java.util.List<AbstractInsnNode> gone = new java.util.ArrayList<AbstractInsnNode>(java.util.Arrays.asList(real(array, true), array));
+        StringBuilder types = new StringBuilder();
+        int n = 0;
+        AbstractInsnNode at = real(array, false);
+        for (; at != call; at = real(at, false), n++) {
+            AbstractInsnNode index = real(at, false);
+            if (at.getOpcode() != DUP || index.getOpcode() != ICONST_0 + n || n > 5) {
+                return false;
+            }
+            gone.add(at);
+            gone.add(index);
+            for (at = index; at != call && at.getOpcode() != AASTORE;) {
+                at = real(at, false);
+            }
+            if (at == call) {
+                return false;
+            }
+            gone.add(at);
+            AbstractInsnNode box = real(at, true);
+            if (box.getOpcode() == INVOKESTATIC && ((MethodInsnNode) box).name.equals("valueOf") && ((MethodInsnNode) box).owner.startsWith("java/lang/")) {
+                gone.add(box);
+                types.append(((MethodInsnNode) box).desc, 1, 2);
+            } else {
+                types.append("Ljava/lang/Object;");
+            }
+        }
+        if (gone.get(0).getOpcode() != ICONST_0 + n) {
+            return false;
+        }
+        String desc = call.desc.substring(0, brackets).replaceAll("L[^;]+;", "Ljava/lang/Object;") + types + call.desc.substring(call.desc.indexOf(')'));
+        for (String[] t : TYPED) {
+            if (t[0].equals(call.name) && t[2].equals(desc)) {
+                for (AbstractInsnNode insn : gone) {
+                    m.instructions.remove(insn);
+                }
+                m.instructions.set(call, new MethodInsnNode(INVOKESTATIC, "corvid/feature/OptiFineCalls", t[1], desc, false));
+                return true;
+            }
+        }
+        return false;
+    }
 
     /**
      * Each Reflector.callX whose method field (the nearest Reflector field read before it) is one of DIRECT becomes the
@@ -722,7 +788,7 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
         try {
             ClassNode node = new ClassNode();
             new ClassReader(bytes).accept(node, 0);
-            int changes = 0;
+            int changes = 0, typed = 0;
             for (Object o : node.methods) {
                 MethodNode m = (MethodNode) o;
                 for (AbstractInsnNode insn : m.instructions.toArray()) {
@@ -787,13 +853,19 @@ public class ScreenTransformer implements IClassTransformer, Opcodes {
                         }
                     }
                 }
+                for (AbstractInsnNode insn : m.instructions.toArray()) {
+                    if (insn.getOpcode() == INVOKESTATIC && (((MethodInsnNode) insn).owner.equals("corvid/feature/OptiFineCalls")
+                            || ((MethodInsnNode) insn).owner.equals("net/optifine/reflect/Reflector")) && typed(m, (MethodInsnNode) insn)) {
+                        typed++;
+                    }
+                }
             }
-            if (changes == 0) {
+            if (changes + typed == 0) {
                 return bytes;
             }
             ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
             node.accept(writer);
-            System.out.println("[corvid] direct Forge calls in " + className + " (" + changes + ")");
+            System.out.println("[corvid] direct Forge calls in " + className + " (" + changes + ", " + typed + " without an array)");
             return writer.toByteArray();
         } catch (Throwable t) {
             System.out.println("[corvid] direct Forge calls skipped in " + className + ": " + t);

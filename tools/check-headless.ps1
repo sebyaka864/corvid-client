@@ -32,7 +32,7 @@ $results = foreach ($job in $jobs) {
 $results[0] | ForEach-Object { "vanilla  $_" }
 $results[1] | ForEach-Object { "corvid   $_" }
 $saved = $results | ForEach-Object { , (@($_ | Where-Object { $_ -like "unload*" } | ForEach-Object { $_ -replace ", [\d.]+ ms", "" }) -join "|") }
-if ($results[0].Count -ne 33 -or $results[1].Count -ne 33) { throw "FAIL: the check did not run to its end" }
+if ($results[0].Count -ne 34 -or $results[1].Count -ne 34) { throw "FAIL: the check did not run to its end" }
 if ($saved[0] -ne $saved[1]) { throw "FAIL: chunks saved while unloading differ" }
 if ($results[1][0] -notmatch "^tick asked for \[0,0, 0,0, 2,0, 2,0, 3,0, 3,0\]") { throw "FAIL: a queued chunk was made by the block tick" }
 if ($results[1][7] -ne "faces: 600 quads kept, 0 lost, skips some true") { throw "FAIL: terrain sides grouped wrong" }
@@ -60,4 +60,5 @@ if ($results[1][29] -ne ($results[0][29] -replace "arrays false", "arrays true")
 if ($results[1][30] -ne "boxes: 0 wrong, some in view true, some not true") { throw "FAIL: a box is in view for the game and not for Corvid, or the other way" }
 if ($results[1][31] -ne "panels: a637d23ec8f13b4f, GL error 0") { throw "FAIL: rounded boxes, their edges or the blur are drawn with other vertices" }
 if ($results[1][32] -ne "walk: 0 wrong, enough found true, ooosssssssoooooss") { throw "FAIL: the walk over the sections finds others, or in another order" }
+if ($results[1][33] -ne "typed: typed6 true true true left0 left0 left0") { throw "FAIL: a call to Forge with its array left out answers otherwise, or one is changed that should not be" }
 "PASS"
