@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.273
+
+- Sliders can be told from buttons also when they are empty or full: they have a handle now, wider than the old mark and standing a
+  little out of the box. It is light where it is clear of the words and in the accent color under them, so they stay readable.
+
 ## 0.11.272
 
 - A shorter hitch when you cross from one 16-block section into the next: Corvid then looks up every section of the world that can
