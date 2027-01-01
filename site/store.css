@@ -26,7 +26,15 @@
 .inside li span { flex: 1; }
 .inside li button { width: 34px; height: 34px; border: 0; border-radius: 4px; background: none; color: var(--ash); font: inherit; font-size: 20px; cursor: pointer; }
 .inside li button:hover { background: var(--stone); color: var(--bone); }
-.none, .pay p { color: var(--ash); font-size: 15px; }
+.login { display: grid; gap: 10px; }
+.login[hidden] { display: none; }
+.who { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.who[hidden] { display: none; }
+.who button { min-height: 34px; padding-inline: 10px; border: 1px solid var(--line); border-radius: 4px; background: none; color: var(--ash); font: inherit; font-size: 15px; cursor: pointer; }
+.who button:hover { border-color: var(--ash); color: var(--bone); }
+.card:disabled { cursor: default; opacity: 0.55; }
+.card:disabled b::after { content: ", yours"; color: var(--ash); }
+.none, .login p, .pay p { color: var(--ash); font-size: 15px; }
 .wrong { color: #ff8a96; font-size: 15px; }
 .total { display: flex; justify-content: space-between; font-size: 18px; }
 .pay { display: grid; gap: 12px; }

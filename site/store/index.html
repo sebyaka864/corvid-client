@@ -44,7 +44,12 @@
       <div class="inside">
         <p class="none">Click what you like.</p>
         <ul></ul>
-        <label class="field">Your Minecraft name<input id="name" autocomplete="off" spellcheck="false" maxlength="16" pattern="[A-Za-z0-9_]{1,16}" placeholder="Steve"></label>
+        <div class="login">
+          <label class="field">Your Minecraft name<input id="name" autocomplete="username" spellcheck="false" maxlength="16" placeholder="Steve"></label>
+          <button class="btn" id="login">Log in</button>
+          <p>No password. Opened from the game or the launcher, the store logs you in with your Microsoft account's name.</p>
+        </div>
+        <p class="who" hidden><span>Logged in as <b></b></span><button type="button" id="logout">Log out</button></p>
         <p class="wrong" role="alert" hidden>A name has only letters, numbers and _, 16 at most.</p>
         <p class="total"><span>Total</span><b></b></p>
         <div class="pay"><p><b>Buying opens soon.</b> Until then, look around and ask on Discord.</p><a class="btn" href="https://discord.gg/UaScbmBsv6">Ask on Discord</a></div>
@@ -54,7 +59,7 @@
   </div>
   <section class="know">
     <h2>Good to know</h2>
-    <p>We add each order by hand. Once it is added, it is in your game in about half an hour, and it stays with your account. Anything wrong with an order? Write on <a href="https://discord.gg/UaScbmBsv6">Discord</a>.</p>
+    <p>What you buy is added to your Minecraft account and stays with it, on every PC. Wear it in the game, under Cosmetics. Anything wrong with an order? Write on <a href="https://discord.gg/UaScbmBsv6">Discord</a>.</p>
     <p>Nothing here gives an advantage in a fight. They are seen only by players who use Corvid.</p>
     <p>Corvid is not an official Minecraft product. It is not approved by or associated with Mojang or Microsoft.</p>
   </section>

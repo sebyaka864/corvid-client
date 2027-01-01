@@ -1,6 +1,6 @@
 {
-    "version":  "1.0.41",
-    "size":  11321856,
-    "sha256":  "c399797e88ad352fe4acab55bfc45eaf922c9fbe9f2d8d6d4b4e89abc7861925",
-    "notes":  "A store for cosmetics, and everything comes from one place now"
+    "version":  "1.0.42",
+    "size":  11322880,
+    "sha256":  "a718d597d80f67fd531e7fe77c3c84bde9fede2d8daf0b0c9c994ffd4e2dee7a",
+    "notes":  "The store opens with your account logged in"
 }

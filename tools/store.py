@@ -1,11 +1,13 @@
 """Keeps who bought which cosmetic: run by .github/workflows/market.yml in the market branch, after ranks.py. A developer
 posts it from the launcher to the ranks' topic, signed like a rank: "+w_katana,halo" gives the two to a name, "-halo" takes
-one back. The newest word on each counts. owned.json is what the game reads: a player's UUIDs (Mojang's, and the one
-offline servers give the name, where small and capital letters count) and the ids, without the name."""
+one back. The newest word on each counts. tools/kofi posts the same for what was paid on Ko-fi, with a key that only gives. owned.json is what the game reads: a player's UUIDs (Mojang's, and the one
+offline servers give the name, where small and capital letters count), the ids, and a hash of the name, by which the
+store page knows what the one logged in has."""
 import hashlib, json, os, re, urllib.request
 
 import ranks as r
 
+KOFI = "wAraGrD2hb-2AqdbdB744HFGWu4_ZT0UQu3vGcSWvLA"
 ITEMS = re.compile(r"[+-][a-z_]{2,24}(,[a-z_]{2,24}){0,199}")
 
 
@@ -21,7 +23,7 @@ def accept(ranks, o, posted):
     name, what, when, by, sig = (o.get(k) for k in ("name", "rank", "time", "by", "sig"))
     if not all(isinstance(v, str) for v in (name, what, by, sig)) or type(when) is not int or when > posted + 600:
         return None
-    giver = ranks.get(by.lower())
+    giver = {"rank": "dev", "pub": KOFI} if by == "kofi" and what[:1] == "+" else ranks.get(by.lower())
     if not re.fullmatch(r"[A-Za-z0-9_]{1,16}", name) or not ITEMS.fullmatch(what) or not giver or giver["rank"] != "dev":
         return None
     if not r.verify(r.unb64(giver["pub"]), r.unb64(sig), r.text(name, what, when, by, "")):
@@ -51,7 +53,7 @@ def merge(owned, ranks, lines, lookup):
         if not entry:
             entry = {"ids": ids, "items": {}}
             owned.append(entry)
-        entry["ids"] = ids
+        entry["ids"], entry["name"] = ids, hashlib.sha256((written or name).lower().encode()).hexdigest()
         for item in items:
             if when > abs(entry["items"].get(item, 0)):
                 entry["items"][item] = when if give else -when
