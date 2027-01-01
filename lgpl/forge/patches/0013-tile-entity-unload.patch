@@ -1,0 +1,343 @@
+diff --git a/patches/minecraft/net/minecraft/world/World.java.patch b/patches/minecraft/net/minecraft/world/World.java.patch
+index c4358f4..9905d74 100644
+--- a/patches/minecraft/net/minecraft/world/World.java.patch
++++ b/patches/minecraft/net/minecraft/world/World.java.patch
+@@ -403,7 +403,7 @@
+                      }
+                  }
+              }
+-@@ -1618,15 +1748,20 @@
++@@ -1618,15 +1748,22 @@
+              }
+          }
+  
+@@ -416,8 +416,12 @@
+ +               ((TileEntity)tile).onChunkUnload();
+ +            }
+ +
+-             this.field_175730_i.removeAll(this.field_147483_b);
+-             this.field_147482_g.removeAll(this.field_147483_b);
+++            java.util.Set<TileEntity> gone = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<TileEntity, Boolean>()); // Forge: looked up at once, not one by one
+++            gone.addAll(field_147483_b);
++-            this.field_175730_i.removeAll(this.field_147483_b);
++-            this.field_147482_g.removeAll(this.field_147483_b);
+++            this.field_175730_i.removeAll(gone);
+++            this.field_147482_g.removeAll(gone);
+              this.field_147483_b.clear();
+          }
+  
+@@ -426,7 +430,7 @@
+          this.field_72984_F.func_76318_c("pendingBlockEntities");
+  
+          if (!this.field_147484_a.isEmpty())
+-@@ -1660,7 +1795,8 @@
++@@ -1660,7 +1797,8 @@
+  
+      public boolean func_175700_a(TileEntity p_175700_1_)
+      {
+@@ -436,7 +440,7 @@
+  
+          if (flag && p_175700_1_ instanceof ITickable)
+          {
+-@@ -1699,9 +1835,13 @@
++@@ -1699,9 +1837,13 @@
+      {
+          int i = MathHelper.func_76128_c(p_72866_1_.field_70165_t);
+          int j = MathHelper.func_76128_c(p_72866_1_.field_70161_v);
+@@ -452,7 +456,7 @@
+          {
+              p_72866_1_.field_70142_S = p_72866_1_.field_70165_t;
+              p_72866_1_.field_70137_T = p_72866_1_.field_70163_u;
+-@@ -1829,7 +1969,7 @@
++@@ -1829,7 +1971,7 @@
+                  {
+                      Block block = this.func_180495_p(blockpos$mutableblockpos.func_181079_c(k1, l1, i2)).func_177230_c();
+  
+@@ -461,7 +465,7 @@
+                      {
+                          return true;
+                      }
+-@@ -1894,6 +2034,10 @@
++@@ -1894,6 +2036,10 @@
+                          {
+                              return true;
+                          }
+@@ -472,7 +476,7 @@
+                      }
+                  }
+              }
+-@@ -1930,6 +2074,16 @@
++@@ -1930,6 +2076,16 @@
+                          blockpos$mutableblockpos.func_181079_c(k1, l1, i2);
+                          IBlockState iblockstate = this.func_180495_p(blockpos$mutableblockpos);
+                          Block block = iblockstate.func_177230_c();
+@@ -489,7 +493,7 @@
+  
+                          if (block.func_149688_o() == p_72918_2_)
+                          {
+-@@ -2004,6 +2158,9 @@
++@@ -2004,6 +2160,9 @@
+                      IBlockState iblockstate = this.func_180495_p(blockpos$mutableblockpos.func_181079_c(k1, l1, i2));
+                      Block block = iblockstate.func_177230_c();
+  
+@@ -499,7 +503,7 @@
+                      if (block.func_149688_o() == p_72830_2_)
+                      {
+                          int j2 = ((Integer)iblockstate.func_177229_b(BlockLiquid.field_176367_b)).intValue();
+-@@ -2034,6 +2191,7 @@
++@@ -2034,6 +2193,7 @@
+      public Explosion func_72885_a(Entity p_72885_1_, double p_72885_2_, double p_72885_4_, double p_72885_6_, float p_72885_8_, boolean p_72885_9_, boolean p_72885_10_)
+      {
+          Explosion explosion = new Explosion(this, p_72885_1_, p_72885_2_, p_72885_4_, p_72885_6_, p_72885_8_, p_72885_9_, p_72885_10_);
+@@ -507,7 +511,7 @@
+          explosion.func_77278_a();
+          explosion.func_77279_a(true);
+          return explosion;
+-@@ -2180,19 +2338,27 @@
++@@ -2180,19 +2340,27 @@
+              else
+              {
+                  this.func_175700_a(p_175690_2_);
+@@ -536,7 +540,7 @@
+          }
+          else
+          {
+-@@ -2205,6 +2371,7 @@
++@@ -2205,6 +2373,7 @@
+  
+              this.func_175726_f(p_175713_1_).func_177425_e(p_175713_1_);
+          }
+@@ -544,7 +548,7 @@
+      }
+  
+      public void func_147457_a(TileEntity p_147457_1_)
+-@@ -2223,7 +2390,7 @@
++@@ -2223,7 +2392,7 @@
+      {
+          IBlockState iblockstate = p_175683_0_.func_180495_p(p_175683_1_);
+          Block block = iblockstate.func_177230_c();
+@@ -553,7 +557,7 @@
+      }
+  
+      public boolean func_175677_d(BlockPos p_175677_1_, boolean p_175677_2_)
+-@@ -2243,7 +2410,7 @@
++@@ -2243,7 +2412,7 @@
+              else
+              {
+                  Block block = this.func_180495_p(p_175677_1_).func_177230_c();
+@@ -562,7 +566,7 @@
+              }
+          }
+      }
+-@@ -2262,6 +2429,7 @@
++@@ -2262,6 +2431,7 @@
+      {
+          this.field_72985_G = p_72891_1_;
+          this.field_72992_H = p_72891_2_;
+@@ -570,7 +574,7 @@
+      }
+  
+      public void func_72835_b()
+-@@ -2271,6 +2439,11 @@
++@@ -2271,6 +2441,11 @@
+  
+      protected void func_72947_a()
+      {
+@@ -582,7 +586,7 @@
+          if (this.field_72986_A.func_76059_o())
+          {
+              this.field_73004_o = 1.0F;
+-@@ -2284,6 +2457,11 @@
++@@ -2284,6 +2459,11 @@
+  
+      protected void func_72979_l()
+      {
+@@ -594,7 +598,7 @@
+          if (!this.field_73011_w.func_177495_o())
+          {
+              if (!this.field_72995_K)
+-@@ -2378,6 +2556,7 @@
++@@ -2378,6 +2558,7 @@
+      {
+          this.field_72993_I.clear();
+          this.field_72984_F.func_76320_a("buildList");
+@@ -602,7 +606,7 @@
+  
+          for (int i = 0; i < this.field_73010_i.size(); ++i)
+          {
+-@@ -2434,8 +2613,9 @@
++@@ -2434,8 +2615,9 @@
+              Block block = p_147467_3_.func_177428_a(blockpos);
+              j = j + p_147467_1_;
+              k = k + p_147467_2_;
+@@ -613,7 +617,7 @@
+              {
+                  EntityPlayer entityplayer = this.func_72977_a((double)j + 0.5D, (double)l + 0.5D, (double)k + 0.5D, 8.0D);
+  
+-@@ -2475,6 +2655,11 @@
++@@ -2475,6 +2657,11 @@
+  
+      public boolean func_175670_e(BlockPos p_175670_1_, boolean p_175670_2_)
+      {
+@@ -625,7 +629,7 @@
+          BiomeGenBase biomegenbase = this.func_180494_b(p_175670_1_);
+          float f = biomegenbase.func_180626_a(p_175670_1_);
+  
+-@@ -2516,6 +2701,11 @@
++@@ -2516,6 +2703,11 @@
+  
+      public boolean func_175708_f(BlockPos p_175708_1_, boolean p_175708_2_)
+      {
+@@ -637,7 +641,7 @@
+          BiomeGenBase biomegenbase = this.func_180494_b(p_175708_1_);
+          float f = biomegenbase.func_180626_a(p_175708_1_);
+  
+-@@ -2533,7 +2723,7 @@
++@@ -2533,7 +2725,7 @@
+              {
+                  Block block = this.func_180495_p(p_175708_1_).func_177230_c();
+  
+@@ -646,7 +650,7 @@
+                  {
+                      return true;
+                  }
+-@@ -2565,10 +2755,11 @@
++@@ -2565,10 +2757,11 @@
+          else
+          {
+              Block block = this.func_180495_p(p_175638_1_).func_177230_c();
+@@ -661,7 +665,7 @@
+              {
+                  j = 1;
+              }
+-@@ -2768,10 +2959,10 @@
++@@ -2768,10 +2961,10 @@
+      public List<Entity> func_175674_a(Entity p_175674_1_, AxisAlignedBB p_175674_2_, Predicate <? super Entity > p_175674_3_)
+      {
+          List<Entity> list = Lists.<Entity>newArrayList();
+@@ -676,7 +680,7 @@
+  
+          for (int i1 = i; i1 <= j; ++i1)
+          {
+-@@ -2824,10 +3015,10 @@
++@@ -2824,10 +3017,10 @@
+  
+      public <T extends Entity> List<T> func_175647_a(Class <? extends T > p_175647_1_, AxisAlignedBB p_175647_2_, Predicate <? super T > p_175647_3_)
+      {
+@@ -691,7 +695,7 @@
+          List<T> list = Lists.<T>newArrayList();
+  
+          for (int i1 = i; i1 <= j; ++i1)
+-@@ -2905,11 +3096,13 @@
++@@ -2905,11 +3098,13 @@
+  
+      public void func_175650_b(Collection<Entity> p_175650_1_)
+      {
+@@ -708,7 +712,7 @@
+          }
+      }
+  
+-@@ -2922,7 +3115,9 @@
++@@ -2922,7 +3117,9 @@
+      {
+          Block block = this.func_180495_p(p_175716_2_).func_177230_c();
+          AxisAlignedBB axisalignedbb = p_175716_3_ ? null : p_175716_1_.func_180640_a(this, p_175716_2_, p_175716_1_.func_176223_P());
+@@ -719,7 +723,7 @@
+      }
+  
+      public int func_181545_F()
+-@@ -3007,7 +3202,7 @@
++@@ -3007,7 +3204,7 @@
+      {
+          IBlockState iblockstate = this.func_180495_p(p_175651_1_);
+          Block block = iblockstate.func_177230_c();
+@@ -728,7 +732,7 @@
+      }
+  
+      public boolean func_175640_z(BlockPos p_175640_1_)
+-@@ -3134,7 +3329,7 @@
++@@ -3134,7 +3331,7 @@
+  
+      public long func_72905_C()
+      {
+@@ -737,7 +741,7 @@
+      }
+  
+      public long func_82737_E()
+-@@ -3144,17 +3339,17 @@
++@@ -3144,17 +3341,17 @@
+  
+      public long func_72820_D()
+      {
+@@ -758,7 +762,7 @@
+  
+          if (!this.func_175723_af().func_177746_a(blockpos))
+          {
+-@@ -3166,7 +3361,7 @@
++@@ -3166,7 +3363,7 @@
+  
+      public void func_175652_B(BlockPos p_175652_1_)
+      {
+@@ -767,7 +771,7 @@
+      }
+  
+      @SideOnly(Side.CLIENT)
+-@@ -3186,12 +3381,18 @@
++@@ -3186,12 +3383,18 @@
+  
+          if (!this.field_72996_f.contains(p_72897_1_))
+          {
+@@ -786,7 +790,7 @@
+          return true;
+      }
+  
+-@@ -3285,8 +3486,7 @@
++@@ -3285,8 +3488,7 @@
+  
+      public boolean func_180502_D(BlockPos p_180502_1_)
+      {
+@@ -796,7 +800,7 @@
+      }
+  
+      public MapStorage func_175693_T()
+-@@ -3345,12 +3545,12 @@
++@@ -3345,12 +3547,12 @@
+  
+      public int func_72800_K()
+      {
+@@ -811,7 +815,7 @@
+      }
+  
+      public Random func_72843_D(int p_72843_1_, int p_72843_2_, int p_72843_3_)
+-@@ -3405,7 +3605,7 @@
++@@ -3405,7 +3607,7 @@
+      @SideOnly(Side.CLIENT)
+      public double func_72919_O()
+      {
+@@ -820,7 +824,7 @@
+      }
+  
+      public void func_175715_c(int p_175715_1_, BlockPos p_175715_2_, int p_175715_3_)
+-@@ -3439,7 +3639,7 @@
++@@ -3439,7 +3641,7 @@
+  
+      public void func_175666_e(BlockPos p_175666_1_, Block p_175666_2_)
+      {
+@@ -829,7 +833,7 @@
+          {
+              BlockPos blockpos = p_175666_1_.func_177972_a(enumfacing);
+  
+-@@ -3447,18 +3647,14 @@
++@@ -3447,18 +3649,14 @@
+              {
+                  IBlockState iblockstate = this.func_180495_p(blockpos);
+  
+@@ -854,7 +858,7 @@
+                      }
+                  }
+              }
+-@@ -3528,4 +3724,81 @@
++@@ -3528,4 +3726,81 @@
+          int k = 128;
+          return i >= -k && i <= k && j >= -k && j <= k;
+      }

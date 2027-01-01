@@ -1,0 +1,29 @@
+diff --git a/src/main/java/net/minecraftforge/fml/client/FMLClientHandler.java b/src/main/java/net/minecraftforge/fml/client/FMLClientHandler.java
+index 86c720586..e9815cecc 100644
+--- a/src/main/java/net/minecraftforge/fml/client/FMLClientHandler.java
++++ b/src/main/java/net/minecraftforge/fml/client/FMLClientHandler.java
+@@ -821,16 +821,20 @@ public class FMLClientHandler implements IFMLSidedHandler
+     {
+         setupServerList();
+         OldServerPinger osp = new OldServerPinger();
+-        ServerData serverData = new ServerData("Command Line", host+":"+port,false);
++        // Without the usual port, as players write it in their list: mods know a server by its address.
++        ServerData serverData = new ServerData("Command Line", port == 25565 ? host : host+":"+port,false);
+         try
+         {
+             osp.ping(serverData);
+-            startupConnectionData.await(30, TimeUnit.SECONDS);
++            // The window stands still meanwhile, and a server that hides its status never answers: it took 30 seconds.
++            for (int i = 0; i < 50 && !startupConnectionData.await(100, TimeUnit.MILLISECONDS) && !"".equals(serverData.populationInfo); i++)
++            {
++                osp.pingPendingNetworks(); // empties populationInfo once the connection is closed
++            }
+         }
+         catch (Exception e)
+         {
+-            showGuiScreen(new GuiConnecting(new GuiMainMenu(), client, host, port));
+-            return;
++            FMLLog.log(Level.INFO, e, "No answer from %s before joining it", serverData.serverIP);
+         }
+         connectToServer(new GuiMainMenu(), serverData);
+     }

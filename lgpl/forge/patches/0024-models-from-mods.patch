@@ -1,0 +1,259 @@
+diff --git a/src/main/java/net/minecraftforge/client/model/ForgeBlockStateV1.java b/src/main/java/net/minecraftforge/client/model/ForgeBlockStateV1.java
+index c07968792..c63f63ccf 100644
+--- a/src/main/java/net/minecraftforge/client/model/ForgeBlockStateV1.java
++++ b/src/main/java/net/minecraftforge/client/model/ForgeBlockStateV1.java
+@@ -162,7 +162,7 @@ public class ForgeBlockStateV1 extends Marker
+                 {
+                     for (Entry<String, String> tex : v.textures.entrySet())
+                     {
+-                        if (tex.getValue() != null && tex.getValue().charAt(0) == '#')
++                        if (tex.getValue() != null && tex.getValue().startsWith("#"))
+                         {
+                             String value = v.textures.get(tex.getValue().substring(1));
+                             if (value == null)
+diff --git a/src/main/java/net/minecraftforge/client/model/b3d/B3DLoader.java b/src/main/java/net/minecraftforge/client/model/b3d/B3DLoader.java
+index 3dfbcc041..3a9c49ff9 100644
+--- a/src/main/java/net/minecraftforge/client/model/b3d/B3DLoader.java
++++ b/src/main/java/net/minecraftforge/client/model/b3d/B3DLoader.java
+@@ -730,7 +730,7 @@ public class B3DLoader implements ICustomModelLoader
+                     builder.put(e);
+                 }
+             }
+-            return new ModelWrapper(modelLocation, model, meshes, defaultKey, builder.build());
++            return new ModelWrapper(modelLocation, model, meshes, smooth, gui3d, defaultKey, builder.build());
+         }
+ 
+         @Override
+@@ -741,7 +741,7 @@ public class B3DLoader implements ICustomModelLoader
+                 JsonElement e = new JsonParser().parse(data.get("mesh"));
+                 if(e.isJsonPrimitive() && e.getAsJsonPrimitive().isString())
+                 {
+-                    return new ModelWrapper(modelLocation, model, ImmutableSet.of(e.getAsString()), defaultKey, textures);
++                    return new ModelWrapper(modelLocation, model, ImmutableSet.of(e.getAsString()), smooth, gui3d, defaultKey, textures);
+                 }
+                 else if (e.isJsonArray())
+                 {
+@@ -758,7 +758,7 @@ public class B3DLoader implements ICustomModelLoader
+                             return this;
+                         }
+                     }
+-                    return new ModelWrapper(modelLocation, model, builder.build(), defaultKey, textures);
++                    return new ModelWrapper(modelLocation, model, builder.build(), smooth, gui3d, defaultKey, textures);
+                 }
+                 else
+                 {
+@@ -771,7 +771,7 @@ public class B3DLoader implements ICustomModelLoader
+                 JsonElement e = new JsonParser().parse(data.get("key"));
+                 if(e.isJsonPrimitive() && e.getAsJsonPrimitive().isNumber())
+                 {
+-                    return new ModelWrapper(modelLocation, model, meshes, e.getAsNumber().intValue(), textures);
++                    return new ModelWrapper(modelLocation, model, meshes, smooth, gui3d, e.getAsNumber().intValue(), textures);
+                 }
+                 else
+                 {
+@@ -1040,7 +1040,7 @@ public class B3DLoader implements ICustomModelLoader
+                             return cache.getUnchecked(s.getFrame());
+                         }
+                         B3DState newState = new B3DState(newAnimation, s.getFrame(), s.getNextFrame(), s.getProgress(), parent);
+-                        return new BakedWrapper(node, newState, format, meshes, textures);
++                        return new BakedWrapper(node, newState, smooth, gui3d, format, meshes, textures);
+                     }
+                 }
+                 else if(exState.getUnlistedNames().contains(Properties.AnimationProperty))
+@@ -1055,7 +1055,7 @@ public class B3DLoader implements ICustomModelLoader
+                     IModelState newState = exState.getValue(Properties.AnimationProperty);
+                     if(newState != null)
+                     {
+-                        return new BakedWrapper(node, new ModelStateComposition(parent, newState), format, meshes, textures);
++                        return new BakedWrapper(node, new ModelStateComposition(parent, newState), smooth, gui3d, format, meshes, textures);
+                     }
+                 }
+             }
+diff --git a/src/main/java/net/minecraftforge/client/model/obj/OBJLoader.java b/src/main/java/net/minecraftforge/client/model/obj/OBJLoader.java
+index 6d71fe722..99a96bb0e 100644
+--- a/src/main/java/net/minecraftforge/client/model/obj/OBJLoader.java
++++ b/src/main/java/net/minecraftforge/client/model/obj/OBJLoader.java
+@@ -73,7 +73,7 @@ public class OBJLoader implements ICustomModelLoader {
+                 }
+                 finally
+                 {
+-                	cache.put(modelLocation, model);
++                	cache.put(file, model);
+                 }
+             }
+             catch (IOException e)
+diff --git a/src/main/java/net/minecraftforge/client/model/obj/OBJModel.java b/src/main/java/net/minecraftforge/client/model/obj/OBJModel.java
+index b98872146..aa6cacf34 100644
+--- a/src/main/java/net/minecraftforge/client/model/obj/OBJModel.java
++++ b/src/main/java/net/minecraftforge/client/model/obj/OBJModel.java
+@@ -211,12 +211,12 @@ public class OBJModel implements IRetexturableModel<OBJModel>, IModelCustomData<
+             {
+                 currentLine = objReader.readLine();
+                 if (currentLine == null) break;
+-                currentLine.trim();
++                currentLine = currentLine.trim();
+                 if (currentLine.isEmpty() || currentLine.startsWith("#")) continue;
+ 
+                 String[] fields = WHITE_SPACE.split(currentLine, 2);
+                 String key = fields[0];
+-                String data = fields[1];
++                String data = fields.length > 1 ? fields[1] : "";
+                 String[] splitData = WHITE_SPACE.split(data);
+ 
+                 if (key.equalsIgnoreCase("mtllib"))
+@@ -287,9 +287,9 @@ public class OBJModel implements IRetexturableModel<OBJModel>, IModelCustomData<
+                             splitSlash[i] = splitData[i].split("//");
+ 
+                             vert = Integer.parseInt(splitSlash[i][0]);
+-                            vert = vert < 0 ? this.vertices.size() - 1 : vert - 1;
++                            vert = vert < 0 ? this.vertices.size() + vert : vert - 1;
+                             norm = Integer.parseInt(splitSlash[i][1]);
+-                            norm = norm < 0 ? this.normals.size() - 1 : norm - 1;
++                            norm = norm < 0 ? this.normals.size() + norm : norm - 1;
+ 
+                             Vertex newV = new Vertex(new Vector4f(this.vertices.get(vert).getPos()), this.vertices.get(vert).getMaterial());
+                             newV.setNormal(this.normals.get(norm));
+@@ -302,13 +302,13 @@ public class OBJModel implements IRetexturableModel<OBJModel>, IModelCustomData<
+                             splitSlash[i] = splitData[i].split("/");
+ 
+                             vert = Integer.parseInt(splitSlash[i][0]);
+-                            vert = vert < 0 ? this.vertices.size() - 1 : vert - 1;
++                            vert = vert < 0 ? this.vertices.size() + vert : vert - 1;
+                             texCoord = Integer.parseInt(splitSlash[i][1]);
+-                            texCoord = texCoord < 0 ? this.texCoords.size() - 1 : texCoord - 1;
++                            texCoord = texCoord < 0 ? this.texCoords.size() + texCoord : texCoord - 1;
+                             if (splitSlash[i].length > 2)
+                             {
+                                 norm = Integer.parseInt(splitSlash[i][2]);
+-                                norm = norm < 0 ? this.normals.size() - 1 : norm - 1;
++                                norm = norm < 0 ? this.normals.size() + norm : norm - 1;
+                             }
+ 
+                             Vertex newV = new Vertex(new Vector4f(this.vertices.get(vert).getPos()), this.vertices.get(vert).getMaterial());
+@@ -321,10 +321,10 @@ public class OBJModel implements IRetexturableModel<OBJModel>, IModelCustomData<
+                         }
+                         else
+                         {
+-                            splitSlash[i] = splitData[i].split("");
++                            splitSlash[i] = new String[] {splitData[i]};
+ 
+                             vert = Integer.parseInt(splitSlash[i][0]);
+-                            vert = vert < 0 ? this.vertices.size() - 1 : vert - 1;
++                            vert = vert < 0 ? this.vertices.size() + vert : vert - 1;
+ 
+                             Vertex newV = new Vertex(new Vector4f(this.vertices.get(vert).getPos()), this.vertices.get(vert).getMaterial());
+                             v.add(newV);
+@@ -504,10 +504,10 @@ public class OBJModel implements IRetexturableModel<OBJModel>, IModelCustomData<
+         public void changeMaterialColor(String name, int color)
+         {
+             Vector4f colorVec = new Vector4f();
+-            colorVec.w = (color >> 24 & 255) / 255;
+-            colorVec.x = (color >> 16 & 255) / 255;
+-            colorVec.y = (color >> 8 & 255) / 255;
+-            colorVec.z = (color & 255) / 255;
++            colorVec.w = (color >> 24 & 255) / 255f;
++            colorVec.x = (color >> 16 & 255) / 255f;
++            colorVec.y = (color >> 8 & 255) / 255f;
++            colorVec.z = (color & 255) / 255f;
+             this.materials.get(name).setColor(colorVec);
+         }
+ 
+@@ -548,7 +548,7 @@ public class OBJModel implements IRetexturableModel<OBJModel>, IModelCustomData<
+ 
+                 String[] fields = WHITE_SPACE.split(currentLine, 2);
+                 String key = fields[0];
+-                String data = fields[1];
++                String data = fields.length > 1 ? fields[1] : "";
+ 
+                 if (key.equalsIgnoreCase("newmtl"))
+                 {
+@@ -1318,7 +1318,7 @@ public class OBJModel implements IRetexturableModel<OBJModel>, IModelCustomData<
+             this.textures = textures;
+         }
+ 
+-        public void scheduleRebake()
++        public synchronized void scheduleRebake()
+         {
+             this.quads = null;
+         }
+@@ -1330,7 +1330,8 @@ public class OBJModel implements IRetexturableModel<OBJModel>, IModelCustomData<
+         }
+ 
+         @Override
+-        public List<BakedQuad> getGeneralQuads()
++        // Chunks are built on several threads, and the set below is shared while it fills
++        public synchronized List<BakedQuad> getGeneralQuads()
+         {
+             if (quads == null)
+             {
+diff --git a/src/main/java/net/minecraftforge/fml/common/versioning/VersionRange.java b/src/main/java/net/minecraftforge/fml/common/versioning/VersionRange.java
+index a249d7400..77a1642ce 100644
+--- a/src/main/java/net/minecraftforge/fml/common/versioning/VersionRange.java
++++ b/src/main/java/net/minecraftforge/fml/common/versioning/VersionRange.java
+@@ -565,7 +565,7 @@ public class VersionRange
+ 
+     public boolean isUnboundedAbove()
+     {
+-        return restrictions.size() == 1 && restrictions.get(0).getUpperBound() == null && !restrictions.get(0).isUpperBoundInclusive();
++        return restrictions.size() == 1 && restrictions.get(0).getLowerBound() != null && restrictions.get(0).getUpperBound() == null && !restrictions.get(0).isUpperBoundInclusive();
+     }
+ 
+     public String getLowerBoundString()
+diff --git a/src/main/java/net/minecraftforge/fml/relauncher/FMLRelaunchLog.java b/src/main/java/net/minecraftforge/fml/relauncher/FMLRelaunchLog.java
+index b2d8604a5..73b28fa16 100644
+--- a/src/main/java/net/minecraftforge/fml/relauncher/FMLRelaunchLog.java
++++ b/src/main/java/net/minecraftforge/fml/relauncher/FMLRelaunchLog.java
+@@ -13,6 +13,7 @@
+ package net.minecraftforge.fml.relauncher;
+ 
+ import java.io.File;
++import java.util.IllegalFormatException;
+ import java.util.Locale;
+ 
+ import net.minecraftforge.fml.common.TracingPrintStream;
+@@ -57,7 +58,7 @@ public class FMLRelaunchLog {
+ 
+     public static void log(String targetLog, Level level, String format, Object... data)
+     {
+-        LogManager.getLogger(targetLog).log(level, String.format(format, data));
++        LogManager.getLogger(targetLog).log(level, text(format, data));
+     }
+ 
+     public static void log(Level level, String format, Object... data)
+@@ -66,12 +67,12 @@ public class FMLRelaunchLog {
+         {
+             configureLogging();
+         }
+-        log.myLog.log(level, String.format(format, data));
++        log.myLog.log(level, text(format, data));
+     }
+ 
+     public static void log(String targetLog, Level level, Throwable ex, String format, Object... data)
+     {
+-        LogManager.getLogger(targetLog).log(level, String.format(format, data), ex);
++        LogManager.getLogger(targetLog).log(level, text(format, data), ex);
+     }
+ 
+     public static void log(Level level, Throwable ex, String format, Object... data)
+@@ -80,7 +81,20 @@ public class FMLRelaunchLog {
+         {
+             configureLogging();
+         }
+-        log.myLog.log(level, String.format(format, data), ex);
++        log.myLog.log(level, text(format, data), ex);
++    }
++
++    // Mods pass whole messages as the format: a '%' in a file name or in chat must not crash the game
++    private static String text(String format, Object... data)
++    {
++        try
++        {
++            return String.format(format, data);
++        }
++        catch (IllegalFormatException e)
++        {
++            return format;
++        }
+     }
+ 
+     public static void severe(String format, Object... data)

@@ -1,0 +1,30 @@
+diff --git a/src/main/java/net/minecraftforge/client/model/TRSRTransformation.java b/src/main/java/net/minecraftforge/client/model/TRSRTransformation.java
+index 83167e8..785e8aa 100644
+--- a/src/main/java/net/minecraftforge/client/model/TRSRTransformation.java
++++ b/src/main/java/net/minecraftforge/client/model/TRSRTransformation.java
+@@ -41,6 +41,7 @@ public class TRSRTransformation implements IModelState, ITransformation
+     private Quat4f leftRot;
+     private Vector3f scale;
+     private Quat4f rightRot;
++    private TRSRTransformation cornerToCenter;
+ 
+     public TRSRTransformation(Matrix4f matrix)
+     {
+@@ -559,13 +560,16 @@ public class TRSRTransformation implements IModelState, ITransformation
+      */
+     public static TRSRTransformation blockCornerToCenter(TRSRTransformation transform)
+     {
++        // Asked for every item on every frame.
++        TRSRTransformation known = transform.cornerToCenter;
++        if (known != null) return known;
+         Matrix4f ret = new Matrix4f(transform.getMatrix()), tmp = new Matrix4f();
+         tmp.setIdentity();
+         tmp.m03 = tmp.m13 = tmp.m23 = -.5f;
+         ret.mul(tmp, ret);
+         tmp.m03 = tmp.m13 = tmp.m23 = .5f;
+         ret.mul(tmp);
+-        return new TRSRTransformation(ret);
++        return transform.cornerToCenter = new TRSRTransformation(ret);
+     }
+ 
+     @Override

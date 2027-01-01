@@ -1,0 +1,119 @@
+diff --git a/src/main/java/net/minecraftforge/fml/client/FMLClientHandler.java b/src/main/java/net/minecraftforge/fml/client/FMLClientHandler.java
+index 3f24d4e..86c7205 100644
+--- a/src/main/java/net/minecraftforge/fml/client/FMLClientHandler.java
++++ b/src/main/java/net/minecraftforge/fml/client/FMLClientHandler.java
+@@ -774,12 +774,12 @@ public class FMLClientHandler implements IFMLSidedHandler
+             if ("FML".equals(extendedData.type) && extendedData.isCompatible)
+             {
+                 idx = 0;
+-                tooltip = String.format("Compatible FML modded server\n%d mods present", extendedData.modData.size());
++                tooltip = String.format("Compatible modded server\n%d mods present", extendedData.modData.size());
+             }
+             else if ("FML".equals(extendedData.type) && !extendedData.isCompatible)
+             {
+                 idx = 16;
+-                tooltip = String.format("Incompatible FML modded server\n%d mods present", extendedData.modData.size());
++                tooltip = String.format("Incompatible modded server\n%d mods present", extendedData.modData.size());
+             }
+             else if ("BUKKIT".equals(extendedData.type))
+             {
+diff --git a/src/main/java/net/minecraftforge/fml/client/GuiAccessDenied.java b/src/main/java/net/minecraftforge/fml/client/GuiAccessDenied.java
+index 1941e90..e611d17 100644
+--- a/src/main/java/net/minecraftforge/fml/client/GuiAccessDenied.java
++++ b/src/main/java/net/minecraftforge/fml/client/GuiAccessDenied.java
+@@ -46,7 +46,7 @@ public class GuiAccessDenied extends GuiScreen
+     {
+         this.drawDefaultBackground();
+         int offset = Math.max(85 - 2 * 10, 10);
+-        this.drawCenteredString(this.fontRendererObj, "Forge Mod Loader could not connect to this server", this.width / 2, offset, 0xFFFFFF);
++        this.drawCenteredString(this.fontRendererObj, "modern189 could not connect to this server", this.width / 2, offset, 0xFFFFFF);
+         offset += 10;
+         this.drawCenteredString(this.fontRendererObj, String.format("The server %s has forbidden modded access", data.serverName), this.width / 2, offset, 0xFFFFFF);
+         super.drawScreen(mouseX, mouseY, partialTicks);
+diff --git a/src/main/java/net/minecraftforge/fml/client/GuiDupesFound.java b/src/main/java/net/minecraftforge/fml/client/GuiDupesFound.java
+index 7ee9a8e..0721357 100644
+--- a/src/main/java/net/minecraftforge/fml/client/GuiDupesFound.java
++++ b/src/main/java/net/minecraftforge/fml/client/GuiDupesFound.java
+@@ -41,7 +41,7 @@ public class GuiDupesFound extends GuiErrorScreen
+     {
+         this.drawDefaultBackground();
+         int offset = Math.max(85 - dupes.dupes.size() * 10, 10);
+-        this.drawCenteredString(this.fontRendererObj, "Forge Mod Loader has found a problem with your minecraft installation", this.width / 2, offset, 0xFFFFFF);
++        this.drawCenteredString(this.fontRendererObj, "modern189 has found a problem with your Minecraft installation", this.width / 2, offset, 0xFFFFFF);
+         offset+=10;
+         this.drawCenteredString(this.fontRendererObj, "You have mod sources that are duplicate within your system", this.width / 2, offset, 0xFFFFFF);
+         offset+=10;
+diff --git a/src/main/java/net/minecraftforge/fml/client/GuiModsMissing.java b/src/main/java/net/minecraftforge/fml/client/GuiModsMissing.java
+index 14c5328..ea0bd6b 100644
+--- a/src/main/java/net/minecraftforge/fml/client/GuiModsMissing.java
++++ b/src/main/java/net/minecraftforge/fml/client/GuiModsMissing.java
+@@ -39,7 +39,7 @@ public class GuiModsMissing extends GuiErrorScreen
+     {
+         this.drawDefaultBackground();
+         int offset = Math.max(85 - modsMissing.missingMods.size() * 10, 10);
+-        this.drawCenteredString(this.fontRendererObj, "Forge Mod Loader has found a problem with your minecraft installation", this.width / 2, offset, 0xFFFFFF);
++        this.drawCenteredString(this.fontRendererObj, "modern189 has found a problem with your Minecraft installation", this.width / 2, offset, 0xFFFFFF);
+         offset+=10;
+         this.drawCenteredString(this.fontRendererObj, "The mods and versions listed below could not be found", this.width / 2, offset, 0xFFFFFF);
+         offset+=5;
+diff --git a/src/main/java/net/minecraftforge/fml/client/GuiModsMissingForServer.java b/src/main/java/net/minecraftforge/fml/client/GuiModsMissingForServer.java
+index 07a4235..14226f8 100644
+--- a/src/main/java/net/minecraftforge/fml/client/GuiModsMissingForServer.java
++++ b/src/main/java/net/minecraftforge/fml/client/GuiModsMissingForServer.java
+@@ -46,7 +46,7 @@ public class GuiModsMissingForServer extends GuiScreen
+     {
+         this.drawDefaultBackground();
+         int offset = Math.max(85 - modsMissing.missingMods.size() * 10, 10);
+-        this.drawCenteredString(this.fontRendererObj, "Forge Mod Loader could not connect to this server", this.width / 2, offset, 0xFFFFFF);
++        this.drawCenteredString(this.fontRendererObj, "modern189 could not connect to this server", this.width / 2, offset, 0xFFFFFF);
+         offset += 10;
+         this.drawCenteredString(this.fontRendererObj, "The mods and versions listed below could not be found", this.width / 2, offset, 0xFFFFFF);
+         offset += 10;
+diff --git a/src/main/java/net/minecraftforge/fml/client/GuiOldSaveLoadConfirm.java b/src/main/java/net/minecraftforge/fml/client/GuiOldSaveLoadConfirm.java
+index ccc4269..594d222 100644
+--- a/src/main/java/net/minecraftforge/fml/client/GuiOldSaveLoadConfirm.java
++++ b/src/main/java/net/minecraftforge/fml/client/GuiOldSaveLoadConfirm.java
+@@ -38,7 +38,7 @@ public class GuiOldSaveLoadConfirm extends GuiYesNo implements GuiYesNoCallback
+         this.drawDefaultBackground();
+         this.drawCenteredString(this.fontRendererObj, String.format("The world %s contains pre-update modding data", saveName), this.width / 2, 50, 16777215);
+         this.drawCenteredString(this.fontRendererObj, String.format("There may be problems updating it to this version"), this.width / 2, 70, 16777215);
+-        this.drawCenteredString(this.fontRendererObj, String.format("FML will save a zip to %s", zip.getName()), this.width / 2, 90, 16777215);
++        this.drawCenteredString(this.fontRendererObj, String.format("A backup zip will be saved to %s", zip.getName()), this.width / 2, 90, 16777215);
+         this.drawCenteredString(this.fontRendererObj, String.format("Do you wish to continue loading?"), this.width / 2, 110, 16777215);
+         int k;
+ 
+diff --git a/src/main/java/net/minecraftforge/fml/client/GuiSortingProblem.java b/src/main/java/net/minecraftforge/fml/client/GuiSortingProblem.java
+index 91c0c2f..6b1f8d6 100644
+--- a/src/main/java/net/minecraftforge/fml/client/GuiSortingProblem.java
++++ b/src/main/java/net/minecraftforge/fml/client/GuiSortingProblem.java
+@@ -24,7 +24,7 @@ public class GuiSortingProblem extends GuiScreen {
+     {
+         this.drawDefaultBackground();
+         int offset = Math.max(85 - (failedList.getVisitedNodes().size() + 3) * 10, 10);
+-        this.drawCenteredString(this.fontRendererObj, "Forge Mod Loader has found a problem with your minecraft installation", this.width / 2, offset, 0xFFFFFF);
++        this.drawCenteredString(this.fontRendererObj, "modern189 has found a problem with your Minecraft installation", this.width / 2, offset, 0xFFFFFF);
+         offset+=10;
+         this.drawCenteredString(this.fontRendererObj, "A mod sorting cycle was detected and loading cannot continue", this.width / 2, offset, 0xFFFFFF);
+         offset+=10;
+@@ -38,7 +38,7 @@ public class GuiSortingProblem extends GuiScreen {
+             this.drawCenteredString(this.fontRendererObj, String.format("%s : before: %s, after: %s", mc.toString(), mc.getDependants(), mc.getDependencies()), this.width / 2, offset, 0xEEEEEE);
+         }
+         offset+=20;
+-        this.drawCenteredString(this.fontRendererObj, "The file 'ForgeModLoader-client-0.log' contains more information", this.width / 2, offset, 0xFFFFFF);
++        this.drawCenteredString(this.fontRendererObj, "The file 'logs/fml-client-latest.log' contains more information", this.width / 2, offset, 0xFFFFFF);
+     }
+ 
+ }
+diff --git a/src/main/java/net/minecraftforge/fml/client/GuiWrongMinecraft.java b/src/main/java/net/minecraftforge/fml/client/GuiWrongMinecraft.java
+index 771b2ca..ccf3ca2 100644
+--- a/src/main/java/net/minecraftforge/fml/client/GuiWrongMinecraft.java
++++ b/src/main/java/net/minecraftforge/fml/client/GuiWrongMinecraft.java
+@@ -35,7 +35,7 @@ public class GuiWrongMinecraft extends GuiErrorScreen
+     {
+         this.drawDefaultBackground();
+         int offset = 75;
+-        this.drawCenteredString(this.fontRendererObj, "Forge Mod Loader has found a problem with your minecraft installation", this.width / 2, offset, 0xFFFFFF);
++        this.drawCenteredString(this.fontRendererObj, "modern189 has found a problem with your Minecraft installation", this.width / 2, offset, 0xFFFFFF);
+         offset+=10;
+         this.drawCenteredString(this.fontRendererObj, String.format("The mod listed below does not want to run in Minecraft version %s", Loader.instance().getMinecraftModContainer().getVersion()), this.width / 2, offset, 0xFFFFFF);
+         offset+=5;

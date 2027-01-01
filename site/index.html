@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Corvid Client: free Minecraft 1.8.9 PvP client</title>
+<meta name="description" content="Corvid is a free Minecraft 1.8.9 PvP client for Windows, macOS and Linux, with more FPS, cosmetics, friends, voice calls and its own launcher.">
+<meta property="og:title" content="Corvid Client: free Minecraft 1.8.9 PvP client">
+<meta property="og:description" content="Corvid is a free Minecraft 1.8.9 PvP client for Windows, macOS and Linux, with more FPS, cosmetics, friends, voice calls and its own launcher.">
+<meta property="og:image" content="https://sebyaka864.github.io/corvid-client/img/hero.png">
+<meta property="og:image:width" content="1920">
+<meta property="og:image:height" content="1080">
+<meta property="og:url" content="https://sebyaka864.github.io/corvid-client/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Corvid Client">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0d080a">
+<link rel="canonical" href="https://sebyaka864.github.io/corvid-client/">
+<link rel="icon" href="img/favicon.png">
+<link rel="preload" href="font/Montserrat-Bold.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="home.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="./"><img src="img/emblem-small.webp" alt="" width="36" height="36">Corvid</a>
+    <nav aria-label="Main"><a href="#features">Features</a><a href="store/">Store</a><a href="docs/">Docs</a><a href="changelog/">Changelog</a><a href="https://discord.gg/UaScbmBsv6">Discord</a></nav>
+    <details class="menu"><summary>Menu</summary><nav aria-label="Menu"><a href="#features">Features</a><a href="store/">Store</a><a href="docs/">Docs</a><a href="changelog/">Changelog</a><a href="https://discord.gg/UaScbmBsv6">Discord</a></nav></details>
+    <a class="btn small" href="#download">Download</a>
+  </div>
+</header>
+<main id="main">
+  <section class="hero">
+    <div class="wrap">
+      <div>
+        <h1>PvP on 1.8.9,<br>clever as a crow.</h1>
+        <p>A free Minecraft client: more FPS, everything in one menu, and your friends one click away.</p>
+        <div class="get" id="get">
+          <div class="systems" role="tablist" aria-label="Your system" hidden>
+            <button type="button" role="tab" data-for="windows"><svg class="i" aria-hidden="true"><use href="#windows"/></svg>Windows</button>
+            <button type="button" role="tab" data-for="macos"><svg class="i" aria-hidden="true"><use href="#macos"/></svg>macOS</button>
+            <button type="button" role="tab" data-for="linux"><svg class="i" aria-hidden="true"><use href="#linux"/></svg>Linux</button>
+          </div>
+          <div data-system="windows">
+            <div class="files"><a class="btn" href="download/CorvidSetup.exe" download>Download for Windows</a><a href="docs/installation/#windows">How to install</a></div>
+            <p>Windows 10 and 11.</p>
+          </div>
+          <div data-system="macos">
+            <div class="files"><a class="btn" href="download/Corvid-macOS.dmg" download>Download for Mac</a><a href="docs/installation/#macos">How to install</a></div>
+            <p>Apple silicon and Intel. Experimental: macOS asks you to allow the first start.</p>
+          </div>
+          <div data-system="linux">
+            <div class="files"><a class="btn" href="download/Corvid-Linux.deb" download>Download .deb</a><a href="download/Corvid-Linux.rpm" download>.rpm</a><a href="download/Corvid-Linux.pkg.tar.zst" download>Arch</a><a href="download/Corvid-Linux.tar.gz" download>.tar.gz</a></div>
+            <p>Ubuntu, Debian, Mint, Fedora, Arch and others. Experimental. <a href="docs/installation/#linux">Which one is mine?</a></p>
+          </div>
+        </div>
+      </div>
+      <div class="panel" id="trailer">
+        <div class="title"><img src="img/emblem-small.webp" alt="" width="26" height="26">Trailer</div>
+        <div class="screen">
+          <video src="video/corvid-trailer.mp4" poster="img/night.webp" width="1920" height="1080" controls playsinline preload="none" aria-label="Corvid Client trailer"></video>
+          <button class="play" type="button" hidden><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M6 3.5v17L20.5 12z"/></svg>Play trailer</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="chapter" id="fps">
+    <div class="wrap two">
+      <div>
+        <h2>Twice the FPS in a crowd</h2>
+        <p class="lead">100 mobs on screen, against Minecraft 1.8.9 with OptiFine: same world, same camera, same settings.</p>
+      </div>
+      <div class="panel body bars">
+        <h3>Average</h3>
+        <p>Corvid <b>935 FPS</b></p><i style="--n:100%"></i>
+        <p>OptiFine <b>433 FPS</b></p><i class="theirs" style="--n:46.3%"></i>
+        <h3>Slowest 1% of frames</h3>
+        <p>Corvid <b>649 FPS</b></p><i style="--n:69.4%"></i>
+        <p>OptiFine <b>274 FPS</b></p><i class="theirs" style="--n:29.3%"></i>
+        <small>Measured on our test PCs. Your FPS depends on your specs. With no mobs around, the two are close.</small>
+      </div>
+    </div>
+  </section>
+
+  <section class="chapter" id="features">
+    <div class="wrap">
+      <h2>One menu for everything</h2>
+      <p class="lead">Press Right Shift. Turn on what you want, move it where you want, and save it as your own profile.</p>
+      <div class="show">
+        <div class="tabs" role="tablist" aria-label="Parts of Corvid" hidden>
+          <button type="button" role="tab" data-show="mods">Mods</button>
+          <button type="button" role="tab" data-show="theme">Theme</button>
+          <button type="button" role="tab" data-show="cosmetics">Cosmetics</button>
+          <button type="button" role="tab" data-show="launcher">Launcher</button>
+        </div>
+        <figure data-view="mods"><img src="img/menu.webp" width="1018" height="577" loading="lazy" alt="Corvid's menu, with the mods and a switch on each">
+          <figcaption><b>90 mods, each with its own switch.</b> HUD, PvP, looks and chat. If one breaks, it switches itself off and the game goes on. <a href="docs/mods/">See them in the docs</a></figcaption></figure>
+        <figure data-view="theme"><img src="img/look.webp" width="1018" height="577" loading="lazy" alt="The Theme page: accent, button and outline colors, corners and brightness">
+          <figcaption><b>Your color, everywhere.</b> Pick an accent, corners and a font, and the whole game follows.</figcaption></figure>
+        <figure data-view="cosmetics" id="cosmetics"><img src="img/cosmetics.webp" width="1392" height="928" loading="lazy" alt="Ten each of the capes, wings, hats, bandanas, shields and weapons, worn by a player">
+          <figcaption><b>171 cosmetics and 26 emotes.</b> Capes are free. Wings, hats, bandanas, shields, weapons and emotes are in the <a href="store/">store</a>. Other Corvid players see them.</figcaption></figure>
+        <figure data-view="launcher" id="launcher"><img src="img/launcher.webp" width="1024" height="680" loading="lazy" alt="The Corvid launcher's Home page: the newest version, Play and your servers">
+          <figcaption><b>One button, then you play.</b> The launcher gets Minecraft, Forge and Java, keeps everything up to date and takes you straight to your server.</figcaption></figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="chapter" id="friends">
+    <div class="wrap">
+      <h2>Play together</h2>
+      <p class="lead">Add friends by their Minecraft name. No account to make and no other app to open.</p>
+      <div class="three">
+        <div class="panel body"><h3>Join and invite</h3><p>See where a friend plays and join them with one click, or bring them to your server.</p></div>
+        <div class="panel body"><h3>Open your world</h3><p>Invite friends into your singleplayer world, without touching your router.</p></div>
+        <div class="panel body"><h3>Write and talk</h3><p>Messages, pictures and voice calls for up to eight, on any server.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="chapter" id="faq">
+    <div class="wrap two">
+      <h2>Good to know</h2>
+      <div class="ask">
+        <details><summary>Can I get banned for using it?</summary><p>Corvid has no cheats: no reach, aim help, auto clicker or X-ray. Perspective turns itself off on Hypixel and Gamster, which forbid it. Servers have their own rules about mods, so check those of the one you play on. <a href="docs/fair-play/">Fair play</a></p></details>
+        <details><summary>Is it really free?</summary><p>Yes: every mod, the launcher, friends, calls and capes. Only the other cosmetics and the emotes cost money, and they change nothing in a fight. <a href="store/">Store</a></p></details>
+        <details><summary>Do I need to own Minecraft?</summary><p>Yes. Sign in with the Microsoft account that owns Minecraft: Java Edition.</p></details>
+        <details><summary>How do I add OptiFine?</summary><p>Download OptiFine for 1.8.9 from its website. The launcher finds it in Downloads and adds it. <a href="docs/optifine-and-mods/">OptiFine and mods</a></p></details>
+        <details><summary>Can I add my own mods?</summary><p>Yes, Forge 1.8.9 mods: from the launcher's Browse page, or by dropping the jar on its window.</p></details>
+        <details><summary>What does it send about me?</summary><p>No crash reports and no statistics about how you play. Friends, the Corvid badge and the update check do go online, and there is a list of what each one sends. <a href="docs/privacy/">What Corvid sends</a></p></details>
+      </div>
+    </div>
+  </section>
+
+  <section class="chapter" id="download">
+    <div class="wrap">
+      <h2>Download Corvid</h2>
+      <p class="lead">Open the file, sign in and press Play. The launcher gets everything else.</p>
+      <div class="every">
+        <a href="download/CorvidSetup.exe" download><svg class="i" aria-hidden="true"><use href="#windows"/></svg><b>Windows 10 and 11</b><small>EXE, 11 MB</small></a>
+        <a href="download/Corvid-macOS.dmg" download><svg class="i" aria-hidden="true"><use href="#macos"/></svg><b>Mac, Apple silicon and Intel</b><small>DMG, 15 MB</small></a>
+        <a href="download/Corvid-Linux.deb" download><svg class="i" aria-hidden="true"><use href="#linux"/></svg><b>Ubuntu, Debian and Mint</b><small>DEB, 9 MB</small></a>
+        <a href="download/Corvid-Linux.rpm" download><svg class="i" aria-hidden="true"><use href="#linux"/></svg><b>Fedora</b><small>RPM, 9 MB</small></a>
+        <a href="download/Corvid-Linux.pkg.tar.zst" download><svg class="i" aria-hidden="true"><use href="#linux"/></svg><b>Arch and Manjaro</b><small>PKG.TAR.ZST, 9 MB</small></a>
+        <a href="download/Corvid-Linux.tar.gz" download><svg class="i" aria-hidden="true"><use href="#linux"/></svg><b>Other Linux distributions</b><small>TAR.GZ, 9 MB</small></a>
+      </div>
+      <p class="note">macOS and Linux are new and still experimental. <a href="docs/installation/">Installation, step by step</a></p>
+    </div>
+  </section>
+
+  <section class="chapter" id="team" hidden>
+    <div class="wrap">
+      <h2>Made by</h2>
+      <div class="team"></div>
+    </div>
+  </section>
+</main>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="windows" viewBox="0 0 16 16"><path d="M1 2.4 7 1.5v6H1zM8 1.4 15 .4v7.1H8zM1 8.5h6v6l-6-.9zM8 8.5h7v7.1l-7-1z"/></symbol>
+  <symbol id="macos" viewBox="0 0 24 24"><path d="M17.05 12.54c-.03-2.7 2.2-4 2.3-4.06-1.26-1.84-3.21-2.09-3.9-2.12-1.66-.17-3.24.98-4.08.98-.84 0-2.14-.95-3.52-.93-1.81.03-3.48 1.05-4.41 2.67-1.88 3.26-.48 8.1 1.35 10.74.9 1.3 1.96 2.75 3.36 2.7 1.35-.06 1.86-.88 3.49-.88 1.63 0 2.09.88 3.51.85 1.45-.03 2.37-1.32 3.26-2.62 1.03-1.5 1.45-2.96 1.48-3.03-.03-.02-2.83-1.09-2.84-4.3zM14.37 4.6c.74-.9 1.24-2.15 1.1-3.4-1.07.05-2.36.72-3.13 1.61-.69.8-1.29 2.07-1.13 3.29 1.19.1 2.41-.61 3.16-1.5z"/></symbol>
+  <symbol id="linux" viewBox="0 0 24 24"><path d="M12 1.5c-2.6 0-4.2 2-4.2 4.6 0 1.6.2 2.7-.5 4-.8 1.5-2.6 3.4-3 6-.1.7 0 1.3.2 1.8l-1.9 2.3c-.4.6-.1 1.3.6 1.5l3.7.9c.8.2 1.6-.2 2-.8h6.2c.4.6 1.2 1 2 .8l3.7-.9c.7-.2 1-.9.6-1.5l-1.9-2.3c.2-.5.3-1.1.2-1.8-.4-2.6-2.2-4.5-3-6-.7-1.3-.5-2.4-.5-4C16.2 3.5 14.6 1.5 12 1.5zM10.4 5.2c.6 0 1 .6 1 1.3s-.4 1.2-1 1.2-1-.5-1-1.2.4-1.3 1-1.3zm3.2 0c.6 0 1 .6 1 1.3s-.4 1.2-1 1.2-1-.5-1-1.2.4-1.3 1-1.3zM12 8.2l2.2 1.1L12 10.8 9.8 9.3zm0 4c2.3 0 3.9 2.3 3.9 4.7 0 1.2-.4 2.2-1.1 2.9H9.2c-.7-.7-1.1-1.7-1.1-2.9 0-2.4 1.6-4.7 3.9-4.7z"/></symbol>
+</svg>
+<script src="home.js"></script>
+<footer class="foot">
+  <div class="wrap"><div><h2>Corvid</h2><ul><li><a href="#features">Features</a></li><li><a href="store/">Store</a></li><li><a href="#friends">Friends</a></li><li><a href="#download">Download</a></li></ul></div><div><h2>Help</h2><ul><li><a href="docs/">Docs</a></li><li><a href="docs/troubleshooting/">Troubleshooting</a></li><li><a href="docs/privacy/">Privacy</a></li><li><a href="https://github.com/sebyaka864/corvid-client/issues">Report a bug</a></li></ul></div><div><h2>Follow</h2><ul><li><a href="changelog/">Changelog</a></li><li><a href="https://discord.gg/UaScbmBsv6">Discord</a></li><li><a href="https://github.com/sebyaka864/corvid-client/releases">Releases</a></li></ul></div><p>Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.</p></div>
+</footer>
+</body>
+</html>
+

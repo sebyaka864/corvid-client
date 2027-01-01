@@ -1,0 +1,156 @@
+diff --git a/src/main/java/net/minecraftforge/fml/client/SplashProgress.java b/src/main/java/net/minecraftforge/fml/client/SplashProgress.java
+index 9ed49fe..7436269 100644
+--- a/src/main/java/net/minecraftforge/fml/client/SplashProgress.java
++++ b/src/main/java/net/minecraftforge/fml/client/SplashProgress.java
+@@ -129,6 +129,8 @@ public class SplashProgress
+     private static boolean rotate;
+     private static int logoOffset;
+     private static int backgroundColor;
++    private static boolean dark;
++    private static final int DARK_BACKGROUND = 0x18181B;
+     private static int fontColor;
+     private static int barBorderColor;
+     private static int barColor;
+@@ -142,6 +144,49 @@ public class SplashProgress
+         return value;
+     }
+ 
++    /** modern189: the switch in config/modern189.properties, read through the boot agent when it is there. */
++    private static boolean darkLoadingScreen()
++    {
++        try
++        {
++            return (Boolean)Class.forName("dev.modern189.boot.ClientTweaks").getMethod("config", String.class, boolean.class).invoke(null, "darkLoadingScreen", true);
++        }
++        catch (Throwable t)
++        {
++            return false;
++        }
++    }
++
++    /** modern189: an image drawn for a white background, moved onto a dark one: the white becomes the background. */
++    static BufferedImage onBackground(BufferedImage image, int background)
++    {
++        BufferedImage out = new BufferedImage(image.getWidth(), image.getHeight(), BufferedImage.TYPE_INT_ARGB);
++        int[] bg = {(background >> 16) & 0xFF, (background >> 8) & 0xFF, background & 0xFF};
++        for (int y = 0; y < image.getHeight(); y++)
++        {
++            for (int x = 0; x < image.getWidth(); x++)
++            {
++                int argb = image.getRGB(x, y);
++                int[] c = {(argb >> 16) & 0xFF, (argb >> 8) & 0xFF, argb & 0xFF};
++                int white = Math.min(c[0], Math.min(c[1], c[2]));
++                float cover = 1 - white / 255f;
++                float strongest = 0;
++                for (int i = 0; i < 3; i++) strongest = Math.max(strongest, cover <= 0 ? 0 : (c[i] - white) / cover);
++                // Grey and black ink (the Mojang lettering) turns light; coloured ink keeps its colour.
++                float keep = Math.min(1, strongest / 255f * 3);
++                int rgb = 0;
++                for (int i = 0; i < 3; i++)
++                {
++                    float ink = cover <= 0 ? 0 : (c[i] - white) / cover;
++                    ink = ink * keep + (255 - ink) * (1 - keep);
++                    rgb = rgb << 8 | Math.round(cover * ink + (1 - cover) * bg[i]);
++                }
++                out.setRGB(x, y, (argb & 0xFF000000) | rgb);
++            }
++        }
++        return out;
++    }
++
+     private static boolean getBool(String name, boolean def)
+     {
+         return Boolean.parseBoolean(getString(name, Boolean.toString(def)));
+@@ -196,6 +241,15 @@ public class SplashProgress
+         barBorderColor =     getHex("barBorder",     0xC0C0C0);
+         barColor =           getHex("bar",           0xCB3D35);
+         barBackgroundColor = getHex("barBackground", 0xFFFFFF);
++        // modern189: dark loading screen. Only Forge's default colors change; colors set by hand stay.
++        dark = darkLoadingScreen();
++        if (dark)
++        {
++            if (backgroundColor == 0xFFFFFF) backgroundColor = DARK_BACKGROUND;
++            if (fontColor == 0x000000) fontColor = 0xE6E6E6;
++            if (barBorderColor == 0xC0C0C0) barBorderColor = 0x55555C;
++            if (barBackgroundColor == 0xFFFFFF) barBackgroundColor = 0x2A2A30;
++        }
+ 
+         final ResourceLocation fontLoc = new ResourceLocation(getString("fontTexture", "textures/font/ascii.png"));
+         final ResourceLocation logoLoc = new ResourceLocation(getString("logoTexture", "textures/gui/title/mojang.png"));
+@@ -272,8 +326,8 @@ public class SplashProgress
+             {
+                 setGL();
+                 fontTexture = new Texture(fontLoc);
+-                logoTexture = new Texture(logoLoc);
+-                forgeTexture = new Texture(forgeLoc);
++                logoTexture = new Texture(logoLoc, dark);
++                forgeTexture = new Texture(forgeLoc, dark);
+                 glEnable(GL_TEXTURE_2D);
+                 fontRenderer = new SplashFontRenderer();
+                 glDisable(GL_TEXTURE_2D);
+@@ -304,7 +358,7 @@ public class SplashProgress
+                     glLoadIdentity();
+ 
+                     // mojang logo
+-                    setColor(backgroundColor);
++                    setColor(dark ? 0xFFFFFF : backgroundColor);
+                     glEnable(GL_TEXTURE_2D);
+                     logoTexture.bind();
+                     glBegin(GL_QUADS);
+@@ -341,7 +395,7 @@ public class SplashProgress
+                     angle += 1;
+ 
+                     // forge logo
+-                    setColor(backgroundColor);
++                    setColor(dark ? 0xFFFFFF : backgroundColor);
+                     float fw = (float)forgeTexture.getWidth() / 2 / 2;
+                     float fh = (float)forgeTexture.getHeight() / 2 / 2;
+                     if(rotate)
+@@ -411,7 +465,7 @@ public class SplashProgress
+                 setColor(fontColor);
+                 glScalef(2, 2, 1);
+                 glEnable(GL_TEXTURE_2D);
+-                fontRenderer.drawString(b.getTitle() + " - " + b.getMessage(), 0, 0, 0x000000);
++                fontRenderer.drawString(b.getTitle() + " - " + b.getMessage(), 0, 0, fontColor);
+                 glDisable(GL_TEXTURE_2D);
+                 glPopMatrix();
+                 // border
+@@ -432,7 +486,7 @@ public class SplashProgress
+                 setColor(fontColor);
+                 glScalef(2, 2, 1);
+                 glEnable(GL_TEXTURE_2D);
+-                fontRenderer.drawString(progress, 0, 0, 0x000000);
++                fontRenderer.drawString(progress, 0, 0, fontColor);
+                 glPopMatrix();
+             }
+ 
+@@ -461,7 +515,7 @@ public class SplashProgress
+                 mc.displayWidth = Display.getWidth();
+                 mc.displayHeight = Display.getHeight();
+                 mc.resize(mc.displayWidth, mc.displayHeight);
+-                glClearColor(1, 1, 1, 1);
++                glClearColor(dark ? (float)((DARK_BACKGROUND >> 16) & 0xFF) / 0xFF : 1, dark ? (float)((DARK_BACKGROUND >> 8) & 0xFF) / 0xFF : 1, dark ? (float)(DARK_BACKGROUND & 0xFF) / 0xFF : 1, 1);
+                 glEnable(GL_DEPTH_TEST);
+                 glDepthFunc(GL_LEQUAL);
+                 glEnable(GL_ALPHA_TEST);
+@@ -669,6 +723,12 @@ public class SplashProgress
+         private final int size;
+ 
+         public Texture(ResourceLocation location)
++        {
++            this(location, false);
++        }
++
++        /** modern189: with onDark, white in the image becomes the dark background, the way the logos sit on white. */
++        public Texture(ResourceLocation location, boolean onDark)
+         {
+             InputStream s = null;
+             try
+@@ -685,6 +745,7 @@ public class SplashProgress
+                 for(int i = 0; i < frames; i++)
+                 {
+                     images[i] = reader.read(i);
++                    if (onDark) images[i] = onBackground(images[i], DARK_BACKGROUND);
+                 }
+                 reader.dispose();
+                 int size = 1;

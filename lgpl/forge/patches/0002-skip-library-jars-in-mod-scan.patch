@@ -1,0 +1,18 @@
+diff --git a/src/main/java/net/minecraftforge/fml/common/ModClassLoader.java b/src/main/java/net/minecraftforge/fml/common/ModClassLoader.java
+index 4f0b95e..f66e2be 100644
+--- a/src/main/java/net/minecraftforge/fml/common/ModClassLoader.java
++++ b/src/main/java/net/minecraftforge/fml/common/ModClassLoader.java
+@@ -96,6 +96,13 @@ public class ModClassLoader extends URLClassLoader
+         // Should really pull this from the json somehow, but we dont have that at runtime.
+         String name = file.getName();
+         if (!name.endsWith(".jar")) return false;
++        // The fixed list below dates from 2015, so newer libraries (LWJGL 3, Guava 33, ...) were scanned for mods
++        // on every start. Launchers keep libraries under a libraries/ folder; mods never live there.
++        if (file.getAbsolutePath().replace('\\', '/').contains("/libraries/") && !name.startsWith("forge-")) return true;
++        for (String s : new String[] {"boot", "lwjgl2shim", "log4jshim", "guavashim", "fmlplugin"})
++        {
++            if (name.startsWith(s)) return true;
++        }
+         String[] prefixes =
+         {
+             "launchwrapper-",

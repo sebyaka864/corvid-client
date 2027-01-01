@@ -1,0 +1,44 @@
+.store { padding-block: clamp(36px, 4vw, 64px) 110px; }
+.store h1 { font-size: clamp(42px, 4.7vw, 76px); line-height: 1; letter-spacing: -0.045em; }
+.lead { max-width: 62ch; margin-top: 18px; color: var(--ash); font-size: clamp(17px, 1.3vw, 20px); line-height: 1.5; }
+.shop { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 24px; align-items: start; margin-top: 34px; }
+.panel { border: 1px solid var(--line); border-radius: 5px; background: var(--panel); }
+.title { padding: 10px 16px; border-bottom: 1px solid var(--line); font-size: 17px; }
+.tabs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-bottom: 14px; }
+/* The tab says it already. */
+.tabs:not([hidden]) ~ div h2 { display: none; }
+.tabs button { min-height: 44px; padding-inline: 4px; border: 1px solid var(--line); border-radius: 4px; background: var(--deep); color: var(--bone); font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
+.tabs button:hover { border-color: var(--ash); }
+.tabs button[aria-selected="true"] { border-color: var(--moon); background: var(--deepmoon); }
+.kind + .kind { margin-top: 30px; }
+.kind h2 { margin-bottom: 12px; font-size: 24px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 10px; }
+.card { display: block; padding: 0; border: 1px solid var(--line); border-radius: 4px; background: #0c080a; color: var(--bone); font: inherit; cursor: pointer; overflow: hidden; }
+.card:hover { border-color: var(--ash); }
+.card[aria-pressed="true"] { border-color: var(--moon); background: var(--deepmoon); box-shadow: 0 0 0 1px var(--moon); }
+.card i { display: block; aspect-ratio: 66 / 64; background-size: 800% auto; }
+.card b { display: block; padding: 9px 8px 11px; font-size: 15px; line-height: 1.25; }
+.basket { position: sticky; top: 88px; }
+.inside { display: grid; gap: 14px; padding: 16px; }
+.inside ul { max-height: 34vh; padding: 0; overflow-y: auto; list-style: none; }
+.inside ul:empty { display: none; }
+.inside li { display: flex; align-items: center; gap: 10px; padding-block: 5px; border-bottom: 1px solid var(--line); }
+.inside li span { flex: 1; }
+.inside li button { width: 34px; height: 34px; border: 0; border-radius: 4px; background: none; color: var(--ash); font: inherit; font-size: 20px; cursor: pointer; }
+.inside li button:hover { background: var(--stone); color: var(--bone); }
+.none, .pay p { color: var(--ash); font-size: 15px; }
+.wrong { color: #ff8a96; font-size: 15px; }
+.total { display: flex; justify-content: space-between; font-size: 18px; }
+.pay { display: grid; gap: 12px; }
+.pay textarea { display: block; width: 100%; margin-top: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 5px; background: var(--deep); color: var(--bone); font: 500 15px/1.45 Montserrat, system-ui, sans-serif; resize: vertical; }
+.pay[inert] { opacity: 0.45; }
+.know { max-width: 72ch; margin-top: 64px; }
+.know h2 { font-size: 28px; letter-spacing: -0.03em; }
+.know p { margin-top: 12px; color: var(--ash); }
+@media (max-width: 1250px) { .tabs { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 960px) {
+  .shop { grid-template-columns: minmax(0, 1fr); }
+  .basket { position: static; }
+  .cards { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+  .card b { font-size: 14px; }
+}

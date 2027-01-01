@@ -1,0 +1,321 @@
+diff --git a/patches/minecraft/net/minecraft/entity/player/EntityPlayer.java.patch b/patches/minecraft/net/minecraft/entity/player/EntityPlayer.java.patch
+index 20055aad9..3cae573e5 100644
+--- a/patches/minecraft/net/minecraft/entity/player/EntityPlayer.java.patch
++++ b/patches/minecraft/net/minecraft/entity/player/EntityPlayer.java.patch
+@@ -30,22 +30,23 @@
+          this.field_70145_X = this.func_175149_v();
+  
+          if (this.func_175149_v())
+-@@ -212,6 +219,14 @@
++@@ -212,6 +219,15 @@
+  
+              if (itemstack == this.field_71074_e)
+              {
+-+                field_71072_f = net.minecraftforge.event.ForgeEventFactory.onItemUseTick(this, field_71074_e, field_71072_f);
+-+                if (field_71072_f <= 0)
+++                boolean waiting = this.field_70170_p.field_72995_K && this.field_71072_f <= 0; // Forge: used up here, the server says when it is finished
+++                if (!waiting) field_71072_f = net.minecraftforge.event.ForgeEventFactory.onItemUseTick(this, field_71074_e, field_71072_f);
+++                if (field_71072_f <= 0 && !waiting)
+ +                {
+ +                    this.func_71036_o();
+ +                }
+ +                else
+ +                { // Forge Keep unindented to lower patch
+-+                field_71074_e.func_77973_b().onUsingTick(field_71074_e, this, field_71072_f); //Forge Added
+++                if (!waiting) field_71074_e.func_77973_b().onUsingTick(field_71074_e, this, field_71072_f); //Forge Added
+                  if (this.field_71072_f <= 25 && this.field_71072_f % 4 == 0)
+                  {
+                      this.func_71010_c(itemstack, 5);
+-@@ -221,6 +236,7 @@
++@@ -221,6 +237,7 @@
+                  {
+                      this.func_71036_o();
+                  }
+@@ -53,7 +54,7 @@
+              }
+              else
+              {
+-@@ -266,7 +282,7 @@
++@@ -266,7 +283,7 @@
+  
+          super.func_70071_h_();
+  
+@@ -62,7 +63,7 @@
+          {
+              this.func_71053_j();
+              this.field_71070_bA = this.field_71069_bz;
+-@@ -343,6 +359,7 @@
++@@ -343,6 +360,7 @@
+          {
+              this.func_70107_b(d3, this.field_70163_u, d4);
+          }
+@@ -70,7 +71,7 @@
+      }
+  
+      public int func_82145_z()
+-@@ -412,11 +429,12 @@
++@@ -412,11 +430,12 @@
+              int i = this.field_71074_e.field_77994_a;
+              ItemStack itemstack = this.field_71074_e.func_77950_b(this.field_70170_p, this);
+  
+@@ -84,7 +85,7 @@
+                  {
+                      this.field_71071_by.field_70462_a[this.field_71071_by.field_70461_c] = null;
+                  }
+-@@ -476,11 +494,11 @@
++@@ -476,11 +495,11 @@
+              this.field_71109_bG = 0.0F;
+              this.func_71015_k(this.field_70165_t - d0, this.field_70163_u - d1, this.field_70161_v - d2);
+  
+@@ -98,7 +99,7 @@
+              }
+          }
+      }
+-@@ -610,11 +628,15 @@
++@@ -610,11 +629,15 @@
+  
+      public void func_70645_a(DamageSource p_70645_1_)
+      {
+@@ -114,7 +115,7 @@
+          if (this.func_70005_c_().equals("Notch"))
+          {
+              this.func_146097_a(new ItemStack(Items.field_151034_e, 1), true, false);
+-@@ -625,6 +647,9 @@
++@@ -625,6 +648,9 @@
+              this.field_71071_by.func_70436_m();
+          }
+  
+@@ -124,7 +125,7 @@
+          if (p_70645_1_ != null)
+          {
+              this.field_70159_w = (double)(-MathHelper.func_76134_b((this.field_70739_aP + this.field_70177_z) * (float)Math.PI / 180.0F) * 0.1F);
+-@@ -707,12 +732,25 @@
++@@ -707,12 +733,25 @@
+  
+      public EntityItem func_71040_bB(boolean p_71040_1_)
+      {
+@@ -152,7 +153,7 @@
+      }
+  
+      public EntityItem func_146097_a(ItemStack p_146097_1_, boolean p_146097_2_, boolean p_146097_3_)
+-@@ -770,13 +808,25 @@
++@@ -770,13 +809,25 @@
+  
+      public void func_71012_a(EntityItem p_71012_1_)
+      {
+@@ -179,7 +180,7 @@
+          if (f > 1.0F)
+          {
+              int i = EnchantmentHelper.func_77509_b(this);
+-@@ -826,12 +876,13 @@
++@@ -826,12 +877,13 @@
+              f /= 5.0F;
+          }
+  
+@@ -195,7 +196,7 @@
+      }
+  
+      public void func_70037_a(NBTTagCompound p_70037_1_)
+-@@ -867,6 +918,16 @@
++@@ -867,6 +919,16 @@
+              this.field_82248_d = p_70037_1_.func_74767_n("SpawnForced");
+          }
+  
+@@ -212,7 +213,7 @@
+          this.field_71100_bB.func_75112_a(p_70037_1_);
+          this.field_71075_bZ.func_75095_b(p_70037_1_);
+  
+-@@ -898,6 +959,23 @@
++@@ -898,6 +960,23 @@
+              p_70014_1_.func_74757_a("SpawnForced", this.field_82248_d);
+          }
+  
+@@ -236,7 +237,7 @@
+          this.field_71100_bB.func_75117_b(p_70014_1_);
+          this.field_71075_bZ.func_75091_a(p_70014_1_);
+          p_70014_1_.func_74782_a("EnderItems", this.field_71078_a.func_70487_g());
+-@@ -911,6 +989,7 @@
++@@ -911,6 +990,7 @@
+  
+      public boolean func_70097_a(DamageSource p_70097_1_, float p_70097_2_)
+      {
+@@ -244,7 +245,7 @@
+          if (this.func_180431_b(p_70097_1_))
+          {
+              return false;
+-@@ -1007,12 +1086,15 @@
++@@ -1007,12 +1087,15 @@
+      {
+          if (!this.func_180431_b(p_70665_1_))
+          {
+@@ -261,7 +262,7 @@
+              p_70665_2_ = this.func_70672_c(p_70665_1_, p_70665_2_);
+              float f = p_70665_2_;
+              p_70665_2_ = Math.max(p_70665_2_ - this.func_110139_bj(), 0.0F);
+-@@ -1074,6 +1156,7 @@
++@@ -1074,6 +1157,7 @@
+          }
+          else
+          {
+@@ -269,7 +270,7 @@
+              ItemStack itemstack = this.func_71045_bC();
+              ItemStack itemstack1 = itemstack != null ? itemstack.func_77946_l() : null;
+  
+-@@ -1125,7 +1208,9 @@
++@@ -1125,7 +1209,9 @@
+  
+      public void func_71028_bD()
+      {
+@@ -279,7 +280,7 @@
+      }
+  
+      public double func_70033_W()
+-@@ -1135,6 +1220,7 @@
++@@ -1135,6 +1221,7 @@
+  
+      public void func_71059_n(Entity p_71059_1_)
+      {
+@@ -287,7 +288,7 @@
+          if (p_71059_1_.func_70075_an())
+          {
+              if (!p_71059_1_.func_85031_j(this))
+-@@ -1311,6 +1397,8 @@
++@@ -1311,6 +1398,8 @@
+  
+      public EntityPlayer.EnumStatus func_180469_a(BlockPos p_180469_1_)
+      {
+@@ -296,7 +297,7 @@
+          if (!this.field_70170_p.field_72995_K)
+          {
+              if (this.func_70608_bn() || !this.func_70089_S())
+-@@ -1350,9 +1438,9 @@
++@@ -1350,9 +1439,9 @@
+  
+          this.func_70105_a(0.2F, 0.2F);
+  
+@@ -308,7 +309,7 @@
+              float f = 0.5F;
+              float f1 = 0.5F;
+  
+-@@ -1415,13 +1503,14 @@
++@@ -1415,13 +1504,14 @@
+  
+      public void func_70999_a(boolean p_70999_1_, boolean p_70999_2_, boolean p_70999_3_)
+      {
+@@ -326,7 +327,7 @@
+  
+              if (blockpos == null)
+              {
+-@@ -1430,6 +1519,10 @@
++@@ -1430,6 +1520,10 @@
+  
+              this.func_70107_b((double)((float)blockpos.func_177958_n() + 0.5F), (double)((float)blockpos.func_177956_o() + 0.1F), (double)((float)blockpos.func_177952_p() + 0.5F));
+          }
+@@ -337,7 +338,7 @@
+  
+          this.field_71083_bS = false;
+  
+-@@ -1448,14 +1541,14 @@
++@@ -1448,14 +1542,14 @@
+  
+      private boolean func_175143_p()
+      {
+@@ -354,7 +355,7 @@
+          {
+              if (!p_180467_2_)
+              {
+-@@ -1470,16 +1563,16 @@
++@@ -1470,16 +1564,16 @@
+          }
+          else
+          {
+@@ -374,7 +375,7 @@
+  
+              switch (enumfacing)
+              {
+-@@ -1519,16 +1612,24 @@
++@@ -1519,16 +1613,24 @@
+  
+      public BlockPos func_180470_cg()
+      {
+@@ -401,7 +402,7 @@
+          if (p_180473_1_ != null)
+          {
+              this.field_71077_c = p_180473_1_;
+-@@ -1712,6 +1813,10 @@
++@@ -1712,6 +1814,10 @@
+  
+              super.func_180430_e(p_180430_1_, p_180430_2_);
+          }
+@@ -412,7 +413,7 @@
+      }
+  
+      protected void func_71061_d_()
+-@@ -1735,6 +1840,7 @@
++@@ -1735,6 +1841,7 @@
+          }
+  
+          EntityList.EntityEggInfo entitylist$entityegginfo = (EntityList.EntityEggInfo)EntityList.field_75627_a.get(Integer.valueOf(EntityList.func_75619_a(p_70074_1_)));
+@@ -420,7 +421,7 @@
+  
+          if (entitylist$entityegginfo != null)
+          {
+-@@ -1847,6 +1953,8 @@
++@@ -1847,6 +1954,8 @@
+      {
+          if (p_71008_1_ != this.field_71074_e)
+          {
+@@ -429,7 +430,7 @@
+              this.field_71074_e = p_71008_1_;
+              this.field_71072_f = p_71008_2_;
+  
+-@@ -1918,6 +2026,10 @@
++@@ -1918,6 +2027,10 @@
+              this.field_181016_an = p_71049_1_.field_181016_an;
+              this.field_181017_ao = p_71049_1_.field_181017_ao;
+              this.field_181018_ap = p_71049_1_.field_181018_ap;
+@@ -440,7 +441,7 @@
+          }
+          else if (this.field_70170_p.func_82736_K().func_82766_b("keepInventory"))
+          {
+-@@ -1931,6 +2043,18 @@
++@@ -1931,6 +2044,18 @@
+          this.field_175152_f = p_71049_1_.field_175152_f;
+          this.field_71078_a = p_71049_1_.field_71078_a;
+          this.func_70096_w().func_75692_b(10, Byte.valueOf(p_71049_1_.func_70096_w().func_75683_a(10)));
+@@ -459,7 +460,7 @@
+      }
+  
+      protected boolean func_70041_e_()
+-@@ -1968,7 +2092,14 @@
++@@ -1968,7 +2093,14 @@
+  
+      public void func_70062_b(int p_70062_1_, ItemStack p_70062_2_)
+      {
+@@ -475,7 +476,7 @@
+      }
+  
+      @SideOnly(Side.CLIENT)
+-@@ -2013,7 +2144,10 @@
++@@ -2013,7 +2145,10 @@
+  
+      public IChatComponent func_145748_c_()
+      {
+@@ -487,7 +488,7 @@
+          ichatcomponent.func_150256_b().func_150241_a(new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND, "/msg " + this.func_70005_c_() + " "));
+          ichatcomponent.func_150256_b().func_150209_a(this.func_174823_aP());
+          ichatcomponent.func_150256_b().func_179989_a(this.func_70005_c_());
+-@@ -2022,7 +2156,7 @@
++@@ -2022,7 +2157,7 @@
+  
+      public float func_70047_e()
+      {
+@@ -496,7 +497,7 @@
+  
+          if (this.func_70608_bn())
+          {
+-@@ -2155,6 +2289,136 @@
++@@ -2155,6 +2290,136 @@
+          this.field_175153_bG = p_175150_1_;
+      }
+  

@@ -1,0 +1,14 @@
+diff --git a/src/main/java/net/minecraftforge/fml/client/config/DummyConfigElement.java b/src/main/java/net/minecraftforge/fml/client/config/DummyConfigElement.java
+index 320fbf0..2b05951 100644
+--- a/src/main/java/net/minecraftforge/fml/client/config/DummyConfigElement.java
++++ b/src/main/java/net/minecraftforge/fml/client/config/DummyConfigElement.java
+@@ -394,7 +394,8 @@ public class DummyConfigElement implements IConfigElement
+     @Override
+     public void set(Object value)
+     {
+-        defaultValue = value;
++        // Was defaultValue, so GuiConfig's Done button never saved a changed value.
++        this.value = value;
+     }
+ 
+     @Override

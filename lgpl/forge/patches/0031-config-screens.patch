@@ -1,0 +1,117 @@
+diff --git a/src/main/java/net/minecraftforge/fml/client/config/GuiConfigEntries.java b/src/main/java/net/minecraftforge/fml/client/config/GuiConfigEntries.java
+index a82923d..560d3c0 100644
+--- a/src/main/java/net/minecraftforge/fml/client/config/GuiConfigEntries.java
++++ b/src/main/java/net/minecraftforge/fml/client/config/GuiConfigEntries.java
+@@ -1018,7 +1018,10 @@ public class GuiConfigEntries extends GuiListExtended
+         public void undoChanges()
+         {
+             if (enabled())
++            {
+                 this.textFieldValue.setText(String.valueOf(beforeValue));
++                keyTyped((char) Keyboard.CHAR_NONE, Keyboard.KEY_HOME);
++            }
+         }
+ 
+         @Override
+@@ -1124,7 +1127,10 @@ public class GuiConfigEntries extends GuiListExtended
+         public void undoChanges()
+         {
+             if (enabled())
++            {
+                 this.textFieldValue.setText(String.valueOf(beforeValue));
++                keyTyped((char) Keyboard.CHAR_NONE, Keyboard.KEY_HOME);
++            }
+         }
+ 
+         @Override
+@@ -1249,7 +1255,10 @@ public class GuiConfigEntries extends GuiListExtended
+         public void undoChanges()
+         {
+             if (enabled())
++            {
+                 this.textFieldValue.setText(beforeValue);
++                keyTyped((char) Keyboard.CHAR_NONE, Keyboard.KEY_HOME);
++            }
+         }
+ 
+         @Override
+@@ -1265,8 +1274,7 @@ public class GuiConfigEntries extends GuiListExtended
+                 else if (isChanged() && !this.isValidValue)
+                 {
+                     this.configElement.setToDefault();
+-                    return configElement.requiresMcRestart()
+-                            && beforeValue != null ? beforeValue.equals(configElement.getDefault()) : configElement.getDefault() == null;
++                    return configElement.requiresMcRestart() && !beforeValue.equals(String.valueOf(configElement.getDefault()));
+                 }
+             }
+             return false;
+diff --git a/src/main/java/net/minecraftforge/fml/client/config/GuiEditArray.java b/src/main/java/net/minecraftforge/fml/client/config/GuiEditArray.java
+index faccb07..df6e7f3 100644
+--- a/src/main/java/net/minecraftforge/fml/client/config/GuiEditArray.java
++++ b/src/main/java/net/minecraftforge/fml/client/config/GuiEditArray.java
+@@ -95,7 +95,13 @@ public class GuiEditArray extends GuiScreen
+     @Override
+     public void initGui()
+     {
++        // Also called when the window changes its size, with edits that are not saved yet.
++        GuiEditArrayEntries shown = this.entryList;
++        if (shown != null)
++            this.currentValues = shown.getValues();
+         this.entryList = new GuiEditArrayEntries(this, this.mc, this.configElement, this.beforeValues, this.currentValues);
++        if (shown != null)
++            this.entryList.keepEdits(shown);
+ 
+         int undoGlyphWidth = mc.fontRendererObj.getStringWidth(UNDO_CHAR) * 2;
+         int resetGlyphWidth = mc.fontRendererObj.getStringWidth(RESET_CHAR) * 2;
+diff --git a/src/main/java/net/minecraftforge/fml/client/config/GuiEditArrayEntries.java b/src/main/java/net/minecraftforge/fml/client/config/GuiEditArrayEntries.java
+index 85088e8..1987582 100644
+--- a/src/main/java/net/minecraftforge/fml/client/config/GuiEditArrayEntries.java
++++ b/src/main/java/net/minecraftforge/fml/client/config/GuiEditArrayEntries.java
+@@ -215,6 +215,35 @@ public class GuiEditArrayEntries extends GuiListExtended
+         return true;
+     }
+ 
++    Object[] getValues()
++    {
++        Object[] values = new Object[configElement.isListLengthFixed() ? listEntries.size() : listEntries.size() - 1];
++        for (int i = 0; i < values.length; i++)
++        {
++            Object value = listEntries.get(i).getValue();
++            values[i] = value == null ? "" : value;
++        }
++        return values;
++    }
++
++    /** The text as it was typed, which for a number need not be a value yet, the cursor and the place in the list. */
++    void keepEdits(GuiEditArrayEntries old)
++    {
++        for (int i = 0; i < listEntries.size() && i < old.listEntries.size(); i++)
++        {
++            if (!(listEntries.get(i) instanceof StringEntry) || !(old.listEntries.get(i) instanceof StringEntry))
++                continue;
++            StringEntry entry = (StringEntry) listEntries.get(i);
++            GuiTextField before = ((StringEntry) old.listEntries.get(i)).textFieldValue;
++            entry.textFieldValue.setText(before.getText());
++            entry.keyTyped((char) Keyboard.CHAR_NONE, Keyboard.KEY_END);
++            entry.textFieldValue.setFocused(before.isFocused());
++            entry.textFieldValue.setCursorPosition(before.getCursorPosition());
++        }
++        recalculateState();
++        scrollBy(old.getAmountScrolled());
++    }
++
+     protected void saveListChanges()
+     {
+         int listLength = configElement.isListLengthFixed() ? listEntries.size() : listEntries.size() - 1;
+diff --git a/src/main/java/net/minecraftforge/fml/client/config/HoverChecker.java b/src/main/java/net/minecraftforge/fml/client/config/HoverChecker.java
+index 101150f..eb5e1aa 100644
+--- a/src/main/java/net/minecraftforge/fml/client/config/HoverChecker.java
++++ b/src/main/java/net/minecraftforge/fml/client/config/HoverChecker.java
+@@ -40,6 +40,7 @@ public class HoverChecker
+     {
+         this.button = button;
+         this.threshold = threshold;
++        this.hoverStart = -1;
+     }
+     
+     /**

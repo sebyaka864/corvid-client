@@ -1,0 +1,43 @@
+diff --git a/src/main/java/net/minecraftforge/fml/common/MetadataCollection.java b/src/main/java/net/minecraftforge/fml/common/MetadataCollection.java
+index 46dbcf6d9..84fc7c8ec 100644
+--- a/src/main/java/net/minecraftforge/fml/common/MetadataCollection.java
++++ b/src/main/java/net/minecraftforge/fml/common/MetadataCollection.java
+@@ -22,13 +22,11 @@ import net.minecraftforge.fml.common.versioning.VersionParser;
+ 
+ import org.apache.logging.log4j.Level;
+ 
+-import com.google.common.base.Throwables;
+ import com.google.common.collect.Maps;
+ import com.google.gson.Gson;
+ import com.google.gson.GsonBuilder;
+ import com.google.gson.JsonArray;
+ import com.google.gson.JsonElement;
+-import com.google.gson.JsonParseException;
+ import com.google.gson.JsonParser;
+ import com.google.gson.TypeAdapter;
+ import com.google.gson.stream.JsonReader;
+@@ -72,15 +70,11 @@ public class MetadataCollection
+             collection.parseModMetadataList();
+             return collection;
+         }
+-        catch (JsonParseException e)
++        catch (Exception e) // Forge: anything else thrown here made FML skip the whole mod
+         {
+             FMLLog.log(Level.ERROR, e, "The mcmod.info file in %s cannot be parsed as valid JSON. It will be ignored", sourceName);
+             return new MetadataCollection();
+         }
+-        catch (Exception e)
+-        {
+-            throw Throwables.propagate(e);
+-        }
+     }
+ 
+ 
+@@ -88,6 +82,7 @@ public class MetadataCollection
+     {
+         for (ModMetadata modMetadata : modList)
+         {
++            if (modMetadata == null) continue; // a comma after the last one
+             metadatas.put(modMetadata.modId, modMetadata);
+         }
+     }

@@ -1,0 +1,117 @@
+diff --git a/src/main/java/net/minecraftforge/fml/common/eventhandler/ListenerList.java b/src/main/java/net/minecraftforge/fml/common/eventhandler/ListenerList.java
+index f2590ea..904b57b 100644
+--- a/src/main/java/net/minecraftforge/fml/common/eventhandler/ListenerList.java
++++ b/src/main/java/net/minecraftforge/fml/common/eventhandler/ListenerList.java
+@@ -116,10 +116,11 @@ public class ListenerList
+ 
+     private class ListenerListInst
+     {
+-        private boolean rebuild = true;
++        private volatile boolean rebuild = true;
+         private IEventListener[] listeners;
+         private ArrayList<ArrayList<IEventListener>> priorities;
+         private ListenerListInst parent;
++        private List<ListenerListInst> children;
+ 
+         private ListenerListInst()
+         {
+@@ -147,6 +148,13 @@ public class ListenerList
+         {
+             this();
+             this.parent = parent;
++            parent.addChild(this);
++        }
++
++        private synchronized void addChild(ListenerListInst child)
++        {
++            if (children == null) children = new ArrayList<ListenerListInst>();
++            children.add(child);
+         }
+ 
+         /**
+@@ -186,7 +194,24 @@ public class ListenerList
+ 
+         protected boolean shouldRebuild()
+         {
+-            return rebuild || (parent != null && parent.shouldRebuild());
++            return rebuild;
++        }
++
++        /**
++         * This list and every child's. A child used to ask its parent on each post instead: slower, and once the parent had
++         * rebuilt for an event of its own the child no longer saw the change, so late listeners of a parent event never got
++         * the child events.
++         */
++        private synchronized void forceRebuild()
++        {
++            rebuild = true;
++            if (children != null)
++            {
++                for (ListenerListInst child : children)
++                {
++                    child.forceRebuild();
++                }
++            }
+         }
+ 
+         /**
+@@ -216,7 +241,7 @@ public class ListenerList
+         public void register(EventPriority priority, IEventListener listener)
+         {
+             priorities.get(priority.ordinal()).add(listener);
+-            rebuild = true;
++            forceRebuild();
+         }
+ 
+         public void unregister(IEventListener listener)
+@@ -225,7 +250,7 @@ public class ListenerList
+             {
+                 if (list.remove(listener))
+                 {
+-                    rebuild = true;
++                    forceRebuild();
+                 }
+             }
+         }
+diff --git a/src/main/java/net/minecraftforge/fml/common/eventhandler/ASMEventHandler.java b/src/main/java/net/minecraftforge/fml/common/eventhandler/ASMEventHandler.java
+index 1bd4f6e..c3aa82f 100644
+--- a/src/main/java/net/minecraftforge/fml/common/eventhandler/ASMEventHandler.java
++++ b/src/main/java/net/minecraftforge/fml/common/eventhandler/ASMEventHandler.java
+@@ -26,6 +26,7 @@ public class ASMEventHandler implements IEventListener
+ 
+     private final IEventListener handler;
+     private final SubscribeEvent subInfo;
++    private final boolean receiveCanceled; // reading it from the annotation is a reflective call
+     private ModContainer owner;
+     private String readable;
+ 
+@@ -34,6 +35,7 @@ public class ASMEventHandler implements IEventListener
+         this.owner = owner;
+         handler = (IEventListener)createWrapper(method).getConstructor(Object.class).newInstance(target);
+         subInfo = method.getAnnotation(SubscribeEvent.class);
++        receiveCanceled = subInfo.receiveCanceled();
+         readable = "ASM: " + target + " " + method.getName() + Type.getMethodDescriptor(method);
+     }
+ 
+@@ -44,7 +46,7 @@ public class ASMEventHandler implements IEventListener
+             ThreadContext.put("mod", owner == null ? "" : owner.getName());
+         if (handler != null)
+         {
+-            if (!event.isCancelable() || !event.isCanceled() || subInfo.receiveCanceled())
++            if (receiveCanceled || !event.isCanceled() || !event.isCancelable())
+             {
+                 handler.invoke(event);
+             }
+diff --git a/src/main/java/net/minecraftforge/fml/common/eventhandler/Event.java b/src/main/java/net/minecraftforge/fml/common/eventhandler/Event.java
+index 2a1b1d1..9313dc2 100644
+--- a/src/main/java/net/minecraftforge/fml/common/eventhandler/Event.java
++++ b/src/main/java/net/minecraftforge/fml/common/eventhandler/Event.java
+@@ -136,7 +136,7 @@ public class Event
+     {
+         Preconditions.checkArgument(value != null, "setPhase argument must not be null");
+         int prev = phase == null ? -1 : phase.ordinal();
+-        Preconditions.checkArgument(prev < value.ordinal(), "Attempted to set event phase to %s when already %s", value, phase);
++        if (prev >= value.ordinal()) throw new IllegalArgumentException("Attempted to set event phase to " + value + " when already " + phase);
+         phase = value;
+     }
+ }

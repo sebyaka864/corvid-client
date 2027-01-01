@@ -1,0 +1,186 @@
+diff --git a/src/main/java/net/minecraftforge/fml/common/ModContainerFactory.java b/src/main/java/net/minecraftforge/fml/common/ModContainerFactory.java
+index 6b1a1240a..46a1f9dd7 100644
+--- a/src/main/java/net/minecraftforge/fml/common/ModContainerFactory.java
++++ b/src/main/java/net/minecraftforge/fml/common/ModContainerFactory.java
+@@ -51,15 +51,21 @@ public class ModContainerFactory
+             Throwables.propagate(e);
+         }
+     }
++    /** modern189: the pattern alone backtracks through the name of every class of every mod. */
++    private static boolean isModLoaderName(String className)
++    {
++        return className.contains("mod_") && modClass.matcher(className).find();
++    }
++
+     public ModContainer build(ASMModParser modParser, File modSource, ModCandidate container)
+     {
+         String className = modParser.getASMType().getClassName();
+-        if (modParser.isBaseMod(container.getRememberedBaseMods()) && modClass.matcher(className).find())
++        if (modParser.isBaseMod(container.getRememberedBaseMods()) && isModLoaderName(className))
+         {
+             FMLLog.severe("Found a BaseMod type mod %s", className);
+             FMLLog.severe("This will not be loaded and will be ignored. ModLoader mechanisms are no longer available.");
+         }
+-        else if (modClass.matcher(className).find())
++        else if (isModLoaderName(className))
+         {
+             FMLLog.fine("Identified a class %s following modloader naming convention but not directly a BaseMod or currently seen subclass", className);
+             container.rememberModCandidateType(modParser);
+diff --git a/src/main/java/net/minecraftforge/fml/common/asm/transformers/deobf/FMLDeobfuscatingRemapper.java b/src/main/java/net/minecraftforge/fml/common/asm/transformers/deobf/FMLDeobfuscatingRemapper.java
+index fcf04f4ca..c3623e51c 100644
+--- a/src/main/java/net/minecraftforge/fml/common/asm/transformers/deobf/FMLDeobfuscatingRemapper.java
++++ b/src/main/java/net/minecraftforge/fml/common/asm/transformers/deobf/FMLDeobfuscatingRemapper.java
+@@ -181,17 +181,29 @@ public class FMLDeobfuscatingRemapper extends Remapper {
+         {
+             rawFieldMaps.put(cl, Maps.<String,String>newHashMap());
+         }
+-        String fieldType = getFieldType(cl, oldName);
+-        // We might be in mcp named land, where in fact the name is "new"
+-        if (fieldType == null) fieldType = getFieldType(cl, newName);
+-        rawFieldMaps.get(cl).put(oldName + ":" + fieldType, newName);
++        // modern189: the types are found when the class is needed (see typedFields). Finding them here read every class of the game.
+         rawFieldMaps.get(cl).put(oldName + ":null", newName);
+     }
+ 
++    private Map<String,String> typedFields(String cl)
++    {
++        Map<String,String> untyped = rawFieldMaps.get(cl);
++        Map<String,String> typed = Maps.newHashMap(untyped);
++        for (Map.Entry<String,String> field : untyped.entrySet())
++        {
++            String oldName = field.getKey().substring(0, field.getKey().lastIndexOf(':'));
++            String fieldType = getFieldType(cl, oldName);
++            // We might be in mcp named land, where in fact the name is "new"
++            if (fieldType == null) fieldType = getFieldType(cl, field.getValue());
++            typed.put(oldName + ":" + fieldType, field.getValue());
++        }
++        return typed;
++    }
++
+     /*
+      * Cache the field descriptions for classes so we don't repeatedly reload the same data again and again
+      */
+-    private Map<String,Map<String,String>> fieldDescriptions = Maps.newHashMap();
++    private Map<String,Map<String,String>> fieldDescriptions = Maps.newConcurrentMap();
+ 
+     // Cache null values so we don't waste time trying to recompute classes with no field or method maps
+     private Set<String> negativeCacheMethods = Sets.newHashSet();
+@@ -422,7 +434,7 @@ public class FMLDeobfuscatingRemapper extends Remapper {
+         }
+         if (rawFieldMaps.containsKey(name))
+         {
+-            fieldMap.putAll(rawFieldMaps.get(name));
++            fieldMap.putAll(typedFields(name));
+         }
+         methodNameMaps.put(name, ImmutableMap.copyOf(methodMap));
+         fieldNameMaps.put(name, ImmutableMap.copyOf(fieldMap));
+diff --git a/src/main/java/net/minecraftforge/fml/common/discovery/asm/ASMModParser.java b/src/main/java/net/minecraftforge/fml/common/discovery/asm/ASMModParser.java
+index a7bc19c89..1a6c35b8e 100644
+--- a/src/main/java/net/minecraftforge/fml/common/discovery/asm/ASMModParser.java
++++ b/src/main/java/net/minecraftforge/fml/common/discovery/asm/ASMModParser.java
+@@ -50,7 +50,8 @@ public class ASMModParser
+         try
+         {
+             ClassReader reader = new ClassReader(stream);
+-            reader.accept(new ModClassVisitor(this), 0);
++            // modern189: only names and annotations are wanted, so the code of every method of every mod is not read.
++            reader.accept(new ModClassVisitor(this), ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+         }
+         catch (Exception ex)
+         {
+diff --git a/src/main/java/net/minecraftforge/fml/common/patcher/ClassPatchManager.java b/src/main/java/net/minecraftforge/fml/common/patcher/ClassPatchManager.java
+index b95186f15..434cc2189 100644
+--- a/src/main/java/net/minecraftforge/fml/common/patcher/ClassPatchManager.java
++++ b/src/main/java/net/minecraftforge/fml/common/patcher/ClassPatchManager.java
+@@ -1,7 +1,10 @@
+ package net.minecraftforge.fml.common.patcher;
+ 
++import java.io.BufferedInputStream;
+ import java.io.ByteArrayInputStream;
+ import java.io.ByteArrayOutputStream;
++import java.io.DataInput;
++import java.io.DataInputStream;
+ import java.io.File;
+ import java.io.IOException;
+ import java.io.InputStream;
+@@ -28,7 +31,6 @@ import com.google.common.collect.ArrayListMultimap;
+ import com.google.common.collect.ListMultimap;
+ import com.google.common.collect.Maps;
+ import com.google.common.hash.Hashing;
+-import com.google.common.io.ByteArrayDataInput;
+ import com.google.common.io.ByteStreams;
+ import com.google.common.io.Files;
+ 
+@@ -147,6 +149,10 @@ public class ClassPatchManager {
+ 
+     public void setup(Side side)
+     {
++        if (setupPlain(side))
++        {
++            return;
++        }
+         Pattern binpatchMatcher = Pattern.compile(String.format("binpatch/%s/.*.binpatch", side.toString().toLowerCase(Locale.ENGLISH)));
+         JarInputStream jis;
+         try
+@@ -203,20 +209,59 @@ public class ClassPatchManager {
+         patchedClasses.clear();
+     }
+ 
++    /** modern189: the same patches one after the other, as tools/PlainPatches.java writes them: no LZMA, Pack200 and two jars at every start. */
++    private boolean setupPlain(Side side)
++    {
++        InputStream plain = getClass().getResourceAsStream("/binpatches." + side.toString().toLowerCase(Locale.ENGLISH));
++        if (plain == null)
++        {
++            return false;
++        }
++        ListMultimap<String, ClassPatch> read = ArrayListMultimap.create();
++        try
++        {
++            DataInputStream input = new DataInputStream(new BufferedInputStream(plain, 1 << 16));
++            try
++            {
++                for (int left = input.readInt(); left > 0; left--)
++                {
++                    ClassPatch cp = readPatch(input);
++                    read.put(cp.sourceClassName, cp);
++                }
++            }
++            finally
++            {
++                input.close();
++            }
++        }
++        catch (IOException e)
++        {
++            FMLRelaunchLog.log(Level.WARN, e, "Unable to read the plain binary patches, using the packed ones");
++            return false;
++        }
++        patches = read;
++        FMLRelaunchLog.fine("Read %d binary patches", patches.size());
++        patchedClasses.clear();
++        return true;
++    }
++
+     private ClassPatch readPatch(JarEntry patchEntry, JarInputStream jis)
+     {
+         if (DEBUG)
+             FMLRelaunchLog.finer("Reading patch data from %s", patchEntry.getName());
+-        ByteArrayDataInput input;
+         try
+         {
+-            input = ByteStreams.newDataInput(ByteStreams.toByteArray(jis));
++            return readPatch(ByteStreams.newDataInput(ByteStreams.toByteArray(jis)));
+         }
+         catch (IOException e)
+         {
+             FMLRelaunchLog.log(Level.WARN, e, "Unable to read binpatch file %s - ignoring", patchEntry.getName());
+             return null;
+         }
++    }
++
++    private ClassPatch readPatch(DataInput input) throws IOException
++    {
+         String name = input.readUTF();
+         String sourceClassName = input.readUTF();
+         String targetClassName = input.readUTF();

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Memory and launch options - Corvid docs</title>
+<meta name="description" content="What the launcher starts Java with, and when to change it.">
+<meta property="og:title" content="Memory and launch options - Corvid docs">
+<meta property="og:description" content="What the launcher starts Java with, and when to change it.">
+<meta property="og:image" content="https://sebyaka864.github.io/corvid-client/img/hero.png">
+<meta property="og:image:width" content="1920">
+<meta property="og:image:height" content="1080">
+<meta property="og:url" content="https://sebyaka864.github.io/corvid-client/docs/launch-options/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Corvid Client">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0d080a">
+<link rel="canonical" href="https://sebyaka864.github.io/corvid-client/docs/launch-options/">
+<link rel="icon" href="../../img/favicon.png">
+<link rel="preload" href="../../font/Montserrat-Bold.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="../../style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="../../"><img src="../../img/emblem-small.webp" alt="" width="36" height="36">Corvid</a>
+    <nav aria-label="Main"><a href="../../#features">Features</a><a href="../../store/">Store</a><a href="../../docs/" aria-current=page>Docs</a><a href="../../changelog/">Changelog</a><a href="https://discord.gg/UaScbmBsv6">Discord</a></nav>
+    <details class="menu"><summary>Menu</summary><nav aria-label="Menu"><a href="../../#features">Features</a><a href="../../store/">Store</a><a href="../../docs/" aria-current=page>Docs</a><a href="../../changelog/">Changelog</a><a href="https://discord.gg/UaScbmBsv6">Discord</a></nav></details>
+    <a class="btn small" href="../../#download">Download</a>
+  </div>
+</header><div class="wrap docs toc"><nav class="side" aria-label="Docs" data-root="../../"><label class="field">Search the docs<input type="search" id="docs-search" placeholder="hud, optifine, keys" autocomplete="off"></label><div class="found" hidden></div><button type="button" class="btn small more">All pages</button><div class="all"><ul><li><a href="../../docs/">Overview</a></li></ul><h2>Getting started</h2><ul><li><a href="../../docs/introduction/">Introduction</a></li><li><a href="../../docs/installation/">Installation</a></li><li><a href="../../docs/optifine-and-mods/">OptiFine and mods</a></li></ul><h2>In the game</h2><ul><li><a href="../../docs/menu/">The menu and the HUD editor</a></li><li><a href="../../docs/mods/">Every mod</a></li><li><a href="../../docs/options/">Every option</a></li><li><a href="../../docs/keys/">Keys</a></li><li><a href="../../docs/cosmetics/">Cosmetics and emotes</a></li><li><a href="../../docs/friends/">Friends and calls</a></li><li><a href="../../docs/profiles/">Profiles</a></li></ul><h2>The launcher</h2><ul><li><a href="../../docs/launcher/">The launcher</a></li><li><a href="../../docs/launch-options/" aria-current=page>Memory and launch options</a></li></ul><h2>Good to know</h2><ul><li><a href="../../docs/fair-play/">Fair play</a></li><li><a href="../../docs/privacy/">Privacy</a></li><li><a href="../../docs/files/">Files and folders</a></li><li><a href="../../docs/troubleshooting/">Troubleshooting</a></li></ul></div></nav><main id="main"><h1>Memory and launch options</h1><p class="lead">What the launcher starts Java with, and when to change it.</p><article class="prose"><p>The recommended values work for almost everyone. <b>Back to recommended</b> brings them back if something you tried went wrong.</p>
+<h2 id="memory">Memory<a class="at" href="#memory" aria-label="Link to this part">#</a></h2>
+<p>Minecraft 1.8.9 with Corvid runs well with 2 to 4 GB. More is not faster: it only takes memory away from the rest of your PC. Large resource packs and shaders are the reason to go up.</p>
+<h2 id="options">Options<a class="at" href="#options" aria-label="Link to this part">#</a></h2>
+<p>They are in <b>Settings</b>, <b>Advanced</b>.</p>
+<div class="table"><table><thead><tr><th>Option</th><th>Recommended</th><th>What it is for</th></tr></thead><tbody><tr><td data-is="Option">Garbage collector</td><td data-is="Recommended">ZGC</td><td data-is="What it is for">Cleans up memory with very short pauses, so fewer stutters</td></tr><tr><td data-is="Option">Compact object headers</td><td data-is="Recommended">On</td><td data-is="What it is for">Objects take less memory</td></tr><tr><td data-is="Option">String deduplication</td><td data-is="Recommended">On</td><td data-is="What it is for">Text that repeats is kept once</td></tr><tr><td data-is="Option">Start with all of the memory</td><td data-is="Recommended">On</td><td data-is="What it is for">The game takes its memory at the start instead of growing. With little free memory it starts small anyway.</td></tr></tbody></table></div>
+<p><b>Extra arguments</b> come last and win over the options above. Arguments known to do harm turn red, with the reason. Below them you see the exact line the game starts with.</p>
+<h2 id="another-java">Another Java<a class="at" href="#another-java" aria-label="Link to this part">#</a></h2>
+<p>The launcher looks for Java 25 on your PC and downloads one if there is none. To use another copy, set <b>Java path</b>. It has to be version 25.</p>
+<h2 id="from-the-command-line">From the command line<a class="at" href="#from-the-command-line" aria-label="Link to this part">#</a></h2>
+<p>This starts the game without the launcher's window:</p>
+<pre><code>corvid-launcher.exe --play --name YourName</code></pre></article><div class="turn"><a href="../launcher/">Previous: The launcher</a><a href="../fair-play/">Next: Fair play</a></div></main><nav class="here" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#memory">Memory</a></li><li><a href="#options">Options</a></li><li><a href="#another-java">Another Java</a></li><li><a href="#from-the-command-line">From the command line</a></li></ul></nav></div><footer class="foot">
+  <div class="wrap"><div><h2>Corvid</h2><ul><li><a href="../../#features">Features</a></li><li><a href="../../store/">Store</a></li><li><a href="../../#friends">Friends</a></li><li><a href="../../#download">Download</a></li></ul></div><div><h2>Help</h2><ul><li><a href="../../docs/">Docs</a></li><li><a href="../../docs/troubleshooting/">Troubleshooting</a></li><li><a href="../../docs/privacy/">Privacy</a></li><li><a href="https://github.com/sebyaka864/corvid-client/issues">Report a bug</a></li></ul></div><div><h2>Follow</h2><ul><li><a href="../../changelog/">Changelog</a></li><li><a href="https://discord.gg/UaScbmBsv6">Discord</a></li><li><a href="https://github.com/sebyaka864/corvid-client/releases">Releases</a></li></ul></div><p>Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.</p></div>
+</footer>
+<script src="../../docs.js"></script>
+</body>
+</html>

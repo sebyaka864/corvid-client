@@ -1,0 +1,35 @@
+diff --git a/src/main/java/net/minecraftforge/client/ForgeHooksClient.java b/src/main/java/net/minecraftforge/client/ForgeHooksClient.java
+index 3110460..50c8396 100644
+--- a/src/main/java/net/minecraftforge/client/ForgeHooksClient.java
++++ b/src/main/java/net/minecraftforge/client/ForgeHooksClient.java
+@@ -440,13 +440,14 @@ public class ForgeHooksClient
+                 OpenGlHelper.setClientActiveTexture(OpenGlHelper.defaultTexUnit + attr.getIndex());
+                 glTexCoordPointer(count, constant, stride, buffer);
+                 glEnableClientState(GL_TEXTURE_COORD_ARRAY);
+-                OpenGlHelper.setClientActiveTexture(OpenGlHelper.defaultTexUnit);
++                if (attr.getIndex() != 0) OpenGlHelper.setClientActiveTexture(OpenGlHelper.defaultTexUnit);
+                 break;
+             case PADDING:
+                 break;
+             case GENERIC:
+                 glEnableVertexAttribArray(attr.getIndex());
+                 glVertexAttribPointer(attr.getIndex(), count, constant, false, stride, buffer);
++                break;
+             default:
+                 FMLLog.severe("Unimplemented vanilla attribute upload: %s", attrType.getDisplayName());
+         }
+@@ -471,12 +472,13 @@ public class ForgeHooksClient
+             case UV:
+                 OpenGlHelper.setClientActiveTexture(OpenGlHelper.defaultTexUnit + attr.getIndex());
+                 glDisableClientState(GL_TEXTURE_COORD_ARRAY);
+-                OpenGlHelper.setClientActiveTexture(OpenGlHelper.defaultTexUnit);
++                if (attr.getIndex() != 0) OpenGlHelper.setClientActiveTexture(OpenGlHelper.defaultTexUnit);
+                 break;
+             case PADDING:
+                 break;
+             case GENERIC:
+                 glDisableVertexAttribArray(attr.getIndex());
++                break;
+             default:
+                 FMLLog.severe("Unimplemented vanilla attribute upload: %s", attrType.getDisplayName());
+         }

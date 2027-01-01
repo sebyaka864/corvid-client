@@ -1,0 +1,14 @@
+diff --git a/src/main/java/net/minecraftforge/client/ForgeHooksClient.java b/src/main/java/net/minecraftforge/client/ForgeHooksClient.java
+index 4a184c811..31104603b 100644
+--- a/src/main/java/net/minecraftforge/client/ForgeHooksClient.java
++++ b/src/main/java/net/minecraftforge/client/ForgeHooksClient.java
+@@ -246,7 +246,8 @@ public class ForgeHooksClient
+         int multiplier = (r / divider & 255) << 16 | (g / divider & 255) << 8 | b / divider & 255;
+ 
+         skyX = center.getX();
+-        skyZ = center.getY();
++        // Was center.getY(), so the cache above never matched and the blend ran on every call.
++        skyZ = center.getZ();
+         skyRGBMultiplier = multiplier;
+         return skyRGBMultiplier;
+     }

@@ -1,0 +1,40 @@
+name: Site
+
+on:
+  push:
+    branches: [main]
+    paths: [site/**, .github/workflows/pages.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: The Linux and macOS launchers
+        run: git fetch -q --depth 1 origin launchers && git archive FETCH_HEAD | tar -x -C site/download
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      # GitHub lists a new artifact a moment after its upload; deploy-pages fails when it is not there yet.
+      - name: Wait for the uploaded site
+        timeout-minutes: 5
+        run: until [ "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=github-pages" --jq .total_count)" -gt 0 ]; do sleep 3; done
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - id: deployment
+        uses: actions/deploy-pages@v4

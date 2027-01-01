@@ -1,0 +1,55 @@
+diff --git a/src/main/java/net/minecraftforge/fml/common/FMLCommonHandler.java b/src/main/java/net/minecraftforge/fml/common/FMLCommonHandler.java
+index d42da0f..991cfa4 100644
+--- a/src/main/java/net/minecraftforge/fml/common/FMLCommonHandler.java
++++ b/src/main/java/net/minecraftforge/fml/common/FMLCommonHandler.java
+@@ -22,6 +22,7 @@ import java.util.List;
+ import java.util.Map;
+ import java.util.Map.Entry;
+ import java.util.Properties;
++import java.util.Scanner;
+ import java.util.Set;
+ import java.util.concurrent.CountDownLatch;
+ import java.util.concurrent.ExecutionException;
+@@ -218,7 +219,7 @@ public class FMLCommonHandler
+             Builder<String> brd = ImmutableList.<String>builder();
+             brd.add(Loader.instance().getMCVersionString());
+             brd.add(Loader.instance().getMCPVersionString());
+-            brd.add("Powered by Forge " + ForgeVersion.getVersion());
++            brd.add(poweredBy());
+             if (sidedDelegate!=null)
+             {
+                 brd.addAll(sidedDelegate.getAdditionalBrandingInformation());
+@@ -234,6 +235,33 @@ public class FMLCommonHandler
+             brandingsNoMC = brandings.subList(1, brandings.size());
+         }
+     }
++    private static String poweredBy()
++    {
++        InputStream in = FMLCommonHandler.class.getResourceAsStream("/modern189.version");
++        if (in == null)
++        {
++            return "Powered by Forge " + ForgeVersion.getVersion();
++        }
++        try
++        {
++            return "modern189 " + new Scanner(in, "UTF-8").useDelimiter("\\A").next().trim();
++        }
++        catch (RuntimeException e)
++        {
++            return "Powered by Forge " + ForgeVersion.getVersion();
++        }
++        finally
++        {
++            try
++            {
++                in.close();
++            }
++            catch (IOException ignored)
++            {
++            }
++        }
++    }
++
+     public List<String> getBrandings(boolean includeMC)
+     {
+         if (brandings == null)

@@ -1,0 +1,26 @@
+diff --git a/src/main/java/net/minecraftforge/fml/common/network/handshake/NetworkDispatcher.java b/src/main/java/net/minecraftforge/fml/common/network/handshake/NetworkDispatcher.java
+index cf3746585..e293109c2 100644
+--- a/src/main/java/net/minecraftforge/fml/common/network/handshake/NetworkDispatcher.java
++++ b/src/main/java/net/minecraftforge/fml/common/network/handshake/NetworkDispatcher.java
+@@ -616,7 +616,7 @@ public class NetworkDispatcher extends SimpleChannelInboundHandler<Packet> imple
+             {
+                 throw new IOException("Received FML MultiPart packet out of order, Expected " + part_expected + " Got " + part);
+             }
+-            int len = input.readableBytes() - 1;
++            int len = input.readableBytes(); // the part number is read already
+             input.readBytes(data, offset, len);
+             part_expected++;
+             offset += len;
+diff --git a/src/main/java/net/minecraftforge/fml/common/network/internal/FMLProxyPacket.java b/src/main/java/net/minecraftforge/fml/common/network/internal/FMLProxyPacket.java
+index 66a9cd302..203fa21f0 100644
+--- a/src/main/java/net/minecraftforge/fml/common/network/internal/FMLProxyPacket.java
++++ b/src/main/java/net/minecraftforge/fml/common/network/internal/FMLProxyPacket.java
+@@ -124,7 +124,7 @@ public class FMLProxyPacket implements Packet<INetHandler> {
+         return new C17PacketCustomPayload(channel, payload);
+     }
+ 
+-    static final int PART_SIZE = 0x1000000 - 0x50; // Make it a constant so that it gets inlined below.
++    static final int PART_SIZE = 0x100000 - 0x50; // S3FPacketCustomPayload refuses more than 0x100000. Make it a constant so that it gets inlined below.
+     public static final int MAX_LENGTH = PART_SIZE * 255;
+     public List<Packet<INetHandlerPlayClient>> toS3FPackets() throws IOException
+     {

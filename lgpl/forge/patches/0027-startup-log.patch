@@ -1,0 +1,26 @@
+diff --git a/src/main/resources/log4j2.xml b/src/main/resources/log4j2.xml
+index 41ecc8d8c..b12155c62 100644
+--- a/src/main/resources/log4j2.xml
++++ b/src/main/resources/log4j2.xml
+@@ -29,7 +29,7 @@
+                     </RollingRandomAccessFile>
+                 </Route>
+                 <Route key="$${ctx:side}">
+-                    <RandomAccessFile name="FmlFile" fileName="logs/fml-junk-earlystartup.log" >
++                    <RandomAccessFile name="FmlFile" fileName="logs/fml-junk-earlystartup.log" append="false">
+                         <PatternLayout pattern="[%d{HH:mm:ss}] [%t/%level] [%logger]: %msg%n" />
+                     </RandomAccessFile>
+                 </Route>
+diff --git a/src/main/resources/log4j2_server.xml b/src/main/resources/log4j2_server.xml
+index a33c726e0..96966b2fd 100644
+--- a/src/main/resources/log4j2_server.xml
++++ b/src/main/resources/log4j2_server.xml
+@@ -31,7 +31,7 @@
+                     </RollingRandomAccessFile>
+                 </Route>
+                 <Route key="$${ctx:side}">
+-                    <RandomAccessFile name="FmlFile" fileName="logs/fml-junk-earlystartup.log" >
++                    <RandomAccessFile name="FmlFile" fileName="logs/fml-junk-earlystartup.log" append="false">
+                         <PatternLayout pattern="[%d{HH:mm:ss}] [%t/%level] [%logger]: %replace{%msg}{(?i)\u00A7[0-9A-FK-OR]}{}%n" />
+                     </RandomAccessFile>
+                 </Route>

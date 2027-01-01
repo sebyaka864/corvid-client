@@ -1,0 +1,146 @@
+diff --git a/src/main/java/net/minecraftforge/client/ForgeHooksClient.java b/src/main/java/net/minecraftforge/client/ForgeHooksClient.java
+index 50c8396e3..531d017f1 100644
+--- a/src/main/java/net/minecraftforge/client/ForgeHooksClient.java
++++ b/src/main/java/net/minecraftforge/client/ForgeHooksClient.java
+@@ -506,9 +506,9 @@ public class ForgeHooksClient
+ 
+     public static void putQuadColor(WorldRenderer renderer, BakedQuad quad, int color)
+     {
+-        float cr = color & 0xFF;
++        float cr = (color >>> 16) & 0xFF;
+         float cg = (color >>> 8) & 0xFF;
+-        float cb = (color >>> 16) & 0xFF;
++        float cb = color & 0xFF;
+         float ca = (color >>> 24) & 0xFF;
+         for(int i = 0; i < 4; i++)
+         {
+diff --git a/src/main/java/net/minecraftforge/client/GuiIngameForge.java b/src/main/java/net/minecraftforge/client/GuiIngameForge.java
+index 2b3140382..03009f83f 100644
+--- a/src/main/java/net/minecraftforge/client/GuiIngameForge.java
++++ b/src/main/java/net/minecraftforge/client/GuiIngameForge.java
+@@ -760,7 +760,11 @@ public class GuiIngameForge extends GuiIngame
+         mc.mcProfiler.startSection("chat");
+ 
+         RenderGameOverlayEvent.Chat event = new RenderGameOverlayEvent.Chat(eventParent, 0, height - 48);
+-        if (MinecraftForge.EVENT_BUS.post(event)) return;
++        if (MinecraftForge.EVENT_BUS.post(event))
++        {
++            mc.mcProfiler.endSection();
++            return;
++        }
+ 
+         GlStateManager.pushMatrix();
+         GlStateManager.translate((float)event.posX, (float)event.posY, 0.0F);
+diff --git a/src/main/java/net/minecraftforge/client/model/ItemTextureQuadConverter.java b/src/main/java/net/minecraftforge/client/model/ItemTextureQuadConverter.java
+index 074e687e5..d1a6c9f12 100644
+--- a/src/main/java/net/minecraftforge/client/model/ItemTextureQuadConverter.java
++++ b/src/main/java/net/minecraftforge/client/model/ItemTextureQuadConverter.java
+@@ -68,7 +68,7 @@ public final class ItemTextureQuadConverter
+                     // if they are, we can extend the quad downwards
+                     int endY = y + 1;
+                     boolean sameRow = true;
+-                    while (sameRow)
++                    while (sameRow && endY < h)
+                     {
+                         for (int i = 0; i < w; i++)
+                         {
+@@ -135,7 +135,7 @@ public final class ItemTextureQuadConverter
+                     // if they are, we can extend the quad downwards
+                     int endX = x + 1;
+                     boolean sameColumn = true;
+-                    while (sameColumn)
++                    while (sameColumn && endX < w)
+                     {
+                         for (int i = 0; i < h; i++)
+                         {
+diff --git a/src/main/java/net/minecraftforge/common/util/BlockSnapshot.java b/src/main/java/net/minecraftforge/common/util/BlockSnapshot.java
+index a249adaf7..f0cb786b5 100644
+--- a/src/main/java/net/minecraftforge/common/util/BlockSnapshot.java
++++ b/src/main/java/net/minecraftforge/common/util/BlockSnapshot.java
+@@ -101,7 +101,7 @@ public class BlockSnapshot implements Serializable
+ 
+     public static BlockSnapshot readFromNBT(NBTTagCompound tag)
+     {
+-        NBTTagCompound nbt = tag.getBoolean("hasTE") ? null : tag.getCompoundTag("tileEntity");
++        NBTTagCompound nbt = tag.getBoolean("hasTE") ? tag.getCompoundTag("tileEntity") : null;
+ 
+         return new BlockSnapshot(
+                 tag.getInteger("dimension"),
+diff --git a/src/main/java/net/minecraftforge/event/ForgeEventFactory.java b/src/main/java/net/minecraftforge/event/ForgeEventFactory.java
+index 46d6f1acb..23eefbe48 100644
+--- a/src/main/java/net/minecraftforge/event/ForgeEventFactory.java
++++ b/src/main/java/net/minecraftforge/event/ForgeEventFactory.java
+@@ -458,7 +458,7 @@ public class ForgeEventFactory
+             boolean changed = false;
+             for (int x = 0; x < stacks.length; x++)
+             {
+-                changed |= ItemStack.areItemStacksEqual(tmp[x], stacks[x]);
++                changed |= !ItemStack.areItemStacksEqual(tmp[x], stacks[x]);
+                 stacks[x] = event.getItem(x);
+             }
+             if (changed)
+diff --git a/src/main/java/net/minecraftforge/fml/client/GuiModList.java b/src/main/java/net/minecraftforge/fml/client/GuiModList.java
+index dadb2a257..28b859d37 100644
+--- a/src/main/java/net/minecraftforge/fml/client/GuiModList.java
++++ b/src/main/java/net/minecraftforge/fml/client/GuiModList.java
+@@ -106,6 +106,7 @@ public class GuiModList extends GuiScreen
+     private GuiScrollingList modInfo;
+     private int selected = -1;
+     private ModContainer selectedMod;
++    private ResourceLocation logoTexture;
+     private int listWidth;
+     private ArrayList<ModContainer> mods;
+     private GuiButton configModButton;
+@@ -326,7 +327,7 @@ public class GuiModList extends GuiScreen
+         if (index == this.selected)
+             return;
+         this.selected = index;
+-        this.selectedMod = (index >= 0 && index <= mods.size()) ? mods.get(selected) : null;
++        this.selectedMod = (index >= 0 && index < mods.size()) ? mods.get(selected) : null;
+ 
+         updateCache();
+     }
+@@ -336,8 +337,21 @@ public class GuiModList extends GuiScreen
+         return index == selected;
+     }
+ 
++    @Override
++    public void onGuiClosed()
++    {
++        deleteLogo();
++    }
++
++    private void deleteLogo()
++    {
++        if (logoTexture != null) mc.getTextureManager().deleteTexture(logoTexture);
++        logoTexture = null;
++    }
++
+     private void updateCache()
+     {
++        deleteLogo();
+         configModButton.visible = false;
+         disableModButton.visible = false;
+         modInfo = null;
+@@ -370,7 +384,7 @@ public class GuiModList extends GuiScreen
+                 }
+                 if (logo != null)
+                 {
+-                    logoPath = tm.getDynamicTextureLocation("modlogo", new DynamicTexture(logo));
++                    logoPath = logoTexture = tm.getDynamicTextureLocation("modlogo", new DynamicTexture(logo));
+                     logoDims = new Dimension(logo.getWidth(), logo.getHeight());
+                 }
+             }
+diff --git a/src/main/java/net/minecraftforge/server/ForgeTimeTracker.java b/src/main/java/net/minecraftforge/server/ForgeTimeTracker.java
+index 7265ee268..273cf8db0 100644
+--- a/src/main/java/net/minecraftforge/server/ForgeTimeTracker.java
++++ b/src/main/java/net/minecraftforge/server/ForgeTimeTracker.java
+@@ -44,7 +44,7 @@ public class ForgeTimeTracker {
+         {
+             tileEntityTrackingTime = nanoTime;
+         }
+-        else if (tileEntityTrackingTime + tileEntityTrackingDuration < nanoTime)
++        else if (tileEntityTrackingTime + tileEntityTrackingDuration * 1000000000L < nanoTime)
+         {
+             tileEntityTracking = false;
+             tileEntityTrackingTime = 0;

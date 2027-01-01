@@ -1,0 +1,84 @@
+diff --git a/src/main/java/net/minecraftforge/fml/common/eventhandler/ListenerList.java b/src/main/java/net/minecraftforge/fml/common/eventhandler/ListenerList.java
+index 904b57bcf..b59238c50 100644
+--- a/src/main/java/net/minecraftforge/fml/common/eventhandler/ListenerList.java
++++ b/src/main/java/net/minecraftforge/fml/common/eventhandler/ListenerList.java
+@@ -114,6 +114,9 @@ public class ListenerList
+         }
+     }
+ 
++    /** Shared by all lists: a change goes from parent to child, a rebuild from child to parent. */
++    private static final Object LOCK = new Object();
++
+     private class ListenerListInst
+     {
+         private volatile boolean rebuild = true;
+@@ -151,10 +154,13 @@ public class ListenerList
+             parent.addChild(this);
+         }
+ 
+-        private synchronized void addChild(ListenerListInst child)
++        private void addChild(ListenerListInst child)
+         {
+-            if (children == null) children = new ArrayList<ListenerListInst>();
+-            children.add(child);
++            synchronized (LOCK)
++            {
++                if (children == null) children = new ArrayList<ListenerListInst>();
++                children.add(child);
++            }
+         }
+ 
+         /**
+@@ -188,7 +194,13 @@ public class ListenerList
+          */
+         public IEventListener[] getListeners()
+         {
+-            if (shouldRebuild()) buildCache();
++            if (shouldRebuild())
++            {
++                synchronized (LOCK)
++                {
++                    if (shouldRebuild()) buildCache();
++                }
++            }
+             return listeners;
+         }
+ 
+@@ -202,7 +214,7 @@ public class ListenerList
+          * rebuilt for an event of its own the child no longer saw the change, so late listeners of a parent event never got
+          * the child events.
+          */
+-        private synchronized void forceRebuild()
++        private void forceRebuild()
+         {
+             rebuild = true;
+             if (children != null)
+@@ -240,17 +252,23 @@ public class ListenerList
+ 
+         public void register(EventPriority priority, IEventListener listener)
+         {
+-            priorities.get(priority.ordinal()).add(listener);
+-            forceRebuild();
++            synchronized (LOCK)
++            {
++                priorities.get(priority.ordinal()).add(listener);
++                forceRebuild();
++            }
+         }
+ 
+         public void unregister(IEventListener listener)
+         {
+-            for(ArrayList<IEventListener> list : priorities)
++            synchronized (LOCK)
+             {
+-                if (list.remove(listener))
++                for(ArrayList<IEventListener> list : priorities)
+                 {
+-                    forceRebuild();
++                    if (list.remove(listener))
++                    {
++                        forceRebuild();
++                    }
+                 }
+             }
+         }

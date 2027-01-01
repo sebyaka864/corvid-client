@@ -1,0 +1,229 @@
+diff --git a/patches/minecraft/net/minecraft/block/Block.java.patch b/patches/minecraft/net/minecraft/block/Block.java.patch
+index 5b4a8fa04..979b30d1b 100644
+--- a/patches/minecraft/net/minecraft/block/Block.java.patch
++++ b/patches/minecraft/net/minecraft/block/Block.java.patch
+@@ -599,7 +599,7 @@
+ +        {
+ +            IBlockState state = world.func_180495_p(pos);
+ +            state = state.func_177230_c().func_176221_a(state, world, pos);
+-+            state = state.func_177226_a(BlockBed.field_176471_b, true);
+++            state = state.func_177226_a(BlockBed.field_176471_b, occupied);
+ +            ((World)world).func_180501_a(pos, state, 4);
+ +        }
+ +    }
+diff --git a/patches/minecraft/net/minecraft/block/BlockFire.java.patch b/patches/minecraft/net/minecraft/block/BlockFire.java.patch
+index 05ab962bc..f2bfe926d 100644
+--- a/patches/minecraft/net/minecraft/block/BlockFire.java.patch
++++ b/patches/minecraft/net/minecraft/block/BlockFire.java.patch
+@@ -125,7 +125,7 @@
+              for (EnumFacing enumfacing : EnumFacing.values())
+              {
+ -                i = Math.max(this.func_176534_d(p_176538_1_.func_180495_p(p_176538_2_.func_177972_a(enumfacing)).func_177230_c()), i);
+-+                i = Math.max(p_176538_1_.func_180495_p(p_176538_2_.func_177972_a(enumfacing)).func_177230_c().getFlammability(p_176538_1_, p_176538_2_.func_177972_a(enumfacing), enumfacing.func_176734_d()), i);
+++                i = Math.max(p_176538_1_.func_180495_p(p_176538_2_.func_177972_a(enumfacing)).func_177230_c().getFireSpreadSpeed(p_176538_1_, p_176538_2_.func_177972_a(enumfacing), enumfacing.func_176734_d()), i);
+              }
+  
+              return i;
+diff --git a/patches/minecraft/net/minecraft/entity/item/EntityMinecart.java.patch b/patches/minecraft/net/minecraft/entity/item/EntityMinecart.java.patch
+index 324ff39fb..0e8dcb00e 100644
+--- a/patches/minecraft/net/minecraft/entity/item/EntityMinecart.java.patch
++++ b/patches/minecraft/net/minecraft/entity/item/EntityMinecart.java.patch
+@@ -245,7 +245,7 @@
+                                  p_70108_1_.field_70179_y *= 0.949999988079071D;
+                              }
+ -                            else if (((EntityMinecart)p_70108_1_).func_180456_s() != EntityMinecart.EnumMinecartType.FURNACE && this.func_180456_s() == EntityMinecart.EnumMinecartType.FURNACE)
+-+                            else if (((EntityMinecart)p_70108_1_).isPoweredCart() && isPoweredCart())
+++                            else if (!((EntityMinecart)p_70108_1_).isPoweredCart() && isPoweredCart())
+                              {
+                                  p_70108_1_.field_70159_w *= 0.20000000298023224D;
+                                  p_70108_1_.field_70179_y *= 0.20000000298023224D;
+diff --git a/patches/minecraft/net/minecraft/item/ItemDye.java.patch b/patches/minecraft/net/minecraft/item/ItemDye.java.patch
+index a698baa69..a5452dcd2 100644
+--- a/patches/minecraft/net/minecraft/item/ItemDye.java.patch
++++ b/patches/minecraft/net/minecraft/item/ItemDye.java.patch
+@@ -33,7 +33,7 @@
+          Block block = p_180617_0_.func_180495_p(p_180617_1_).func_177230_c();
+  
+ -        if (block.func_149688_o() != Material.field_151579_a)
+-+        if (block.isAir(p_180617_0_, p_180617_1_))
+++        if (!block.isAir(p_180617_0_, p_180617_1_))
+          {
+              block.func_180654_a(p_180617_0_, p_180617_1_);
+  
+diff --git a/patches/minecraft/net/minecraft/world/ChunkCache.java.patch b/patches/minecraft/net/minecraft/world/ChunkCache.java.patch
+index 4bb2bf0d9..e0d7249f5 100644
+--- a/patches/minecraft/net/minecraft/world/ChunkCache.java.patch
++++ b/patches/minecraft/net/minecraft/world/ChunkCache.java.patch
+@@ -45,7 +45,7 @@
+ +    {
+ +        int x = (pos.func_177958_n() >> 4) - this.field_72818_a;
+ +        int z = (pos.func_177952_p() >> 4) - this.field_72816_b;
+-+        if (pos.func_177956_o() >= 0 && pos.func_177956_o() < 256) return _default;
+++        if (pos.func_177956_o() < 0 || pos.func_177956_o() >= 256) return _default;
+ +        if (x < 0 || x >= field_72817_c.length || z < 0 || z >= field_72817_c[x].length) return _default;
+ +        if (field_72817_c[x][z] == null) return _default;
+ +
+diff --git a/patches/minecraft/net/minecraft/world/SpawnerAnimals.java.patch b/patches/minecraft/net/minecraft/world/SpawnerAnimals.java.patch
+index 6a68367cc..2d07cc840 100644
+--- a/patches/minecraft/net/minecraft/world/SpawnerAnimals.java.patch
++++ b/patches/minecraft/net/minecraft/world/SpawnerAnimals.java.patch
+@@ -27,7 +27,7 @@
+ +                                                net.minecraftforge.fml.common.eventhandler.Event.Result canSpawn = net.minecraftforge.event.ForgeEventFactory.canEntitySpawn(entityliving, p_77192_1_, f, i3, f1);
+ +                                                if (canSpawn == net.minecraftforge.fml.common.eventhandler.Event.Result.ALLOW || (canSpawn == net.minecraftforge.fml.common.eventhandler.Event.Result.DEFAULT && (entityliving.func_70601_bi() && entityliving.func_70058_J())))
+                                                  {
+-+                                                    if (!net.minecraftforge.event.ForgeEventFactory.doSpecialSpawn(entityliving, p_77192_1_, f, l3, f1))
+++                                                    if (!net.minecraftforge.event.ForgeEventFactory.doSpecialSpawn(entityliving, p_77192_1_, f, i3, f1))
+                                                      ientitylivingdata = entityliving.func_180482_a(p_77192_1_.func_175649_E(new BlockPos(entityliving)), ientitylivingdata);
+  
+                                                      if (entityliving.func_70058_J())
+@@ -36,7 +36,7 @@
+                                                      }
+  
+ -                                                    if (j2 >= entityliving.func_70641_bl())
+-+                                                    if (i2 >= net.minecraftforge.event.ForgeEventFactory.getMaxSpawnPackSize(entityliving))
+++                                                    if (j2 >= net.minecraftforge.event.ForgeEventFactory.getMaxSpawnPackSize(entityliving))
+                                                      {
+                                                          continue label374;
+                                                      }
+diff --git a/patches/minecraft/net/minecraft/world/WorldProvider.java.patch b/patches/minecraft/net/minecraft/world/WorldProvider.java.patch
+index 1bfabc7e5..588631a02 100644
+--- a/patches/minecraft/net/minecraft/world/WorldProvider.java.patch
++++ b/patches/minecraft/net/minecraft/world/WorldProvider.java.patch
+@@ -61,7 +61,7 @@
+      }
+  
+      @SideOnly(Side.CLIENT)
+-@@ -223,4 +209,319 @@
++@@ -223,4 +209,318 @@
+      {
+          return new WorldBorder();
+      }
+@@ -188,11 +188,10 @@
+ +        int border = MathHelper.func_76128_c(field_76579_a.func_175723_af().func_177729_b(ret.func_177958_n(), ret.func_177952_p()));
+ +        if (border < spawnFuzz) spawnFuzz = border;
+ +        if (spawnFuzz < 1) spawnFuzz = 1;
+-+        int spawnFuzzHalf = spawnFuzz / 2;
+ +
+ +        if (!func_177495_o() && !isAdventure)
+ +        {
+-+            ret = field_76579_a.func_175672_r(ret.func_177982_a(field_76579_a.field_73012_v.nextInt(spawnFuzzHalf) - spawnFuzz, 0, field_76579_a.field_73012_v.nextInt(spawnFuzzHalf) - spawnFuzz));
+++            ret = field_76579_a.func_175672_r(ret.func_177982_a(field_76579_a.field_73012_v.nextInt(spawnFuzz * 2) - spawnFuzz, 0, field_76579_a.field_73012_v.nextInt(spawnFuzz * 2) - spawnFuzz));
+ +        }
+ +
+ +        return ret;
+diff --git a/patches/minecraft/net/minecraft/world/gen/MapGenCaves.java.patch b/patches/minecraft/net/minecraft/world/gen/MapGenCaves.java.patch
+index 63fe3a7bb..6353403d8 100644
+--- a/patches/minecraft/net/minecraft/world/gen/MapGenCaves.java.patch
++++ b/patches/minecraft/net/minecraft/world/gen/MapGenCaves.java.patch
+@@ -45,7 +45,7 @@
+                                          }
+                                      }
+                                  }
+-@@ -261,4 +240,71 @@
++@@ -261,4 +240,62 @@
+              }
+          }
+      }
+@@ -56,26 +56,17 @@
+ +        return block== Blocks.field_150358_i || block == Blocks.field_150355_j;
+ +    }
+ +
+-+    //Exception biomes to make sure we generate like vanilla
+-+    private boolean isExceptionBiome(net.minecraft.world.biome.BiomeGenBase biome)
+-+    {
+-+        if (biome == net.minecraft.world.biome.BiomeGenBase.field_76787_r) return true;
+-+        if (biome == net.minecraft.world.biome.BiomeGenBase.field_76769_d) return true;
+-+        return false;
+-+    }
+-+
+ +    //Determine if the block at the specified location is the top block for the biome, we take into account
+ +    //Vanilla bugs to make sure that we generate the map the same way vanilla does.
+ +    private boolean isTopBlock(ChunkPrimer data, int x, int y, int z, int chunkX, int chunkZ)
+ +    {
+-+        net.minecraft.world.biome.BiomeGenBase biome = field_75039_c.func_180494_b(new BlockPos(x + chunkX * 16, 0, z + chunkZ * 16));
+ +        IBlockState state = data.func_177856_a(x, y, z);
+-+        return (isExceptionBiome(biome) ? state.func_177230_c() == Blocks.field_150349_c : state.func_177230_c() == biome.field_76752_A);
+++        return state.func_177230_c() == Blocks.field_150349_c || state.func_177230_c() == Blocks.field_150391_bh;
+ +    }
+ +
+ +    /**
+ +     * Digs out the current block, default implementation removes stone, filler, and top block
+-+     * Sets the block to lava if y is less then 10, and air other wise.
+++     * Sets the block to lava if y is less then 11, and air other wise.
+ +     * If setting to air, it also checks to see if we've broken the surface and if so
+ +     * tries to make the floor the biome's top block
+ +     *
+@@ -96,7 +87,7 @@
+ +
+ +        if (this.func_175793_a(state, up) || state.func_177230_c() == top.func_177230_c() || state.func_177230_c() == filler.func_177230_c())
+ +        {
+-+            if (y < 10)
+++            if (y - 1 < 10)
+ +            {
+ +                data.func_177855_a(x, y, z, Blocks.field_150353_l.func_176223_P());
+ +            }
+diff --git a/patches/minecraft/net/minecraft/world/gen/MapGenRavine.java.patch b/patches/minecraft/net/minecraft/world/gen/MapGenRavine.java.patch
+index b5fc50da7..3f7463ae5 100644
+--- a/patches/minecraft/net/minecraft/world/gen/MapGenRavine.java.patch
++++ b/patches/minecraft/net/minecraft/world/gen/MapGenRavine.java.patch
+@@ -40,7 +40,7 @@
+                                          }
+                                      }
+                                  }
+-@@ -221,4 +205,68 @@
++@@ -221,4 +205,67 @@
+              }
+          }
+      }
+@@ -64,14 +64,13 @@
+ +    //Vanilla bugs to make sure that we generate the map the same way vanilla does.
+ +    private boolean isTopBlock(ChunkPrimer data, int x, int y, int z, int chunkX, int chunkZ)
+ +    {
+-+        net.minecraft.world.biome.BiomeGenBase biome = field_75039_c.func_180494_b(new BlockPos(x + chunkX * 16, 0, z + chunkZ * 16));
+ +        IBlockState state = data.func_177856_a(x, y, z);
+-+        return (isExceptionBiome(biome) ? state.func_177230_c() == Blocks.field_150349_c : state.func_177230_c() == biome.field_76752_A);
+++        return state.func_177230_c() == Blocks.field_150349_c;
+ +    }
+ +
+ +    /**
+ +     * Digs out the current block, default implementation removes stone, filler, and top block
+-+     * Sets the block to lava if y is less then 10, and air other wise.
+++     * Sets the block to lava if y is less then 11, and air other wise.
+ +     * If setting to air, it also checks to see if we've broken the surface and if so
+ +     * tries to make the floor the biome's top block
+ +     *
+@@ -93,7 +92,7 @@
+ +
+ +        if (state.func_177230_c() == Blocks.field_150348_b || state.func_177230_c() == top.func_177230_c() || state.func_177230_c() == filler.func_177230_c())
+ +        {
+-+            if (y < 10)
+++            if (y - 1 < 10)
+ +            {
+ +                data.func_177855_a(x, y, z, Blocks.field_150353_l.func_176223_P());
+ +            }
+diff --git a/patches/minecraft/net/minecraft/world/gen/feature/WorldGenDeadBush.java.patch b/patches/minecraft/net/minecraft/world/gen/feature/WorldGenDeadBush.java.patch
+index 61253bc64..754b9a61a 100644
+--- a/patches/minecraft/net/minecraft/world/gen/feature/WorldGenDeadBush.java.patch
++++ b/patches/minecraft/net/minecraft/world/gen/feature/WorldGenDeadBush.java.patch
+@@ -8,7 +8,7 @@
+ +        do
+          {
+ +            block = p_180709_1_.func_180495_p(p_180709_3_).func_177230_c();
+-+            if (!block.isLeaves(p_180709_1_, p_180709_3_) && !block.isLeaves(p_180709_1_, p_180709_3_)) break;
+++            if (!block.isAir(p_180709_1_, p_180709_3_) && !block.isLeaves(p_180709_1_, p_180709_3_)) break;
+              p_180709_3_ = p_180709_3_.func_177977_b();
+ -        }
+ +        } while (p_180709_3_.func_177956_o() > 0);
+diff --git a/patches/minecraft/net/minecraft/world/gen/feature/WorldGenSavannaTree.java.patch b/patches/minecraft/net/minecraft/world/gen/feature/WorldGenSavannaTree.java.patch
+index 105b15ca4..2617158f2 100644
+--- a/patches/minecraft/net/minecraft/world/gen/feature/WorldGenSavannaTree.java.patch
++++ b/patches/minecraft/net/minecraft/world/gen/feature/WorldGenSavannaTree.java.patch
+@@ -46,7 +46,7 @@
+ +                                block = p_180709_1_.func_180495_p(blockpos1).func_177230_c();
+  
+ -                                if (material1 == Material.field_151579_a || material1 == Material.field_151584_j)
+-+                                if (block.isAir(p_180709_1_, blockpos2) || block.isLeaves(p_180709_1_, blockpos2))
+++                                if (block.isAir(p_180709_1_, blockpos1) || block.isLeaves(p_180709_1_, blockpos1))
+                                  {
+                                      this.func_181642_b(p_180709_1_, blockpos1);
+                                      k1 = j2;

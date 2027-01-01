@@ -1,0 +1,45 @@
+diff --git a/src/main/java/net/minecraftforge/fml/common/launcher/FMLTweaker.java b/src/main/java/net/minecraftforge/fml/common/launcher/FMLTweaker.java
+index 2391b0301..cd84b0981 100644
+--- a/src/main/java/net/minecraftforge/fml/common/launcher/FMLTweaker.java
++++ b/src/main/java/net/minecraftforge/fml/common/launcher/FMLTweaker.java
+@@ -66,13 +66,15 @@ public class FMLTweaker implements ITweaker {
+         {
+             if (arg.startsWith("-"))
+             {
++                // An option without a value (--fullscreen) used to take the next option with it.
+                 if (classifier != null)
+                 {
+-                    classifier = launchArgs.put(classifier, "");
++                    launchArgs.put(classifier, "");
++                    classifier = null;
+                 }
+-                else if (arg.contains("="))
++                if (arg.contains("="))
+                 {
+-                    classifier = launchArgs.put(arg.substring(0, arg.indexOf('=')), arg.substring(arg.indexOf('=') + 1));
++                    launchArgs.put(arg.substring(0, arg.indexOf('=')), arg.substring(arg.indexOf('=') + 1));
+                 }
+                 else
+                 {
+@@ -83,7 +85,8 @@ public class FMLTweaker implements ITweaker {
+             {
+                 if (classifier != null)
+                 {
+-                    classifier = launchArgs.put(classifier, arg);
++                    launchArgs.put(classifier, arg);
++                    classifier = null;
+                 }
+                 else
+                 {
+@@ -92,6 +95,11 @@ public class FMLTweaker implements ITweaker {
+             }
+         }
+ 
++        if (classifier != null)
++        {
++            launchArgs.put(classifier, "");
++        }
++
+         if (!this.launchArgs.containsKey("--version"))
+         {
+             launchArgs.put("--version", profile != null ? profile : "UnknownFMLProfile");

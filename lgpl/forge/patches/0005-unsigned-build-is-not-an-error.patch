@@ -1,0 +1,14 @@
+diff --git a/src/main/java/net/minecraftforge/fml/common/asm/FMLSanityChecker.java b/src/main/java/net/minecraftforge/fml/common/asm/FMLSanityChecker.java
+index 6e71362..8820cec 100644
+--- a/src/main/java/net/minecraftforge/fml/common/asm/FMLSanityChecker.java
++++ b/src/main/java/net/minecraftforge/fml/common/asm/FMLSanityChecker.java
+@@ -166,7 +166,8 @@ public class FMLSanityChecker implements IFMLCallHook
+         }
+         if (!goodFML)
+         {
+-            FMLRelaunchLog.severe("FML appears to be missing any signature data. This is not a good thing");
++            // modern189: built from source, so unsigned like every Forge build not made by Forge itself.
++            FMLRelaunchLog.info("FML: modern189 build from source, unsigned");
+         }
+         return null;
+     }
