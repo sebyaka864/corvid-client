@@ -1,6 +1,6 @@
 {
-    "version":  "1.0.44",
-    "size":  11547648,
-    "sha256":  "6cb7bc20621c34314cecaeec874ca88bf5f40bd05f58f40fe198ffed61076745",
-    "notes":  "Modpack fixes: what you download yourself leaves the list, Installed is for the modpack in use, and one with its game open is not removed halfway"
+    "version":  "1.0.45",
+    "size":  11568640,
+    "sha256":  "3d30989f13a908f7ecec326c0fb68e16bf9332dda6cc260b9d152808c795686c",
+    "notes":  "Capes come alive when you click them"
 }
