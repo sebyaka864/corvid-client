@@ -1,44 +1,6 @@
 <!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Settings - modern189</title>
-<meta name="description" content="What you can change in config/modern189.properties.">
-<meta property="og:title" content="Settings - modern189">
-<meta property="og:description" content="What you can change in config/modern189.properties.">
-<meta property="og:image" content="https://sebyaka864.github.io/corvid-client/img/hero.png">
-<meta property="og:image:width" content="1920">
-<meta property="og:image:height" content="1080">
-<meta property="og:url" content="https://sebyaka864.github.io/corvid-client/modern189/settings/">
-<meta property="og:type" content="website">
-<meta property="og:site_name" content="modern189">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#111214">
-<link rel="canonical" href="https://sebyaka864.github.io/corvid-client/modern189/settings/">
-<link rel="icon" href="../../img/favicon.png">
-<link rel="preload" href="../../font/Montserrat-Bold.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="../../style.css">
-<link rel="stylesheet" href="../../modern189.css">
-</head>
-<body>
-<a class="skip" href="#main">Skip to content</a>
-<header class="top">
-  <div class="wrap">
-    <a class="brand" href="../../modern189/"><span>modern<b>189</b></span></a>
-    <nav aria-label="Main"><a href="../../modern189/#main" aria-current=page>Docs</a><a href="../../modern189/patch-notes/">Patch notes</a><a href="../../">Corvid</a><a href="https://discord.gg/UaScbmBsv6">Discord</a></nav>
-    <details class="menu"><summary>Menu</summary><nav aria-label="Menu"><a href="../../modern189/#main" aria-current=page>Docs</a><a href="../../modern189/patch-notes/">Patch notes</a><a href="../../">Corvid</a><a href="https://discord.gg/UaScbmBsv6">Discord</a></nav></details>
-    <a class="btn small" href="../../#download">Download</a>
-  </div>
-</header><div class="wrap docs toc"><nav class="side" aria-label="Docs" data-root="../"><label class="field">Search the docs<input type="search" id="docs-search" placeholder="lwjgl, fire, fullscreen" autocomplete="off"></label><div class="found" hidden></div><button type="button" class="btn small more">All pages</button><div class="all"><h2>Start here</h2><ul><li><a href="../install/">Get modern189</a></li><li><a href="../libraries/">What is inside</a></li><li><a href="../mods/">Mods that work</a></li></ul><h2>Fixes</h2><ul><li><a href="../game-fixes/">Minecraft fixes</a></li><li><a href="../forge-fixes/">Forge fixes</a></li><li><a href="../speed/">What is faster</a></li></ul><h2>Use it</h2><ul><li><a href="../settings/" aria-current=page>Settings</a></li><li><a href="../mod-authors/">For mod authors</a></li><li><a href="../licenses/">Licenses and credits</a></li></ul></div></nav><main id="main"><h1>Settings</h1><p class="lead">What you can change in config/modern189.properties.</p><article class="prose"><p>Most of modern189 has no switch: there is no reason to turn a bug back on. What is a matter of taste is in <code>config/modern189.properties</code>, in the game's folder. Close the game, change a line, and start it again.</p>
-<h2 id="everything-in-the-file">Everything in the file<a class="at" href="#everything-in-the-file" aria-label="Link to this part">#</a></h2>
-<div class="table"><table><thead><tr><th>Line</th><th>At first</th><th>What it does</th></tr></thead><tbody><tr><td data-is="Line"><code>rawMouseInput</code></td><td data-is="At first"><code>true</code></td><td data-is="What it does">Mouse movement without the system's acceleration</td></tr><tr><td data-is="Line"><code>borderlessFullscreen</code></td><td data-is="At first"><code>true</code></td><td data-is="What it does">F11 makes a window without borders</td></tr><tr><td data-is="Line"><code>betterKeybinds</code></td><td data-is="At first"><code>true</code></td><td data-is="What it does">Keys held while a screen closes work at once</td></tr><tr><td data-is="Line"><code>shiftDrag</code></td><td data-is="At first"><code>true</code></td><td data-is="What it does">Shift and drag moves every item the mouse goes over. Off when Mouse Tweaks is installed.</td></tr><tr><td data-is="Line"><code>windowTheme</code></td><td data-is="At first"><code>true</code></td><td data-is="What it does">The title bar follows Windows' light or dark mode</td></tr><tr><td data-is="Line"><code>darkLoadingScreen</code></td><td data-is="At first"><code>true</code></td><td data-is="What it does">Dark loading screens</td></tr><tr><td data-is="Line"><code>rememberWindow</code></td><td data-is="At first"><code>true</code></td><td data-is="What it does">The window opens where you closed it</td></tr><tr><td data-is="Line"><code>muteInBackground</code></td><td data-is="At first"><code>false</code></td><td data-is="What it does">No sound while another window is in front</td></tr><tr><td data-is="Line"><code>menuFramerate</code></td><td data-is="At first"><code>60</code></td><td data-is="What it does">Most FPS in menus outside a world. Minecraft has 30.</td></tr><tr><td data-is="Line"><code>backgroundFramerate</code></td><td data-is="At first"><code>60</code></td><td data-is="What it does">Most FPS while another window is in front. 0 turns it off.</td></tr><tr><td data-is="Line"><code>noHitDelay</code></td><td data-is="At first"><code>true</code></td><td data-is="What it does">A swing that hits nothing does not block the next hits. Singleplayer only.</td></tr><tr><td data-is="Line"><code>noHitDelayMultiplayer</code></td><td data-is="At first"><code>false</code></td><td data-is="What it does">The same on servers</td></tr></tbody></table></div>
-<blockquote>Leave <code>noHitDelayMultiplayer</code> off on servers. Some anti-cheats notice it, and you can be banned.</blockquote>
-<h2 id="lines-you-can-add">Lines you can add<a class="at" href="#lines-you-can-add" aria-label="Link to this part">#</a></h2>
-<p>These fixes are on, and have no line until you write one. Put <code>=false</code> after the name to get Minecraft's look back.</p>
-<div class="table"><table><thead><tr><th>Line</th><th>What it does</th></tr></thead><tbody><tr><td data-is="Line"><code>pingNumbers</code></td><td data-is="What it does">Ping as a number in the player list</td></tr><tr><td data-is="Line"><code>noNightVisionFlash</code></td><td data-is="What it does">No flashing when night vision runs out</td></tr><tr><td data-is="Line"><code>noPotionShift</code></td><td data-is="What it does">The inventory stays in the middle</td></tr><tr><td data-is="Line"><code>noPanoramaOverlay</code></td><td data-is="What it does">A clear panorama in the main menu</td></tr></tbody></table></div></article><div class="turn"><a href="../speed/">Previous: What is faster</a><a href="../mod-authors/">Next: For mod authors</a></div></main><nav class="here" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#everything-in-the-file">Everything in the file</a></li><li><a href="#lines-you-can-add">Lines you can add</a></li></ul></nav></div><footer class="foot">
-  <div class="wrap"><div><h2>Corvid</h2><ul><li><a href="../../#features">Features</a></li><li><a href="../../store/">Store</a></li><li><a href="../../modern189/">modern189</a></li><li><a href="../../#download">Download</a></li></ul></div><div><h2>Help</h2><ul><li><a href="../../fair-play/">Fair play</a></li><li><a href="../../store-rules/">Buying and refunds</a></li><li><a href="../../privacy/">Privacy</a></li><li><a href="https://github.com/sebyaka864/corvid-client/issues">Report a bug</a></li></ul></div><div><h2>Follow</h2><ul><li><a href="../../changelog/">Patch notes</a></li><li><a href="https://discord.gg/UaScbmBsv6">Discord</a></li><li><a href="https://github.com/sebyaka864/corvid-client/releases">Releases</a></li></ul></div><p>Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.</p></div>
-</footer>
-<script src="../../docs.js"></script>
-</body>
-</html>
+<title>modern189</title>
+<meta name="robots" content="noindex">
+<link rel="canonical" href="https://sebyaka864.github.io/modern189-site/settings/">
+<meta http-equiv="refresh" content="0; url=https://sebyaka864.github.io/modern189-site/settings/">
+<a href="https://sebyaka864.github.io/modern189-site/settings/">modern189 has its own site now</a>

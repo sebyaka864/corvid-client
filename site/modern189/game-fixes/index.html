@@ -1,52 +1,6 @@
 <!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Minecraft fixes - modern189</title>
-<meta name="description" content="Bugs of Minecraft 1.8.9 itself that modern189 puts right.">
-<meta property="og:title" content="Minecraft fixes - modern189">
-<meta property="og:description" content="Bugs of Minecraft 1.8.9 itself that modern189 puts right.">
-<meta property="og:image" content="https://sebyaka864.github.io/corvid-client/img/hero.png">
-<meta property="og:image:width" content="1920">
-<meta property="og:image:height" content="1080">
-<meta property="og:url" content="https://sebyaka864.github.io/corvid-client/modern189/game-fixes/">
-<meta property="og:type" content="website">
-<meta property="og:site_name" content="modern189">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#111214">
-<link rel="canonical" href="https://sebyaka864.github.io/corvid-client/modern189/game-fixes/">
-<link rel="icon" href="../../img/favicon.png">
-<link rel="preload" href="../../font/Montserrat-Bold.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="../../style.css">
-<link rel="stylesheet" href="../../modern189.css">
-</head>
-<body>
-<a class="skip" href="#main">Skip to content</a>
-<header class="top">
-  <div class="wrap">
-    <a class="brand" href="../../modern189/"><span>modern<b>189</b></span></a>
-    <nav aria-label="Main"><a href="../../modern189/#main" aria-current=page>Docs</a><a href="../../modern189/patch-notes/">Patch notes</a><a href="../../">Corvid</a><a href="https://discord.gg/UaScbmBsv6">Discord</a></nav>
-    <details class="menu"><summary>Menu</summary><nav aria-label="Menu"><a href="../../modern189/#main" aria-current=page>Docs</a><a href="../../modern189/patch-notes/">Patch notes</a><a href="../../">Corvid</a><a href="https://discord.gg/UaScbmBsv6">Discord</a></nav></details>
-    <a class="btn small" href="../../#download">Download</a>
-  </div>
-</header><div class="wrap docs toc"><nav class="side" aria-label="Docs" data-root="../"><label class="field">Search the docs<input type="search" id="docs-search" placeholder="lwjgl, fire, fullscreen" autocomplete="off"></label><div class="found" hidden></div><button type="button" class="btn small more">All pages</button><div class="all"><h2>Start here</h2><ul><li><a href="../install/">Get modern189</a></li><li><a href="../libraries/">What is inside</a></li><li><a href="../mods/">Mods that work</a></li></ul><h2>Fixes</h2><ul><li><a href="../game-fixes/" aria-current=page>Minecraft fixes</a></li><li><a href="../forge-fixes/">Forge fixes</a></li><li><a href="../speed/">What is faster</a></li></ul><h2>Use it</h2><ul><li><a href="../settings/">Settings</a></li><li><a href="../mod-authors/">For mod authors</a></li><li><a href="../licenses/">Licenses and credits</a></li></ul></div></nav><main id="main"><h1>Minecraft fixes</h1><p class="lead">Bugs of Minecraft 1.8.9 itself that modern189 puts right.</p><article class="prose"><p>They are always on, unless there is a switch in <a href="../settings/">Settings</a>.</p>
-<h2 id="worlds">Worlds<a class="at" href="#worlds" aria-label="Link to this part">#</a></h2>
-<ul><li><b>Chunks saved twice:</b> a chunk saved again while its older save was still being written lost the newer one. What was built or taken in between came back wrong.</li><li><b>Chunks loaded during a save:</b> a chunk loaded at that moment came back as before the save, which could double or lose items.</li><li><b>/save-all flush:</b> ends on a Forge server. It used to stand still for good.</li><li><b>Broken health:</b> health or damage that is not a number, usually from a mod, is ignored and no longer ruins the player or mob.</li><li><b>Mobs at a fence:</b> they no longer walk through the fence or wall they stood at when the world was saved.</li><li><b>Slimes:</b> slimes and magma cubes keep their health when a world loads.</li><li><b>Damaged worlds:</b> a new world is never made over one whose <code>level.dat</code> cannot be read.</li><li><b>Customized worlds:</b> the number fields can be changed on systems that write numbers with a comma.</li></ul>
-<h2 id="inventory-and-items">Inventory and items<a class="at" href="#inventory-and-items" aria-label="Link to this part">#</a></h2>
-<ul><li><b>Potion effects:</b> the inventory stays in the middle while you have effects.</li><li><b>Levels above X:</b> enchantments show as Sharpness XV, not <code>enchantment.level.15</code>. Potions above IV show their level too.</li><li><b>Experience orbs:</b> orbs near each other merge, with the same total. In your own worlds only.</li></ul>
-<h2 id="on-the-screen">On the screen<a class="at" href="#on-the-screen" aria-label="Link to this part">#</a></h2>
-<ul><li><b>Hunger bar:</b> it stays while you sit in a boat or minecart.</li><li><b>Action bar:</b> the text above the hotbar no longer flashes at the end of its fade.</li><li><b>Third person:</b> the camera no longer stops for blocks beside it that are not in its way.</li><li><b>Haste V and above:</b> your arm swings. It stood still.</li><li><b>Night vision:</b> no flashing in the last 10 seconds.</li><li><b>Spectator:</b> the teleport menu shows the players' own skins, not Steve for everyone. Going into a creeper, spider or enderman in third person no longer changes the colours of the screen.</li></ul>
-<h2 id="chat-names-and-menus">Chat, names and menus<a class="at" href="#chat-names-and-menus" aria-label="Link to this part">#</a></h2>
-<ul><li><b>Sent messages:</b> the arrow up key still has them after you change worlds.</li><li><b>Ping:</b> the player list shows it in milliseconds instead of bars.</li><li><b>Narrow text:</b> text with almost no room for it no longer crashes the game.</li><li><b>Controls:</b> the screen opens when two mods name their group of keys the same.</li><li><b>Early clicks:</b> clicks made while the game loads no longer press a button in the main menu.</li><li><b>Main menu:</b> the panorama is clear, without the white and dark layers over it.</li><li><b>Dead buttons:</b> Realms, Twitch, the snooper and 3D Anaglyph are gone.</li></ul>
-<h2 id="keys-and-mouse">Keys and mouse<a class="at" href="#keys-and-mouse" aria-label="Link to this part">#</a></h2>
-<ul><li><b>Fast mice:</b> a 4000 Hz mouse no longer fills the game's queue, which lost clicks.</li><li><b>Raw mouse input:</b> movement comes from the mouse itself, without Windows' acceleration.</li><li><b>Keys held in a menu:</b> they work at once when it closes, as in 1.12 and later.</li><li><b>Keys without a name:</b> / on Brazilian keyboards and the yen key on Japanese ones no longer stay pressed.</li><li><b>Emoji:</b> one typed with Win + . is no longer another character.</li><li><b>Cursor:</b> opening a screen puts it in the middle, and the view does not jump when it closes.</li></ul>
-<h2 id="window-and-screenshots">Window and screenshots<a class="at" href="#window-and-screenshots" aria-label="Link to this part">#</a></h2>
-<ul><li><b>Borderless fullscreen:</b> F11 at the desktop's resolution, so Alt + Tab is instant.</li><li><b>Window place:</b> it opens where you closed it, as large as it was.</li><li><b>F11 twice:</b> brings the window back as it was.</li><li><b>F2:</b> the picture is saved in the background, so the game does not freeze.</li></ul>
-<h2 id="other-languages-and-systems">Other languages and systems<a class="at" href="#other-languages-and-systems" aria-label="Link to this part">#</a></h2>
-<ul><li><b>Turkish and Azerbaijani:</b> mods no longer break on the dotless i.</li><li><b>Arabic, Persian, Bengali and others:</b> worn armor has its texture.</li><li><b>Accents and §:</b> settings saved by Java 8 are read as they were.</li><li><b>Resource packs:</b> one file name with an accent, or a zip packed in an unusual way, no longer hides the whole pack.</li><li><b>Server names:</b> names that lead to another address or port (SRV records) can be joined.</li><li><b>macOS and Wayland:</b> on scaled screens the mouse points where you see it.</li></ul></article><div class="turn"><a href="../mods/">Previous: Mods that work</a><a href="../forge-fixes/">Next: Forge fixes</a></div></main><nav class="here" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#worlds">Worlds</a></li><li><a href="#inventory-and-items">Inventory and items</a></li><li><a href="#on-the-screen">On the screen</a></li><li><a href="#chat-names-and-menus">Chat, names and menus</a></li><li><a href="#keys-and-mouse">Keys and mouse</a></li><li><a href="#window-and-screenshots">Window and screenshots</a></li><li><a href="#other-languages-and-systems">Other languages and systems</a></li></ul></nav></div><footer class="foot">
-  <div class="wrap"><div><h2>Corvid</h2><ul><li><a href="../../#features">Features</a></li><li><a href="../../store/">Store</a></li><li><a href="../../modern189/">modern189</a></li><li><a href="../../#download">Download</a></li></ul></div><div><h2>Help</h2><ul><li><a href="../../fair-play/">Fair play</a></li><li><a href="../../store-rules/">Buying and refunds</a></li><li><a href="../../privacy/">Privacy</a></li><li><a href="https://github.com/sebyaka864/corvid-client/issues">Report a bug</a></li></ul></div><div><h2>Follow</h2><ul><li><a href="../../changelog/">Patch notes</a></li><li><a href="https://discord.gg/UaScbmBsv6">Discord</a></li><li><a href="https://github.com/sebyaka864/corvid-client/releases">Releases</a></li></ul></div><p>Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.</p></div>
-</footer>
-<script src="../../docs.js"></script>
-</body>
-</html>
+<title>modern189</title>
+<meta name="robots" content="noindex">
+<link rel="canonical" href="https://sebyaka864.github.io/modern189-site/game-fixes/">
+<meta http-equiv="refresh" content="0; url=https://sebyaka864.github.io/modern189-site/game-fixes/">
+<a href="https://sebyaka864.github.io/modern189-site/game-fixes/">modern189 has its own site now</a>

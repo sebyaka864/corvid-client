@@ -1,46 +1,6 @@
 <!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>For mod authors - modern189</title>
-<meta name="description" content="What happens to Java 8 code on Java 25, and how to keep a mod working on both.">
-<meta property="og:title" content="For mod authors - modern189">
-<meta property="og:description" content="What happens to Java 8 code on Java 25, and how to keep a mod working on both.">
-<meta property="og:image" content="https://sebyaka864.github.io/corvid-client/img/hero.png">
-<meta property="og:image:width" content="1920">
-<meta property="og:image:height" content="1080">
-<meta property="og:url" content="https://sebyaka864.github.io/corvid-client/modern189/mod-authors/">
-<meta property="og:type" content="website">
-<meta property="og:site_name" content="modern189">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#111214">
-<link rel="canonical" href="https://sebyaka864.github.io/corvid-client/modern189/mod-authors/">
-<link rel="icon" href="../../img/favicon.png">
-<link rel="preload" href="../../font/Montserrat-Bold.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="../../style.css">
-<link rel="stylesheet" href="../../modern189.css">
-</head>
-<body>
-<a class="skip" href="#main">Skip to content</a>
-<header class="top">
-  <div class="wrap">
-    <a class="brand" href="../../modern189/"><span>modern<b>189</b></span></a>
-    <nav aria-label="Main"><a href="../../modern189/#main" aria-current=page>Docs</a><a href="../../modern189/patch-notes/">Patch notes</a><a href="../../">Corvid</a><a href="https://discord.gg/UaScbmBsv6">Discord</a></nav>
-    <details class="menu"><summary>Menu</summary><nav aria-label="Menu"><a href="../../modern189/#main" aria-current=page>Docs</a><a href="../../modern189/patch-notes/">Patch notes</a><a href="../../">Corvid</a><a href="https://discord.gg/UaScbmBsv6">Discord</a></nav></details>
-    <a class="btn small" href="../../#download">Download</a>
-  </div>
-</header><div class="wrap docs toc"><nav class="side" aria-label="Docs" data-root="../"><label class="field">Search the docs<input type="search" id="docs-search" placeholder="lwjgl, fire, fullscreen" autocomplete="off"></label><div class="found" hidden></div><button type="button" class="btn small more">All pages</button><div class="all"><h2>Start here</h2><ul><li><a href="../install/">Get modern189</a></li><li><a href="../libraries/">What is inside</a></li><li><a href="../mods/">Mods that work</a></li></ul><h2>Fixes</h2><ul><li><a href="../game-fixes/">Minecraft fixes</a></li><li><a href="../forge-fixes/">Forge fixes</a></li><li><a href="../speed/">What is faster</a></li></ul><h2>Use it</h2><ul><li><a href="../settings/">Settings</a></li><li><a href="../mod-authors/" aria-current=page>For mod authors</a></li><li><a href="../licenses/">Licenses and credits</a></li></ul></div></nav><main id="main"><h1>For mod authors</h1><p class="lead">What happens to Java 8 code on Java 25, and how to keep a mod working on both.</p><article class="prose"><p>Build your mod as you always did: Java 8, Forge 1.8.9, LWJGL 2. It needs nothing from modern189.</p>
-<h2 id="what-is-put-right-for-you">What is put right for you<a class="at" href="#what-is-put-right-for-you" aria-label="Link to this part">#</a></h2>
-<div class="table"><table><thead><tr><th>In a mod</th><th>Stopped working in</th><th>What modern189 does</th></tr></thead><tbody><tr><td data-is="In a mod"><code>setAccessible(true)</code> on Java's own classes</td><td data-is="Stopped working in">Java 16</td><td data-is="What modern189 does">Opens every package at the start</td></tr><tr><td data-is="In a mod">Finding <code>Field</code>'s <code>modifiers</code></td><td data-is="Stopped working in">Java 12</td><td data-is="What modern189 does">The field is found again</td></tr><tr><td data-is="In a mod">Writing a <code>static final</code> field</td><td data-is="Stopped working in">Java 18</td><td data-is="What modern189 does">The write still happens</td></tr><tr><td data-is="In a mod">Casting the class loader to <code>URLClassLoader</code></td><td data-is="Stopped working in">Java 9</td><td data-is="What modern189 does">Gives the game's own loader</td></tr><tr><td data-is="In a mod"><code>sun.misc.BASE64Encoder</code> and <code>BASE64Decoder</code></td><td data-is="Stopped working in">Java 9</td><td data-is="What modern189 does">Replaced with the same behavior</td></tr><tr><td data-is="In a mod"><code>javax.xml.bind.DatatypeConverter</code></td><td data-is="Stopped working in">Java 11</td><td data-is="What modern189 does">Hex and base64 work</td></tr><tr><td data-is="In a mod"><code>sun.reflect.Reflection.getCallerClass</code></td><td data-is="Stopped working in">Java 9</td><td data-is="What modern189 does">Replaced</td></tr><tr><td data-is="In a mod"><code>Unsafe.defineClass</code></td><td data-is="Stopped working in">Java 11</td><td data-is="What modern189 does">Works</td></tr><tr><td data-is="In a mod"><code>javax.annotation</code>, which Mixin 0.7 needs</td><td data-is="Stopped working in">Java 11</td><td data-is="What modern189 does">Included</td></tr><tr><td data-is="In a mod"><code>Thread.stop</code></td><td data-is="Stopped working in">Java 20</td><td data-is="What modern189 does">Interrupts the thread</td></tr><tr><td data-is="In a mod"><code>Thread.suspend</code> and <code>resume</code></td><td data-is="Stopped working in">Java 20</td><td data-is="What modern189 does">Do nothing</td></tr></tbody></table></div>
-<p>LWJGL 2 calls keep their names and their results. <code>Mouse.getEventDWheel</code> is still 120 for one notch, and key codes are the old ones.</p>
-<h2 id="worth-avoiding">Worth avoiding<a class="at" href="#worth-avoiding" aria-label="Link to this part">#</a></h2>
-<ul><li><code>System.exit</code> traps that use a <code>SecurityManager</code>. Java has none any more.</li><li>JavaScript through Nashorn. Bring your own engine.</li><li>Reading <code>java.version</code> and expecting it to start with <code>1.</code></li></ul>
-<h2 id="is-modern189-there">Is modern189 there<a class="at" href="#is-modern189-there" aria-label="Link to this part">#</a></h2>
-<pre><code>boolean modern = Loader.isModLoaded("modern189");</code></pre>
-<p>You should rarely need it. If your mod acts differently here than on Forge with Java 8, that is a bug of ours: <a href="https://github.com/sebyaka864/corvid-client/issues">tell us</a>.</p></article><div class="turn"><a href="../settings/">Previous: Settings</a><a href="../licenses/">Next: Licenses and credits</a></div></main><nav class="here" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#what-is-put-right-for-you">What is put right for you</a></li><li><a href="#worth-avoiding">Worth avoiding</a></li><li><a href="#is-modern189-there">Is modern189 there</a></li></ul></nav></div><footer class="foot">
-  <div class="wrap"><div><h2>Corvid</h2><ul><li><a href="../../#features">Features</a></li><li><a href="../../store/">Store</a></li><li><a href="../../modern189/">modern189</a></li><li><a href="../../#download">Download</a></li></ul></div><div><h2>Help</h2><ul><li><a href="../../fair-play/">Fair play</a></li><li><a href="../../store-rules/">Buying and refunds</a></li><li><a href="../../privacy/">Privacy</a></li><li><a href="https://github.com/sebyaka864/corvid-client/issues">Report a bug</a></li></ul></div><div><h2>Follow</h2><ul><li><a href="../../changelog/">Patch notes</a></li><li><a href="https://discord.gg/UaScbmBsv6">Discord</a></li><li><a href="https://github.com/sebyaka864/corvid-client/releases">Releases</a></li></ul></div><p>Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.</p></div>
-</footer>
-<script src="../../docs.js"></script>
-</body>
-</html>
+<title>modern189</title>
+<meta name="robots" content="noindex">
+<link rel="canonical" href="https://sebyaka864.github.io/modern189-site/mod-authors/">
+<meta http-equiv="refresh" content="0; url=https://sebyaka864.github.io/modern189-site/mod-authors/">
+<a href="https://sebyaka864.github.io/modern189-site/mod-authors/">modern189 has its own site now</a>

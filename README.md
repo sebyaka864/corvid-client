@@ -4,7 +4,7 @@ A free PvP client for Minecraft 1.8.9, built on modern189 (Forge 1.8.9 on Java 2
 launcher.
 
 - [Website and download](https://sebyaka864.github.io/corvid-client/)
-- [modern189 and its docs](https://sebyaka864.github.io/corvid-client/modern189/)
+- [modern189, its own site and docs](https://sebyaka864.github.io/modern189-site/)
 - [Patch notes](https://sebyaka864.github.io/corvid-client/changelog/)
 - [Store](https://sebyaka864.github.io/corvid-client/store/)
 - [Discord](https://discord.gg/UaScbmBsv6)

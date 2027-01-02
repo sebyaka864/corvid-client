@@ -1,46 +1,6 @@
 <!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>What is faster - modern189</title>
-<meta name="description" content="Where modern189 takes work out of Minecraft and Forge, with what we measured.">
-<meta property="og:title" content="What is faster - modern189">
-<meta property="og:description" content="Where modern189 takes work out of Minecraft and Forge, with what we measured.">
-<meta property="og:image" content="https://sebyaka864.github.io/corvid-client/img/hero.png">
-<meta property="og:image:width" content="1920">
-<meta property="og:image:height" content="1080">
-<meta property="og:url" content="https://sebyaka864.github.io/corvid-client/modern189/speed/">
-<meta property="og:type" content="website">
-<meta property="og:site_name" content="modern189">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#111214">
-<link rel="canonical" href="https://sebyaka864.github.io/corvid-client/modern189/speed/">
-<link rel="icon" href="../../img/favicon.png">
-<link rel="preload" href="../../font/Montserrat-Bold.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="../../style.css">
-<link rel="stylesheet" href="../../modern189.css">
-</head>
-<body>
-<a class="skip" href="#main">Skip to content</a>
-<header class="top">
-  <div class="wrap">
-    <a class="brand" href="../../modern189/"><span>modern<b>189</b></span></a>
-    <nav aria-label="Main"><a href="../../modern189/#main" aria-current=page>Docs</a><a href="../../modern189/patch-notes/">Patch notes</a><a href="../../">Corvid</a><a href="https://discord.gg/UaScbmBsv6">Discord</a></nav>
-    <details class="menu"><summary>Menu</summary><nav aria-label="Menu"><a href="../../modern189/#main" aria-current=page>Docs</a><a href="../../modern189/patch-notes/">Patch notes</a><a href="../../">Corvid</a><a href="https://discord.gg/UaScbmBsv6">Discord</a></nav></details>
-    <a class="btn small" href="../../#download">Download</a>
-  </div>
-</header><div class="wrap docs toc"><nav class="side" aria-label="Docs" data-root="../"><label class="field">Search the docs<input type="search" id="docs-search" placeholder="lwjgl, fire, fullscreen" autocomplete="off"></label><div class="found" hidden></div><button type="button" class="btn small more">All pages</button><div class="all"><h2>Start here</h2><ul><li><a href="../install/">Get modern189</a></li><li><a href="../libraries/">What is inside</a></li><li><a href="../mods/">Mods that work</a></li></ul><h2>Fixes</h2><ul><li><a href="../game-fixes/">Minecraft fixes</a></li><li><a href="../forge-fixes/">Forge fixes</a></li><li><a href="../speed/" aria-current=page>What is faster</a></li></ul><h2>Use it</h2><ul><li><a href="../settings/">Settings</a></li><li><a href="../mod-authors/">For mod authors</a></li><li><a href="../licenses/">Licenses and credits</a></li></ul></div></nav><main id="main"><h1>What is faster</h1><p class="lead">Where modern189 takes work out of Minecraft and Forge, with what we measured.</p><article class="prose"><p>Numbers are from our test PC, each part measured by itself. How much you notice depends on your computer and your mods.</p>
-<h2 id="starting">Starting<a class="at" href="#starting" aria-label="Link to this part">#</a></h2>
-<div class="table"><table><thead><tr><th>What</th><th>Before</th><th>Now</th></tr></thead><tbody><tr><td data-is="What">Looking for mods, with ten big ones</td><td data-is="Before">2.7 s</td><td data-is="Now">1.2 s</td></tr><tr><td data-is="What">Loading 11,500 classes, with many big mods</td><td data-is="Before">5.1 s</td><td data-is="Now">4.5 s</td></tr><tr><td data-is="What">Finding the game's own files</td><td data-is="Before"></td><td data-is="Now">About half the time</td></tr></tbody></table></div>
-<p>Forge no longer unpacks its changes to Minecraft from a slow format, nor reads every class of the game, at every start.</p>
-<h2 id="in-menus-and-worlds">In menus and worlds<a class="at" href="#in-menus-and-worlds" aria-label="Link to this part">#</a></h2>
-<div class="table"><table><thead><tr><th>What</th><th>Before</th><th>Now</th></tr></thead><tbody><tr><td data-is="What">Crafting the same thing again</td><td data-is="Before">24 µs</td><td data-is="Now">0.13 µs</td></tr><tr><td data-is="What">Looking up what an item smelts into</td><td data-is="Before">459 ns</td><td data-is="Now">67 ns</td></tr><tr><td data-is="What">Leaving 500 of 3000 chests, signs and skulls behind</td><td data-is="Before">2.1 ms</td><td data-is="Now">0.2 ms</td></tr><tr><td data-is="What">F3 open, in the test world</td><td data-is="Before">2244 FPS</td><td data-is="Now">2443 FPS</td></tr></tbody></table></div>
-<ul><li>Changing the language reloads only the language, in about 10 ms, not every texture, model and sound.</li><li>A world loads without a forced cleanup of the whole memory.</li><li>The sky's color is worked out once for each place. Forge meant to do that, but a mistake made it start over twice a frame.</li><li>An item model's place in the hand is worked out once, not for every item in every frame.</li></ul>
-<h2 id="when-you-are-not-playing">When you are not playing<a class="at" href="#when-you-are-not-playing" aria-label="Link to this part">#</a></h2>
-<p>The game runs at up to 60 FPS while another window is in front, and at 10 while minimized. <a href="../settings/">Change it</a></p></article><div class="turn"><a href="../forge-fixes/">Previous: Forge fixes</a><a href="../settings/">Next: Settings</a></div></main><nav class="here" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#starting">Starting</a></li><li><a href="#in-menus-and-worlds">In menus and worlds</a></li><li><a href="#when-you-are-not-playing">When you are not playing</a></li></ul></nav></div><footer class="foot">
-  <div class="wrap"><div><h2>Corvid</h2><ul><li><a href="../../#features">Features</a></li><li><a href="../../store/">Store</a></li><li><a href="../../modern189/">modern189</a></li><li><a href="../../#download">Download</a></li></ul></div><div><h2>Help</h2><ul><li><a href="../../fair-play/">Fair play</a></li><li><a href="../../store-rules/">Buying and refunds</a></li><li><a href="../../privacy/">Privacy</a></li><li><a href="https://github.com/sebyaka864/corvid-client/issues">Report a bug</a></li></ul></div><div><h2>Follow</h2><ul><li><a href="../../changelog/">Patch notes</a></li><li><a href="https://discord.gg/UaScbmBsv6">Discord</a></li><li><a href="https://github.com/sebyaka864/corvid-client/releases">Releases</a></li></ul></div><p>Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.</p></div>
-</footer>
-<script src="../../docs.js"></script>
-</body>
-</html>
+<title>modern189</title>
+<meta name="robots" content="noindex">
+<link rel="canonical" href="https://sebyaka864.github.io/modern189-site/speed/">
+<meta http-equiv="refresh" content="0; url=https://sebyaka864.github.io/modern189-site/speed/">
+<a href="https://sebyaka864.github.io/modern189-site/speed/">modern189 has its own site now</a>
