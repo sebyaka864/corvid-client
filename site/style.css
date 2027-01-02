@@ -101,20 +101,7 @@ td:first-child { font-weight: 700; }
 .turn { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 14px; margin-top: 84px; }
 .turn a { padding-block: 10px; font-weight: 700; font-size: 20px; letter-spacing: -0.02em; text-decoration-color: var(--moon); }
 
-/* Every mod and its settings */
-.mod { border-bottom: 1px solid var(--line); }
-.mod + .mod { margin-top: 0; }
-.mod summary { display: grid; grid-template-columns: 210px 1fr auto; gap: 4px 22px; padding-block: 15px; cursor: pointer; list-style: none; }
-.mod summary::-webkit-details-marker { display: none; }
-.mod summary b { font-size: 18px; letter-spacing: -0.01em; }
-.mod summary:hover b { color: var(--moon); }
-.mod summary i { color: var(--ash); font-style: normal; font-size: 15px; }
-.mod > div { padding: 4px 0 26px; }
-.set { display: grid; gap: 0 40px; font-size: 15px; }
-.set h4 { margin: 20px 0 4px; color: var(--moon); font-size: 15px; }
-.set p { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 18px; padding-block: 7px; line-height: 1.45; }
-.set small { display: block; color: var(--ash); font-size: 14px; }
-.set span:last-child { color: var(--ash); }
+.docs.page { grid-template-columns: minmax(0, 1fr); }
 .log { max-width: 88ch; margin-top: 40px; overflow-wrap: anywhere; }
 .log section { padding-block: 34px; border-top: 1px solid var(--line); }
 .log h2 { font-size: 34px; letter-spacing: -0.035em; line-height: 1.1; }
@@ -158,8 +145,6 @@ td:first-child { font-weight: 700; }
   td + td[data-is]::before { content: attr(data-is) ": "; color: var(--ash); }
   .shelf { grid-template-columns: 1fr; }
   .shelf a { grid-template-columns: 1fr; }
-  .mod summary { grid-template-columns: 1fr auto; }
-  .mod summary span { grid-column: 1 / -1; grid-row: 2; }
   .foot .wrap { grid-template-columns: 1fr 1fr; gap: 34px; }
   .foot p { grid-column: 1 / -1; justify-self: start; }
 }

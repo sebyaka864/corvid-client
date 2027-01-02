@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mods that work - modern189</title>
+<meta name="description" content="Forge 1.8.9 mods run unmodified. What is tested, and what cannot work.">
+<meta property="og:title" content="Mods that work - modern189">
+<meta property="og:description" content="Forge 1.8.9 mods run unmodified. What is tested, and what cannot work.">
+<meta property="og:image" content="https://sebyaka864.github.io/corvid-client/img/hero.png">
+<meta property="og:image:width" content="1920">
+<meta property="og:image:height" content="1080">
+<meta property="og:url" content="https://sebyaka864.github.io/corvid-client/modern189/mods/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="modern189">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#111214">
+<link rel="canonical" href="https://sebyaka864.github.io/corvid-client/modern189/mods/">
+<link rel="icon" href="../../img/favicon.png">
+<link rel="preload" href="../../font/Montserrat-Bold.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="../../style.css">
+<link rel="stylesheet" href="../../modern189.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="../../modern189/"><span>modern<b>189</b></span></a>
+    <nav aria-label="Main"><a href="../../modern189/#main" aria-current=page>Docs</a><a href="../../modern189/patch-notes/">Patch notes</a><a href="../../">Corvid</a><a href="https://discord.gg/UaScbmBsv6">Discord</a></nav>
+    <details class="menu"><summary>Menu</summary><nav aria-label="Menu"><a href="../../modern189/#main" aria-current=page>Docs</a><a href="../../modern189/patch-notes/">Patch notes</a><a href="../../">Corvid</a><a href="https://discord.gg/UaScbmBsv6">Discord</a></nav></details>
+    <a class="btn small" href="../../#download">Download</a>
+  </div>
+</header><div class="wrap docs toc"><nav class="side" aria-label="Docs" data-root="../"><label class="field">Search the docs<input type="search" id="docs-search" placeholder="lwjgl, fire, fullscreen" autocomplete="off"></label><div class="found" hidden></div><button type="button" class="btn small more">All pages</button><div class="all"><h2>Start here</h2><ul><li><a href="../install/">Get modern189</a></li><li><a href="../libraries/">What is inside</a></li><li><a href="../mods/" aria-current=page>Mods that work</a></li></ul><h2>Fixes</h2><ul><li><a href="../game-fixes/">Minecraft fixes</a></li><li><a href="../forge-fixes/">Forge fixes</a></li><li><a href="../speed/">What is faster</a></li></ul><h2>Use it</h2><ul><li><a href="../settings/">Settings</a></li><li><a href="../mod-authors/">For mod authors</a></li><li><a href="../licenses/">Licenses and credits</a></li></ul></div></nav><main id="main"><h1>Mods that work</h1><p class="lead">Forge 1.8.9 mods run unmodified. What is tested, and what cannot work.</p><article class="prose"><p>Mods are never changed on your disk. What Java 25 or LWJGL 3 would refuse is put right as each class loads.</p>
+<h2 id="tested">Tested<a class="at" href="#tested" aria-label="Link to this part">#</a></h2>
+<div class="table"><table><thead><tr><th>What</th><th>How</th></tr></thead><tbody><tr><td data-is="What">OptiFine HD U M6 pre2</td><td data-is="How">Menu, video settings, a world</td></tr><tr><td data-is="What">ReplayMod</td><td data-is="How">Starts with the game</td></tr><tr><td data-is="What">OneConfig mods, such as Hytils Reborn and PolySprint</td><td data-is="How">Start with the game</td></tr><tr><td data-is="What">RenderLib, and the Better PvP modpack</td><td data-is="How">Start with the game</td></tr><tr><td data-is="What">Mods with Mixin 0.7</td><td data-is="How">A test mod, in every release</td></tr></tbody></table></div>
+<h2 id="will-not-work">Will not work<a class="at" href="#will-not-work" aria-label="Link to this part">#</a></h2>
+<div class="table"><table><thead><tr><th>What</th><th>Why</th></tr></thead><tbody><tr><td data-is="What">Mods for Fabric, or for another Minecraft version</td><td data-is="Why">They are made for another game</td></tr><tr><td data-is="What">Mods that run JavaScript through Nashorn</td><td data-is="Why">Java took Nashorn out in version 15</td></tr><tr><td data-is="What"><code>Pbuffer</code>, <code>Controllers</code>, <code>GLSync</code> and mapped objects of LWJGL 2</td><td data-is="Why">LWJGL 3 has nothing like them</td></tr><tr><td data-is="What">Realms and Twitch streaming</td><td data-is="Why">Shut down for 1.8.9. Their buttons are gone.</td></tr></tbody></table></div>
+<p>A mod that installs a <code>SecurityManager</code> starts, but its sandbox does nothing: Java no longer has one.</p>
+<h2 id="not-tested-yet">Not tested yet<a class="at" href="#not-tested-yet" aria-label="Link to this part">#</a></h2>
+<ul><li>Modpacks with more than a hundred mods.</li><li>Mods that bring their own LWJGL 2 libraries.</li><li>NVIDIA and Intel graphics get less testing than AMD.</li><li>Dedicated servers. modern189 is made for the client.</li></ul>
+<h2 id="a-mod-does-not-start">A mod does not start<a class="at" href="#a-mod-does-not-start" aria-label="Link to this part">#</a></h2>
+<p>Open an <a href="https://github.com/sebyaka864/corvid-client/issues">issue</a> with the mod's name and version, and the crash report. Look through the report first and take out anything you do not want others to see.</p></article><div class="turn"><a href="../libraries/">Previous: What is inside</a><a href="../game-fixes/">Next: Minecraft fixes</a></div></main><nav class="here" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#tested">Tested</a></li><li><a href="#will-not-work">Will not work</a></li><li><a href="#not-tested-yet">Not tested yet</a></li><li><a href="#a-mod-does-not-start">A mod does not start</a></li></ul></nav></div><footer class="foot">
+  <div class="wrap"><div><h2>Corvid</h2><ul><li><a href="../../#features">Features</a></li><li><a href="../../store/">Store</a></li><li><a href="../../modern189/">modern189</a></li><li><a href="../../#download">Download</a></li></ul></div><div><h2>Help</h2><ul><li><a href="../../fair-play/">Fair play</a></li><li><a href="../../store-rules/">Buying and refunds</a></li><li><a href="../../privacy/">Privacy</a></li><li><a href="https://github.com/sebyaka864/corvid-client/issues">Report a bug</a></li></ul></div><div><h2>Follow</h2><ul><li><a href="../../changelog/">Patch notes</a></li><li><a href="https://discord.gg/UaScbmBsv6">Discord</a></li><li><a href="https://github.com/sebyaka864/corvid-client/releases">Releases</a></li></ul></div><p>Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.</p></div>
+</footer>
+<script src="../../docs.js"></script>
+</body>
+</html>

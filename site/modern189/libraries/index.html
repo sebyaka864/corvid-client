@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What is inside - modern189</title>
+<meta name="description" content="LWJGL 3.4.3, Java 25 and the other parts that are newer than in Forge 1.8.9.">
+<meta property="og:title" content="What is inside - modern189">
+<meta property="og:description" content="LWJGL 3.4.3, Java 25 and the other parts that are newer than in Forge 1.8.9.">
+<meta property="og:image" content="https://sebyaka864.github.io/corvid-client/img/hero.png">
+<meta property="og:image:width" content="1920">
+<meta property="og:image:height" content="1080">
+<meta property="og:url" content="https://sebyaka864.github.io/corvid-client/modern189/libraries/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="modern189">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#111214">
+<link rel="canonical" href="https://sebyaka864.github.io/corvid-client/modern189/libraries/">
+<link rel="icon" href="../../img/favicon.png">
+<link rel="preload" href="../../font/Montserrat-Bold.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="../../style.css">
+<link rel="stylesheet" href="../../modern189.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="../../modern189/"><span>modern<b>189</b></span></a>
+    <nav aria-label="Main"><a href="../../modern189/#main" aria-current=page>Docs</a><a href="../../modern189/patch-notes/">Patch notes</a><a href="../../">Corvid</a><a href="https://discord.gg/UaScbmBsv6">Discord</a></nav>
+    <details class="menu"><summary>Menu</summary><nav aria-label="Menu"><a href="../../modern189/#main" aria-current=page>Docs</a><a href="../../modern189/patch-notes/">Patch notes</a><a href="../../">Corvid</a><a href="https://discord.gg/UaScbmBsv6">Discord</a></nav></details>
+    <a class="btn small" href="../../#download">Download</a>
+  </div>
+</header><div class="wrap docs toc"><nav class="side" aria-label="Docs" data-root="../"><label class="field">Search the docs<input type="search" id="docs-search" placeholder="lwjgl, fire, fullscreen" autocomplete="off"></label><div class="found" hidden></div><button type="button" class="btn small more">All pages</button><div class="all"><h2>Start here</h2><ul><li><a href="../install/">Get modern189</a></li><li><a href="../libraries/" aria-current=page>What is inside</a></li><li><a href="../mods/">Mods that work</a></li></ul><h2>Fixes</h2><ul><li><a href="../game-fixes/">Minecraft fixes</a></li><li><a href="../forge-fixes/">Forge fixes</a></li><li><a href="../speed/">What is faster</a></li></ul><h2>Use it</h2><ul><li><a href="../settings/">Settings</a></li><li><a href="../mod-authors/">For mod authors</a></li><li><a href="../licenses/">Licenses and credits</a></li></ul></div></nav><main id="main"><h1>What is inside</h1><p class="lead">LWJGL 3.4.3, Java 25 and the other parts that are newer than in Forge 1.8.9.</p><article class="prose"><h2 id="versions">Versions<a class="at" href="#versions" aria-label="Link to this part">#</a></h2>
+<div class="table"><table><thead><tr><th>Part</th><th>Forge 1.8.9</th><th>modern189</th></tr></thead><tbody><tr><td data-is="Part">Java</td><td data-is="Forge 1.8.9">8</td><td data-is="modern189"><b>25</b></td></tr><tr><td data-is="Part">LWJGL</td><td data-is="Forge 1.8.9">2.9.4</td><td data-is="modern189"><b>3.4.3</b></td></tr><tr><td data-is="Part">Log4j</td><td data-is="Forge 1.8.9">2.0-beta9</td><td data-is="modern189">2.24.3</td></tr><tr><td data-is="Part">Guava</td><td data-is="Forge 1.8.9">17</td><td data-is="modern189">33.4.0</td></tr><tr><td data-is="Part">Scala</td><td data-is="Forge 1.8.9">2.11.1</td><td data-is="modern189">2.11.12</td></tr><tr><td data-is="Part">Forge</td><td data-is="Forge 1.8.9">11.15.1.2318</td><td data-is="modern189">The same one, with our <a href="../forge-fixes/">fixes</a></td></tr><tr><td data-is="Part">Netty</td><td data-is="Forge 1.8.9">4.0.23</td><td data-is="modern189">The same one</td></tr></tbody></table></div>
+<h2 id="lwjgl-3-4-3">LWJGL 3.4.3<a class="at" href="#lwjgl-3-4-3" aria-label="Link to this part">#</a></h2>
+<p>LWJGL is the part that opens the window, reads the mouse and keyboard, plays sound and talks to the graphics card. Forge 1.8.9 comes with LWJGL 2, which got its last version in 2015.</p>
+<p>Mods were written for LWJGL 2, so modern189 gives them LWJGL 2's classes on top of LWJGL 3. That includes what LWJGL 3 dropped: <code>Quaternion</code>, <code>Sphere</code>, <code>Color</code>, the GLU tessellator and mipmaps, <code>Sys.getClipboard</code> and more.</p>
+<blockquote>The log says <code>3.4.3-snapshot</code>. It is the official 3.4.3: LWJGL names its own builds that way.</blockquote>
+<h2 id="java-25">Java 25<a class="at" href="#java-25" aria-label="Link to this part">#</a></h2>
+<p>It runs with the ZGC garbage collector and smaller object headers. What Java took out since version 8 is put back for mods. <a href="../mod-authors/">How that works</a></p>
+<h2 id="log4shell">Log4Shell<a class="at" href="#log4shell" aria-label="Link to this part">#</a></h2>
+<p>The hole from 2021 is closed twice. Log4j 2.24.3 does not have it, and the class it came through always answers with nothing.</p>
+<h2 id="why-netty-stays">Why Netty stays<a class="at" href="#why-netty-stays" aria-label="Link to this part">#</a></h2>
+<p>Mojang ships its own build of Netty 4.0.23, and many 1.8.9 mods work directly on it. A newer one would break them and bring little to a client.</p></article><div class="turn"><a href="../install/">Previous: Get modern189</a><a href="../mods/">Next: Mods that work</a></div></main><nav class="here" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#versions">Versions</a></li><li><a href="#lwjgl-3-4-3">LWJGL 3.4.3</a></li><li><a href="#java-25">Java 25</a></li><li><a href="#log4shell">Log4Shell</a></li><li><a href="#why-netty-stays">Why Netty stays</a></li></ul></nav></div><footer class="foot">
+  <div class="wrap"><div><h2>Corvid</h2><ul><li><a href="../../#features">Features</a></li><li><a href="../../store/">Store</a></li><li><a href="../../modern189/">modern189</a></li><li><a href="../../#download">Download</a></li></ul></div><div><h2>Help</h2><ul><li><a href="../../fair-play/">Fair play</a></li><li><a href="../../store-rules/">Buying and refunds</a></li><li><a href="../../privacy/">Privacy</a></li><li><a href="https://github.com/sebyaka864/corvid-client/issues">Report a bug</a></li></ul></div><div><h2>Follow</h2><ul><li><a href="../../changelog/">Patch notes</a></li><li><a href="https://discord.gg/UaScbmBsv6">Discord</a></li><li><a href="https://github.com/sebyaka864/corvid-client/releases">Releases</a></li></ul></div><p>Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.</p></div>
+</footer>
+<script src="../../docs.js"></script>
+</body>
+</html>

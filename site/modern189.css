@@ -1,0 +1,12 @@
+/* modern189's own colors over the shared style: amber on graphite, as on its logo. */
+:root { --night: #111214; --deep: #0a0b0c; --stone: #1c1e21; --line: #363a40; --panel: #17191b; --deepmoon: #5c3d1c; --bone: #f1f1ef; --ash: #b6babf; --moon: #e3a061; }
+.brand b, .hero h1 b { color: var(--moon); }
+.hero { background: none; }
+.hero .wrap { grid-template-columns: minmax(0, 1fr); }
+.hero h1 { font-weight: 500; }
+.after { background: var(--moon); color: var(--night); }
+.log .latest { background: var(--stone); }
+.chapter .shelf { margin-top: 44px; }
+.chapter .shelf h2 { font-size: 27px; }
+.shelf a { border-radius: var(--r); }
+@media (min-width: 700px) { .prose td:first-child code { white-space: nowrap; } }

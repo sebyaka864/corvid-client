@@ -1,11 +1,11 @@
 {
   const $ = (s, of = document) => of.querySelector(s), $$ = (s, of = document) => [...of.querySelectorAll(s)];
-  const side = $(".side"), more = $(".more"), search = $("#docs-search"), found = $(".found"), find = $("#find");
+  const side = $(".side"), more = $(".more"), search = $("#docs-search"), found = $(".found");
   if (more) { more.setAttribute("aria-expanded", false); more.onclick = () => more.setAttribute("aria-expanded", side.classList.toggle("open")); }
 
-  // Search: titles of pages, their parts and every mod.
+  // Search: titles of pages, their parts and their text.
   if (search) {
-    const root = side.dataset.root + "docs/";
+    const root = side.dataset.root;
     let all;
     search.onfocus = () => all ??= fetch(root + "search.json").then(r => r.json()).catch(() => { all = null; return []; });
     search.oninput = async () => {
@@ -31,24 +31,13 @@
     };
   }
 
-  // A link to a mod or an old version opens what it is folded in.
+  // A link to an old version opens what it is folded in.
   const open = () => {
     const at = document.getElementById(decodeURIComponent(location.hash.slice(1))), fold = at?.closest("details");
     if (fold) { fold.open = true; at.scrollIntoView(); }
   };
   addEventListener("hashchange", open);
   open();
-
-  // Every mod: by its name, what it does and its settings.
-  if (find) find.oninput = () => {
-    const words = find.value.toLowerCase().split(/\s+/).filter(Boolean);
-    for (const m of $$(".mod")) m.hidden = !words.every(w => m.textContent.toLowerCase().includes(w));
-    for (const h of $$(".prose h2")) {
-      let next = h.nextElementSibling, any = false;
-      for (; next?.matches(".mod"); next = next.nextElementSibling) any ||= !next.hidden;
-      h.hidden = !any;
-    }
-  };
 
   for (const pre of $$("pre")) {
     const b = Object.assign(document.createElement("button"), { type: "button", className: "copy", textContent: "Copy" });

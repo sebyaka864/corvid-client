@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Forge fixes - modern189</title>
+<meta name="description" content="Bugs in Forge 11.15.1.2318, the last Forge for 1.8.9, fixed in its own code.">
+<meta property="og:title" content="Forge fixes - modern189">
+<meta property="og:description" content="Bugs in Forge 11.15.1.2318, the last Forge for 1.8.9, fixed in its own code.">
+<meta property="og:image" content="https://sebyaka864.github.io/corvid-client/img/hero.png">
+<meta property="og:image:width" content="1920">
+<meta property="og:image:height" content="1080">
+<meta property="og:url" content="https://sebyaka864.github.io/corvid-client/modern189/forge-fixes/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="modern189">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#111214">
+<link rel="canonical" href="https://sebyaka864.github.io/corvid-client/modern189/forge-fixes/">
+<link rel="icon" href="../../img/favicon.png">
+<link rel="preload" href="../../font/Montserrat-Bold.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="../../style.css">
+<link rel="stylesheet" href="../../modern189.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="../../modern189/"><span>modern<b>189</b></span></a>
+    <nav aria-label="Main"><a href="../../modern189/#main" aria-current=page>Docs</a><a href="../../modern189/patch-notes/">Patch notes</a><a href="../../">Corvid</a><a href="https://discord.gg/UaScbmBsv6">Discord</a></nav>
+    <details class="menu"><summary>Menu</summary><nav aria-label="Menu"><a href="../../modern189/#main" aria-current=page>Docs</a><a href="../../modern189/patch-notes/">Patch notes</a><a href="../../">Corvid</a><a href="https://discord.gg/UaScbmBsv6">Discord</a></nav></details>
+    <a class="btn small" href="../../#download">Download</a>
+  </div>
+</header><div class="wrap docs toc"><nav class="side" aria-label="Docs" data-root="../"><label class="field">Search the docs<input type="search" id="docs-search" placeholder="lwjgl, fire, fullscreen" autocomplete="off"></label><div class="found" hidden></div><button type="button" class="btn small more">All pages</button><div class="all"><h2>Start here</h2><ul><li><a href="../install/">Get modern189</a></li><li><a href="../libraries/">What is inside</a></li><li><a href="../mods/">Mods that work</a></li></ul><h2>Fixes</h2><ul><li><a href="../game-fixes/">Minecraft fixes</a></li><li><a href="../forge-fixes/" aria-current=page>Forge fixes</a></li><li><a href="../speed/">What is faster</a></li></ul><h2>Use it</h2><ul><li><a href="../settings/">Settings</a></li><li><a href="../mod-authors/">For mod authors</a></li><li><a href="../licenses/">Licenses and credits</a></li></ul></div></nav><main id="main"><h1>Forge fixes</h1><p class="lead">Bugs in Forge 11.15.1.2318, the last Forge for 1.8.9, fixed in its own code.</p><article class="prose"><p>modern189's Forge is built from the official source, with our changes on top. Mods see the same Forge. The changes are public, under the LGPL: <a href="https://github.com/sebyaka864/corvid-client/tree/main/lgpl/forge">see them on GitHub</a>.</p>
+<h2 id="playing">Playing<a class="at" href="#playing" aria-label="Link to this part">#</a></h2>
+<ul><li><b>Eating with ping:</b> the game waits for the server to finish your food. It finished it by itself, began the next piece, and then that one was ended too.</li><li><b>Head above water:</b> you no longer count as under water while your head is above a low stream.</li><li><b>Block data from servers:</b> data for a block that is not there no longer causes an error.</li><li><b>Joining from the launcher:</b> the game does not stand still for 30 seconds when the server hides its status.</li></ul>
+<h2 id="worlds">Worlds<a class="at" href="#worlds" aria-label="Link to this part">#</a></h2>
+<ul><li><b>Caves and ravines:</b> the same as without Forge again. Lava was one block low and dirt stayed bare at openings.</li><li><b>Fire:</b> spreads at its normal speed, not up to four times faster.</li><li><b>Spawn:</b> players appear all around the spawn point, not only north-west of it.</li><li><b>Mobs:</b> they come in groups of the right size.</li><li><b>Furnace minecarts:</b> push other carts as they should.</li><li><b>Memory:</b> the last world is freed after you leave it.</li></ul>
+<h2 id="mods">Mods<a class="at" href="#mods" aria-label="Link to this part">#</a></h2>
+<ul><li><b>Events:</b> a handler registered late is no longer missed by child events, and handlers can be added while another thread posts.</li><li><b>Large packets:</b> a mod's packet over 1 MB arrives.</li><li><b>mcmod.info:</b> a slightly wrong one no longer makes Forge skip the mod.</li><li><b>OBJ models:</b> no more half models or crashes when several chunks are built at once. More ways of writing them are read.</li><li><b>B3D models:</b> they keep their smooth lighting.</li><li><b>Missing mods:</b> the screen that names them is shown, instead of a crash.</li><li><b>Messages with %:</b> a mod writing one to the log no longer crashes the game.</li><li><b>Settings screens:</b> a list you edit keeps its text when the window changes size, and a setting made with <code>DummyConfigElement</code> is saved.</li><li><b>Mixins on Display:</b> they work.</li></ul>
+<h2 id="logs">Logs<a class="at" href="#logs" aria-label="Link to this part">#</a></h2>
+<ul><li><b>Startup log:</b> <code>fml-junk-earlystartup.log</code> starts over each time. It only ever grew.</li></ul></article><div class="turn"><a href="../game-fixes/">Previous: Minecraft fixes</a><a href="../speed/">Next: What is faster</a></div></main><nav class="here" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#playing">Playing</a></li><li><a href="#worlds">Worlds</a></li><li><a href="#mods">Mods</a></li><li><a href="#logs">Logs</a></li></ul></nav></div><footer class="foot">
+  <div class="wrap"><div><h2>Corvid</h2><ul><li><a href="../../#features">Features</a></li><li><a href="../../store/">Store</a></li><li><a href="../../modern189/">modern189</a></li><li><a href="../../#download">Download</a></li></ul></div><div><h2>Help</h2><ul><li><a href="../../fair-play/">Fair play</a></li><li><a href="../../store-rules/">Buying and refunds</a></li><li><a href="../../privacy/">Privacy</a></li><li><a href="https://github.com/sebyaka864/corvid-client/issues">Report a bug</a></li></ul></div><div><h2>Follow</h2><ul><li><a href="../../changelog/">Patch notes</a></li><li><a href="https://discord.gg/UaScbmBsv6">Discord</a></li><li><a href="https://github.com/sebyaka864/corvid-client/releases">Releases</a></li></ul></div><p>Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.</p></div>
+</footer>
+<script src="../../docs.js"></script>
+</body>
+</html>
