@@ -1,21 +1,18 @@
 {
   const $ = (s, of = document) => of.querySelector(s), $$ = (s, of = document) => [...of.querySelectorAll(s)];
 
-  // The download for this computer. Without scripts all three are shown.
+  // The download for this computer; on a phone, and without scripts, the button leads to the list.
   {
-    const ua = navigator.userAgent, tabs = $$(".systems button"), show = name => {
-      for (const t of tabs) { const on = t.dataset.for === name; t.setAttribute("aria-selected", on); t.tabIndex = on ? 0 : -1; }
-      for (const p of $$("[data-system]")) p.hidden = p.dataset.system !== name;
+    const ua = navigator.userAgent, get = $("#get"), phone = /Android|iPhone|iPad/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1;
+    const one = (system, file, about) => {
+      get.textContent = "Download for " + system;
+      if (file) { get.href = "download/" + file; get.download = ""; }
+      $("#about").textContent = about;
     };
-    tabs.forEach((t, i) => {
-      t.onclick = () => show(t.dataset.for);
-      t.onkeydown = e => {
-        const to = tabs[(i + (e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? 2 : 0)) % 3];
-        if (to !== t) { show(to.dataset.for); to.focus(); }
-      };
-    });
-    $(".systems").hidden = false;
-    show(/Macintosh/.test(ua) ? "macos" : /Linux/.test(ua) && !/Android/.test(ua) ? "linux" : "windows");
+    if (phone) { /* Nothing to install here. */ }
+    else if (/Windows/.test(ua)) one("Windows", "CorvidSetup.exe", "Free, for Windows 10 and 11. If Windows says it protected your PC, press More info, then Run anyway: the installer is not signed yet.");
+    else if (/Macintosh/.test(ua)) one("Mac", "Corvid-macOS.dmg", "Free, for Apple silicon and Intel. Experimental: macOS asks you to allow the first start.");
+    else if (/Linux/.test(ua)) one("Linux", "", "Free, for Ubuntu, Debian, Fedora, Arch and others. Experimental.");
   }
 
   // The menu's pages. Without scripts all are shown.
@@ -39,23 +36,23 @@
     addEventListener("hashchange", linked);
   }
 
-  // The trailer starts from its button only, with sound. Without scripts it has the browser's controls.
+  // The trailer starts from its button only, with sound. Without scripts the button opens the file.
   {
-    const video = $("video"), play = $(".play");
-    video.controls = false;
-    play.hidden = false;
-    play.onclick = () => { play.hidden = true; video.controls = true; video.focus(); video.play().catch(() => {}); };
+    const box = $("#trailer"), video = $("video", box);
+    $("#watch").onclick = e => { e.preventDefault(); box.showModal(); video.play().catch(() => {}); };
+    box.onclose = () => video.pause();
+    box.onclick = e => { if (e.target === box) box.close(); };
   }
 
   // Ranks given with a license key or by a developer (tools/ranks.py); the team is the developers and testers.
   fetch("https://raw.githubusercontent.com/sebyaka864/corvid-client/market/ranks.json").then(r => r.ok ? r.json() : []).then(ranks => {
     for (const r of ranks.filter(r => r.rank === "dev" || r.rank === "tester").sort((a, b) => (b.name === "alonee") - (a.name === "alonee"))) {
-      const one = document.createElement("div"), name = document.createElement("h3"), role = document.createElement("p");
+      const one = document.createElement("li"), name = document.createElement("b"), role = document.createElement("span");
       name.textContent = r.name;
       role.textContent = r.rank === "dev" ? "Developer" : "Tester";
       one.append(name, role);
-      $(".team").append(one);
-      $("#team").hidden = false;
+      $("#team ul").append(one);
+      $("#team ul").hidden = false;
     }
   }).catch(() => {});
 }
