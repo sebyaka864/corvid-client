@@ -1,0 +1,213 @@
+diff --git a/patches/minecraft/net/minecraft/client/Minecraft.java.patch b/patches/minecraft/net/minecraft/client/Minecraft.java.patch
+index be7674fff..35f380e35 100644
+--- a/patches/minecraft/net/minecraft/client/Minecraft.java.patch
++++ b/patches/minecraft/net/minecraft/client/Minecraft.java.patch
+@@ -150,7 +150,26 @@
+          if (p_147108_1_ instanceof GuiMainMenu)
+          {
+              this.field_71474_y.field_74330_P = false;
+-@@ -1030,9 +1050,11 @@
++@@ -959,13 +979,14 @@
++         {
++             Display.destroy();
++ 
++-            if (!this.field_71434_R)
+++            if (this.field_71433_S != null)
++             {
++-                System.exit(0);
+++                field_147123_G.error("Crashed while closing", this.field_71433_S.func_71505_b());
++             }
++-        }
++ 
++-        System.gc();
+++            // Also after a crash nobody reported (a world that did not start): a mod's thread would keep the closed game running
+++            net.minecraftforge.fml.common.FMLCommonHandler.instance().handleExit(0);
+++        }
++     }
++ 
++     private void func_71411_J() throws IOException
++@@ -1030,9 +1051,11 @@
+  
+          if (!this.field_71454_w)
+          {
+@@ -162,7 +181,7 @@
+          }
+  
+          this.field_71424_I.func_76319_b();
+-@@ -1377,7 +1399,7 @@
++@@ -1377,7 +1400,7 @@
+  
+                  if (this.field_71441_e.func_180495_p(blockpos).func_177230_c().func_149688_o() != Material.field_151579_a && this.field_71442_b.func_180512_c(blockpos, this.field_71476_x.field_178784_b))
+                  {
+@@ -171,7 +190,7 @@
+                      this.field_71439_g.func_71038_i();
+                  }
+              }
+-@@ -1463,15 +1485,19 @@
++@@ -1463,15 +1486,19 @@
+                      case BLOCK:
+                          BlockPos blockpos = this.field_71476_x.func_178782_a();
+  
+@@ -192,7 +211,7 @@
+  
+                              if (itemstack == null)
+                              {
+-@@ -1494,7 +1520,8 @@
++@@ -1494,7 +1521,8 @@
+              {
+                  ItemStack itemstack1 = this.field_71439_g.field_71071_by.func_70448_g();
+  
+@@ -202,7 +221,7 @@
+                  {
+                      this.field_71460_t.field_78516_c.func_78445_c();
+                  }
+-@@ -1598,6 +1625,8 @@
++@@ -1598,6 +1626,8 @@
+              --this.field_71467_ac;
+          }
+  
+@@ -211,7 +230,7 @@
+          this.field_71424_I.func_76320_a("gui");
+  
+          if (!this.field_71445_n)
+-@@ -1690,6 +1719,8 @@
++@@ -1690,6 +1720,8 @@
+  
+              while (Mouse.next())
+              {
+@@ -220,7 +239,7 @@
+                  int i = Mouse.getEventButton();
+                  KeyBinding.func_74510_a(i - 100, Mouse.getEventButtonState());
+  
+-@@ -1745,6 +1776,7 @@
++@@ -1745,6 +1777,7 @@
+                          this.field_71462_r.func_146274_d();
+                      }
+                  }
+@@ -228,7 +247,7 @@
+              }
+  
+              if (this.field_71429_W > 0)
+-@@ -1923,6 +1955,7 @@
++@@ -1923,6 +1956,7 @@
+                          }
+                      }
+                  }
+@@ -236,7 +255,7 @@
+              }
+  
+              for (int l = 0; l < 9; ++l)
+-@@ -2119,12 +2152,15 @@
++@@ -2119,12 +2153,15 @@
+              this.field_71453_ak.func_74428_b();
+          }
+  
+@@ -252,7 +271,7 @@
+          this.func_71403_a((WorldClient)null);
+          System.gc();
+          ISaveHandler isavehandler = this.field_71469_aa.func_75804_a(p_71371_1_, false);
+-@@ -2160,6 +2196,12 @@
++@@ -2160,6 +2197,12 @@
+  
+          while (!this.field_71437_Z.func_71200_ad())
+          {
+@@ -265,7 +284,7 @@
+              String s = this.field_71437_Z.func_71195_b_();
+  
+              if (s != null)
+-@@ -2185,8 +2227,14 @@
++@@ -2185,8 +2228,14 @@
+          SocketAddress socketaddress = this.field_71437_Z.func_147137_ag().func_151270_a();
+          NetworkManager networkmanager = NetworkManager.func_150722_a(socketaddress);
+          networkmanager.func_150719_a(new NetHandlerLoginClient(networkmanager, this, (GuiScreen)null));
+@@ -282,7 +301,7 @@
+          this.field_71453_ak = networkmanager;
+      }
+  
+-@@ -2197,6 +2245,9 @@
++@@ -2197,6 +2246,9 @@
+  
+      public void func_71353_a(WorldClient p_71353_1_, String p_71353_2_)
+      {
+@@ -292,7 +311,7 @@
+          if (p_71353_1_ == null)
+          {
+              NetHandlerPlayClient nethandlerplayclient = this.func_147114_u();
+-@@ -2210,6 +2261,18 @@
++@@ -2210,6 +2262,18 @@
+              {
+                  this.field_71437_Z.func_71263_m();
+                  this.field_71437_Z.func_175592_a();
+@@ -311,7 +330,7 @@
+              }
+  
+              this.field_71437_Z = null;
+-@@ -2232,6 +2295,7 @@
++@@ -2232,6 +2296,7 @@
+              this.field_71456_v.func_181029_i();
+              this.func_71351_a((ServerData)null);
+              this.field_71455_al = false;
+@@ -319,7 +338,7 @@
+          }
+  
+          this.field_147127_av.func_147690_c();
+-@@ -2336,126 +2400,10 @@
++@@ -2336,126 +2401,10 @@
+          if (this.field_71476_x != null)
+          {
+              boolean flag = this.field_71439_g.field_71075_bZ.field_75098_d;
+@@ -448,7 +467,7 @@
+              if (flag)
+              {
+                  int j = this.field_71439_g.field_71069_bz.field_75151_b.size() - 9 + inventoryplayer.field_70461_c;
+-@@ -2756,18 +2704,8 @@
++@@ -2756,18 +2705,8 @@
+  
+      public static int func_71369_N()
+      {
+@@ -469,7 +488,7 @@
+      }
+  
+      public boolean func_70002_Q()
+-@@ -2924,9 +2862,9 @@
++@@ -2924,9 +2863,9 @@
+                          {
+                              this.func_147108_a(new GuiYesNo(new GuiYesNoCallback()
+                              {
+@@ -481,7 +500,7 @@
+                                      {
+                                          Minecraft.this.func_152346_Z().func_152930_t();
+                                      }
+-@@ -3007,7 +2945,7 @@
++@@ -3007,7 +2946,7 @@
+      public void func_175607_a(Entity p_175607_1_)
+      {
+          this.field_175622_Z = p_175607_1_;
+diff --git a/src/main/resources/log4j2.xml b/src/main/resources/log4j2.xml
+index b12155c62..5cc5d2d25 100644
+--- a/src/main/resources/log4j2.xml
++++ b/src/main/resources/log4j2.xml
+@@ -50,7 +50,8 @@
+             <AppenderRef ref="File" />
+             <AppenderRef ref="ServerGuiConsole" level="INFO" />
+         </Logger>
+-        <Root level="all">
++        <!-- Mixin adds a logger of its own under this one: without additivity everything Forge says after that is lost -->
++        <Root level="all" additivity="true">
+             <AppenderRef ref="FmlSysOut" level="INFO" />
+             <AppenderRef ref="ServerGuiConsole" level="INFO" />
+             <AppenderRef ref="FmlFile"/>
+diff --git a/src/main/resources/log4j2_server.xml b/src/main/resources/log4j2_server.xml
+index 96966b2fd..0257c84cd 100644
+--- a/src/main/resources/log4j2_server.xml
++++ b/src/main/resources/log4j2_server.xml
+@@ -52,7 +52,8 @@
+             <AppenderRef ref="File" />
+             <AppenderRef ref="ServerGuiConsole" level="INFO" />
+         </Logger>
+-        <Root level="all">
++        <!-- Mixin adds a logger of its own under this one: without additivity everything Forge says after that is lost -->
++        <Root level="all" additivity="true">
+             <AppenderRef ref="FmlConsole" level="INFO" />
+             <AppenderRef ref="ServerGuiConsole" level="INFO" />
+             <AppenderRef ref="FmlFile"/>

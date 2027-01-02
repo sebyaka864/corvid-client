@@ -11,6 +11,12 @@ import net.minecraftforge.fml.common.eventhandler.ListenerList;
 import net.minecraftforge.fml.common.patcher.ClassPatchManager;
 import net.minecraftforge.fml.relauncher.FMLRelaunchLog;
 import net.minecraftforge.fml.relauncher.Side;
+import org.apache.logging.log4j.Level;
+import org.apache.logging.log4j.core.LogEvent;
+import org.apache.logging.log4j.core.Logger;
+import org.apache.logging.log4j.core.LoggerContext;
+import org.apache.logging.log4j.core.appender.AbstractAppender;
+import org.apache.logging.log4j.core.config.Property;
 
 /** Run by build-forge.ps1 on the jar it built: the patches that can be checked without the game. */
 public class ForgeCheck {
@@ -56,7 +62,30 @@ public class ForgeCheck {
         read.setAccessible(true);
         check(((ListMultimap<?, ?>) read.get(patches)).size() > 800, "all plain patches");
         check(!(Boolean) plain.invoke(patches, Side.SERVER), "the server uses the packed ones");
+        // What an old Mixin does to Forge's logger: its appender comes and goes, and Forge's own lines must still be written.
+        for (String file : new String[] {"log4j2.xml", "log4j2_server.xml"}) {
+            LoggerContext context = new LoggerContext(file, null, ForgeCheck.class.getResource("/" + file).toURI());
+            context.start();
+            int[] lines = {0};
+            AbstractAppender root = counter("Root", lines), watcher = counter("Watcher", new int[1]);
+            context.getConfiguration().getRootLogger().addAppender(root, Level.ALL, null);
+            Logger fml = context.getLogger("FML");
+            fml.addAppender(watcher);
+            fml.removeAppender(watcher);
+            fml.error("after Mixin");
+            check(lines[0] == 1, "Forge's log after Mixin, " + file);
+        }
         System.out.println("RESULT forge PASS");
+    }
+
+    private static AbstractAppender counter(String name, int[] lines) {
+        AbstractAppender appender = new AbstractAppender(name, null, null, true, Property.EMPTY_ARRAY) {
+            public void append(LogEvent event) {
+                lines[0]++;
+            }
+        };
+        appender.start();
+        return appender;
     }
 
     private static void check(boolean ok, String what) {

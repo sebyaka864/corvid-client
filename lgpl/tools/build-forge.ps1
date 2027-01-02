@@ -65,6 +65,8 @@ $env:GIT_BRANCH = "origin/1.8.9"
 $log = Join-Path $Work "build.log"
 $java = Join-Path $javaHome.FullName "bin\java.exe"
 $wrapper = @("-cp", "`"$(Join-Path $src 'gradle\wrapper\gradle-wrapper.jar')`"", "org.gradle.wrapper.GradleWrapperMain")
+# After the first build everything is here, and ForgeGradle fails when one of its sites is down.
+if (Test-Path (Join-Path $gradleHome "caches\minecraft\de\oceanlabs\mcp\mcp_stable\20")) { $wrapper += "--offline" }
 # Gradle 2.7 hands the build to a daemon process that outlives it: wait for the client only, then stop the daemon.
 $p = Start-Process $java -ArgumentList ($wrapper + @("ciWriteBuildNumber", "setupForge", "outputJar")) `
     -WorkingDirectory $src -NoNewWindow -PassThru -RedirectStandardOutput $log -RedirectStandardError "$log.err"
@@ -101,7 +103,11 @@ $named = @((Join-Path $src "build\localCache\Forge\recompiled.jar"), (Join-Path 
 $env:CLASSPATH = (@($classes) + $named + @(Join-Path $root "run\versions\1.8.9\1.8.9.jar")) -join ";"
 & (Join-Path $javaHome.FullName "bin\javac.exe") -nowarn -encoding UTF-8 -d (New-Item -ItemType Directory -Force $classes).FullName (Join-Path $root "forge\test\GameCheck.java") (Join-Path $root "ports\test\modern189\ports\Headless.java")
 if ($LASTEXITCODE -ne 0) { throw "GameCheck does not compile" }
-$check = & $java "-Djava.awt.headless=true" GameCheck
+# On the boot path: LWJGL 2's jar is sealed and takes no other class in its package.
+$noWindow = Join-Path $tools "nowindow"
+& (Join-Path $javaHome.FullName "bin\javac.exe") -nowarn -encoding UTF-8 -d (New-Item -ItemType Directory -Force $noWindow).FullName (Join-Path $root "forge\test\org\lwjgl\opengl\Display.java")
+if ($LASTEXITCODE -ne 0) { throw "The check's Display does not compile" }
+$check = & $java "-Xbootclasspath/p:$noWindow" "-Djava.awt.headless=true" GameCheck
 $env:CLASSPATH = $null
 $check | Where-Object { $_ -match "(FAIL|RESULT|annotations) " }
 if ("$check" -notlike "*RESULT game PASS*") { throw "The patched game failed its check" }

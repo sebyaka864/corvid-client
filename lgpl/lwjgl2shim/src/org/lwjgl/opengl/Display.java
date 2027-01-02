@@ -7,10 +7,12 @@ import java.util.Set;
 
 import org.lwjgl.BufferUtils;
 import org.lwjgl.LWJGLException;
+import org.lwjgl.LWJGLUtil;
 import org.lwjgl.PointerBuffer;
 import org.lwjgl.glfw.GLFW;
 import org.lwjgl.glfw.GLFWErrorCallback;
 import org.lwjgl.glfw.GLFWImage;
+import org.lwjgl.glfw.GLFWNativeWin32;
 import org.lwjgl.glfw.GLFWVidMode;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
@@ -33,6 +35,8 @@ public final class Display {
     private static ByteBuffer[] cachedIcons;
     private static GLCapabilities caps;
     private static final Drawable DRAWABLE = new MainDrawable();
+    // Mods read the Windows handle through this private field of LWJGL 2.
+    private static final WindowsDisplay display_impl = new WindowsDisplay();
 
     // ---------------- creation ----------------
 
@@ -82,6 +86,9 @@ public final class Display {
         handle = GLFW.glfwCreateWindow(mode.getWidth(), mode.getHeight(), title, 0L, share);
         if (handle == 0) {
             throw new LWJGLException("Could not create the GLFW window");
+        }
+        if (LWJGLUtil.getPlatform() == LWJGLUtil.PLATFORM_WINDOWS) {
+            display_impl.hwnd = GLFWNativeWin32.glfwGetWin32Window(handle);
         }
         GLFW.glfwSetWindowSizeLimits(handle, 1, 1, GLFW.GLFW_DONT_CARE, GLFW.GLFW_DONT_CARE);
         center();
@@ -147,14 +154,14 @@ public final class Display {
      * by reflection. Does nothing on other systems or without the agent.
      */
     private static void applyWindowTheme() {
-        if (windowThemeMissing || org.lwjgl.LWJGLUtil.getPlatform() != org.lwjgl.LWJGLUtil.PLATFORM_WINDOWS) {
+        if (windowThemeMissing || display_impl.hwnd == 0) {
             return;
         }
         try {
             if (windowTheme == null) {
                 windowTheme = Class.forName("dev.modern189.boot.WindowTheme").getMethod("apply", long.class);
             }
-            windowTheme.invoke(null, org.lwjgl.glfw.GLFWNativeWin32.glfwGetWin32Window(handle));
+            windowTheme.invoke(null, display_impl.hwnd);
         } catch (Throwable t) {
             windowThemeMissing = true;
             System.err.println("[modern189] window theme unavailable: " + t);
@@ -310,6 +317,7 @@ public final class Display {
         Keyboard.destroy();
         GLFW.glfwDestroyWindow(handle);
         handle = 0;
+        display_impl.hwnd = 0;
         GLFW.glfwTerminate();
         GLFWErrorCallback cb = GLFW.glfwSetErrorCallback(null);
         if (cb != null) {

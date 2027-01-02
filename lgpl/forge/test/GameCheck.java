@@ -16,6 +16,7 @@ import net.minecraft.block.BlockFalling;
 import net.minecraft.block.BlockRedstoneTorch;
 import net.minecraft.block.BlockSand;
 import net.minecraft.block.state.IBlockState;
+import net.minecraft.client.Minecraft;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Blocks;
@@ -33,7 +34,7 @@ import net.minecraftforge.fml.common.discovery.ASMDataTable;
 import net.minecraftforge.fml.common.discovery.ContainerType;
 import net.minecraftforge.fml.common.discovery.ModCandidate;
 
-/** Run by build-forge.ps1 in the game's own classes, without a window: what 0035 fixes. */
+/** Run by build-forge.ps1 in the game's own classes, without a window: what 0035 and 0036 fix. */
 public class GameCheck {
     private static int failed;
 
@@ -94,6 +95,7 @@ public class GameCheck {
         check("torches hold no world", true, toggles.get(null) instanceof WeakHashMap);
 
         annotations();
+        closing();
         System.out.println("RESULT game " + (failed == 0 ? "PASS" : "FAIL"));
         System.exit(failed);
     }
@@ -135,6 +137,32 @@ public class GameCheck {
         }
         check("annotations of each mod", true, same);
         System.out.println("annotations of 100 mods: " + now / 1000 + " us, one mod after the other " + before / 1000 + " us");
+    }
+
+    /** A closed game ends, also after a world that did not start: crashed(null), from IntegratedServer.finalTick. */
+    private static void closing() throws Exception {
+        Field unsafe = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
+        unsafe.setAccessible(true);
+        Minecraft game = (Minecraft) ((sun.misc.Unsafe) unsafe.get(null)).allocateInstance(Minecraft.class);
+        game.crashed(null);
+        System.setSecurityManager(new SecurityManager() {
+            @Override
+            public void checkExit(int status) {
+                throw new SecurityException("exit " + status);
+            }
+
+            @Override
+            public void checkPermission(java.security.Permission permission) {
+            }
+        });
+        try {
+            game.shutdownMinecraftApplet();
+            check("a closed game ends", "exit 0", "the method came back");
+        } catch (RuntimeException e) {
+            check("a closed game ends", "exit 0", e.getMessage());
+        } finally {
+            System.setSecurityManager(null);
+        }
     }
 
     private static void check(String what, Object expected, Object got) {
