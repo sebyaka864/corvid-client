@@ -319,6 +319,10 @@ public class Mouse {
 //        }
     }
 
+    /** LWJGL 2 redrew its own moving cursors here; the system draws ours. */
+    public static void updateCursor() {
+    }
+
     /**
      * Polls the mouse for its current state. Access the polled values using the
      * get<value> methods.

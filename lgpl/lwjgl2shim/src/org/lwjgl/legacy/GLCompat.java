@@ -8,6 +8,8 @@ import java.nio.ShortBuffer;
 import java.nio.charset.StandardCharsets;
 
 import org.lwjgl.BufferUtils;
+import org.lwjgl.openal.ALCcontext;
+import org.lwjgl.openal.ALCdevice;
 import org.lwjgl.system.MemoryUtil;
 
 /**
@@ -309,6 +311,96 @@ public final class GLCompat {
 
         public static void alSourceRewind(IntBuffer sources) {
             org.lwjgl.openal.AL10.alSourceRewindv(sources);
+        }
+    }
+
+    public static final class AL {
+        public static ALCdevice getDevice() {
+            return ALCdevice.of(ALExtensions.device);
+        }
+
+        public static ALCcontext getContext() {
+            return ALCcontext.of(ALExtensions.context);
+        }
+    }
+
+    public static final class ALC10 {
+        public static String alcGetString(ALCdevice device, int name) {
+            return org.lwjgl.openal.ALC10.alcGetString(ALCdevice.address(device), name);
+        }
+
+        public static void alcGetInteger(ALCdevice device, int name, IntBuffer out) {
+            org.lwjgl.openal.ALC10.alcGetIntegerv(ALCdevice.address(device), name, out);
+        }
+
+        public static ALCdevice alcOpenDevice(String name) {
+            return ALCdevice.of(org.lwjgl.openal.ALC10.alcOpenDevice((CharSequence) name));
+        }
+
+        public static boolean alcCloseDevice(ALCdevice device) {
+            return org.lwjgl.openal.ALC10.alcCloseDevice(ALCdevice.address(device));
+        }
+
+        public static ALCcontext alcCreateContext(ALCdevice device, IntBuffer attributes) {
+            return ALCcontext.of(org.lwjgl.openal.ALC10.alcCreateContext(ALCdevice.address(device), attributes));
+        }
+
+        public static int alcMakeContextCurrent(ALCcontext context) {
+            return org.lwjgl.openal.ALC10.alcMakeContextCurrent(ALCcontext.address(context)) ? 1 : 0;
+        }
+
+        public static void alcProcessContext(ALCcontext context) {
+            org.lwjgl.openal.ALC10.alcProcessContext(ALCcontext.address(context));
+        }
+
+        public static ALCcontext alcGetCurrentContext() {
+            return ALCcontext.of(org.lwjgl.openal.ALC10.alcGetCurrentContext());
+        }
+
+        public static ALCdevice alcGetContextsDevice(ALCcontext context) {
+            return ALCdevice.of(org.lwjgl.openal.ALC10.alcGetContextsDevice(ALCcontext.address(context)));
+        }
+
+        public static void alcSuspendContext(ALCcontext context) {
+            org.lwjgl.openal.ALC10.alcSuspendContext(ALCcontext.address(context));
+        }
+
+        public static void alcDestroyContext(ALCcontext context) {
+            org.lwjgl.openal.ALC10.alcDestroyContext(ALCcontext.address(context));
+        }
+
+        public static int alcGetError(ALCdevice device) {
+            return org.lwjgl.openal.ALC10.alcGetError(ALCdevice.address(device));
+        }
+
+        public static boolean alcIsExtensionPresent(ALCdevice device, String name) {
+            return org.lwjgl.openal.ALC10.alcIsExtensionPresent(ALCdevice.address(device), (CharSequence) name);
+        }
+
+        public static int alcGetEnumValue(ALCdevice device, String name) {
+            return org.lwjgl.openal.ALC10.alcGetEnumValue(ALCdevice.address(device), (CharSequence) name);
+        }
+    }
+
+    public static final class ALC11 {
+        public static ALCdevice alcCaptureOpenDevice(String name, int frequency, int format, int samples) {
+            return ALCdevice.of(org.lwjgl.openal.ALC11.alcCaptureOpenDevice((CharSequence) name, frequency, format, samples));
+        }
+
+        public static boolean alcCaptureCloseDevice(ALCdevice device) {
+            return org.lwjgl.openal.ALC11.alcCaptureCloseDevice(ALCdevice.address(device));
+        }
+
+        public static void alcCaptureStart(ALCdevice device) {
+            org.lwjgl.openal.ALC11.alcCaptureStart(ALCdevice.address(device));
+        }
+
+        public static void alcCaptureStop(ALCdevice device) {
+            org.lwjgl.openal.ALC11.alcCaptureStop(ALCdevice.address(device));
+        }
+
+        public static void alcCaptureSamples(ALCdevice device, ByteBuffer out, int samples) {
+            org.lwjgl.openal.ALC11.alcCaptureSamples(ALCdevice.address(device), out, samples);
         }
     }
 }

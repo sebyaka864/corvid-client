@@ -17,8 +17,8 @@ import org.lwjgl.system.MemoryStack;
 public final class ALExtensions {
     private ALExtensions() {}
 
-    private static long context;
-    private static long device;
+    static long context;
+    static long device;
     private static boolean created;
 
     public static boolean isCreated() {
