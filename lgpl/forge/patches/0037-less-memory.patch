@@ -1,0 +1,582 @@
+diff --git a/patches/minecraft/net/minecraft/block/state/BlockState.java.patch b/patches/minecraft/net/minecraft/block/state/BlockState.java.patch
+index 8d775ed11..1d38358a6 100644
+--- a/patches/minecraft/net/minecraft/block/state/BlockState.java.patch
++++ b/patches/minecraft/net/minecraft/block/state/BlockState.java.patch
+@@ -17,7 +17,7 @@
+          this.field_177627_c = p_i45663_1_;
+          Arrays.sort(p_i45663_2_, new Comparator<IProperty>()
+          {
+-@@ -53,7 +63,7 @@
++@@ -53,11 +63,18 @@
+          for (List<Comparable> list1 : Cartesian.func_179321_a(this.func_177620_e()))
+          {
+              Map<IProperty, Comparable> map1 = MapPopulator.<IProperty, Comparable>func_179400_b(this.field_177624_d, list1);
+@@ -26,7 +26,119 @@
+              map.put(map1, blockstate$stateimplementation);
+              list.add(blockstate$stateimplementation);
+          }
+-@@ -132,6 +142,13 @@
++ 
+++        Neighbours neighbours = map.size() == list.size() ? new Neighbours(this.field_177624_d, list) : null;
+++
+++        for (int i = 0; neighbours != null && i < list.size(); ++i)
+++        {
+++            ((BlockState.StateImplementation)list.get(i)).standAt(neighbours, i);
+++        }
+++
++         for (BlockState.StateImplementation blockstate$stateimplementation1 : list)
++         {
++             blockstate$stateimplementation1.func_177235_a(map);
++@@ -103,8 +120,71 @@
++         return Objects.toStringHelper(this).add("block", Block.field_149771_c.func_177774_c(this.field_177627_c)).add("properties", Iterables.transform(this.field_177624_d, field_177626_b)).toString();
++     }
++ 
+++    /** All states of a block in the order they are made, the last property changing first: one for all of them, where each had a table of its own. */
+++    private static final class Neighbours
+++        {
+++            private final IProperty[] properties;
+++            private final Comparable[][] values;
+++            private final int[] steps;
+++            private final IBlockState[] states;
+++
+++            private Neighbours(List<IProperty> properties, List<? extends IBlockState> states)
+++            {
+++                this.properties = properties.toArray(new IProperty[properties.size()]);
+++                this.values = new Comparable[this.properties.length][];
+++                this.steps = new int[this.properties.length];
+++                this.states = states.toArray(new IBlockState[states.size()]);
+++                int step = 1;
+++
+++                for (int i = this.properties.length - 1; i >= 0; --i)
+++                {
+++                    this.values[i] = Iterables.toArray((Iterable<Comparable>)this.properties[i].func_177700_c(), Comparable.class);
+++                    this.steps[i] = step;
+++                    step *= this.values[i].length;
+++                }
+++            }
+++
+++            private int find(IProperty property)
+++            {
+++                for (int i = 0; i < this.properties.length; ++i)
+++                {
+++                    if (this.properties[i] == property) return i;
+++                }
+++
+++                for (int i = 0; i < this.properties.length; ++i)
+++                {
+++                    if (this.properties[i].equals(property)) return i;
+++                }
+++
+++                return -1;
+++            }
+++
+++            private int valueAt(int state, int property)
+++            {
+++                return state / this.steps[property] % this.values[property].length;
+++            }
+++
+++            /** Null when the property never has this value. */
+++            private IBlockState with(int state, int property, Comparable value)
+++            {
+++                Comparable[] all = this.values[property];
+++
+++                for (int i = 0; i < all.length; ++i)
+++                {
+++                    if (all[i] == value || all[i].equals(value))
+++                    {
+++                        return this.states[state + (i - this.valueAt(state, property)) * this.steps[property]];
+++                    }
+++                }
+++
+++                return null;
+++            }
+++        }
+++
++     public static class StateImplementation extends BlockStateBase
++         {
+++            private Neighbours neighbours;
+++            private int index;
++             private final Block field_177239_a;
++             private final ImmutableMap<IProperty, Comparable> field_177237_b;
++             protected ImmutableTable<IProperty, Comparable, IBlockState> field_177238_c;
++@@ -120,8 +200,28 @@
++                 return Collections.<IProperty>unmodifiableCollection(this.field_177237_b.keySet());
++             }
++ 
+++            private void standAt(Neighbours neighbours, int index)
+++            {
+++                this.neighbours = neighbours;
+++                this.index = index;
+++            }
+++
+++            /** For a copy of a state with something more in it: its neighbours are those of the original. */
+++            protected final void standWhere(StateImplementation original)
+++            {
+++                this.standAt(original.neighbours, original.index);
+++                this.field_177238_c = original.field_177238_c;
+++            }
+++
++             public <T extends Comparable<T>> T func_177229_b(IProperty<T> p_177229_1_)
++             {
+++                int i = this.neighbours == null ? -1 : this.neighbours.find(p_177229_1_);
+++
+++                if (i >= 0)
+++                {
+++                    return (T)this.neighbours.values[i][this.neighbours.valueAt(this.index, i)];
+++                }
+++
++                 if (!this.field_177237_b.containsKey(p_177229_1_))
++                 {
++                     throw new IllegalArgumentException("Cannot get property " + p_177229_1_ + " as it does not exist in " + this.field_177239_a.func_176194_O());
++@@ -132,8 +232,23 @@
+                  }
+              }
+  
+@@ -39,14 +151,64 @@
+ +
+              public <T extends Comparable<T>, V extends T> IBlockState func_177226_a(IProperty<T> p_177226_1_, V p_177226_2_)
+              {
+++                int i = this.neighbours == null ? -1 : this.neighbours.find(p_177226_1_);
+++                IBlockState neighbour = i < 0 ? null : this.neighbours.with(this.index, i, p_177226_2_);
+++
+++                if (neighbour != null)
+++                {
+++                    return neighbour;
+++                }
+++
+                  if (!this.field_177237_b.containsKey(p_177226_1_))
+-@@ -199,5 +216,10 @@
++                 {
++                     throw new IllegalArgumentException("Cannot set property " + p_177226_1_ + " as it does not exist in " + this.field_177239_a.func_176194_O());
++@@ -144,7 +259,7 @@
++                 }
++                 else
++                 {
++-                    return (IBlockState)(this.field_177237_b.get(p_177226_1_) == p_177226_2_ ? this : (IBlockState)this.field_177238_c.get(p_177226_1_, p_177226_2_));
+++                    return (IBlockState)(this.field_177237_b.get(p_177226_1_) == p_177226_2_ ? this : (IBlockState)this.getPropertyValueTable().get(p_177226_1_, p_177226_2_));
++                 }
++             }
++ 
++@@ -174,7 +289,8 @@
++                 {
++                     throw new IllegalStateException();
++                 }
++-                else
+++                // A mod's own kind of state may read the table itself.
+++                else if (this.neighbours == null || !this.getClass().getName().startsWith("net.minecraft"))
++                 {
++                     Table<IProperty, Comparable, IBlockState> table = HashBasedTable.<IProperty, Comparable, IBlockState>create();
++ 
++@@ -199,5 +315,31 @@
+                  map.put(p_177236_1_, p_177236_2_);
+                  return map;
+              }
+ +
+++            /** Made when a mod asks for it; the game itself does not. */
+ +            public ImmutableTable<IProperty, Comparable, IBlockState> getPropertyValueTable()
+ +            {
+++                if (this.field_177238_c == null && this.neighbours != null)
+++                {
+++                    ImmutableTable.Builder<IProperty, Comparable, IBlockState> table = ImmutableTable.<IProperty, Comparable, IBlockState>builder();
+++
+++                    for (int i = 0; i < this.neighbours.properties.length; ++i)
+++                    {
+++                        for (Comparable comparable : this.neighbours.values[i])
+++                        {
+++                            IBlockState neighbour = this.neighbours.with(this.index, i, comparable);
+++
+++                            if (neighbour != this.neighbours.states[this.index])
+++                            {
+++                                table.put(this.neighbours.properties[i], comparable, neighbour);
+++                            }
+++                        }
+++                    }
+++
+++                    this.field_177238_c = table.build();
+++                }
+++
+ +                return field_177238_c;
+ +            }
+          }
+diff --git a/src/main/java/net/minecraftforge/client/model/ItemLayerModel.java b/src/main/java/net/minecraftforge/client/model/ItemLayerModel.java
+index 873bceae9..2decf1226 100644
+--- a/src/main/java/net/minecraftforge/client/model/ItemLayerModel.java
++++ b/src/main/java/net/minecraftforge/client/model/ItemLayerModel.java
+@@ -25,6 +25,8 @@ import com.google.common.base.Function;
+ import com.google.common.base.Optional;
+ import com.google.common.collect.ImmutableList;
+ import com.google.common.collect.ImmutableMap;
++import com.google.common.collect.Lists;
++import com.google.common.primitives.Ints;
+ 
+ public class ItemLayerModel implements IRetexturableModel<ItemLayerModel>
+ {
+@@ -87,16 +89,83 @@ public class ItemLayerModel implements IRetexturableModel<ItemLayerModel>
+ 
+     public IFlexibleBakedModel bake(IModelState state, final VertexFormat format, Function<ResourceLocation, TextureAtlasSprite> bakedTextureGetter)
+     {
+-        ImmutableList.Builder<BakedQuad> builder = ImmutableList.builder();
+         Optional<TRSRTransformation> transform = state.apply(Optional.<IModelPart>absent());
+-        for(int i = 0; i < textures.size(); i++)
++        List<TextureAtlasSprite> sprites = Lists.newArrayList();
++        for(ResourceLocation texture : textures)
+         {
+-            TextureAtlasSprite sprite = bakedTextureGetter.apply(textures.get(i));
+-            builder.addAll(getQuadsForSprite(i, sprite, format, transform));
++            sprites.add(bakedTextureGetter.apply(texture));
+         }
++        Layers layers = new Layers(this, sprites, format, transform);
+         TextureAtlasSprite particle = bakedTextureGetter.apply(textures.isEmpty() ? new ResourceLocation("missingno") : textures.get(0));
+         ImmutableMap<TransformType, TRSRTransformation> map = IPerspectiveAwareModel.MapWrapper.getTransforms(state);
+-        return new BakedItemModel(builder.build(), particle, format, map, null);
++        return new BakedItemModel(layers, particle, format, map);
++    }
++
++    /** The quads of an item in the hand or on the ground, made when it is first drawn there: most never are, and they take many times the memory of the flat ones. */
++    private static final class Layers
++    {
++        private final TextureAtlasSprite[] sprites;
++        private final int[][] sides;
++        private final VertexFormat format;
++        private final Optional<TRSRTransformation> transform;
++        private ImmutableList<BakedQuad> quads;
++
++        private Layers(ItemLayerModel model, List<TextureAtlasSprite> sprites, VertexFormat format, Optional<TRSRTransformation> transform)
++        {
++            this.sprites = sprites.toArray(new TextureAtlasSprite[sprites.size()]);
++            this.sides = new int[this.sprites.length][];
++            this.format = format;
++            this.transform = transform;
++            if(model.getClass() != ItemLayerModel.class) // it may make other quads
++            {
++                ImmutableList.Builder<BakedQuad> builder = ImmutableList.builder();
++                for(int i = 0; i < this.sprites.length; i++)
++                {
++                    builder.addAll(model.getQuadsForSprite(i, this.sprites[i], format, transform));
++                }
++                this.quads = builder.build();
++                return;
++            }
++            for(int i = 0; i < this.sprites.length; i++) // now: the pixels are gone once the textures are uploaded
++            {
++                this.sides[i] = model.findSides(this.sprites[i]);
++            }
++        }
++
++        private ImmutableList<BakedQuad> flat()
++        {
++            ImmutableList.Builder<BakedQuad> builder = ImmutableList.builder();
++            if(quads != null)
++            {
++                for(BakedQuad quad : quads)
++                {
++                    if(quad.getFace() == EnumFacing.SOUTH)
++                    {
++                        builder.add(quad);
++                    }
++                }
++                return builder.build();
++            }
++            for(int i = 0; i < sprites.length; i++)
++            {
++                builder.add(buildBack(i, sprites[i], format, transform));
++            }
++            return builder.build();
++        }
++
++        private synchronized ImmutableList<BakedQuad> all()
++        {
++            if(quads == null)
++            {
++                ImmutableList.Builder<BakedQuad> builder = ImmutableList.builder();
++                for(int i = 0; i < sprites.length; i++)
++                {
++                    addQuads(builder, i, sprites[i], sides[i], format, transform);
++                }
++                quads = builder.build();
++            }
++            return quads;
++        }
+     }
+ 
+     @Deprecated // remove 1.9
+@@ -125,37 +194,34 @@ public class ItemLayerModel implements IRetexturableModel<ItemLayerModel>
+ 
+     private static class BakedItemModel implements IFlexibleBakedModel, IPerspectiveAwareModel
+     {
+-        private final ImmutableList<BakedQuad> quads;
++        private final Layers layers;
++        private final ImmutableList<BakedQuad> flat;
+         private final TextureAtlasSprite particle;
+         private final VertexFormat format;
+         private final ImmutableMap<TransformType, TRSRTransformation> transforms;
+         private final IFlexibleBakedModel otherModel;
+         private final boolean isCulled;
+ 
+-        public BakedItemModel(ImmutableList<BakedQuad> quads, TextureAtlasSprite particle, VertexFormat format, ImmutableMap<TransformType, TRSRTransformation> transforms, IFlexibleBakedModel otherModel)
++        public BakedItemModel(Layers layers, TextureAtlasSprite particle, VertexFormat format, ImmutableMap<TransformType, TRSRTransformation> transforms)
+         {
+-            this.quads = quads;
++            this.layers = layers;
++            this.flat = null;
+             this.particle = particle;
+             this.format = format;
+             this.transforms = transforms;
+-            if(otherModel != null)
+-            {
+-                this.otherModel = otherModel;
+-                this.isCulled = true;
+-            }
+-            else
+-            {
+-                ImmutableList.Builder<BakedQuad> builder = ImmutableList.builder();
+-                for(BakedQuad quad : quads)
+-                {
+-                    if(quad.getFace() == EnumFacing.SOUTH)
+-                    {
+-                        builder.add(quad);
+-                    }
+-                }
+-                this.otherModel = new BakedItemModel(builder.build(), particle, format, transforms, this);
+-                isCulled = false;
+-            }
++            this.otherModel = new BakedItemModel(layers.flat(), this);
++            this.isCulled = false;
++        }
++
++        private BakedItemModel(ImmutableList<BakedQuad> flat, BakedItemModel otherModel)
++        {
++            this.layers = null;
++            this.flat = flat;
++            this.particle = otherModel.particle;
++            this.format = otherModel.format;
++            this.transforms = otherModel.transforms;
++            this.otherModel = otherModel;
++            this.isCulled = true;
+         }
+ 
+         public boolean isAmbientOcclusion() { return true; }
+@@ -164,7 +230,7 @@ public class ItemLayerModel implements IRetexturableModel<ItemLayerModel>
+         public TextureAtlasSprite getParticleTexture() { return particle; }
+         public ItemCameraTransforms getItemCameraTransforms() { return ItemCameraTransforms.DEFAULT; }
+         public List<BakedQuad> getFaceQuads(EnumFacing side) { return ImmutableList.of(); }
+-        public List<BakedQuad> getGeneralQuads() { return quads; }
++        public List<BakedQuad> getGeneralQuads() { return isCulled ? flat : layers.all(); }
+         public VertexFormat getFormat() { return format; }
+ 
+         public Pair<? extends IFlexibleBakedModel, Matrix4f> handlePerspective(TransformType type)
+@@ -185,9 +251,16 @@ public class ItemLayerModel implements IRetexturableModel<ItemLayerModel>
+     public ImmutableList<BakedQuad> getQuadsForSprite(int tint, TextureAtlasSprite sprite, VertexFormat format, Optional<TRSRTransformation> transform)
+     {
+         ImmutableList.Builder<BakedQuad> builder = ImmutableList.builder();
++        addQuads(builder, tint, sprite, findSides(sprite), format, transform);
++        return builder.build();
++    }
+ 
++    /** The sides between a transparent and an opaque pixel, each as its index in "faces". */
++    private int[] findSides(TextureAtlasSprite sprite)
++    {
+         int uMax = sprite.getIconWidth();
+         int vMax = sprite.getIconHeight();
++        List<Integer> sides = Lists.newArrayList();
+ 
+         BitSet faces = new BitSet((uMax + 1) * (vMax + 1) * 4);
+         for(int f = 0; f < sprite.getFrameCount(); f++)
+@@ -204,26 +277,26 @@ public class ItemLayerModel implements IRetexturableModel<ItemLayerModel>
+                     boolean t = isTransparent(pixels, uMax, vMax, u, v);
+                     if(ptu && !t) // left - transparent, right - opaque
+                     {
+-                        addSideQuad(builder, faces, format, transform, EnumFacing.WEST, tint, sprite, uMax, vMax, u, v);
++                        addSide(sides, faces, EnumFacing.WEST, uMax, vMax, u, v);
+                     }
+                     if(!ptu && t) // left - opaque, right - transparent
+                     {
+-                        addSideQuad(builder, faces, format, transform, EnumFacing.EAST, tint, sprite, uMax, vMax, u, v);
++                        addSide(sides, faces, EnumFacing.EAST, uMax, vMax, u, v);
+                     }
+                     if(ptv[u] && !t) // up - transparent, down - opaque
+                     {
+-                        addSideQuad(builder, faces, format, transform, EnumFacing.UP, tint, sprite, uMax, vMax, u, v);
++                        addSide(sides, faces, EnumFacing.UP, uMax, vMax, u, v);
+                     }
+                     if(!ptv[u] && t) // up - opaque, down - transparent
+                     {
+-                        addSideQuad(builder, faces, format, transform, EnumFacing.DOWN, tint, sprite, uMax, vMax, u, v);
++                        addSide(sides, faces, EnumFacing.DOWN, uMax, vMax, u, v);
+                     }
+                     ptu = t;
+                     ptv[u] = t;
+                 }
+                 if(!ptu) // last - opaque
+                 {
+-                    addSideQuad(builder, faces, format, transform, EnumFacing.EAST, tint, sprite, uMax, vMax, uMax, v);
++                    addSide(sides, faces, EnumFacing.EAST, uMax, vMax, uMax, v);
+                 }
+             }
+             // last line
+@@ -231,10 +304,23 @@ public class ItemLayerModel implements IRetexturableModel<ItemLayerModel>
+             {
+                 if(!ptv[u])
+                 {
+-                    addSideQuad(builder, faces, format, transform, EnumFacing.DOWN, tint, sprite, uMax, vMax, u, vMax);
++                    addSide(sides, faces, EnumFacing.DOWN, uMax, vMax, u, vMax);
+                 }
+             }
+         }
++        return Ints.toArray(sides);
++    }
++
++    private static void addQuads(ImmutableList.Builder<BakedQuad> builder, int tint, TextureAtlasSprite sprite, int[] sides, VertexFormat format, Optional<TRSRTransformation> transform)
++    {
++        int uSize = sprite.getIconWidth() + 1;
++        int vSize = sprite.getIconHeight() + 1;
++        for(int index : sides)
++        {
++            int si = index / vSize / uSize;
++            EnumFacing side = si == 3 ? EnumFacing.EAST : EnumFacing.getFront(si); // as addSide packs it
++            builder.add(buildSideQuad(format, transform, side, tint, sprite, index / vSize % uSize, index % vSize));
++        }
+         // front
+         builder.add(buildQuad(format, transform, EnumFacing.NORTH, tint,
+             0, 0, 7.5f / 16f, sprite.getMinU(), sprite.getMaxV(),
+@@ -242,14 +328,17 @@ public class ItemLayerModel implements IRetexturableModel<ItemLayerModel>
+             1, 1, 7.5f / 16f, sprite.getMaxU(), sprite.getMinV(),
+             1, 0, 7.5f / 16f, sprite.getMaxU(), sprite.getMaxV()
+         ));
+-        // back
+-        builder.add(buildQuad(format, transform, EnumFacing.SOUTH, tint,
++        builder.add(buildBack(tint, sprite, format, transform));
++    }
++
++    private static BakedQuad buildBack(int tint, TextureAtlasSprite sprite, VertexFormat format, Optional<TRSRTransformation> transform)
++    {
++        return buildQuad(format, transform, EnumFacing.SOUTH, tint,
+             0, 0, 8.5f / 16f, sprite.getMinU(), sprite.getMaxV(),
+             1, 0, 8.5f / 16f, sprite.getMaxU(), sprite.getMaxV(),
+             1, 1, 8.5f / 16f, sprite.getMaxU(), sprite.getMinV(),
+             0, 1, 8.5f / 16f, sprite.getMinU(), sprite.getMinV()
+-        ));
+-        return builder.build();
++        );
+     }
+ 
+     protected boolean isTransparent(int[] pixels, int uMax, int vMax, int u, int v)
+@@ -257,7 +346,7 @@ public class ItemLayerModel implements IRetexturableModel<ItemLayerModel>
+         return (pixels[u + (vMax - 1 - v) * uMax] >> 24 & 0xFF) == 0;
+     }
+ 
+-    private static void addSideQuad(ImmutableList.Builder<BakedQuad> builder, BitSet faces, VertexFormat format, Optional<TRSRTransformation> transform, EnumFacing side, int tint, TextureAtlasSprite sprite, int uMax, int vMax, int u, int v)
++    private static void addSide(List<Integer> sides, BitSet faces, EnumFacing side, int uMax, int vMax, int u, int v)
+     {
+         int si = side.ordinal();
+         if(si > 4) si -= 2;
+@@ -265,7 +354,7 @@ public class ItemLayerModel implements IRetexturableModel<ItemLayerModel>
+         if(!faces.get(index))
+         {
+             faces.set(index);
+-            builder.add(buildSideQuad(format, transform, side, tint, sprite, u, v));
++            sides.add(index);
+         }
+     }
+ 
+diff --git a/src/main/java/net/minecraftforge/common/property/ExtendedBlockState.java b/src/main/java/net/minecraftforge/common/property/ExtendedBlockState.java
+index 25166eec9..da5e999bb 100644
+--- a/src/main/java/net/minecraftforge/common/property/ExtendedBlockState.java
++++ b/src/main/java/net/minecraftforge/common/property/ExtendedBlockState.java
+@@ -92,10 +92,8 @@ public class ExtendedBlockState extends BlockState
+                 { // no dynamic properties present, looking up in the normal table
+                     return (IExtendedBlockState) normalMap.get(map);
+                 }
+-                @SuppressWarnings("rawtypes")
+-                ImmutableTable<IProperty, Comparable, IBlockState> table = propertyValueTable;
+-                table = ((StateImplementation)table.get(property, value)).getPropertyValueTable();
+-                return new ExtendedStateImplementation(getBlock(), ImmutableMap.copyOf(map), unlistedProperties, table).setMap(this.normalMap);
++                StateImplementation clean = normalMap.get(map);
++                return new ExtendedStateImplementation(getBlock(), clean.getProperties(), unlistedProperties, null).copyOf(clean, this.normalMap);
+             }
+         }
+ 
+@@ -115,7 +113,7 @@ public class ExtendedBlockState extends BlockState
+             { // no dynamic properties, lookup normal state
+                 return (IExtendedBlockState) normalMap.get(getProperties());
+             }
+-            return new ExtendedStateImplementation(getBlock(), getProperties(), ImmutableMap.copyOf(newMap), propertyValueTable).setMap(this.normalMap);
++            return new ExtendedStateImplementation(getBlock(), getProperties(), ImmutableMap.copyOf(newMap), null).copyOf(this, this.normalMap);
+         }
+ 
+         public Collection<IUnlistedProperty<?>> getUnlistedNames()
+@@ -144,8 +142,9 @@ public class ExtendedBlockState extends BlockState
+             super.buildPropertyValueTable(map);
+         }
+         
+-        private ExtendedStateImplementation setMap(@SuppressWarnings("rawtypes") Map<Map<IProperty, Comparable>, BlockState.StateImplementation> map)
++        private ExtendedStateImplementation copyOf(StateImplementation original, @SuppressWarnings("rawtypes") Map<Map<IProperty, Comparable>, BlockState.StateImplementation> map)
+         {
++            this.standWhere(original);
+             this.normalMap = map;
+             return this;
+         }
+diff --git a/src/main/java/net/minecraftforge/fml/common/Loader.java b/src/main/java/net/minecraftforge/fml/common/Loader.java
+index 46133e4c3..b3bda08eb 100644
+--- a/src/main/java/net/minecraftforge/fml/common/Loader.java
++++ b/src/main/java/net/minecraftforge/fml/common/Loader.java
+@@ -16,6 +16,7 @@ import java.io.File;
+ import java.io.FileReader;
+ import java.io.FileWriter;
+ import java.io.IOException;
++import java.lang.reflect.Field;
+ import java.net.MalformedURLException;
+ import java.util.ArrayList;
+ import java.util.Collections;
+@@ -26,6 +27,8 @@ import java.util.Map;
+ import java.util.Properties;
+ import java.util.Set;
+ 
++import net.minecraft.launchwrapper.Launch;
++import net.minecraft.launchwrapper.LaunchClassLoader;
+ import net.minecraft.util.ResourceLocation;
+ import net.minecraftforge.common.config.ConfigManager;
+ import net.minecraftforge.common.capabilities.CapabilityManager;
+@@ -748,6 +751,42 @@ public class Loader
+         PersistentRegistryManager.freezeData();
+         FMLLog.info("Forge Mod Loader has successfully loaded %d mod%s", mods.size(), mods.size() == 1 ? "" : "s");
+         progressBar.step("Completing Minecraft initialization");
++        releaseClassFiles();
++    }
++
++    /** LaunchWrapper keeps the file of every class it has read, for good. Those it can read again go once the mods are loaded; classes a mod made and put there stay. */
++    private static void releaseClassFiles()
++    {
++        Thread thread = new Thread("Class file release")
++        {
++            @Override
++            public void run()
++            {
++                try
++                {
++                    Field field = LaunchClassLoader.class.getDeclaredField("resourceCache");
++                    field.setAccessible(true);
++                    long bytes = 0;
++                    for (Iterator<Map.Entry<String, byte[]>> it = ((Map<String, byte[]>) field.get(Launch.classLoader)).entrySet().iterator(); it.hasNext();)
++                    {
++                        Map.Entry<String, byte[]> file = it.next();
++                        if (Launch.classLoader.findResource(file.getKey().replace('.', '/').concat(".class")) != null)
++                        {
++                            bytes += file.getValue().length;
++                            it.remove();
++                        }
++                    }
++                    FMLLog.fine("Released %d KB of class files", bytes / 1024);
++                }
++                catch (Exception e)
++                {
++                    FMLLog.log(Level.DEBUG, e, "Class files stay in memory");
++                }
++            }
++        };
++        thread.setDaemon(true);
++        thread.setPriority(Thread.MIN_PRIORITY);
++        thread.start();
+     }
+ 
+     public ICrashCallable getCallableCrashInformation()
