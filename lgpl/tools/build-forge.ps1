@@ -88,4 +88,21 @@ if ($LASTEXITCODE -ne 0) { throw "PlainPatches does not compile" }
 if ($LASTEXITCODE -ne 0) { throw "The patches were not unpacked" }
 $check = java -cp "$out;$((Get-Content (Join-Path $root 'run\classpath.txt') -Raw).Trim())" (Join-Path $PSScriptRoot "ForgeCheck.java")
 if ("$check" -notlike "*RESULT forge PASS*") { throw "The patched Forge failed its check: $check" }
+# The guava the game came with: without the agent nothing replaces what newer ones left out.
+$guava = Get-ChildItem $gradleHome -Recurse -Filter guava-17.0.jar | Select-Object -First 1
+$check = java -cp "$($guava.FullName);$out;$((Get-Content (Join-Path $root 'run\classpath.txt') -Raw).Trim())" (Join-Path $PSScriptRoot "ConfigCheck.java")
+if ("$check" -notlike "*RESULT config PASS*") { throw "The config classes failed their check: $check" }
+# The same source as in the jar, with readable names, on the Java and the libraries the game came with.
+$classes = Join-Path $tools "game"
+Remove-Item -Recurse -Force $classes -ErrorAction SilentlyContinue
+$named = @((Join-Path $src "build\localCache\Forge\recompiled.jar"), (Join-Path $root "run\libraries\commons-io\commons-io\2.4\commons-io-2.4.jar"),
+    (Join-Path $root "run\libraries\com\google\guava\guava\17.0\guava-17.0.jar")) + @(Get-ChildItem (Join-Path $gradleHome "caches\modules-2") -Recurse -Filter *.jar |
+    Where-Object Name -notmatch "sources|gradle|ForgeGradle" | ForEach-Object FullName)
+$env:CLASSPATH = (@($classes) + $named + @(Join-Path $root "run\versions\1.8.9\1.8.9.jar")) -join ";"
+& (Join-Path $javaHome.FullName "bin\javac.exe") -nowarn -encoding UTF-8 -d (New-Item -ItemType Directory -Force $classes).FullName (Join-Path $root "forge\test\GameCheck.java") (Join-Path $root "ports\test\modern189\ports\Headless.java")
+if ($LASTEXITCODE -ne 0) { throw "GameCheck does not compile" }
+$check = & $java "-Djava.awt.headless=true" GameCheck
+$env:CLASSPATH = $null
+$check | Where-Object { $_ -match "(FAIL|RESULT|annotations) " }
+if ("$check" -notlike "*RESULT game PASS*") { throw "The patched game failed its check" }
 "built $out"

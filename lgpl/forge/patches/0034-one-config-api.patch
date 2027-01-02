@@ -1,0 +1,971 @@
+diff --git a/src/main/java/net/minecraftforge/common/config/Config.java b/src/main/java/net/minecraftforge/common/config/Config.java
+new file mode 100644
+index 000000000..901165419
+--- /dev/null
++++ b/src/main/java/net/minecraftforge/common/config/Config.java
+@@ -0,0 +1,128 @@
++/*
++ * Minecraft Forge
++ * Copyright (c) 2016-2020.
++ *
++ * This library is free software; you can redistribute it and/or
++ * modify it under the terms of the GNU Lesser General Public
++ * License as published by the Free Software Foundation version 2.1
++ * of the License.
++ *
++ * This library is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
++ * Lesser General Public License for more details.
++ *
++ * You should have received a copy of the GNU Lesser General Public
++ * License along with this library; if not, write to the Free Software
++ * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
++ */
++
++package net.minecraftforge.common.config;
++
++import java.lang.annotation.ElementType;
++import java.lang.annotation.Retention;
++import java.lang.annotation.RetentionPolicy;
++import java.lang.annotation.Target;
++
++@Retention(RetentionPolicy.RUNTIME)
++@Target(ElementType.TYPE)
++public @interface Config
++{
++    /**
++    * The mod id that this configuration is associated with.
++    */
++    String modid();
++    /**
++     * A user friendly name for the config file,
++     * the default will be modid. May hold a folder: "mymod/balance".
++     */
++    String name() default "";
++
++    /**
++     * The type this is, right now the only value is INSTANCE.
++     * This is intended to be expanded upon later for more Forge controlled
++     * configs.
++     */
++    Type type() default Type.INSTANCE;
++
++    /**
++     * Root element category, defaults to "general", if this is an empty string then the root category is disabled.
++     * Any primitive fields will cause an error, and you must specify sub-category objects
++     */
++    String category() default "general";
++
++    public static enum Type
++    {
++        /**
++        * Loaded once, directly after mod construction. Before pre-init.
++        * This class must have static fields.
++        */
++        INSTANCE(true);
++
++
++        private boolean isStatic = true;
++        private Type(boolean isStatic) { this.isStatic = isStatic; }
++        public boolean isStatic(){ return this.isStatic; }
++    }
++
++    @Retention(RetentionPolicy.RUNTIME)
++    @Target({ElementType.FIELD, ElementType.TYPE})
++    @interface LangKey
++    {
++        String value();
++    }
++
++    @Retention(RetentionPolicy.RUNTIME)
++    @Target(ElementType.FIELD)
++    @interface Comment
++    {
++        String[] value();
++    }
++
++    @Retention(RetentionPolicy.RUNTIME)
++    @Target(ElementType.FIELD)
++    @interface Ignore
++    {}
++
++    @Retention(RetentionPolicy.RUNTIME)
++    @Target(ElementType.FIELD)
++    @interface RangeInt
++    {
++        int min() default Integer.MIN_VALUE;
++        int max() default Integer.MAX_VALUE;
++    }
++
++    @Retention(RetentionPolicy.RUNTIME)
++    @Target(ElementType.FIELD)
++    @interface RangeDouble
++    {
++        // 1.12 has Double.MIN_VALUE here, which is the smallest number above zero.
++        double min() default -Double.MAX_VALUE;
++        double max() default Double.MAX_VALUE;
++    }
++
++    @Retention(RetentionPolicy.RUNTIME)
++    @Target(ElementType.FIELD)
++    @interface Name
++    {
++        String value();
++    }
++    
++    @Retention(RetentionPolicy.RUNTIME)
++    @Target({ElementType.FIELD, ElementType.TYPE})
++    @interface RequiresMcRestart
++    {}
++    
++    @Retention(RetentionPolicy.RUNTIME)
++    @Target({ElementType.FIELD, ElementType.TYPE})
++    @interface RequiresWorldRestart
++    {}
++
++    /**
++     * A field marked with this annotation (and {@link RangeInt} or {@link RangeDouble}) will have a slider control attached in the config UI
++     */
++    @Retention(RetentionPolicy.RUNTIME)
++    @Target(ElementType.FIELD)
++    @interface SlidingOption
++    {}
++}
+diff --git a/src/main/java/net/minecraftforge/common/config/ConfigElement.java b/src/main/java/net/minecraftforge/common/config/ConfigElement.java
+index 77b4155ff..e7c64cf4d 100644
+--- a/src/main/java/net/minecraftforge/common/config/ConfigElement.java
++++ b/src/main/java/net/minecraftforge/common/config/ConfigElement.java
+@@ -11,6 +11,7 @@ import java.util.List;
+ import java.util.regex.Pattern;
+ 
+ import net.minecraftforge.fml.client.config.ConfigGuiType;
++import net.minecraftforge.fml.client.config.DummyConfigElement;
+ import net.minecraftforge.fml.client.config.GuiConfigEntries.IConfigEntry;
+ import net.minecraftforge.fml.client.config.GuiEditArrayEntries.IArrayEntry;
+ import net.minecraftforge.fml.client.config.IConfigElement;
+@@ -39,6 +40,36 @@ public class ConfigElement implements IConfigElement
+         this.isProperty = true;
+     }
+ 
++    /** The settings of a class with {@link Config}: its root category, or all its categories when it has no root. */
++    public static IConfigElement from(Class<?> configClass)
++    {
++        Config config = configClass.getAnnotation(Config.class);
++        Configuration cfg = config == null ? null : ConfigManager.getConfiguration(configClass);
++        if (cfg == null)
++            throw new IllegalArgumentException(configClass + " is not a config that was loaded");
++        Config.LangKey key = configClass.getAnnotation(Config.LangKey.class);
++        String name = config.name().isEmpty() ? config.modid() : config.name();
++        if (config.category().isEmpty())
++            return new DummyConfigElement.DummyCategoryElement(name, key == null ? config.modid() + "." + name : key.value(), from(cfg));
++        ConfigCategory root = cfg.getCategory(config.category());
++        if (key != null)
++            root.setLanguageKey(key.value());
++        return new ConfigElement(root);
++    }
++
++    /** The categories of a file that are not inside another one; of a file with one only, what it holds. */
++    public static List<IConfigElement> from(Configuration cfg)
++    {
++        List<IConfigElement> elements = new ArrayList<IConfigElement>();
++        for (String name : cfg.getCategoryNames())
++        {
++            ConfigElement element = new ConfigElement(cfg.getCategory(name));
++            if (!cfg.getCategory(name).isChild() && element.showInGui() && !element.getChildElements().isEmpty())
++                elements.add(element);
++        }
++        return elements.size() == 1 ? elements.get(0).getChildElements() : elements;
++    }
++
+     public ConfigElement listCategoriesFirst(boolean categoriesFirst)
+     {
+         this.categoriesFirst = categoriesFirst;
+diff --git a/src/main/java/net/minecraftforge/common/config/ConfigManager.java b/src/main/java/net/minecraftforge/common/config/ConfigManager.java
+new file mode 100644
+index 000000000..adc43e358
+--- /dev/null
++++ b/src/main/java/net/minecraftforge/common/config/ConfigManager.java
+@@ -0,0 +1,501 @@
++package net.minecraftforge.common.config;
++
++import java.io.File;
++import java.lang.reflect.Array;
++import java.lang.reflect.Field;
++import java.lang.reflect.GenericArrayType;
++import java.lang.reflect.Modifier;
++import java.lang.reflect.ParameterizedType;
++import java.lang.reflect.Type;
++import java.util.ArrayList;
++import java.util.Arrays;
++import java.util.Collection;
++import java.util.LinkedHashMap;
++import java.util.LinkedHashSet;
++import java.util.List;
++import java.util.Locale;
++import java.util.Map;
++import java.util.Set;
++import java.util.regex.Pattern;
++
++import com.google.common.base.Joiner;
++import com.google.common.base.Strings;
++
++import net.minecraftforge.fml.client.config.GuiConfigEntries;
++import net.minecraftforge.fml.common.FMLCommonHandler;
++import net.minecraftforge.fml.common.FMLLog;
++import net.minecraftforge.fml.common.Loader;
++import net.minecraftforge.fml.common.LoaderException;
++import net.minecraftforge.fml.common.LoaderState;
++import net.minecraftforge.fml.common.ModContainer;
++import net.minecraftforge.fml.common.discovery.ASMDataTable;
++import net.minecraftforge.fml.common.discovery.ASMDataTable.ASMData;
++
++import org.apache.logging.log4j.Level;
++
++/**
++ * Forge 1.12's {@link Config} classes for 1.8.9, with the same names and the same files, written again on top of
++ * {@link Configuration}. Other than in 1.12:
++ * the screen's changes reach the fields by themselves, before the event is posted; a value that cannot be read, or is
++ * out of its range, falls back to the default or the nearest allowed one and never stops the game; maps of enums work;
++ * the screen lists the settings in the order of the fields.
++ */
++public class ConfigManager
++{
++    private static final Joiner LINES = Joiner.on('\n');
++    private static final Map<String, List<ASMData>> TARGETS = new LinkedHashMap<String, List<ASMData>>();
++    private static final Map<String, Set<Class<?>>> CLASSES = new LinkedHashMap<String, Set<Class<?>>>();
++    private static final Map<String, Configuration> CONFIGS = new LinkedHashMap<String, Configuration>();
++    /** The configurations mods made themselves while loading: mod id, then file. */
++    private static final Map<String, Map<String, Configuration>> MADE_BY_MODS = new LinkedHashMap<String, Map<String, Configuration>>();
++
++    public static void loadData(ASMDataTable data)
++    {
++        Configuration.modsAreLoading = true;
++        for (ASMData target : data.getAll(Config.class.getName()))
++        {
++            String modid = (String)target.getAnnotationInfo().get("modid");
++            List<ASMData> targets = TARGETS.get(modid);
++            if (targets == null)
++                TARGETS.put(modid, targets = new ArrayList<ASMData>());
++            targets.add(target);
++        }
++    }
++
++    public static void load(String modid, Config.Type type)
++    {
++        sync(modid, type);
++    }
++
++    /**
++     * Brings the file, its {@link Configuration} and the fields of the mod's {@link Config} classes together. Called
++     * after the mod is constructed and after a change on its screen; a mod calls it after changing its own fields.
++     */
++    public static synchronized void sync(String modid, Config.Type type)
++    {
++        List<ASMData> targets = TARGETS.get(modid);
++        if (targets == null)
++            return;
++
++        boolean loading = !Loader.instance().hasReachedState(LoaderState.AVAILABLE);
++        // After the last class only: two of them may share a file, and saving forgets what was changed on the screen.
++        Set<Configuration> touched = new LinkedHashSet<Configuration>();
++        for (ASMData target : targets)
++        {
++            try
++            {
++                Class<?> cls = Class.forName(target.getClassName(), true, Loader.instance().getModClassLoader());
++                Set<Class<?>> classes = CLASSES.get(modid);
++                if (classes == null)
++                    CLASSES.put(modid, classes = new LinkedHashSet<Class<?>>());
++                classes.add(cls);
++                touched.add(sync(cls, loading));
++            }
++            catch (Exception e)
++            {
++                FMLLog.log(Level.ERROR, e, "An error occurred trying to load a config for %s into %s", modid, target.getClassName());
++                throw new LoaderException(e);
++            }
++        }
++        for (Configuration cfg : touched)
++            if (loading || cfg.hasChanged())
++                save(cfg);
++    }
++
++    public static Class<?>[] getModConfigClasses(String modid)
++    {
++        Set<Class<?>> classes = CLASSES.get(modid);
++        return classes == null ? new Class<?>[0] : classes.toArray(new Class<?>[classes.size()]);
++    }
++
++    public static boolean hasConfigForMod(String modid)
++    {
++        return TARGETS.containsKey(modid);
++    }
++
++    // ------------------------------------------------------------------ configurations made by the mods themselves
++
++    /** The latest one wins: a mod that makes two for one file goes on with the second. */
++    static synchronized void made(File file, Configuration cfg)
++    {
++        Loader loader = Loader.instance();
++        ModContainer mod = loader == null ? null : loader.activeModContainer();
++        if (mod == null || loader.hasReachedState(LoaderState.AVAILABLE))
++            return;
++        Map<String, Configuration> files = MADE_BY_MODS.get(mod.getModId());
++        if (files == null)
++            MADE_BY_MODS.put(mod.getModId(), files = new LinkedHashMap<String, Configuration>());
++        files.put(file.getAbsolutePath(), cfg);
++    }
++
++    /** What a mod without a settings screen of its own keeps in its files. Empty ones are left out. */
++    public static synchronized Collection<Configuration> getConfigurations(String modid)
++    {
++        List<Configuration> found = new ArrayList<Configuration>();
++        Map<String, Configuration> files = MADE_BY_MODS.get(modid);
++        if (files != null)
++            for (Configuration cfg : files.values())
++                for (String name : cfg.getCategoryNames())
++                    if (!CONFIGS.containsValue(cfg) && !cfg.getCategory(name).isEmpty())
++                    {
++                        found.add(cfg);
++                        break;
++                    }
++        return found;
++    }
++
++    static void save(Configuration cfg)
++    {
++        cfg.save();
++        cfg.resetChangedState();
++    }
++
++    /** For the screen made by Forge: the mod does not know that its settings were changed. */
++    public static void saveConfigurations(String modid)
++    {
++        for (Configuration cfg : getConfigurations(modid))
++            if (cfg.hasChanged())
++                save(cfg);
++    }
++
++    // ------------------------------------------------------------------ the fields
++
++    private static File file(Class<?> cls)
++    {
++        Config config = cls.getAnnotation(Config.class);
++        String name = Strings.isNullOrEmpty(config.name()) ? config.modid() : config.name();
++        return new File(Loader.instance().getConfigDir(), name + ".cfg");
++    }
++
++    static Configuration getConfiguration(Class<?> cls)
++    {
++        return CONFIGS.get(file(cls).getAbsolutePath());
++    }
++
++    static Configuration sync(Class<?> cls, boolean loading) throws IllegalAccessException
++    {
++        File file = file(cls);
++        Configuration cfg = CONFIGS.get(file.getAbsolutePath());
++        if (cfg == null)
++            CONFIGS.put(file.getAbsolutePath(), cfg = new Configuration(file));
++        Config config = cls.getAnnotation(Config.class);
++        sync(cfg, cls, config.modid(), config.category(), loading, null);
++        return cfg;
++    }
++
++    private static void sync(Configuration cfg, Class<?> cls, String modid, String category, boolean loading, Object instance) throws IllegalAccessException
++    {
++        List<String> order = new ArrayList<String>();
++        for (Field f : cls.getDeclaredFields())
++        {
++            // Static fields belong to the root only: categories of one type would share them.
++            if (!Modifier.isPublic(f.getModifiers()) || Modifier.isStatic(f.getModifiers()) != (instance == null)
++                    || f.isAnnotationPresent(Config.Ignore.class))
++                continue;
++
++            f.setAccessible(true); // the class around it need not be public
++            Config.Name named = f.getAnnotation(Config.Name.class);
++            String name = named == null ? f.getName() : named.value();
++            Class<?> type = f.getType();
++            boolean map = Map.class.isAssignableFrom(type);
++
++            if (!map && isValue(type))
++            {
++                if (category.isEmpty())
++                    throw new IllegalArgumentException(f + ": a config without a root category may only hold categories");
++                if (Modifier.isFinal(f.getModifiers()))
++                    throw new IllegalArgumentException(f + ": a setting cannot be final");
++                ConfigCategory cat = cfg.getCategory(category);
++                Object value = value(cat, name, type, f.get(instance), f, loading);
++                f.set(instance, value);
++                order.add(name);
++                if (loading)
++                    describe(cat.get(name), f, langKey(f, modid, category));
++                continue;
++            }
++
++            Object held = f.get(instance);
++            if (held == null)
++                throw new IllegalArgumentException(f + ": a category or map needs a value to start from");
++            String sub = (category.isEmpty() ? "" : category + Configuration.CATEGORY_SPLITTER) + name.toLowerCase(Locale.ENGLISH);
++            if (!map && (type.isInterface() || type.getSuperclass() != Object.class))
++                throw new IllegalArgumentException(f + ": unknown type");
++            if (loading)
++            {
++                ConfigCategory cat = cfg.getCategory(sub);
++                cat.setComment(comment(f));
++                cat.setLanguageKey(langKey(f, modid, category));
++                cat.setRequiresMcRestart(f.isAnnotationPresent(Config.RequiresMcRestart.class));
++                cat.setRequiresWorldRestart(f.isAnnotationPresent(Config.RequiresWorldRestart.class));
++            }
++            if (map)
++                syncMap(cfg.getCategory(sub), (Map<?, ?>)held, f, loading);
++            else
++                sync(cfg, type, modid, sub, loading, held);
++        }
++        if (loading && !order.isEmpty())
++        {
++            // With those no field knows any more: a setting left out of the order is left out of the file.
++            ConfigCategory cat = cfg.getCategory(category);
++            Set<String> all = new LinkedHashSet<String>(order);
++            all.addAll(cat.keySet());
++            cat.setPropertyOrder(new ArrayList<String>(all));
++        }
++    }
++
++    @SuppressWarnings("unchecked")
++    private static void syncMap(ConfigCategory cat, Map<?, ?> held, Field f, boolean loading)
++    {
++        Map<String, Object> map = (Map<String, Object>)held;
++        Class<?> type = mapValueType(f);
++        Set<String> keys = new LinkedHashSet<String>(map.keySet());
++        for (Map.Entry<String, Property> entry : cat.entrySet())
++            if (loading || entry.getValue().hasChanged())
++                keys.add(entry.getKey());
++        for (String key : keys)
++        {
++            Object value = map.get(key);
++            if (value == null)
++                value = emptyValue(type);
++            map.put(key, value(cat, key, type, value, f, loading));
++        }
++    }
++
++    private static Class<?> mapValueType(Field f)
++    {
++        Type generic = f.getGenericType();
++        Type[] args = generic instanceof ParameterizedType ? ((ParameterizedType)generic).getActualTypeArguments() : new Type[0];
++        Type type = args.length == 2 && args[0] == String.class ? args[1] : null;
++        if (type instanceof GenericArrayType && ((GenericArrayType)type).getGenericComponentType() instanceof Class)
++            type = Array.newInstance((Class<?>)((GenericArrayType)type).getGenericComponentType(), 0).getClass();
++        if (!(type instanceof Class) || !isValue((Class<?>)type))
++            throw new IllegalArgumentException(f + ": a map needs String keys and values that are numbers, booleans, texts, enums or lists of them");
++        return (Class<?>)type;
++    }
++
++    private static Object emptyValue(Class<?> type)
++    {
++        if (type.isArray())
++            return Array.newInstance(type.getComponentType(), 0);
++        if (type.isEnum())
++            return type.getEnumConstants()[0];
++        if (type == String.class)
++            return "";
++        return type == Boolean.class ? Boolean.FALSE : parse("0", type);
++    }
++
++    /** The value both sides have afterwards. Loading, the file wins; later, whichever side was changed. */
++    private static Object value(ConfigCategory cat, String name, Class<?> type, Object current, Field f, boolean loading)
++    {
++        boolean list = type.isArray();
++        if (current == null)
++            current = list || !type.isEnum() ? emptyValue(type) : type.getEnumConstants()[0];
++        Property.Type kind = kind(list ? type.getComponentType() : type);
++        Property prop = cat.get(name);
++        if (prop == null || prop.isList() != list)
++        {
++            prop = list ? new Property(name, texts(current), kind) : new Property(name, text(current), kind);
++            cat.put(name, prop);
++            if (!loading)
++                return current;
++        }
++        else if (loading && prop.getType() != kind)
++        {
++            // The mod changed the type of the setting: what the file says may still be readable.
++            prop = list ? new Property(name, prop.getStringList(), kind) : new Property(name, prop.getString(), kind);
++            cat.put(name, prop);
++        }
++        if (loading)
++        {
++            if (list)
++                prop.setDefaultValues(texts(current));
++            else
++                prop.setDefaultValue(text(current));
++        }
++        else if (!prop.hasChanged())
++        {
++            if (list ? !Arrays.equals(prop.getStringList(), texts(current)) : !prop.getString().equals(text(current)))
++                write(prop, current);
++            return current;
++        }
++
++        Object value = list ? parseList(prop.getStringList(), type.getComponentType()) : parse(prop.getString(), type);
++        if (value == null)
++        {
++            FMLLog.warning("%s.%s in the config file is not valid, the default is used: %s", cat.getQualifiedName(), name,
++                    list ? Arrays.toString(prop.getStringList()) : prop.getString());
++            value = current;
++            write(prop, value);
++        }
++        Object inRange = inRange(value, f);
++        if (!inRange.equals(value))
++            write(prop, value = inRange);
++        return value;
++    }
++
++    private static void write(Property prop, Object value)
++    {
++        if (prop.isList())
++            prop.setValues(texts(value));
++        else
++            prop.setValue(text(value));
++    }
++
++    private static Object inRange(Object value, Field f)
++    {
++        Config.RangeInt whole = f.getAnnotation(Config.RangeInt.class);
++        Config.RangeDouble real = f.getAnnotation(Config.RangeDouble.class);
++        if (!(value instanceof Number) || whole == null && real == null)
++            return value;
++        double min = whole != null ? whole.min() : real.min(), max = whole != null ? whole.max() : real.max();
++        double number = ((Number)value).doubleValue();
++        if (number >= min && number <= max)
++            return value;
++        // Not "number < min", so that NaN counts as out of range.
++        double near = number > max ? max : min;
++        boolean fraction = value instanceof Double || value instanceof Float;
++        Object changed = parse(fraction ? String.valueOf(near) : String.valueOf((long)near), value.getClass());
++        return changed == null ? value : changed;
++    }
++
++    private static void describe(Property prop, Field f, String langKey)
++    {
++        List<String> comment = new ArrayList<String>();
++        if (comment(f) != null)
++            comment.add(comment(f));
++        Config.RangeInt whole = f.getAnnotation(Config.RangeInt.class);
++        Config.RangeDouble real = f.getAnnotation(Config.RangeDouble.class);
++        if (whole != null)
++        {
++            prop.setMinValue(whole.min());
++            prop.setMaxValue(whole.max());
++            comment.add("Min: " + whole.min());
++            comment.add("Max: " + whole.max());
++        }
++        if (real != null)
++        {
++            prop.setMinValue(real.min());
++            prop.setMaxValue(real.max());
++            comment.add("Min: " + real.min());
++            comment.add("Max: " + real.max());
++        }
++        Class<?> type = f.getType().isArray() ? f.getType().getComponentType() : f.getType();
++        if (type.isEnum())
++        {
++            String[] names = new String[type.getEnumConstants().length];
++            for (int i = 0; i < names.length; i++)
++                names[i] = ((Enum<?>)type.getEnumConstants()[i]).name();
++            prop.setValidationPattern(Pattern.compile(Joiner.on('|').join(names)));
++            if (!prop.isList())
++                prop.setValidValues(names);
++            comment.add("Valid values:");
++            comment.addAll(Arrays.asList(names));
++        }
++        prop.comment = comment.isEmpty() ? null : LINES.join(comment);
++        prop.setLanguageKey(langKey);
++        prop.setRequiresMcRestart(f.isAnnotationPresent(Config.RequiresMcRestart.class));
++        prop.setRequiresWorldRestart(f.isAnnotationPresent(Config.RequiresWorldRestart.class));
++        // The screen's classes are not there on a dedicated server.
++        if (f.isAnnotationPresent(Config.SlidingOption.class) && (whole != null || real != null) && !prop.isList()
++                && FMLCommonHandler.instance().getSide().isClient())
++            prop.setConfigEntryClass(GuiConfigEntries.NumberSliderEntry.class);
++    }
++
++    private static String comment(Field f)
++    {
++        Config.Comment comment = f.getAnnotation(Config.Comment.class);
++        return comment == null ? null : LINES.join(comment.value());
++    }
++
++    private static String langKey(Field f, String modid, String category)
++    {
++        Config.LangKey key = f.getAnnotation(Config.LangKey.class);
++        return key != null ? key.value() : modid + "." + (category.isEmpty() ? "" : category + Configuration.CATEGORY_SPLITTER)
++                + f.getName().toLowerCase(Locale.ENGLISH);
++    }
++
++    // ------------------------------------------------------------------ values as text
++
++    private static boolean isValue(Class<?> type)
++    {
++        return kind(type.isArray() ? type.getComponentType() : type) != null;
++    }
++
++    private static Property.Type kind(Class<?> type)
++    {
++        if (type == String.class || type.isEnum())
++            return Property.Type.STRING;
++        if (type == boolean.class || type == Boolean.class)
++            return Property.Type.BOOLEAN;
++        if (type == float.class || type == Float.class || type == double.class || type == Double.class)
++            return Property.Type.DOUBLE;
++        if (type == int.class || type == Integer.class || type == short.class || type == Short.class
++                || type == byte.class || type == Byte.class || type == char.class || type == Character.class)
++            return Property.Type.INTEGER;
++        return null;
++    }
++
++    private static String text(Object value)
++    {
++        if (value instanceof Enum)
++            return ((Enum<?>)value).name();
++        return value instanceof Character ? String.valueOf((int)(Character)value) : String.valueOf(value);
++    }
++
++    private static String[] texts(Object array)
++    {
++        String[] texts = new String[Array.getLength(array)];
++        for (int i = 0; i < texts.length; i++)
++            texts[i] = text(Array.get(array, i));
++        return texts;
++    }
++
++    private static Object parseList(String[] texts, Class<?> type)
++    {
++        Object array = Array.newInstance(type, texts.length);
++        for (int i = 0; i < texts.length; i++)
++        {
++            Object value = parse(texts[i], type);
++            if (value == null)
++                return null;
++            Array.set(array, i, value);
++        }
++        return array;
++    }
++
++    /** Null when the text is not a value of this type. */
++    private static Object parse(String text, Class<?> type)
++    {
++        if (type == String.class)
++            return text;
++        text = text.trim();
++        if (type.isEnum())
++        {
++            for (Object constant : type.getEnumConstants())
++                if (((Enum<?>)constant).name().equalsIgnoreCase(text))
++                    return constant;
++            return null;
++        }
++        if (type == boolean.class || type == Boolean.class)
++            return text.equalsIgnoreCase("true") ? Boolean.TRUE : text.equalsIgnoreCase("false") ? Boolean.FALSE : null;
++        try
++        {
++            if (type == double.class || type == Double.class)
++                return Double.valueOf(text);
++            if (type == float.class || type == Float.class)
++                return Float.valueOf(text);
++            if (type == short.class || type == Short.class)
++                return Short.valueOf(text);
++            if (type == byte.class || type == Byte.class)
++                return Byte.valueOf(text);
++            int number = Integer.parseInt(text);
++            if (type == char.class || type == Character.class)
++                return number < 0 || number > Character.MAX_VALUE ? null : Character.valueOf((char)number);
++            return number;
++        }
++        catch (NumberFormatException e)
++        {
++            return null;
++        }
++    }
++}
+diff --git a/src/main/java/net/minecraftforge/common/config/Configuration.java b/src/main/java/net/minecraftforge/common/config/Configuration.java
+index 16aac45b5..8a272e2c7 100644
+--- a/src/main/java/net/minecraftforge/common/config/Configuration.java
++++ b/src/main/java/net/minecraftforge/common/config/Configuration.java
+@@ -78,6 +78,8 @@ public class Configuration
+         NEW_LINE = System.getProperty("line.separator");
+     }
+ 
++    static boolean modsAreLoading;
++
+     public Configuration(){}
+ 
+     /**
+@@ -121,6 +123,9 @@ public class Configuration
+                 load();
+             }
+         }
++        // Mods only: core mods make theirs before the game's classes may be touched.
++        if (modsAreLoading)
++            ConfigManager.made(file, this);
+     }
+ 
+     public Configuration(File file, String configVersion, boolean caseSensitiveCustomCategories)
+@@ -1378,7 +1383,7 @@ public class Configuration
+         return false;
+     }
+ 
+-    private void resetChangedState()
++    void resetChangedState()
+     {
+         changed = false;
+         for (ConfigCategory cat : categories.values())
+diff --git a/src/main/java/net/minecraftforge/fml/client/DefaultGuiFactory.java b/src/main/java/net/minecraftforge/fml/client/DefaultGuiFactory.java
+new file mode 100644
+index 000000000..c05ad0762
+--- /dev/null
++++ b/src/main/java/net/minecraftforge/fml/client/DefaultGuiFactory.java
+@@ -0,0 +1,116 @@
++package net.minecraftforge.fml.client;
++
++import java.io.File;
++import java.util.ArrayList;
++import java.util.Collection;
++import java.util.List;
++import java.util.Set;
++
++import net.minecraft.client.Minecraft;
++import net.minecraft.client.gui.GuiButton;
++import net.minecraft.client.gui.GuiScreen;
++import net.minecraftforge.common.config.ConfigElement;
++import net.minecraftforge.common.config.ConfigManager;
++import net.minecraftforge.common.config.Configuration;
++import net.minecraftforge.fml.client.config.DummyConfigElement;
++import net.minecraftforge.fml.client.config.GuiConfig;
++import net.minecraftforge.fml.client.config.IConfigElement;
++import net.minecraftforge.fml.common.ModContainer;
++
++/** The settings screen of a mod that brings none: its {@link net.minecraftforge.common.config.Config} classes and its config files. */
++public class DefaultGuiFactory implements IModGuiFactory
++{
++    // shortcut: mainConfigGuiClass() can only answer with a class, so the screen opens for the mod asked about last;
++    // a menu that asks all mods first and opens one later must use createConfigGui.
++    private static DefaultGuiFactory asked;
++
++    protected String modid, title;
++    protected Minecraft minecraft;
++
++    protected DefaultGuiFactory(String modid, String title)
++    {
++        this.modid = modid;
++        this.title = title;
++    }
++
++    public static IModGuiFactory forMod(ModContainer mod)
++    {
++        return new DefaultGuiFactory(mod.getModId(), mod.getName());
++    }
++
++    public boolean hasConfigGui()
++    {
++        return true;
++    }
++
++    public GuiScreen createConfigGui(GuiScreen parentScreen)
++    {
++        return new Screen(parentScreen, this);
++    }
++
++    @Override
++    public void initialize(Minecraft minecraftInstance)
++    {
++        this.minecraft = minecraftInstance;
++    }
++
++    @Override
++    public Class<? extends GuiScreen> mainConfigGuiClass()
++    {
++        asked = this;
++        return Screen.class;
++    }
++
++    @Override
++    public Set<RuntimeOptionCategoryElement> runtimeGuiCategories()
++    {
++        return null;
++    }
++
++    @Override
++    public RuntimeOptionGuiHandler getHandlerFor(RuntimeOptionCategoryElement element)
++    {
++        return null;
++    }
++
++    public static class Screen extends GuiConfig
++    {
++        public Screen(GuiScreen parent)
++        {
++            this(parent, asked);
++        }
++
++        Screen(GuiScreen parent, DefaultGuiFactory mod)
++        {
++            // A mod reads its own files at the start of the game only.
++            super(parent, elements(mod.modid), mod.modid, null, false, !ConfigManager.hasConfigForMod(mod.modid), mod.title, null);
++        }
++
++        private static List<IConfigElement> elements(String modid)
++        {
++            Class<?>[] classes = ConfigManager.getModConfigClasses(modid);
++            Collection<Configuration> files = ConfigManager.getConfigurations(modid);
++            if (classes.length == 1 && files.isEmpty())
++                return ConfigElement.from(classes[0]).getChildElements();
++            if (classes.length == 0 && files.size() == 1)
++                return ConfigElement.from(files.iterator().next());
++            List<IConfigElement> elements = new ArrayList<IConfigElement>();
++            for (Class<?> cls : classes)
++                elements.add(ConfigElement.from(cls));
++            for (Configuration cfg : files)
++            {
++                String name = new File(cfg.toString()).getName();
++                elements.add(new DummyConfigElement.DummyCategoryElement(name, name, ConfigElement.from(cfg)));
++            }
++            return elements;
++        }
++
++        @Override
++        protected void actionPerformed(GuiButton button)
++        {
++            super.actionPerformed(button);
++            if (button.id == 2000)
++                ConfigManager.saveConfigurations(modID);
++        }
++    }
++}
+diff --git a/src/main/java/net/minecraftforge/fml/client/FMLClientHandler.java b/src/main/java/net/minecraftforge/fml/client/FMLClientHandler.java
+index e9815cecc..0602dffad 100644
+--- a/src/main/java/net/minecraftforge/fml/client/FMLClientHandler.java
++++ b/src/main/java/net/minecraftforge/fml/client/FMLClientHandler.java
+@@ -68,6 +68,7 @@ import net.minecraft.util.ResourceLocation;
+ import net.minecraft.util.StringUtils;
+ import net.minecraft.world.WorldSettings;
+ import net.minecraft.world.storage.SaveFormatOld;
++import net.minecraftforge.common.config.ConfigManager;
+ import net.minecraftforge.client.model.animation.Animation;
+ import net.minecraftforge.fml.client.registry.RenderingRegistry;
+ import net.minecraftforge.fml.common.DummyModContainer;
+@@ -331,6 +332,8 @@ public class FMLClientHandler implements IFMLSidedHandler
+             String className = mc.getGuiClassName();
+             if (Strings.isNullOrEmpty(className))
+             {
++                if (ConfigManager.hasConfigForMod(mc.getModId()) || !ConfigManager.getConfigurations(mc.getModId()).isEmpty())
++                    guiFactories.put(mc, DefaultGuiFactory.forMod(mc));
+                 continue;
+             }
+             try
+diff --git a/src/main/java/net/minecraftforge/fml/client/GuiModList.java b/src/main/java/net/minecraftforge/fml/client/GuiModList.java
+index 28b859d37..6ccd7ffee 100644
+--- a/src/main/java/net/minecraftforge/fml/client/GuiModList.java
++++ b/src/main/java/net/minecraftforge/fml/client/GuiModList.java
+@@ -274,7 +274,8 @@ public class GuiModList extends GuiScreen
+                         try
+                         {
+                             IModGuiFactory guiFactory = FMLClientHandler.instance().getGuiFactoryFor(selectedMod);
+-                            GuiScreen newScreen = guiFactory.mainConfigGuiClass().getConstructor(GuiScreen.class).newInstance(this);
++                            GuiScreen newScreen = guiFactory instanceof DefaultGuiFactory ? ((DefaultGuiFactory)guiFactory).createConfigGui(this)
++                                    : guiFactory.mainConfigGuiClass().getConstructor(GuiScreen.class).newInstance(this);
+                             this.mc.displayGuiScreen(newScreen);
+                         }
+                         catch (Exception e)
+diff --git a/src/main/java/net/minecraftforge/fml/client/config/GuiConfig.java b/src/main/java/net/minecraftforge/fml/client/config/GuiConfig.java
+index 9490847d0..dc2cca853 100644
+--- a/src/main/java/net/minecraftforge/fml/client/config/GuiConfig.java
++++ b/src/main/java/net/minecraftforge/fml/client/config/GuiConfig.java
+@@ -26,6 +26,9 @@ import net.minecraft.client.gui.GuiScreen;
+ import net.minecraft.client.resources.I18n;
+ import net.minecraft.util.ChatComponentText;
+ import net.minecraftforge.common.MinecraftForge;
++import net.minecraftforge.common.config.Config;
++import net.minecraftforge.common.config.ConfigElement;
++import net.minecraftforge.common.config.ConfigManager;
+ import net.minecraftforge.fml.client.config.GuiConfigEntries.IConfigEntry;
+ import net.minecraftforge.fml.client.event.ConfigChangedEvent;
+ import net.minecraftforge.fml.client.event.ConfigChangedEvent.OnConfigChangedEvent;
+@@ -70,6 +73,28 @@ public class GuiConfig extends GuiScreen
+     protected HoverChecker resetHoverChecker;
+     protected HoverChecker checkBoxHoverChecker;
+ 
++    /** A screen for the {@link Config} classes of a mod. */
++    public GuiConfig(GuiScreen parentScreen, String modid, String title)
++    {
++        this(parentScreen, modid, false, false, title, ConfigManager.getModConfigClasses(modid));
++    }
++
++    public GuiConfig(GuiScreen parentScreen, String modID, boolean allRequireWorldRestart, boolean allRequireMcRestart, String title,
++            Class<?>... configClasses)
++    {
++        this(parentScreen, collectConfigElements(configClasses), modID, null, allRequireWorldRestart, allRequireMcRestart, title, null);
++    }
++
++    private static List<IConfigElement> collectConfigElements(Class<?>[] configClasses)
++    {
++        if (configClasses.length == 1)
++            return ConfigElement.from(configClasses[0]).getChildElements();
++        List<IConfigElement> elements = new ArrayList<IConfigElement>();
++        for (Class<?> cls : configClasses)
++            elements.add(ConfigElement.from(cls));
++        return elements;
++    }
++
+     /**
+      * GuiConfig constructor that will use ConfigChangedEvent when editing is concluded. If a non-null value is passed for configID,
+      * the OnConfigChanged and PostConfigChanged events will be posted when the Done button is pressed if any configElements were changed
+@@ -239,6 +264,7 @@ public class GuiConfig extends GuiScreen
+ 
+                     if (Loader.isModLoaded(modID))
+                     {
++                        ConfigManager.sync(modID, Config.Type.INSTANCE);
+                         ConfigChangedEvent event = new OnConfigChangedEvent(modID, configID, isWorldRunning, requiresMcRestart);
+                         MinecraftForge.EVENT_BUS.post(event);
+                         if (!event.getResult().equals(Result.DENY))
+diff --git a/src/main/java/net/minecraftforge/fml/common/FMLModContainer.java b/src/main/java/net/minecraftforge/fml/common/FMLModContainer.java
+index abc5753f1..acec23c13 100644
+--- a/src/main/java/net/minecraftforge/fml/common/FMLModContainer.java
++++ b/src/main/java/net/minecraftforge/fml/common/FMLModContainer.java
+@@ -27,6 +27,8 @@ import java.util.Map;
+ import java.util.Properties;
+ import java.util.Set;
+ 
++import net.minecraftforge.common.config.Config;
++import net.minecraftforge.common.config.ConfigManager;
+ import net.minecraftforge.fml.common.Mod.Instance;
+ import net.minecraftforge.fml.common.Mod.Metadata;
+ import net.minecraftforge.fml.common.asm.transformers.BlamingTransformer;
+@@ -538,6 +540,7 @@ public class FMLModContainer implements ModContainer
+                 eventBus.post(new FMLFingerprintViolationEvent(source.isDirectory(), source, ImmutableSet.copyOf(this.sourceFingerprints), expectedFingerprint));
+             }
+             ProxyInjector.inject(this, event.getASMHarvestedData(), FMLCommonHandler.instance().getSide(), getLanguageAdapter());
++            ConfigManager.sync(getModId(), Config.Type.INSTANCE);
+             processFieldAnnotations(event.getASMHarvestedData());
+         }
+         catch (Throwable e)
+diff --git a/src/main/java/net/minecraftforge/fml/common/Loader.java b/src/main/java/net/minecraftforge/fml/common/Loader.java
+index 51e3e153c..46133e4c3 100644
+--- a/src/main/java/net/minecraftforge/fml/common/Loader.java
++++ b/src/main/java/net/minecraftforge/fml/common/Loader.java
+@@ -27,6 +27,7 @@ import java.util.Properties;
+ import java.util.Set;
+ 
+ import net.minecraft.util.ResourceLocation;
++import net.minecraftforge.common.config.ConfigManager;
+ import net.minecraftforge.common.capabilities.CapabilityManager;
+ import net.minecraftforge.fml.common.LoaderState.ModState;
+ import net.minecraftforge.fml.common.ModContainer.Disableable;
+@@ -486,6 +487,7 @@ public class Loader
+         modController = new LoadController(this);
+         modController.transition(LoaderState.LOADING, false);
+         discoverer = identifyMods();
++        ConfigManager.loadData(discoverer.getASMTable());
+         ModAPIManager.INSTANCE.manageAPI(modClassLoader, discoverer);
+         disableRequestedMods();
+         modController.distributeStateMessage(FMLLoadEvent.class);
