@@ -1,0 +1,566 @@
+diff --git a/patches/minecraft/net/minecraft/client/Minecraft.java.patch b/patches/minecraft/net/minecraft/client/Minecraft.java.patch
+index 053079ffa..be7674fff 100644
+--- a/patches/minecraft/net/minecraft/client/Minecraft.java.patch
++++ b/patches/minecraft/net/minecraft/client/Minecraft.java.patch
+@@ -82,7 +82,18 @@
+          if (this.field_71474_y.field_74353_u && !this.field_71431_Q)
+          {
+              this.func_71352_k();
+-@@ -681,21 +689,23 @@
++@@ -518,6 +526,10 @@
++         }
++ 
++         this.field_71438_f.func_174966_b();
+++
+++        // Clicks made while the game was loading would press what the main menu has in that place.
+++        Display.processMessages();
+++        while (Mouse.next());
++     }
++ 
++     private void func_175608_ak()
++@@ -681,21 +693,23 @@
+          File file2 = new File(file1, "crash-" + (new SimpleDateFormat("yyyy-MM-dd_HH.mm.ss")).format(new Date()) + "-client.txt");
+          Bootstrap.func_179870_a(p_71377_1_.func_71502_e());
+  
+@@ -109,7 +120,7 @@
+      }
+  
+      public boolean func_152349_b()
+-@@ -883,11 +893,6 @@
++@@ -883,11 +897,6 @@
+  
+      public void func_147108_a(GuiScreen p_147108_1_)
+      {
+@@ -121,7 +132,7 @@
+          if (p_147108_1_ == null && this.field_71441_e == null)
+          {
+              p_147108_1_ = new GuiMainMenu();
+-@@ -897,6 +902,17 @@
++@@ -897,6 +906,17 @@
+              p_147108_1_ = new GuiGameOver();
+          }
+  
+@@ -139,7 +150,7 @@
+          if (p_147108_1_ instanceof GuiMainMenu)
+          {
+              this.field_71474_y.field_74330_P = false;
+-@@ -1030,9 +1046,11 @@
++@@ -1030,9 +1050,11 @@
+  
+          if (!this.field_71454_w)
+          {
+@@ -151,7 +162,7 @@
+          }
+  
+          this.field_71424_I.func_76319_b();
+-@@ -1377,7 +1395,7 @@
++@@ -1377,7 +1399,7 @@
+  
+                  if (this.field_71441_e.func_180495_p(blockpos).func_177230_c().func_149688_o() != Material.field_151579_a && this.field_71442_b.func_180512_c(blockpos, this.field_71476_x.field_178784_b))
+                  {
+@@ -160,7 +171,7 @@
+                      this.field_71439_g.func_71038_i();
+                  }
+              }
+-@@ -1463,15 +1481,19 @@
++@@ -1463,15 +1485,19 @@
+                      case BLOCK:
+                          BlockPos blockpos = this.field_71476_x.func_178782_a();
+  
+@@ -181,7 +192,7 @@
+  
+                              if (itemstack == null)
+                              {
+-@@ -1494,7 +1516,8 @@
++@@ -1494,7 +1520,8 @@
+              {
+                  ItemStack itemstack1 = this.field_71439_g.field_71071_by.func_70448_g();
+  
+@@ -191,7 +202,7 @@
+                  {
+                      this.field_71460_t.field_78516_c.func_78445_c();
+                  }
+-@@ -1598,6 +1621,8 @@
++@@ -1598,6 +1625,8 @@
+              --this.field_71467_ac;
+          }
+  
+@@ -200,7 +211,7 @@
+          this.field_71424_I.func_76320_a("gui");
+  
+          if (!this.field_71445_n)
+-@@ -1690,6 +1715,8 @@
++@@ -1690,6 +1719,8 @@
+  
+              while (Mouse.next())
+              {
+@@ -209,7 +220,7 @@
+                  int i = Mouse.getEventButton();
+                  KeyBinding.func_74510_a(i - 100, Mouse.getEventButtonState());
+  
+-@@ -1745,6 +1772,7 @@
++@@ -1745,6 +1776,7 @@
+                          this.field_71462_r.func_146274_d();
+                      }
+                  }
+@@ -217,7 +228,7 @@
+              }
+  
+              if (this.field_71429_W > 0)
+-@@ -1923,6 +1951,7 @@
++@@ -1923,6 +1955,7 @@
+                          }
+                      }
+                  }
+@@ -225,7 +236,7 @@
+              }
+  
+              for (int l = 0; l < 9; ++l)
+-@@ -2119,12 +2148,15 @@
++@@ -2119,12 +2152,15 @@
+              this.field_71453_ak.func_74428_b();
+          }
+  
+@@ -241,7 +252,7 @@
+          this.func_71403_a((WorldClient)null);
+          System.gc();
+          ISaveHandler isavehandler = this.field_71469_aa.func_75804_a(p_71371_1_, false);
+-@@ -2160,6 +2192,12 @@
++@@ -2160,6 +2196,12 @@
+  
+          while (!this.field_71437_Z.func_71200_ad())
+          {
+@@ -254,7 +265,7 @@
+              String s = this.field_71437_Z.func_71195_b_();
+  
+              if (s != null)
+-@@ -2185,8 +2223,14 @@
++@@ -2185,8 +2227,14 @@
+          SocketAddress socketaddress = this.field_71437_Z.func_147137_ag().func_151270_a();
+          NetworkManager networkmanager = NetworkManager.func_150722_a(socketaddress);
+          networkmanager.func_150719_a(new NetHandlerLoginClient(networkmanager, this, (GuiScreen)null));
+@@ -271,7 +282,7 @@
+          this.field_71453_ak = networkmanager;
+      }
+  
+-@@ -2197,6 +2241,9 @@
++@@ -2197,6 +2245,9 @@
+  
+      public void func_71353_a(WorldClient p_71353_1_, String p_71353_2_)
+      {
+@@ -281,7 +292,7 @@
+          if (p_71353_1_ == null)
+          {
+              NetHandlerPlayClient nethandlerplayclient = this.func_147114_u();
+-@@ -2210,6 +2257,18 @@
++@@ -2210,6 +2261,18 @@
+              {
+                  this.field_71437_Z.func_71263_m();
+                  this.field_71437_Z.func_175592_a();
+@@ -300,7 +311,7 @@
+              }
+  
+              this.field_71437_Z = null;
+-@@ -2232,6 +2291,7 @@
++@@ -2232,6 +2295,7 @@
+              this.field_71456_v.func_181029_i();
+              this.func_71351_a((ServerData)null);
+              this.field_71455_al = false;
+@@ -308,7 +319,7 @@
+          }
+  
+          this.field_147127_av.func_147690_c();
+-@@ -2336,126 +2396,10 @@
++@@ -2336,126 +2400,10 @@
+          if (this.field_71476_x != null)
+          {
+              boolean flag = this.field_71439_g.field_71075_bZ.field_75098_d;
+@@ -437,7 +448,7 @@
+              if (flag)
+              {
+                  int j = this.field_71439_g.field_71069_bz.field_75151_b.size() - 9 + inventoryplayer.field_70461_c;
+-@@ -2756,18 +2700,8 @@
++@@ -2756,18 +2704,8 @@
+  
+      public static int func_71369_N()
+      {
+@@ -458,7 +469,7 @@
+      }
+  
+      public boolean func_70002_Q()
+-@@ -2924,9 +2858,9 @@
++@@ -2924,9 +2862,9 @@
+                          {
+                              this.func_147108_a(new GuiYesNo(new GuiYesNoCallback()
+                              {
+@@ -470,3 +481,12 @@
+                                      {
+                                          Minecraft.this.func_152346_Z().func_152930_t();
+                                      }
++@@ -3007,7 +2945,7 @@
++     public void func_175607_a(Entity p_175607_1_)
++     {
++         this.field_175622_Z = p_175607_1_;
++-        this.field_71460_t.func_175066_a(p_175607_1_);
+++        this.field_71460_t.func_175066_a(this.field_71474_y.field_74320_O == 0 ? p_175607_1_ : null);
++     }
++ 
++     public <V> ListenableFuture<V> func_152343_a(Callable<V> p_152343_1_)
+diff --git a/patches/minecraft/net/minecraft/client/gui/GuiCreateWorld.java.patch b/patches/minecraft/net/minecraft/client/gui/GuiCreateWorld.java.patch
+index 4f9d297f4..b93a15b31 100644
+--- a/patches/minecraft/net/minecraft/client/gui/GuiCreateWorld.java.patch
++++ b/patches/minecraft/net/minecraft/client/gui/GuiCreateWorld.java.patch
+@@ -1,6 +1,16 @@
+ --- ../src-base/minecraft/net/minecraft/client/gui/GuiCreateWorld.java
+ +++ ../src-work/minecraft/net/minecraft/client/gui/GuiCreateWorld.java
+-@@ -205,6 +205,8 @@
++@@ -154,7 +154,8 @@
++             }
++         }
++ 
++-        while (p_146317_0_.func_75803_c(p_146317_1_) != null)
+++        // A world whose level.dat cannot be read still has its folder.
+++        while (p_146317_0_.func_75803_c(p_146317_1_) != null || p_146317_0_.func_90033_f(p_146317_1_))
++         {
++             p_146317_1_ = p_146317_1_ + "-";
++         }
++@@ -205,6 +206,8 @@
+                      }
+                  }
+  
+@@ -9,7 +19,7 @@
+                  WorldSettings.GameType worldsettings$gametype = WorldSettings.GameType.func_77142_a(this.field_146342_r);
+                  WorldSettings worldsettings = new WorldSettings(i, worldsettings$gametype, this.field_146341_s, this.field_146337_w, WorldType.field_77139_a[this.field_146331_K]);
+                  worldsettings.func_82750_a(this.field_146334_a);
+-@@ -312,14 +314,7 @@
++@@ -312,14 +315,7 @@
+              }
+              else if (p_146284_1_.field_146127_k == 8)
+              {
+@@ -25,7 +35,7 @@
+              }
+          }
+      }
+-@@ -371,7 +366,7 @@
++@@ -371,7 +367,7 @@
+              this.field_146326_C.field_146125_m = this.field_146344_y;
+              this.field_146320_D.field_146125_m = this.field_146344_y;
+              this.field_146321_E.field_146125_m = this.field_146344_y;
+diff --git a/patches/minecraft/net/minecraft/client/gui/spectator/PlayerMenuObject.java.patch b/patches/minecraft/net/minecraft/client/gui/spectator/PlayerMenuObject.java.patch
+new file mode 100644
+index 000000000..7e51b0972
+--- /dev/null
++++ b/patches/minecraft/net/minecraft/client/gui/spectator/PlayerMenuObject.java.patch
+@@ -0,0 +1,33 @@
++--- ../src-base/minecraft/net/minecraft/client/gui/spectator/PlayerMenuObject.java
+++++ ../src-work/minecraft/net/minecraft/client/gui/spectator/PlayerMenuObject.java
++@@ -2,7 +2,8 @@
++ 
++ import com.mojang.authlib.GameProfile;
++ import net.minecraft.client.Minecraft;
++-import net.minecraft.client.entity.AbstractClientPlayer;
+++import net.minecraft.client.network.NetworkPlayerInfo;
+++import net.minecraft.client.resources.DefaultPlayerSkin;
++ import net.minecraft.client.gui.Gui;
++ import net.minecraft.client.renderer.GlStateManager;
++ import net.minecraft.network.play.client.C18PacketSpectate;
++@@ -21,8 +22,7 @@
++     public PlayerMenuObject(GameProfile p_i45498_1_)
++     {
++         this.field_178668_a = p_i45498_1_;
++-        this.field_178667_b = AbstractClientPlayer.func_110311_f(p_i45498_1_.getName());
++-        AbstractClientPlayer.func_110304_a(this.field_178667_b, p_i45498_1_.getName());
+++        this.field_178667_b = DefaultPlayerSkin.func_177334_a(p_i45498_1_.getId());
++     }
++ 
++     public void func_178661_a(SpectatorMenu p_178661_1_)
++@@ -37,7 +37,9 @@
++ 
++     public void func_178663_a(float p_178663_1_, int p_178663_2_)
++     {
++-        Minecraft.func_71410_x().func_110434_K().func_110577_a(this.field_178667_b);
+++        // The server that gave skins by name is gone.
+++        NetworkPlayerInfo info = Minecraft.func_71410_x().func_147114_u().func_175102_a(this.field_178668_a.getId());
+++        Minecraft.func_71410_x().func_110434_K().func_110577_a(info != null ? info.func_178837_g() : this.field_178667_b);
++         GlStateManager.func_179131_c(1.0F, 1.0F, 1.0F, (float)p_178663_2_ / 255.0F);
++         Gui.func_152125_a(2, 2, 8.0F, 8.0F, 8, 8, 12, 12, 64.0F, 64.0F);
++         Gui.func_152125_a(2, 2, 40.0F, 8.0F, 8, 8, 12, 12, 64.0F, 64.0F);
+diff --git a/patches/minecraft/net/minecraft/client/gui/spectator/categories/TeleportToTeam.java.patch b/patches/minecraft/net/minecraft/client/gui/spectator/categories/TeleportToTeam.java.patch
+new file mode 100644
+index 000000000..2980b2a74
+--- /dev/null
++++ b/patches/minecraft/net/minecraft/client/gui/spectator/categories/TeleportToTeam.java.patch
+@@ -0,0 +1,52 @@
++--- ../src-base/minecraft/net/minecraft/client/gui/spectator/categories/TeleportToTeam.java
+++++ ../src-work/minecraft/net/minecraft/client/gui/spectator/categories/TeleportToTeam.java
++@@ -4,7 +4,6 @@
++ import java.util.List;
++ import java.util.Random;
++ import net.minecraft.client.Minecraft;
++-import net.minecraft.client.entity.AbstractClientPlayer;
++ import net.minecraft.client.gui.FontRenderer;
++ import net.minecraft.client.gui.Gui;
++ import net.minecraft.client.gui.GuiSpectator;
++@@ -18,7 +17,6 @@
++ import net.minecraft.util.ChatComponentText;
++ import net.minecraft.util.IChatComponent;
++ import net.minecraft.util.MathHelper;
++-import net.minecraft.util.ResourceLocation;
++ import net.minecraftforge.fml.relauncher.Side;
++ import net.minecraftforge.fml.relauncher.SideOnly;
++ 
++@@ -80,7 +78,7 @@
++     class TeamSelectionObject implements ISpectatorMenuObject
++     {
++         private final ScorePlayerTeam field_178676_b;
++-        private final ResourceLocation field_178677_c;
+++        private final NetworkPlayerInfo skinOf;
++         private final List<NetworkPlayerInfo> field_178675_d;
++ 
++         public TeamSelectionObject(ScorePlayerTeam p_i45492_2_)
++@@ -100,13 +98,11 @@
++ 
++             if (!this.field_178675_d.isEmpty())
++             {
++-                String s1 = ((NetworkPlayerInfo)this.field_178675_d.get((new Random()).nextInt(this.field_178675_d.size()))).func_178845_a().getName();
++-                this.field_178677_c = AbstractClientPlayer.func_110311_f(s1);
++-                AbstractClientPlayer.func_110304_a(this.field_178677_c, s1);
+++                this.skinOf = (NetworkPlayerInfo)this.field_178675_d.get((new Random()).nextInt(this.field_178675_d.size()));
++             }
++             else
++             {
++-                this.field_178677_c = DefaultPlayerSkin.func_177335_a();
+++                this.skinOf = null;
++             }
++         }
++ 
++@@ -138,7 +134,7 @@
++                 Gui.func_73734_a(1, 1, 15, 15, MathHelper.func_180183_b(f * p_178663_1_, f1 * p_178663_1_, f2 * p_178663_1_) | p_178663_2_ << 24);
++             }
++ 
++-            Minecraft.func_71410_x().func_110434_K().func_110577_a(this.field_178677_c);
+++            Minecraft.func_71410_x().func_110434_K().func_110577_a(this.skinOf != null ? this.skinOf.func_178837_g() : DefaultPlayerSkin.func_177335_a());
++             GlStateManager.func_179131_c(p_178663_1_, p_178663_1_, p_178663_1_, (float)p_178663_2_ / 255.0F);
++             Gui.func_152125_a(2, 2, 8.0F, 8.0F, 8, 8, 12, 12, 64.0F, 64.0F);
++             Gui.func_152125_a(2, 2, 40.0F, 8.0F, 8, 8, 12, 12, 64.0F, 64.0F);
+diff --git a/patches/minecraft/net/minecraft/client/settings/KeyBinding.java.patch b/patches/minecraft/net/minecraft/client/settings/KeyBinding.java.patch
+new file mode 100644
+index 000000000..761ef985e
+--- /dev/null
++++ b/patches/minecraft/net/minecraft/client/settings/KeyBinding.java.patch
+@@ -0,0 +1,17 @@
++--- ../src-base/minecraft/net/minecraft/client/settings/KeyBinding.java
+++++ ../src-work/minecraft/net/minecraft/client/settings/KeyBinding.java
++@@ -135,8 +135,14 @@
++     {
++         int i = I18n.func_135052_a(this.field_151471_f, new Object[0]).compareTo(I18n.func_135052_a(p_compareTo_1_.field_151471_f, new Object[0]));
++ 
+++        // Two categories shown with the same name were mixed, and the list had no room for that many headings.
++         if (i == 0)
++         {
+++            i = this.field_151471_f.compareTo(p_compareTo_1_.field_151471_f);
+++        }
+++
+++        if (i == 0)
+++        {
++             i = I18n.func_135052_a(this.field_74515_c, new Object[0]).compareTo(I18n.func_135052_a(p_compareTo_1_.field_74515_c, new Object[0]));
++         }
++ 
+diff --git a/patches/minecraft/net/minecraft/entity/Entity.java.patch b/patches/minecraft/net/minecraft/entity/Entity.java.patch
+index 8d3e677c0..005766146 100644
+--- a/patches/minecraft/net/minecraft/entity/Entity.java.patch
++++ b/patches/minecraft/net/minecraft/entity/Entity.java.patch
+@@ -76,7 +76,7 @@
+              this.func_70014_b(p_70109_1_);
+  
+              if (this.field_70154_o != null)
+-@@ -1438,6 +1467,30 @@
++@@ -1438,11 +1467,37 @@
+              this.func_174805_g(p_70020_1_.func_74767_n("CustomNameVisible"));
+              this.field_174837_as.func_179668_a(p_70020_1_);
+              this.func_174810_b(p_70020_1_.func_74767_n("Silent"));
+@@ -107,7 +107,14 @@
+              this.func_70037_a(p_70020_1_);
+  
+              if (this.func_142008_O())
+-@@ -1512,7 +1565,10 @@
++             {
++                 this.func_70107_b(this.field_70165_t, this.field_70163_u, this.field_70161_v);
+++                // Worked out from the middle, a side that touched a block can end up a rounding error inside it, and nothing stops it there.
+++                this.func_174826_a(this.func_174813_aQ().func_72331_e(1.0E-7D, 0.0D, 1.0E-7D));
++             }
++         }
++         catch (Throwable throwable)
++@@ -1512,7 +1567,10 @@
+          {
+              EntityItem entityitem = new EntityItem(this.field_70170_p, this.field_70165_t, this.field_70163_u + (double)p_70099_2_, this.field_70161_v, p_70099_1_);
+              entityitem.func_174869_p();
+@@ -119,7 +126,7 @@
+              return entityitem;
+          }
+          else
+-@@ -1655,6 +1711,7 @@
++@@ -1655,6 +1713,7 @@
+  
+      public void func_70078_a(Entity p_70078_1_)
+      {
+@@ -127,7 +134,7 @@
+          this.field_70149_e = 0.0D;
+          this.field_70147_f = 0.0D;
+  
+-@@ -2049,6 +2106,7 @@
++@@ -2049,6 +2108,7 @@
+      {
+          if (!this.field_70170_p.field_72995_K && !this.field_70128_L)
+          {
+@@ -135,7 +142,7 @@
+              this.field_70170_p.field_72984_F.func_76320_a("changeDimension");
+              MinecraftServer minecraftserver = MinecraftServer.func_71276_C();
+              int i = this.field_71093_bK;
+-@@ -2092,7 +2150,7 @@
++@@ -2092,7 +2152,7 @@
+  
+      public float func_180428_a(Explosion p_180428_1_, World p_180428_2_, BlockPos p_180428_3_, IBlockState p_180428_4_)
+      {
+@@ -144,7 +151,7 @@
+      }
+  
+      public boolean func_174816_a(Explosion p_174816_1_, World p_174816_2_, BlockPos p_174816_3_, IBlockState p_174816_4_, float p_174816_5_)
+-@@ -2353,4 +2411,209 @@
++@@ -2353,4 +2413,209 @@
+  
+          EnchantmentHelper.func_151385_b(p_174815_1_, p_174815_2_);
+      }
+diff --git a/patches/minecraft/net/minecraft/entity/EntityLivingBase.java.patch b/patches/minecraft/net/minecraft/entity/EntityLivingBase.java.patch
+index 7906ba9b3..18d0f8bfe 100644
+--- a/patches/minecraft/net/minecraft/entity/EntityLivingBase.java.patch
++++ b/patches/minecraft/net/minecraft/entity/EntityLivingBase.java.patch
+@@ -134,7 +134,14 @@
+              p_70665_2_ = this.func_70655_b(p_70665_1_, p_70665_2_);
+              p_70665_2_ = this.func_70672_c(p_70665_1_, p_70665_2_);
+              float f = p_70665_2_;
+-@@ -1142,6 +1165,11 @@
++@@ -1137,11 +1160,17 @@
++ 
++     private int func_82166_i()
++     {
++-        return this.func_70644_a(Potion.field_76422_e) ? 6 - (1 + this.func_70660_b(Potion.field_76422_e).func_76458_c()) * 1 : (this.func_70644_a(Potion.field_76419_f) ? 6 + (1 + this.func_70660_b(Potion.field_76419_f).func_76458_c()) * 2 : 6);
+++        // From Haste V on there was no tick left to swing in, and 0 of 0 ticks is not a number.
+++        return this.func_70644_a(Potion.field_76422_e) ? Math.max(2, 6 - (1 + this.func_70660_b(Potion.field_76422_e).func_76458_c()) * 1) : (this.func_70644_a(Potion.field_76419_f) ? 6 + (1 + this.func_70660_b(Potion.field_76419_f).func_76458_c()) * 2 : 6);
++     }
+  
+      public void func_71038_i()
+      {
+@@ -146,7 +153,7 @@
+          if (!this.field_82175_bq || this.field_110158_av >= this.func_82166_i() / 2 || this.field_110158_av < 0)
+          {
+              this.field_110158_av = -1;
+-@@ -1281,6 +1309,7 @@
++@@ -1281,6 +1310,7 @@
+  
+      public void func_110145_l(Entity p_110145_1_)
+      {
+@@ -154,7 +161,7 @@
+          double d0 = p_110145_1_.field_70165_t;
+          double d1 = p_110145_1_.func_174813_aQ().field_72338_b + (double)p_110145_1_.field_70131_O;
+          double d2 = p_110145_1_.field_70161_v;
+-@@ -1346,6 +1375,7 @@
++@@ -1346,6 +1376,7 @@
+          }
+  
+          this.field_70160_al = true;
+@@ -162,7 +169,7 @@
+      }
+  
+      protected void func_70629_bd()
+-@@ -1530,6 +1560,7 @@
++@@ -1530,6 +1561,7 @@
+  
+      public void func_70071_h_()
+      {
+@@ -170,7 +177,7 @@
+          super.func_70071_h_();
+  
+          if (!this.field_70170_p.field_72995_K)
+-@@ -1817,6 +1848,7 @@
++@@ -1817,6 +1849,7 @@
+  
+      public void func_70078_a(Entity p_70078_1_)
+      {
+@@ -178,7 +185,7 @@
+          if (this.field_70154_o != null && p_70078_1_ == null)
+          {
+              if (!this.field_70170_p.field_72995_K)
+-@@ -1998,4 +2030,39 @@
++@@ -1998,4 +2031,39 @@
+      {
+          this.field_70752_e = true;
+      }
+diff --git a/patches/minecraft/net/minecraft/entity/monster/EntitySlime.java.patch b/patches/minecraft/net/minecraft/entity/monster/EntitySlime.java.patch
+index 8bd8f7dce..429b98cd0 100644
+--- a/patches/minecraft/net/minecraft/entity/monster/EntitySlime.java.patch
++++ b/patches/minecraft/net/minecraft/entity/monster/EntitySlime.java.patch
+@@ -1,6 +1,22 @@
+ --- ../src-base/minecraft/net/minecraft/entity/monster/EntitySlime.java
+ +++ ../src-work/minecraft/net/minecraft/entity/monster/EntitySlime.java
+-@@ -111,7 +111,7 @@
++@@ -83,7 +83,15 @@
++             i = 0;
++         }
++ 
+++        float health = this.func_110143_aJ();
++         this.func_70799_a(i + 1);
+++
+++        // Setting the size heals.
+++        if (p_70037_1_.func_150297_b("HealF", 99) || p_70037_1_.func_150297_b("Health", 99))
+++        {
+++            this.func_70606_j(health);
+++        }
+++
++         this.field_175452_bi = p_70037_1_.func_74767_n("wasOnGround");
++     }
++ 
++@@ -111,7 +119,7 @@
+          if (this.field_70122_E && !this.field_175452_bi)
+          {
+              int i = this.func_70809_q();
+@@ -9,7 +25,7 @@
+              for (int j = 0; j < i * 8; ++j)
+              {
+                  float f = this.field_70146_Z.nextFloat() * (float)Math.PI * 2.0F;
+-@@ -271,7 +271,7 @@
++@@ -271,7 +279,7 @@
+          BlockPos blockpos = new BlockPos(MathHelper.func_76128_c(this.field_70165_t), 0, MathHelper.func_76128_c(this.field_70161_v));
+          Chunk chunk = this.field_70170_p.func_175726_f(blockpos);
+  
+@@ -18,7 +34,7 @@
+          {
+              return false;
+          }
+-@@ -336,6 +336,14 @@
++@@ -336,6 +344,14 @@
+          return super.func_180482_a(p_180482_1_, p_180482_2_);
+      }
+  
+diff --git a/src/main/java/net/minecraftforge/client/GuiIngameForge.java b/src/main/java/net/minecraftforge/client/GuiIngameForge.java
+index 03009f83f..0edac0410 100644
+--- a/src/main/java/net/minecraftforge/client/GuiIngameForge.java
++++ b/src/main/java/net/minecraftforge/client/GuiIngameForge.java
+@@ -89,7 +89,7 @@ public class GuiIngameForge extends GuiIngame
+         int width = res.getScaledWidth();
+         int height = res.getScaledHeight();
+         renderHealthMount = mc.thePlayer.ridingEntity instanceof EntityLivingBase;
+-        renderFood = mc.thePlayer.ridingEntity == null;
++        renderFood = !renderHealthMount; // Boats and minecarts have no hearts to show in its place.
+         renderJumpBar = mc.thePlayer.isRidingHorse();
+ 
+         right_height = 39;
+@@ -699,7 +699,7 @@ public class GuiIngameForge extends GuiIngame
+             int opacity = (int)(hue * 256.0F / 20.0F);
+             if (opacity > 255) opacity = 255;
+ 
+-            if (opacity > 0)
++            if (opacity > 8) // The font draws text that is nearly clear as solid.
+             {
+                 GlStateManager.pushMatrix();
+                 GlStateManager.translate((float)(width / 2), (float)(height - 68), 0.0F);

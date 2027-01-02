@@ -26,7 +26,7 @@ if (-not (Test-Path (Join-Path $src ".git"))) {
 }
 git -C $src -c core.longpaths=true checkout -q -f $commit
 if ($LASTEXITCODE -ne 0) { throw "commit $commit not found" }
-git -C $src clean -q -fd src
+git -C $src clean -q -fd src patches
 foreach ($patch in Get-ChildItem (Join-Path $root "forge\patches") -Filter *.patch | Sort-Object Name) {
     git -C $src apply --whitespace=nowarn $patch.FullName
     if ($LASTEXITCODE -ne 0) { throw "patch $($patch.Name) does not apply" }

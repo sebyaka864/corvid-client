@@ -31,6 +31,13 @@ the patches in `patches/`. Same API and same Minecraft patches as the official j
 | `0024-models-from-mods` | OBJ models: blocks built on several threads at once got only part of the model (or crashed); faces written as plain or negative numbers used the wrong corners; a lone `g` or an indented line broke the model; the model cache missed models asked for with a variant. B3D models keep `smooth_lighting` and `gui3d`. Blockstates may leave a texture empty. The missing mods screen no longer crashes for `mod@1.2`, and a `%` in a log message no longer crashes the game. |
 | `0025-launch-arguments` | A launch option without a value lost the option after it, or itself when it was the last: `--fullscreen --server host` started in a window, in the main menu |
 | `0026-start-on-a-server` | `--server`: the window stood still for 30 seconds when the server hides its status; mods got the address with `:25565` added, or none at all when the first connection failed |
+| `0027-startup-log` | `fml-junk-earlystartup.log` only ever grew; it starts over each time |
+| `0028-chunks-saved-twice` | A chunk saved again while its older save was being written lost the newer one, one loaded then came back old, and `/save-all flush` never ended |
+| `0029-faster-start` | Forge's binary patches unpacked from a slow double compression, every class of the game read for the types of its fields, every method of every mod read to find the mods |
+| `0030-faster-class-loading` | Java's own classes looked up among the renamed ones, whole classes read to learn their parent |
+| `0031-config-screens` | Mods' settings screens lost what was typed on a resize; Undo left a right value red; the restart question came the wrong way round |
+| `0032-classes-for-newer-java` | The remapper read classes made for newer Javas and stopped the game |
+| `0033-known-bugs-of-the-game` | Minecraft's own: clicks made while loading pressed main menu buttons; a spectated mob's shader in third person; a new world made over one with a damaged `level.dat`; Steve for everyone in the spectator menu; Controls crashed with two categories of one name; mobs inside the fence they touched after a load; no arm swing from Haste V; slimes healed by a load; no hunger bar in boats and minecarts; the action bar's last flash |
 
 `forge/resources/` replaces files in Forge's jar: `assets/fml/textures/gui/forge.gif` is the loading screen's corner logo,
 drawn by `tools/SplashLogo.java`. The path stays the same because every instance's `config/splash.properties` names it.
