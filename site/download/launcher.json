@@ -1,6 +1,6 @@
 {
-    "version":  "1.0.43",
-    "size":  11546112,
-    "sha256":  "f025d7ab94dec2692a203bb19f7cebe6604a8299691885da1dc71179bf676730",
-    "notes":  "Modpacks: separate installs, each with its own mods, and import from Modrinth and CurseForge"
+    "version":  "1.0.44",
+    "size":  11547648,
+    "sha256":  "6cb7bc20621c34314cecaeec874ca88bf5f40bd05f58f40fe198ffed61076745",
+    "notes":  "Modpack fixes: what you download yourself leaves the list, Installed is for the modpack in use, and one with its game open is not removed halfway"
 }
