@@ -45,6 +45,15 @@ public final class Display {
     }
 
     public static void create(PixelFormat format, Drawable shared) throws LWJGLException {
+        create(format, shared, null);
+    }
+
+    public static void create(PixelFormat format, ContextAttribs attribs) throws LWJGLException {
+        create(format, null, attribs);
+    }
+
+    // shortcut: only the debug bit of attribs is used, the version and profile when a 1.8.9 mod needs another than the game's.
+    public static void create(PixelFormat format, Drawable shared, ContextAttribs attribs) throws LWJGLException {
         if (handle != 0) {
             throw new IllegalStateException("Display is already created");
         }
@@ -65,6 +74,9 @@ public final class Display {
         GLFW.glfwWindowHint(GLFW.GLFW_SCALE_FRAMEBUFFER, GLFW.GLFW_FALSE);
         if (format.getSamples() > 0) {
             GLFW.glfwWindowHint(GLFW.GLFW_SAMPLES, format.getSamples());
+        }
+        if (attribs != null && attribs.isDebug()) {
+            GLFW.glfwWindowHint(GLFW.GLFW_OPENGL_DEBUG_CONTEXT, GLFW.GLFW_TRUE);
         }
         long share = shared != null ? shared.handle() : 0L;
         handle = GLFW.glfwCreateWindow(mode.getWidth(), mode.getHeight(), title, 0L, share);

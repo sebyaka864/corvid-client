@@ -190,6 +190,40 @@ public final class GLCompat {
         }
     }
 
+    /** Kept, or its native side would be freed while the driver still calls it. */
+    private static org.lwjgl.system.Callback debug;
+
+    public static final class GL43 {
+        public static void glDebugMessageCallback(org.lwjgl.opengl.KHRDebugCallback callback) {
+            org.lwjgl.opengl.GLDebugMessageCallback next = callback == null ? null : callback.forLwjgl3();
+            org.lwjgl.opengl.GL43.glDebugMessageCallback(next, 0);
+            keep(next);
+        }
+    }
+
+    public static final class KHRDebug {
+        public static void glDebugMessageCallback(org.lwjgl.opengl.KHRDebugCallback callback) {
+            org.lwjgl.opengl.GLDebugMessageCallback next = callback == null ? null : callback.forLwjgl3();
+            org.lwjgl.opengl.KHRDebug.glDebugMessageCallback(next, 0);
+            keep(next);
+        }
+    }
+
+    public static final class ARBDebugOutput {
+        public static void glDebugMessageCallbackARB(org.lwjgl.opengl.ARBDebugOutputCallback callback) {
+            org.lwjgl.opengl.GLDebugMessageARBCallback next = callback == null ? null : callback.forLwjgl3();
+            org.lwjgl.opengl.ARBDebugOutput.glDebugMessageCallbackARB(next, 0);
+            keep(next);
+        }
+    }
+
+    private static void keep(org.lwjgl.system.Callback next) {
+        if (debug != null) {
+            debug.free();
+        }
+        debug = next;
+    }
+
     public static final class ARBShaderObjects {
         public static void glShaderSourceARB(int shader, ByteBuffer source) {
             org.lwjgl.opengl.ARBShaderObjects.glShaderSourceARB(shader, text(source));
