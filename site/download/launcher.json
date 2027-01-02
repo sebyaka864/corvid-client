@@ -1,6 +1,6 @@
 {
-    "version":  "1.0.45",
-    "size":  11568640,
-    "sha256":  "3d30989f13a908f7ecec326c0fb68e16bf9332dda6cc260b9d152808c795686c",
-    "notes":  "Capes come alive when you click them"
+    "version":  "1.0.46",
+    "size":  11615744,
+    "sha256":  "510722727d57bd051dd5e7741a0fe97f13973f3bf35c6ffa92d33326793c486b",
+    "notes":  "The cape you click moves as it does in the game"
 }
