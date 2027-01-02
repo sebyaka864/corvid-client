@@ -115,11 +115,18 @@ td:first-child { font-weight: 700; }
 .set p { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 18px; padding-block: 7px; line-height: 1.45; }
 .set small { display: block; color: var(--ash); font-size: 14px; }
 .set span:last-child { color: var(--ash); }
-.log { max-width: 88ch; margin-top: 52px; }
+.log { max-width: 88ch; margin-top: 40px; overflow-wrap: anywhere; }
 .log section { padding-block: 34px; border-top: 1px solid var(--line); }
 .log h2 { font-size: 34px; letter-spacing: -0.035em; line-height: 1.1; }
-.log h3 { margin-top: 24px; font-size: 19px; }
-.log ul { margin-top: 14px; padding-left: 1.2em; }
+.build { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; }
+.build h2 { margin-right: auto; }
+.log section:not(.old) > p { margin-top: 10px; font-size: 20px; line-height: 1.4; }
+.log .latest { margin-bottom: 34px; padding: clamp(22px, 3.4vw, 40px); border: 0; border-radius: var(--R); background: linear-gradient(115deg, #7d1724, #3d0f18); }
+.log .latest h2 { font-size: clamp(40px, 5vw, 60px); }
+.log .latest li::marker { color: var(--bone); }
+.log .latest + section { border: 0; }
+.log h3 { margin-top: 26px; font-size: 21px; letter-spacing: -0.02em; }
+.log ul { margin-top: 10px; padding-left: 1.2em; }
 .log p { margin-top: 14px; }
 .log li + li { margin-top: 9px; }
 .log li::marker { color: var(--moon); }

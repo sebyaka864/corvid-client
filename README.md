@@ -5,7 +5,7 @@ launcher.
 
 - [Website and download](https://sebyaka864.github.io/corvid-client/)
 - [Docs](https://sebyaka864.github.io/corvid-client/docs/)
-- [Changelog](https://sebyaka864.github.io/corvid-client/changelog/)
+- [Patch notes](https://sebyaka864.github.io/corvid-client/changelog/)
 - [Store](https://sebyaka864.github.io/corvid-client/store/)
 - [Discord](https://discord.gg/UaScbmBsv6)
 
