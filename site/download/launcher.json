@@ -1,6 +1,6 @@
 {
-    "version":  "1.0.42",
-    "size":  11322880,
-    "sha256":  "a718d597d80f67fd531e7fe77c3c84bde9fede2d8daf0b0c9c994ffd4e2dee7a",
-    "notes":  "The store opens with your account logged in"
+    "version":  "1.0.43",
+    "size":  11546112,
+    "sha256":  "f025d7ab94dec2692a203bb19f7cebe6604a8299691885da1dc71179bf676730",
+    "notes":  "Modpacks: separate installs, each with its own mods, and import from Modrinth and CurseForge"
 }
