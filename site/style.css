@@ -49,6 +49,9 @@ svg.i { width: 20px; height: 20px; fill: currentColor; flex: none; }
 /* Docs and changelog */
 .docs { display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 64px; padding-block: 52px 120px; }
 .docs.toc { grid-template-columns: 236px minmax(0, 1fr) 210px; }
+.lost { min-height: 60vh; padding-block: clamp(60px, 12vh, 160px); }
+.lost h1 { margin-bottom: 28px; font-size: clamp(42px, 4.7vw, 76px); line-height: 1; letter-spacing: -0.045em; }
+.lost .btn { margin-right: 20px; }
 .docs h1 { font-size: clamp(38px, 4.6vw, 64px); line-height: 1.02; letter-spacing: -0.045em; text-wrap: balance; }
 .docs .lead { max-width: 58ch; margin-top: 20px; font-size: 21px; line-height: 1.5; }
 .side, .here { position: sticky; top: 68px; align-self: start; max-height: calc(100vh - 68px); margin-block: -20px 0; padding-block: 20px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; font-size: 15px; }
