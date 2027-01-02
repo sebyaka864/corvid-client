@@ -1,0 +1,184 @@
+diff --git a/src/main/java/net/minecraftforge/client/event/RenderTooltipEvent.java b/src/main/java/net/minecraftforge/client/event/RenderTooltipEvent.java
+new file mode 100644
+index 000000000..7ec2d0ba9
+--- /dev/null
++++ b/src/main/java/net/minecraftforge/client/event/RenderTooltipEvent.java
+@@ -0,0 +1,99 @@
++package net.minecraftforge.client.event;
++
++import java.util.Collections;
++import java.util.List;
++
++import net.minecraft.client.gui.FontRenderer;
++import net.minecraft.item.ItemStack;
++import net.minecraftforge.fml.common.eventhandler.Event;
++
++/**
++ * Fired on the MinecraftForge.EVENT_BUS for a tooltip drawn by GuiUtils, with the names Forge 1.12 gave it.
++ */
++public abstract class RenderTooltipEvent extends Event
++{
++    private final ItemStack stack;
++    private final List<String> lines;
++    private final int x;
++    private final int y;
++    private final FontRenderer font;
++
++    protected RenderTooltipEvent(ItemStack stack, List<String> lines, int x, int y, FontRenderer font)
++    {
++        this.stack = stack;
++        this.lines = Collections.unmodifiableList(lines);
++        this.x = x;
++        this.y = y;
++        this.font = font;
++    }
++
++    /**
++     * @return the item the tooltip is for, null when it is not an item's.
++     */
++    public ItemStack getStack()
++    {
++        return stack;
++    }
++
++    /**
++     * @return the lines as drawn, after any were wrapped.
++     */
++    public List<String> getLines()
++    {
++        return lines;
++    }
++
++    /**
++     * @return the left edge of the text.
++     */
++    public int getX()
++    {
++        return x;
++    }
++
++    /**
++     * @return the top edge of the text.
++     */
++    public int getY()
++    {
++        return y;
++    }
++
++    public FontRenderer getFontRenderer()
++    {
++        return font;
++    }
++
++    /**
++     * Fired when the whole tooltip is drawn. Unlike in 1.12, lighting and depth are on again: a handler that turns them
++     * off has to turn them back on.
++     */
++    public static class PostText extends RenderTooltipEvent
++    {
++        private final int width;
++        private final int height;
++
++        public PostText(ItemStack stack, List<String> lines, int x, int y, FontRenderer font, int width, int height)
++        {
++            super(stack, lines, x, y, font);
++            this.width = width;
++            this.height = height;
++        }
++
++        /**
++         * @return the width of the text, without the box around it.
++         */
++        public int getWidth()
++        {
++            return width;
++        }
++
++        /**
++         * @return the height of the text, without the box around it.
++         */
++        public int getHeight()
++        {
++            return height;
++        }
++    }
++}
+diff --git a/src/main/java/net/minecraftforge/event/ForgeEventFactory.java b/src/main/java/net/minecraftforge/event/ForgeEventFactory.java
+index 23eefbe48..1f6eaf342 100644
+--- a/src/main/java/net/minecraftforge/event/ForgeEventFactory.java
++++ b/src/main/java/net/minecraftforge/event/ForgeEventFactory.java
+@@ -1,8 +1,10 @@
+ package net.minecraftforge.event;
+ 
+ import java.io.File;
++import java.util.AbstractMap;
+ import java.util.EnumSet;
+ import java.util.List;
++import java.util.Map;
+ 
+ import net.minecraft.block.Block;
+ import net.minecraft.block.state.IBlockState;
+@@ -196,10 +198,23 @@ public class ForgeEventFactory
+         return event.dropChance;
+     }
+ 
++    // Not the event: it would keep the player, and with them a world that was left.
++    private static Map.Entry<List<String>, ItemStack> lastTooltip;
++
++    /**
++     * @return the item whose tooltip was asked for last, when these are its lines; null otherwise.
++     */
++    public static ItemStack getTooltipItem(List<String> lines)
++    {
++        Map.Entry<List<String>, ItemStack> last = lastTooltip;
++        return last != null && last.getKey() == lines ? last.getValue() : null;
++    }
++
+     public static ItemTooltipEvent onItemTooltip(ItemStack itemStack, EntityPlayer entityPlayer, List<String> toolTip, boolean showAdvancedItemTooltips)
+     {
+         ItemTooltipEvent event = new ItemTooltipEvent(itemStack, entityPlayer, toolTip, showAdvancedItemTooltips);
+         MinecraftForge.EVENT_BUS.post(event);
++        lastTooltip = new AbstractMap.SimpleImmutableEntry<List<String>, ItemStack>(toolTip, itemStack);
+         return event;
+     }
+ 
+diff --git a/src/main/java/net/minecraftforge/fml/client/config/GuiUtils.java b/src/main/java/net/minecraftforge/fml/client/config/GuiUtils.java
+index 636e66302..4456d2131 100644
+--- a/src/main/java/net/minecraftforge/fml/client/config/GuiUtils.java
++++ b/src/main/java/net/minecraftforge/fml/client/config/GuiUtils.java
+@@ -19,7 +19,11 @@ import net.minecraft.client.renderer.RenderHelper;
+ import net.minecraft.client.renderer.Tessellator;
+ import net.minecraft.client.renderer.WorldRenderer;
+ import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
++import net.minecraft.item.ItemStack;
+ import net.minecraft.util.ResourceLocation;
++import net.minecraftforge.client.event.RenderTooltipEvent;
++import net.minecraftforge.common.MinecraftForge;
++import net.minecraftforge.event.ForgeEventFactory;
+ 
+ import org.lwjgl.opengl.GL11;
+ 
+@@ -217,6 +221,7 @@ public class GuiUtils
+     {
+         if (!textLines.isEmpty())
+         {
++            ItemStack stack = ForgeEventFactory.getTooltipItem(textLines);
+             GlStateManager.disableRescaleNormal();
+             RenderHelper.disableStandardItemLighting();
+             GlStateManager.disableLighting();
+@@ -312,6 +317,7 @@ public class GuiUtils
+                 tooltipY = screenHeight - tooltipHeight - 6;
+             }
+ 
++            final int tooltipTop = tooltipY;
+             final int zLevel = 300;
+             final int backgroundColor = 0xF0100010;
+             drawGradientRect(zLevel, tooltipX - 3, tooltipY - 4, tooltipX + tooltipTextWidth + 3, tooltipY - 3, backgroundColor, backgroundColor);
+@@ -343,6 +349,7 @@ public class GuiUtils
+             GlStateManager.enableDepth();
+             RenderHelper.enableStandardItemLighting();
+             GlStateManager.enableRescaleNormal();
++            MinecraftForge.EVENT_BUS.post(new RenderTooltipEvent.PostText(stack, textLines, tooltipX, tooltipTop, font, tooltipTextWidth, tooltipHeight));
+         }
+     }
+ 
